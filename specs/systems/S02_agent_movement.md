@@ -1,6 +1,6 @@
 # S02 — Agent & Movement
 
-*Feeds: M2 (agent), M6 (vehicles) · Depends on: S01 · Status: skeleton, core pinned*
+*Feeds: M2 (agent), M6 (vehicles) · Depends on: S01 · Status: **AS BUILT** for agents*
 
 ## Purpose
 
@@ -66,7 +66,10 @@ stepping with alert convergence, carry slowdown.
   building corners read as clipping through a wall.
 - `route` / `routeIdx` are hashed state (a different route IS a different
   state) and deep-copied in `copyState`.
-- Vehicles (M6) are NOT implemented. `data/vehicles.json` exists, unused.
+- Vehicles: the engine can board, drive and leave one (`test/vehicles.test.js`), but
+  nothing ever puts a vehicle into a world and the client has no control for it.
+- Since WH-1 (S04): HURRY is refused with a weapon drawn, drawing sets MOVE, and a
+  shot stops him for `standTicks`; then the route goes on.
 
 ## To pin
 

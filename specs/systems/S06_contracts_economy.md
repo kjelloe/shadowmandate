@@ -87,8 +87,10 @@ cells. Measured effect: AI sortie 0.4 → 2.3–4.5 min, deployment 1.3 → 8.3�
 min. Waiting for the window is meant to be the decision that fills the time.
 
 **NOT implemented:** `siteAction` is only wired for the courier pickup path;
-the other kinds progress from the per-tick stepper. `payBail` shipped (5h); the
-auto-generated Extraction contract for a held agent has not.
+the other kinds progress from the per-tick stepper. `payBail` shipped (5h) and the
+recovery contract for a held agent with D51 (S04). `abandonContract` and
+`siteAction` have no button in the client (slice PL-0b, `specs/10` 12.2), and the
+board does not show that a contract is contested, though the view says so (8g).
 
 ## To pin
 

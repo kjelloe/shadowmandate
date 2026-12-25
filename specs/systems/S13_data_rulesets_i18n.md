@@ -23,7 +23,10 @@ the firepower data tree correctly.
 | `data/standoff.json` | timer, distances, pact | S08 |
 | `data/buildings/*.json` | dialogue trees, shop catalogs | S09 |
 | `data/firms.json` | curated Firm names, palettes, doctrines (names only in V1) | 01 |
-| `data/season.json` | season length, slots, world defaults | S10 |
+| `data/season.json` | season length, slots, day and night, street attacks, grace and fight windows, population band | S10, S11, S04 |
+| `data/security.json` | alarms, cameras, beams, junctions, credentials, raids | S16 |
+| `data/areas.json` | compounds: size, guards, terminals | S17 |
+| `data/civilians.json` | ambient crowd: density, pace, fleeing | S17 |
 
 - Ruleset is **versioned**: `data/ruleset.json` manifests the set with a
   version string + content hash; server and replays name the ruleset version
@@ -56,8 +59,10 @@ Rules in S04. New hashed state: `firm.fightUntil`.
 | File | Key | Change |
 |---|---|---|
 | `season.json` | `fightWindowTicks` 100 | new |
+| `season.json` | `population.busyPct` 50, `population.updateSeconds` 600 | new with WH-1e, **no era bump**: the server reads them, the engine does not (S11) |
 
-Era-7 baselines are void. None had been measured.
+Era-7 baselines are void. None had been measured. The last battery ran on era 3, so
+**no era from 4 to 8 has a baseline**.
 
 ## Era 7 (2026-12-25)
 
@@ -150,8 +155,15 @@ New tuned numbers, each with its note in the data file:
 | `ai_firms.json` | `redropDebtFloor` | How far into reputation debt an AI will go rather than fold. Integer by doctrine — the first version scaled it by `riskWeight` and tripped the no-floats guard |
 | `areas.json` | (unchanged) | Compound DIMENSIONS deliberately not touched: playtest 13's apparent-size complaint was the camera, and changing a tuned number would have voided baselines for no measured reason |
 
-**i18n**: the catalogs grew from 227 to 348 key-identical pairs across playtest
-13 and City Info. Two guards matter beyond parity:
+**i18n**: 479 key-identical pairs on 2026-12-25 (348 after City Info). Known gaps:
+the page asks for `no` while Norwegian browsers report `nb` or `nn`, so they get
+English (slice PL-0b); 35 keys have no reader, most of them from screens that were
+never built (`briefing.*`, `board.loadout`); hints such as "(ENTER)" name keys nothing
+listens to. Three guards matter beyond parity:
+
+- **Every refusal has a sentence** (`reject.*`): `test/client_hand.test.js` reads the
+  reasons from the engine's and the server's code, with a list of those a player
+  cannot get and why.
 
 - The **legend labels are built at runtime** from token names, so the standing
   `t("...")` source scan would never see them — `test/client.test.js` asserts

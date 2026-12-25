@@ -2,8 +2,8 @@
 
 **Project codename:** multisyndicate
 **Game title:** Shadow Mandate
-**Status:** In production — design of record established 2026-07-31; M0–M6 built,
-M7 in progress and playable in a browser (updated 2026-08-06)
+**Status:** In production — design of record established 2026-07-31; M0–M6 and M8 built, M7 built
+but for the deploy, the street plan (`10`) partly built; era `sm-era-8` (updated 2026-12-25)
 
 ## Reading order
 
@@ -14,13 +14,13 @@ M7 in progress and playable in a browser (updated 2026-08-06)
 | 3 | `03_roadmap_v1.md` | V1 "The Operative" — solo vs AI rival firms |
 | 4 | `04_roadmap_v2.md` | V2 "The Squad" — human multiplayer, squads, standoffs, support agents |
 | 5 | `05_roadmap_v3.md` | V3 "The World" — doctrines, living world, seasons, Roblox gate |
-| 6 | `06_open_questions.md` | Archive of answered design questions (Q1–Q21); the live queue is `../dev-questions.md` |
+| 6 | `06_open_questions.md` | Archive of answered design questions (Q1–Q36); the live queue is `../dev-questions.md` |
 | 7 | `07_spec_map.md` | The spec structure: how design docs, plans, and system specs relate; milestone → spec matrix |
 | `08_reference_mission_taxonomy.md` | Bullfrog mission corpus mapped to our contract types; the Eliminate-family collision with D6; funding/research/upgrade meta-layer | research note |
-| `09_reference_squad_city_lessons.md` | Look, play and scale lessons from the 1993 reference for a squad in one shared city; gap analysis; Q56–Q66 | proposal |
-| `10_reference_city_feel_plan.md` | Change plan for the feel of the map and of walking in it: side-by-side measurements, scale, atmosphere, weapons handling under D6, slices CF-0 onward; Q67–Q74 | proposal |
-| 8 | `systems/S01…S17` | **System specs (implementation contracts)** — state shapes, commands, ruleset keys, behaviour tables per system. S16 (opposition & site security) is specced, not built — it is what M8 implements |
-| — | `../dev-questions.md` | **Live question queue (Q22+)** — pending decisions with proposals; answers become rulings and move to `06` |
+| `09_reference_squad_city_lessons.md` | Look, play and scale lessons from the 1993 reference for a squad in one shared city; gap analysis; Q56–Q66 (ruled, D75) | ruled; look and street parts replaced by `10`, squad parts wait for M9 |
+| `10_reference_city_feel_plan.md` | Change plan for the feel of the map and of walking in it: side-by-side measurements, scale, atmosphere, weapons handling under D6, slices CF-0 onward; Q67–Q74 (ruled, D75) | **ruled, partly built**: 8.4 is what was built, 12 the order of the rest and the list before a public deploy |
+| 8 | `systems/S01…S17` | **System specs (implementation contracts)** — state shapes, commands, ruleset keys, behaviour tables per system. S16 (opposition) and S17 (mission areas) are built; S04, S05, S08 and S11–S15 carry the work of 2026-12-25 |
+| — | `../dev-questions.md` | **Live question queue (Q22+)** — pending decisions with proposals; answers become rulings in `01`; the text stays private (gitignored) |
 | — | `../plan-version1.md` (+ `.html`) | **The operational V1 plan** — features in/out, milestones M0–M7, gates, acceptance (supersedes `03` for day-to-day work) |
 | — | `../plan-version2.md` (+ `.html`) | The operational V2 plan — M9–M14 (renumbered 2026-08-23: M8 is the opposition milestone built between the plans) |
 | — | `../plan-implementation-order.md` | Slice-by-slice execution order for M0–M7 + gaming-PC battery runbook |
@@ -196,10 +196,20 @@ M7 in progress and playable in a browser (updated 2026-08-06)
 | D73 | The 36% diagnosed; scope declared | **`beamTripped` 1687 vs 0** — read as the heat spiral, and **that was wrong (see D74)**: a beam is LEVEL-triggered (fires every tick an agent STANDS in it) while it implements a CROSSING — 614 consecutive ticks measured. Waiting is the game working (D41 patrol window, WD-1 dark), and nobody asserted the stationary case. **Diagnosed, NOT fixed → Q55.** Q54's band stays unset and **the deploy is HELD** until the 36% resolves. Every battery column now declares its scope, guard-enforced; `heatLockdownTicks` → **`districtLockdownTicks`** |
 | D74 | Beam edge-triggered; D73 corrected | Beam fires on ENTRY, not every tick (`beam.inside` = inside AND LIVE, so a beam coming back on still trips a camper). **`beamTripped` 1687 → 36.** **But it fixed nothing else — D73's causal claim was WRONG**: `raiseAlarm` is idempotent while an alarm is live, so outcomes are byte-identical. Real drivers by reason: `sustained` 144 vs 18, `burned` 97 vs 25, `beam` **8 vs 0**. Kept because correct, not because it solved the spiral. Era `sm-era-4` |
 
-**Open owner questions: Q45 remainders** (the night sneak percentage; the
-patrol-density verdict once the batteries read) in `../dev-questions.md`.
-Q48–Q51 are ruled and closed; the era-2 batteries are the only outstanding
-measurement.
+## Twentieth decision batch (2026-12-25, Q56–Q105)
+
+| # | Decision | Ruling |
+|---:|---|---|
+| D75 | The street-feel rulings (Q56–Q79) | **Look** may change and is pinned again (revises D48); walls stand back 0.2 cell (D55); two lanes on streets (D58); pitch stays 45. **Street plan** in one era after the street-pace battery. **Crowd** computed while calm. **Street attacks** between Firms are a world setting, on for the official world. Drawing counts as ENGAGE. Rescue and capture take time; sight and shots cross water. D1 revised: up to four agents ordered directly. **Order:** look work and connecting commands now, engine balance after the 36% |
+| D76 | Weapons in the hand (Q81–Q86) | A withdrawing agent takes orders; the suppressor fails in a standoff; AI Firms never draw first; no standoffs in compounds; ENGAGE will draw instead of dealing 55 (WH-3); protection ships before any fire button |
+| D77 | The guard and the hand (Q80, Q87–Q95) | Landing protection follows the agent and ends with his own hostile act; no D31 grace out of a fight; one rule for AI and people; patrols get a facing (CE-1); suppressor button; camera eases out; lamps 1.4 cells apart |
+| D78 | Disconnects, seats, the drawn view (Q96–Q102) | No later grace for a disconnect in a fight; a fight starts with the first shot; a rival in the perimeter is one; a population **band** instead of a count; an other-tab screen; at least 4.5 cells across and 2.9 high while drawn |
+| D79 | Whose Firm it is (Q103–Q105) | A Firm that has dropped in is kept for its player for the season; a world may say that it sleeps; limits per address and a random free Firm before the public deploy. **To build** |
+
+**Open owner questions:** Q54 (a band for time to tier 3) and **Q106–Q110** in
+`../dev-questions.md`: what a rival Firm looks like (D68), pacts and shots, what survives a
+restart, what the upgrades do, and what follows if the 36% stays unexplained. **No battery has
+been run since era 3**; a baseline on the current era is the outstanding measurement.
 
 ## Sibling project references
 

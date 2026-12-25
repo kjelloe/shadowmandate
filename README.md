@@ -9,19 +9,19 @@ self-hostable Node server, deterministic engine. Sibling of **Fireline
 Command**, built on the same forked stack (pure reducer, fog-filtered views,
 painted low-poly art).
 
-**Status: playable in a browser.** Rulings D1–D50 locked; V1/V2 plans and
-system specs written. **M0–M6 are complete, M7 is done as far as it can go
-without the owner's hardware, and M8 (opposition) is under way:** seeded city
-generation, agents with stances, detection/heat, disable-only combat with
-capture, the Field HQ session loop with the world ledger, the contract economy,
-AI rival Firms, hosted worlds, identity and seasons, the 2.5D diorama client
-with procedurally generated art, and the beginnings of site security — staged
-alarms, sweeping camera cones, sensor beams and the junction boxes that cut
-them.
+**Status: playable in a browser; no public server yet.** Rulings D1–D79. **M0–M6
+and M8 are complete, M7 is done but for the deploy:** seeded city generation,
+agents with stances, detection and heat, day and night, disable-only combat with
+weapons you draw and holster, the Field HQ session loop with a world ledger, six
+contract types, guarded compounds, AI rival Firms, seasons, and site security
+(alarms, cameras, sensor beams, junction boxes, credentials). The client is a
+three.js diorama whose art is code: streets you can see yourself walk down, in
+six districts. Next: traffic, sound, a crowd, and what a public server needs
+(`specs/10`, section 12).
 
 ```bash
 npm install && npm start     # then open http://localhost:8080 and play
-npm test                     # 542 tests
+npm test                     # about 750 tests
 npm run gallery              # every visual and portrait -> reports/gallery.png
 ```
 
@@ -35,6 +35,5 @@ the private ops repo (checked out locally as `ops/`, gitignored).
 | `plan-version2.md` (+ `.html`) | V2 "The Squad" |
 | `specs/07_spec_map.md` | System-spec structure for implementation |
 | `CLAUDE.md` | Working rules for AI-assisted development |
-| `dev-questions.md` | Open questions awaiting the owner's answers |
 
 Licence: MIT (matching the sibling projects).

@@ -1,7 +1,7 @@
 # S15 — Art & Assets
 
 *Feeds: M7 (full set), earlier milestones use placeholders · Depends on: — ·
-Status: **AS BUILT** (7a-1…7a-4); the look pinned by D48 was opened by D75 and **pinned again after CF-3** (`debugging/look/`, below). Splash styling open.*
+Status: **AS BUILT** (7a-1…7a-4); the look pinned by D48 was opened by D75 and **pinned again after CF-3** (`debugging/look/`, below; seven pictures again after WH-1d). **The owner has not approved the set yet.** Splash styling open.*
 
 ## Purpose
 

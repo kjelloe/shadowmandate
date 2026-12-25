@@ -1,6 +1,6 @@
 # S03 — Detection & Heat
 
-*Feeds: M2 · Depends on: S01, S02 · Status: skeleton, core pinned*
+*Feeds: M2 · Depends on: S01, S02 · Status: **AS BUILT**; patrols' pace and facing change with CE-1*
 
 ## Purpose
 
@@ -85,6 +85,13 @@ effective sight radius of 5 — being seen 2 cells from a patrol is correct. In
 an alley (cover 2) sneaking drops it to **1**, so at 4 cells you are invisible.
 Cover, not stance alone, is what makes the stealth fantasy work; tune with that
 relationship in mind.
+
+**Since `sm-era-7`** every loud act (a shot, a suppressor that fails) starts the burn
+cooldown again, and one by somebody already burned still costs heat (S04).
+**Ruled, not built:** street patrols slow to human pace and get a facing with a
+shorter reach behind them, in one era (D75/Q62, D77/Q80; slice CE-1). Today they
+notice you all round, though they are drawn facing where they walk. Sight will
+cross water and count only when clear both ways (D75/Q75, Q78; slice SL-1).
 
 ## To pin
 

@@ -90,6 +90,10 @@ double-selling an owned upgrade).
 
 Firm-level state added: `heatIntel` (expiring), `knownRivalHqs`, `upgrades`.
 
+**The three upgrades do nothing.** They are charged and remembered in `firm.upgrades`,
+which nothing reads and no ledger saves. D75 (Q64) rules that they must work now;
+what each does is **Q109**, slice UP-1.
+
 ## To pin
 
 `❑` vendor catalog & prices (M6) · `❑` dialogue persistence · portrait art

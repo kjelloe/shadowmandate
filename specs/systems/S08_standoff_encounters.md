@@ -1,6 +1,6 @@
 # S08 — Standoff & Encounters
 
-*Feeds: M5 · Depends on: S04, S07 · Status: skeleton, core pinned*
+*Feeds: M5 · Depends on: S04, S07 · Status: **AS BUILT** to WH-1 (`sm-era-6`); ENGAGE will be reworked in WH-3a (Q85)*
 
 ## Purpose
 
@@ -22,7 +22,8 @@ unseen is the counterplay). Event `standoffStarted(agentA, agentB)`.
 
 1. Freeze both agents' movement `❑ pin` (proposal: movement locked, timer
    10s = 100 ticks).
-2. Both sides see: rival Firm name, reputation, condition band.
+2. Both sides see: rival Firm name, reputation, condition band. *(Built: the Firm's
+   number and reputation. No name, no condition.)*
 3. Each submits `standoffChoice(engage|withdraw|negotiate)` before timeout;
    no choice → Withdraw.
 4. Resolution matrix:
@@ -75,8 +76,9 @@ hit but gets the first step away, so an ambush hurts without being an execution
 (D6). An aggressive temperament withdraws when badly hurt — asserted at 5%
 condition, because a disposition is not a death wish.
 
-Movement is not frozen during the standoff (the `❑ pin` below); in practice the
-10s window resolves before an agent walks out of contact.
+Movement is not frozen during the standoff (the `❑ pin` below). At MOVE an agent
+covers three and a half cells in the ten seconds, so he can walk out of contact
+while it runs; it is still settled at the end, wherever he is.
 
 ## AS BUILT — the hand and the walk (WH-1, 2026-12-25, era `sm-era-6`; D75)
 
@@ -124,7 +126,13 @@ stays with whoever chose. `standoffEnded` has a `reason`: `withdrawn`, `left`, `
 **Street attacks off (WH-1b, S04)** leaves the standoff as it is: drawing still
 counts as ENGAGE, the matrix still runs, only the items are refused.
 
+**What the client leaves out:** your own choice (`standoff.myChoice`) is sent and not
+shown, so nobody is told that drawing has chosen ENGAGE for him; a running pact is
+sent (`pacts`) and shown only as a message when it is made. Slice PL-0b.
+
+**A pact and a shot.** A pact keeps standoffs from opening. It does not stop an item
+and does not end when one is used (**Q107**, open).
+
 ## To pin
 
-`❑` movement freeze vs slow-walk during standoff · `❑` Engage-vs-Negotiate
-resolution detail · `⚙ tune` timer/distances.
+`❑` movement freeze vs slow-walk during standoff · `⚙ tune` timer/distances.

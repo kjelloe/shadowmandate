@@ -14,9 +14,8 @@ difficulty that will make them dangerous does not exist yet: there is no rival
 team that turns up to contest a contact, and no facility that notices you. Cut
 the reward now and it only has to be undone later.
 
-So this spec is where that difficulty goes. Nothing here is implemented. It is
-written now so the balance conversation has somewhere to point, and so the
-engine constraints are agreed before anyone starts.
+So this spec is where that difficulty goes. It was written before any of it was
+built; the AS BUILT sections below say what exists.
 
 ## Two families
 
@@ -434,7 +433,7 @@ unlock — the same reasoning D50 applies to upgrades one level up.
 which is exactly what an untroubled patrol looks like, so nothing downstream
 could tell "I put this guard out" from "this guard was never bothered". It now
 stamps `stunnedUntil`, and `isDisrupted` is the single named predicate both
-systems read.
+systems read. (Since WH-1 the disruptor must be in the hand and reaches 2 cells, S04.)
 
 ### 8f — secured facilities
 

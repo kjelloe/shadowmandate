@@ -4,8 +4,9 @@ Drop-in/drop-out covert-ops game. Sibling of Fireline Command
 (`~/GIT/firepower` — the fork source, never modified from here).
 
 **Status: M0–M6 complete; M7 done as far as it can go solo, and PLAYABLE in a
-browser. `npm test` = 537 green**, plus four browser gates (`smoke`, `ui`,
-`mobile`, `gallery`). Batch lane runs through GIT now (`batch/README.md`).
+browser. `npm test` = 747 green at `de4a4d3`, era `sm-era-8`**, plus four browser
+gates (`smoke`, `ui`, `mobile`, `gallery`). Batch lane runs through GIT now
+(`batch/README.md`). **What is next: `specs/10`, section 12.**
 **Remaining in M7**:
 the VM deploy (7e) and native GPU perf (7f) — both need the owner's hardware.
 **M8 — opposition and site security — 8a–8k done** (alarms, cameras, beams,
@@ -165,15 +166,41 @@ rather than clear. Working hypothesis, untested: a BURNED agent lingering near a
 site (D41 makes waiting for the patrol window correct play) holds an alarm in
 sustained escalation.
 
-**Open**: **the 36% spiral** — still unexplained, and the deploy is HELD for it.
-**Q54** — the band for D19's revised (time) unit; with the deployment count back
-in band there may be nothing to answer. `unlockCompletions` stays untouched, now
-because nothing measured says it is wrong; the AI's general night pricing; area retune behind D42; avenue density
-(7B, noted). Q48–Q53 all ruled and closed.
+**Built 2026-12-25: a street worth walking down, and weapons in the hand**
+(D75–D79; plan `specs/10`, its section 8.4 says what was built instead of what
+was planned). Four eras in a day, each with its rules in the spec named:
+
+| Era | Slice | What changed |
+|---|---|---|
+| `sm-era-5` | WH-0 | Shots need a line and take time; a withdrawal never ends in a wall (S04, S08) |
+| `sm-era-6` | WH-1 | `draw` 38 / `holster` 39, `agent.drawn`; sidearm range 2, four shots; withdrawal is WALKED; events are routed per Firm (S04, S08, S11) |
+| `sm-era-7` | WH-1b | World setting `streetAttacks`, 60 s landing protection, D31 grace that runs out (S04, S05) |
+| `sm-era-8` | WH-1c | A Firm in a fight gets no grace; `disconnect` 61 / `reconnect` 62 are logged commands of the server; the newest connection has the seat (S04, S11) |
+
+- **No era**: slice-9a seat admission (`server/admit.js`), LK-0, CF-0 to CF-3 (the
+  operative seen, turned and stepping; walls set back; storeys; light that turns
+  with the camera), the client half of WH-1 (`hand.js`, `handlayer.js`), WH-1d
+  (suppressor button, camera easing out), WH-1e (a population BAND in place of a
+  head count, the other-tab screen).
+- **The view gained** `itemReadyIn`, `drawn`, `aim[]`, `withdrawing`,
+  `protectedTicks` for your own agents, and `drawn`, `protected` (yes or no) for a
+  rival in sight. `aim[].blocked` is the ENGINE's reason: the client never works out
+  a range, a line or a protection for itself.
+- **All battery baselines are void**: the last battery ran on era 3. AI Firms never
+  draw first and never disconnect, so an AI-only battery cannot measure any of this.
+
+**Open**: **the 36% spiral** — still unexplained, and the deploy and all engine
+balance (CE-1, CE-3) are HELD for it (D73, D75/Q66); slice HS-1, **Q110**.
+**D68 needs more than leaving `isAi` out** (**Q106**, slice SV-1). **Ruled and not built**: D79 (Firms kept for
+their players, limits per address), Q64 (three upgrades that do nothing), Q77
+(rescue and capture take time), Q75/Q78 (lines over water, both ways). **No client
+control**: rescue, capture, abandon, cancel evac, entering a recovery code. **No
+world save**: a restart ends every sortie (**Q108**). Q54 (the band for D19's time
+unit) stands; `unlockCompletions` stays untouched.
 
 ## Read first
 
-1. `specs/00_document_index.md` — document map, rulings D1–D70
+1. `specs/00_document_index.md` — document map, rulings D1–D79
 2. `plan-version1.md` — the operational plan (milestones M0–M7, gates)
 3. `plan-implementation-order.md` — slice-by-slice execution order, per-milestone
    STATUS markers (battery lane: `batch/README.md`)
@@ -211,6 +238,13 @@ node debugging/dbg_poi_look.mjs             # playtest 13: shops + patrol marker
 node debugging/dbg_cityinfo.mjs             # CI-1: every City Info tab, splash + field
 node debugging/dbg_heat_spiral.mjs 12000    # D73/D74: why 36% of worlds never reach tier 3
 node debugging/dbg_district_look.mjs Industrial 53,39 4   # a named district, aimed
+node debugging/dbg_feel.mjs                 # specs/10: what fills the picture, can you see yourself
+CLIENT_DIR=/old/client node debugging/dbg_feel.mjs   # the same for another client: before / after
+node debugging/dbg_look_set.mjs             # has the pinned look (debugging/look/) moved? exit 1 = yes
+PIN=1 node debugging/dbg_look_set.mjs       # replace it: a decision, goes in the dev-log
+node debugging/dbg_hand.mjs                 # a drawn weapon, aim lines, a shot, photographed
+SM_GPU=1 npm run ui                         # draw on a real GPU (opt-in, see Gotchas)
+UI_PORT=9101 npm run ui                     # a port of your own (SMOKE_, MOBILE_, GALLERY_, PROBE_PORT)
 node tools/batch.mjs queue pacing 300 60000  # queue a battery (commit + push it)
 node tools/batch.mjs status                 # the battery board, either machine
 node tools/batch.mjs run                    # WORKER: run everything pending
@@ -222,14 +256,14 @@ node tools/repin_fixture.mjs "<reason>"     # deliberate fixture re-pin
 | Path | Contents |
 |---|---|
 | `shared/` | prng, canonical byte writer + FNV-1a 64, fixedmath — **verbatim from firepower**, do not edit |
-| `engine/` | pure reducer and subsystems: state, commands, reducer, snapshot, terrain, citygen, worldprobes, pathfind, agents, detection, combat, hq, contracts, buildings, standoff, ai_firms, security, cameras, sensors, season, mirror |
-| `server/` | all I/O: `ruleset.js` (loads `data/`), `ledger.js` (world ledger, identity) |
-| `data/` | every tuned number, 13 files + `ruleset.json` manifest with an era version |
-| `client/js/` | the browser client: `main.js`, `scene.js` (diorama), `minimap.js`, `terrain3d.js`, `models.js` (view-model decisions, unit-tested) |
+| `engine/` | pure reducer and subsystems: state, commands, reducer, snapshot, terrain, citygen, worldprobes, pathfind, agents, detection, combat, protection, hq, contracts, buildings, access, areas, civilians, raids, standoff, ai_firms, security, cameras, sensors, season, dormancy, view, mirror |
+| `server/` | all I/O: `ruleset.js` (loads `data/`), `ledger.js`, `identity.js`, `world.js` (pump, seats, event routing), `admit.js` (what a seat may send), `population.js`, `index.js` (HTTP and socket) |
+| `data/` | every tuned number, 15 files + `buildings/` + the `ruleset.json` manifest with an era version |
+| `client/js/` | the browser client: `main.js`, `scene.js` (diorama), `minimap.js`, `terrain3d.js`, `models.js` (view-model decisions, unit-tested), `hand.js` + `handlayer.js` (weapons), `motion.js`, `cutaway.js`, `lighting.js`, `session.js` (the socket) |
 | `client/assets/metadata/` | **all art direction**: `style_tokens.json` (materials, marks, body, Firm identity, tile palette, triangle budgets, lighting) + `asset_manifest.json` (role → builder) |
 | `client/i18n/` | `en.json` / `no.json`, key-parity enforced |
 | `test/` | suite + `helpers.js` + `fixture_hash.js` (the paired hash) + `fixtures/` |
-| `tools/`, `debugging/` | re-pin tool, city renderer; probes kept forever |
+| `tools/`, `debugging/` | gates, re-pin tool, city renderer; probes kept forever; `debugging/look/` is the pinned look, 15 pictures |
 | `batch/` | the battery lane: `tasks/` queued by the dev machine, `responses/` written by the worker. **Git is the transport** — see `batch/README.md` |
 | `ops/` | **gitignored, private ops repo**: deploy runbooks (`DEPLOY.md`, `NOTES.md`, `ssh-deploy.sh`, the unit) and the retired LAN batch scripts — never on public GitHub |
 
@@ -251,8 +285,8 @@ only sanctioned occurrence. `test/guards.test.js` fails the suite on a violation
   `data/*.json`, loaded by `server/ruleset.js` and passed in as `state.rules`
   (shared by reference, never hashed except its version).
 - Disable-only combat (D6): no entity-deletion event may exist. Guard-enforced.
-- **The tick order in `applyAdvanceTick` is a contract**: move → perceive →
-  heat → arrests → HQs → contracts. Reordering changes outcomes and the hash;
+- **The tick order in `applyAdvanceTick` is a contract**: move → areas → perceive →
+  alarms → heat → arrests → HQs → raids → standoffs → contracts. Reordering changes outcomes and the hash;
   `test/contracts_engine.test.js` asserts the call sequence.
 - **Keep the module graph acyclic.** When a subsystem needs to react to another
   (burns attributed to contracts, say), do it in the reducer from the events
@@ -286,6 +320,12 @@ is undeclared. A missed mirror field silently invalidates every future battery.
 - **Tile colours convert with a plain `/255`, never `THREE.Color`** — colour
   management would sRGB-decode them and darken the ground about fivefold, and a
   ground that renders "wrong but plausibly" is the hardest render fault to spot.
+- **The look is pinned as PICTURES** (Q56): `debugging/look/`, a street per district
+  by night and day, drawn on the CPU so every machine draws the same. Compare after
+  any change to tokens, lights or meshes; re-pin only on purpose, and say so in the
+  dev-log. The owner has not yet approved the present set.
+- **Signals and decoration keep apart.** A new mark, sign or lamp colour must pass
+  `test/look_order.test.js`: people 40 steps darker than paving, no sign near a mark.
 - **Look at `npm run gallery`.** Every visual, every portrait, real renderer,
   real lighting. The first render found figures reading as dark blobs with a
   detection band too thin to see — invisible to the code, the tests and a green
@@ -494,6 +534,25 @@ is undeclared. A missed mirror field silently invalidates every future battery.
   for empty collections, so the twins' contract writers were never compared.
   `test/fixture_populated.test.js` asserts the world is populated BEFORE
   comparing. Prove a new guard can fail by breaking what it watches.
+- **A guard on a WORD does not guard the RULE.** D68 (never say who is a person)
+  is tested by looking for `isAi` in what a seat receives. It is green, and the
+  promise does not hold (Q106). Test the promise: swap a person for an AI Firm and
+  compare everything that is sent.
+- **Tests not seen red are proved by mutation**, in a scratch copy
+  (`~/.cache/shadowmandate/`), never in the tree. Assert that the mutation applied,
+  run the whole suite, count what went red. Of 29 such runs on 2026-12-25 the 13
+  on new code were all red; 8 of 16 on RULINGS were green. "Built" and "guarded"
+  are two claims, and a ruling needs both.
+- **A test on a token proves the token.** The first roof test passed with the shade
+  taken out of the mesh code. Read the mesh, or the scene (`test/feel_scene.js`
+  runs the real one in node on a stand-in WebGL context).
+
+What today's test files guard: `weapons`, `hand`, `standoff` (S04, S08) ·
+`street_guard` (setting, protection, grace, fights) · `event_routing` (who is told
+what) · `admit`, `socket`, `session`, `population` (seats, tabs, the band) ·
+`client_hand` (buttons, aim, a sentence for every refusal, camera while drawn) ·
+`feel_walk`, `look_order`, `massing`, `roads` (figures, light, walls, streets) ·
+`feel_probe` (the probe's own arithmetic).
 
 ## Workflow
 
@@ -511,6 +570,11 @@ is undeclared. A missed mirror field silently invalidates every future battery.
 - **Fixture re-pins** are deliberate: `node tools/repin_fixture.mjs "<reason>"`.
   It refuses on event drift (exit 2) — that means the reducer changed, not the
   fixture. Inspect `test/fixtures/microscope.txt` by eye before regenerating it.
+- **Two agents in one tree** (2026-12-25). Agree who owns which FILE
+  before the start, specs included. Commit by path, never `git add -A`: the other's
+  half-done work is in the tree. A red suite may be his; run your gates on a copy of
+  the last commit plus your own files (`git archive` into `~/.cache/shadowmandate/`,
+  link `node_modules`). Give every gate its own port.
 - **Batch lane** (D25): shared with firepower, repo-tagged; setup in
   `batch/README.md`. **Git is the transport** (2026-08-30): the dev machine
   commits `batch/tasks/NNNN-kind.json` and pushes; the worker pulls, runs
@@ -539,8 +603,12 @@ is undeclared. A missed mirror field silently invalidates every future battery.
 
 Probe vs game disagree → check the instrument, then config plumbing · read the
 FAIL COUNT, not the exit code · telemetry must record failure · events are
-per-tick · WSL Playwright is SwiftShader-only (correctness yes, FPS no; and it
-cannot `page.screenshot` above ~640x360 — probes stay small) · ws tests
+per-tick · Playwright draws on the CPU by default (correctness yes, FPS no, and
+`page.screenshot` is slow above ~640x360) · **`SM_GPU=1` is opt-in**: a real GPU
+under WSL, the 3090 only, any other adapter is refused; one run at a time; now and
+then `page.screenshot` hangs there, so pictures, `gallery` and the look set are drawn
+on the CPU · **the port trap**: a gate whose port is taken talks to the OTHER
+checkout's server and does not notice; set the port · ws tests
 poll-wait, never fixed settles · era discipline: re-pin battery baselines
 when `data/ruleset.json` version changes · a DISPERSAL assertion (things got
 farther away) passes under a random walk — assert the STATE the mechanism

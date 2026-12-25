@@ -1,6 +1,6 @@
 # S07 — AI Rival Firms
 
-*Feeds: M5 · Depends on: S03–S06 · Status: skeleton, doctrine outlined*
+*Feeds: M5 · Depends on: S03–S06 · Status: **AS BUILT**; weapons from WH-1 (`sm-era-6`), below*
 
 ## Purpose
 
@@ -74,9 +74,19 @@ rejected commands. The first run produced 1324 `move:no_route` and 136
 `activateEvac:not_at_hq` per world-day, which led to three AI fixes and the
 discovery of the drop-zone stranding bug (S01/S05). Watch this number.
 
-**NOT implemented:** the standoff policy is declared in `data/ai_firms.json`
-but not yet consulted (S08 is slice 5d), and AI Firms do not use vehicles
-(D34 allows motorbikes; slice 6b).
+**NOT implemented:** AI Firms do not use vehicles (D34 allows motorbikes; slice
+6b). The standoff policy is consulted since slice 5d (S08).
+
+## AS BUILT — a weapon in the hand (WH-1, 2026-12-25, `sm-era-6`; D76)
+
+- **The AI never draws first.** When a rival within reach has a weapon out, the
+  temperament with `standoffPolicy: engage` draws and shoots back while its condition
+  is above the hurt band; the others walk on (Q83). Running home comes with WH-2.
+- It leaves a pact partner alone. What a pact means for a shot is Q107, open.
+- It asks the reducer's own gates (`drawRefusal`, `itemRefusal`, `reachRefusal`), so it
+  keeps to range, line, cadence, protection and the street setting without a refusal.
+- **So no AI-only battery measures weapons**: a census of 24 worlds found two
+  standoffs and no weapon drawn. Staged tests in `test/hand.test.js` run the fight.
 
 ## To pin
 

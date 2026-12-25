@@ -14,7 +14,10 @@ district, flee radius 6, decoration doctrine guard-enforced - never
 watchers, never emitters) and client-side hover-car theatre on the transit
 lanes (pure tick-derived, unit-tested to stay on the avenue). Not yet
 built: HQ-assault areas, guard credential lifts indoors, area retune
-batteries (D42 order: opposition first). Revises D45.*
+batteries (D42 order: opposition first). Revises D45. **Since:** no standoff opens
+inside a compound and nothing can be drawn or fired there; takedown is the verb
+(D76/Q84, closes AR-c's question). The crowd becomes a computed table in CE-2
+(D75/Q68) and starts to react to drawn weapons in WH-2.*
 
 ## The ruling this implements (D63)
 

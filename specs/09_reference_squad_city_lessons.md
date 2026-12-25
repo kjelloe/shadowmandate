@@ -1,8 +1,12 @@
 # 09 — Lessons from the 1993 squad-city reference
 
-*Assessment and proposal, 2026-12-25. **Not a ruling. Nothing here is decided or built.**
+*Assessment and proposal, 2026-12-25. Its questions Q56–Q66 are ruled in D75. **Built since:** LK-0, and of
+PL-0 the command allowlist, the ledger at drop-in and the item buttons. **Replaced by `10`:** LK-1 to LK-5,
+PL-1b, PL-1c and PL-2. **Open:** the rest of PL-0 (slices PL-0b and UP-1 in `10`, section 12), PL-1a, and the
+squad phases PL-3 to PL-7 behind M9. Section 1 describes the game before that day.*
+
 Companion to `08_reference_mission_taxonomy.md`, which covers mission types; this one covers look,
-play and scale. Measured against `sm-era-4`, commit `672def6`.*
+play and scale. Measured against `sm-era-4`, commit `672def6`.
 
 **The request (owner):** make the game look and play like Syndicate (Bullfrog, 1993), but in a
 single live city, with multiple players.

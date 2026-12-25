@@ -1,6 +1,6 @@
 # S05 — HQ & Session Loop (Drop-in / Evac)
 
-*Feeds: M3 · Depends on: S01 · Status: skeleton, core pinned*
+*Feeds: M3 · Depends on: S01 · Status: **AS BUILT**, landing protection and grace to `sm-era-8`*
 
 ## Purpose
 
@@ -202,4 +202,8 @@ came back, where D31 says 120 seconds.
 Since WH-1c (era `sm-era-8`, D77/Q89) a Firm in a fight within the last
 `season.fightWindowTicks` (100) gets no grace at all. What counts is in S04; a
 rival inside the HQ perimeter does, for both Firms, for as long as he is there.
+
+**What the client can ask for.** Drop in, redrop, raise the beacon. `cancelEvac`
+exists in the engine and has no button (slice PL-0b, `specs/10` 12.2). A deployment
+lives in memory only: a restart of the server ends it, cache included (**Q108**).
 

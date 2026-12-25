@@ -1,6 +1,6 @@
 # S04 — Combat, Downed & Capture
 
-*Feeds: M2, M4 (exits) · Depends on: S02, S03 · Status: skeleton, core pinned*
+*Feeds: M2, M4 (exits) · Depends on: S02, S03 · Status: **AS BUILT** to WH-1c (`sm-era-8`). The first part is the design; where an AS BUILT section differs, that section holds*
 
 ## Purpose
 
@@ -15,7 +15,7 @@ capture; captured agents go to Holding Sites; exits via bail or re-drop (D17).
   short-range area effects (Fireline data-driven area actions). No
   entity-target-lock main interaction (Fireline doctrine).
 
-### Primaries (loadout slot 1)
+### Primaries (loadout slot 1) — replaced by the table in "in the hand" below
 
 | Item | Range | Effect | Noise |
 |---|---|---|---|
@@ -137,9 +137,9 @@ cells away, behind a building, from 100 to 55 to 10 to 0. `itemRefusal` in
 
 - **Line of fire is the sight rule**, `hasLineOfSight`, from the user to the
   target cell. Buildings and water block it; cover and fences do not. One rule
-  means that whoever is shot at stood where the shooter could look. Whether
-  water should stop a shot is **Q75**; that the line is not always mutual is
-  **Q78**.
+  means that whoever is shot at stood where the shooter could look. **Ruled, not
+  built (D75: Q75, Q78):** sight and shots will cross water, and a line will count
+  only if it is clear both ways; one era for both, slice SL-1 (`specs/10`, 12.2).
 - The target cell must be open as well. Sight never looks AT a wall, but the
   disruptor acts one cell around its target, so aimed into a wall it would have
   reached the guard behind it.
@@ -195,12 +195,16 @@ compound occupants: `drawn` only.
 
 **Not built:** charge and refill, noise radius of a shot, spread, bodies
 stopping shots, aiming by target id (**Q86**, WH-3); what the street does about a
-drawn weapon (WH-2); push, stun, cover (WH-3).
+drawn weapon (WH-2); push, stun, cover (WH-3). A shot goes to a CELL: with two
+people in it the lower number is hit, also when he is down already. Aiming by
+target id cures that and is the first part of WH-3 to do (WH-3a).
 
 **Still without a reader:** `downed.rescueTicks`, `downed.captureTicks`,
 `npcWakeTicks` (**Q77**), `disruptor.disableTicks` (the code uses `stunTicks`),
 `downed.crawlSpeed` (the code uses the one in `agents.json`), `bleedoutTicks`
-and the whole `tools` block. Rescue and capture are still instant.
+and the whole `tools` block. Rescue and capture are still instant; D75 (Q77)
+rules 30 and 25 ticks standing still, broken by a step or a hit (slice UP-1).
+**The client sends neither**: rescue and capture have no button (slice PL-0b).
 
 ## AS BUILT — who may be attacked in the street (WH-1b, 2026-12-25, era `sm-era-7`; D75/Q63, D76/Q86)
 
@@ -230,6 +234,7 @@ the reducer, the AI and the aim line get one answer. Two more refusals of
   entering a rival's HQ perimeter, looting. Event `protectionEnded {firmId}`.
   Walking, WITHDRAW, holstering and entering a compound do not.
 - The flat 55 of ENGAGE is not an item and is not stopped by protection (**Q90**).
+- A non-aggression pact (S08) stops new standoffs, not items (**Q107**, open).
 
 ### No grace out of a fight (WH-1c, 2026-12-25, era `sm-era-8`; D77/Q89)
 
