@@ -81,6 +81,7 @@ const old = (firmId, more = {}) => ({ worldId: "w", firmId, reputation: 5, recog
   bank: 90, contractsCompleted: 7, heldAgentIds: [], lastExtractTick: 5, seasonsPlayed: 1, sorties: 4, bankedTotal: 800,
   completedByKind: [3, 1, 0, 0, 2, 1], ...more });
 const HIS = career(old(0));
+// In those files a person is the plain hash of his code; the ledger keys it when it opens one.
 const people = (...given) => Object.fromEntries(given.map(([person, firmId], i) => [`token ${i}`, { recoveryHash: person, firmId }]));
 
 function migrated(t, data) {
@@ -93,10 +94,10 @@ test("Q112: an older save: the career goes to whoever has the Firm, bank and tie
   const { path, open, store } = migrated(t, { worlds: { w: { season: 2, kept: { 5: "anna" } } },
     firms: { "w:5": old(5) }, tokens: people(["anna", 5]) });
   for (const ledger of [store, open()]) {
-    const led = ledger.get("w", 5, "anna");
+    const led = ledger.get("w", 5, ledger.codeKey.personOf("anna"));
     assert.deepEqual(career(led), HIS);
     assert.deepEqual([led.bank, led.tierUnlocked, led.completedThisTier, led.reputation], [90, 3, 2, 5]);
-    assert.deepEqual(career(ledger.get("w", 5, "bo")), NONE);
+    assert.deepEqual(career(ledger.get("w", 5, ledger.codeKey.personOf("bo"))), NONE);
   }
   assert.ok(!("recognition" in JSON.parse(readFileSync(path, "utf8")).firms["w:5"]), "it is in the file twice");
   assert.equal(JSON.parse(readFileSync(`${path}.v2`, "utf8")).firms["w:5"].recognition, 40, "the file as it was is kept beside it");
@@ -105,17 +106,17 @@ test("Q112: an older save: the career goes to whoever has the Firm, bank and tie
 test("Q112: two people on one Firm in an older save: all of it to whom the Firm is kept for, else to the first", (t) => {
   const firms = { "w:5": old(5) }, tokens = people(["anna", 5], ["bo", 5]);
   const kept = migrated(t, { worlds: { w: { season: 1, kept: { 5: "bo" } } }, firms, tokens }).store;
-  assert.deepEqual([career(kept.get("w", 5, "bo")), career(kept.get("w", 5, "anna"))], [HIS, NONE]);
+  assert.deepEqual([career(kept.get("w", 5, kept.codeKey.personOf("bo"))), career(kept.get("w", 5, kept.codeKey.personOf("anna")))], [HIS, NONE]);
   for (const worlds of [{}, { w: { season: 2, kept: {} } }]) {
     const { store } = migrated(t, { worlds, firms, tokens });
-    assert.deepEqual([career(store.get("w", 5, "anna")), career(store.get("w", 5, "bo"))], [HIS, NONE]);
+    assert.deepEqual([career(store.get("w", 5, store.codeKey.personOf("anna"))), career(store.get("w", 5, store.codeKey.personOf("bo")))], [HIS, NONE]);
   }
 });
 
 test("Q112: an older save: somebody with two Firms has both careers, and one nobody owns is left alone", (t) => {
   const { store, path } = migrated(t, { worlds: { w: { season: 2, kept: {}, firmOf: { anna: 8 } } },
     firms: { "w:5": old(5), "w:8": old(8, { recognition: 60, seasonsPlayed: 2 }), "w:9": old(9) }, tokens: people(["anna", 5]) });
-  assert.deepEqual(career(store.get("w", 8, "anna")), { recognition: 60, contractsCompleted: 14, seasonsPlayed: 2, sorties: 8,
+  assert.deepEqual(career(store.get("w", 8, store.codeKey.personOf("anna"))), { recognition: 60, contractsCompleted: 14, seasonsPlayed: 2, sorties: 8,
     bankedTotal: 1600, completedByKind: [6, 2, 0, 0, 4, 2] });
   assert.equal(JSON.parse(readFileSync(path, "utf8")).firms["w:9"].recognition, 40);
 });

@@ -38,6 +38,18 @@ export function startGrace(state, firmId) {
   if (state.tick >= firm.fightUntil) firm.graceTicks = state.rules.season.reconnectGraceTicks;
 }
 
+// The server went away, not the players: the whole city is shielded for as long as D31
+// gives somebody whose connection dropped, a fight or not (Q89 is about leaving one). AI
+// Firms too, and coming back does not end it, or it would show who is a person (D68).
+export function shieldEverybody(state) {
+  const ticks = state.rules.season.reconnectGraceTicks;
+  for (const firm of state.firms) {
+    if (firm.state === 0) continue;
+    firm.protectedUntil = Math.max(firm.protectedUntil, state.tick + ticks);
+    firm.graceTicks = Math.max(firm.graceTicks, ticks);
+  }
+}
+
 export function endGrace(state, firmId) {
   state.firms[firmId].graceTicks = 0;
 }

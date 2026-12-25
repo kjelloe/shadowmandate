@@ -6,7 +6,7 @@ import { isIP } from "node:net";
 
 const FROM_ENV = {
   identitiesPerAddress: "IDENTITIES_PER_ADDRESS", connectionsPerAddress: "CONNECTIONS_PER_ADDRESS",
-  framesPerSecond: "FRAMES_PER_SECOND", frameBytes: "FRAME_BYTES",
+  framesPerSecond: "FRAMES_PER_SECOND", frameBytes: "FRAME_BYTES", saveSeconds: "SAVE_SECONDS",
 };
 
 // A misspelt override stops the server instead of picking a limit.
@@ -17,6 +17,7 @@ export function serverLimits(rules, env) {
     if (!/^\d+$/.test(env[name])) throw new Error(`${name} must be a whole number, or 0 for no limit, not "${env[name]}"`);
     limits[key] = Number(env[name]);
   }
+  if (!limits.saveSeconds) throw new Error("SAVE_SECONDS must be at least 1");
   return limits;
 }
 

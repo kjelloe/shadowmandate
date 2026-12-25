@@ -155,10 +155,11 @@ export function personalityOf(rules, idx) {
 }
 
 // D80/Q106: every Firm gets a name and some become an AI's, all of it handed in by the
-// server. Once, before the first tick: whoever is an AI's never changes under way. No
-// player sees a refusal.
+// server. Once, while nobody plays: whoever is an AI's never changes under way. No
+// player sees a refusal. The tick may be past 0: a city begun again keeps its season's
+// day (S10).
 export function seatFirms(state, { names, ai }) {
-  if (state.tick !== 0 || state.firms.some((f) => f.isAi || f.nameId >= 0 || f.state !== FIRM_UNDEPLOYED)) {
+  if (state.firms.some((f) => f.isAi || f.nameId >= 0 || f.state !== FIRM_UNDEPLOYED)) {
     return "seated";
   }
   if (names.length !== state.firms.length) return "misfit";

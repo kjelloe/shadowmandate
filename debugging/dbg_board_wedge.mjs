@@ -1,8 +1,12 @@
 import { spawn } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 const PORT = 8979;
 const proc = spawn(process.execPath, ["server/index.js"],
-  { env: { ...process.env, PORT: String(PORT) }, stdio: "ignore" });
+  { env: { ...process.env, PORT: String(PORT),
+    LEDGER_PATH: join(mkdtempSync(join(tmpdir(), "sm-wedge-")), "ledger.json") }, stdio: "ignore" });
 const { chromium } = await import("playwright");
 for (let i = 0; i < 60; i++) { try { if ((await fetch(`http://127.0.0.1:${PORT}/health`)).ok) break; } catch {} await sleep(200); }
 const b = await chromium.launch();

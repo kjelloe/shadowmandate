@@ -13,7 +13,7 @@ import { World } from "../server/world.js";
 import { LedgerStore } from "../server/ledger.js";
 import { admitCommand, CLIENT_FIELDS, SERVER_ONLY } from "../server/admit.js";
 import {
-  validate, CMD_ADVANCE_TICK, CMD_DORMANCY_TICK, CMD_DISCONNECT, CMD_RECONNECT, CMD_SEAT_FIRMS, CMD_DROP_IN, CMD_MOVE, CMD_BUY_ITEM, CMD_EXTRACT,
+  validate, CMD_ADVANCE_TICK, CMD_DORMANCY_TICK, CMD_DISCONNECT, CMD_RECONNECT, CMD_SEAT_FIRMS, CMD_RESUME, CMD_DROP_IN, CMD_MOVE, CMD_BUY_ITEM, CMD_EXTRACT,
   CMD_USE_ITEM, CMD_DRAW, CMD_HOLSTER,
 } from "../engine/commands.js";
 import { hasLineOfSight } from "../engine/detection.js";
@@ -32,12 +32,12 @@ test("the pump's own commands are refused from a seat", () => {
   // A seat that could send its own disconnect would buy 120 seconds of grace.
   for (const raw of [{ type: CMD_ADVANCE_TICK }, { type: CMD_DORMANCY_TICK, elapsedMs: 259_200_000 },
     { type: CMD_DISCONNECT, firmId: seat }, { type: CMD_RECONNECT, firmId: seat },
-    { type: CMD_SEAT_FIRMS, names: [0], ai: [] }]) {
+    { type: CMD_SEAT_FIRMS, names: [0], ai: [] }, { type: CMD_RESUME }]) {
     assert.ok(validate(raw), "the forged frame must be WELL-FORMED, or this tests nothing");
     assert.deepEqual(admitCommand(raw, seat, world, store), { error: "server_only" });
   }
   assert.deepEqual([...SERVER_ONLY].sort(), [CMD_ADVANCE_TICK, CMD_DORMANCY_TICK, CMD_DISCONNECT, CMD_RECONNECT,
-    CMD_SEAT_FIRMS].sort());
+    CMD_SEAT_FIRMS, CMD_RESUME].sort());
   done();
 });
 

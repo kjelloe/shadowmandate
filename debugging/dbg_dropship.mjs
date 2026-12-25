@@ -5,10 +5,14 @@
 // difference before. Deploys, then samples the scene mid-sequence.
 
 import { spawn } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 const PORT = 8997;
 const proc = spawn(process.execPath, ["server/index.js"],
-  { env: { ...process.env, PORT: String(PORT), TICK_MS: "250" }, stdio: "ignore" });
+  { env: { ...process.env, PORT: String(PORT), TICK_MS: "250",
+    LEDGER_PATH: join(mkdtempSync(join(tmpdir(), "sm-dropship-")), "ledger.json") }, stdio: "ignore" });
 const { chromium } = await import("playwright");
 let browser;
 try {

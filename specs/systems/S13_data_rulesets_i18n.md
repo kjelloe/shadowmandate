@@ -51,9 +51,16 @@ M0: layout exists with firepower-derived seed values where reused; ruleset
 manifest hash test; i18n parity test; D8 grep test. Every later slice adds
 its keys here first.
 
-## Era 9 (2026-12-25) — the current ruleset
+## Era 10 (2026-12-25) — the current ruleset
 
-`data/ruleset.json` is **`sm-era-9`** (SV-1, nobody can tell a person's Firm from an AI's;
+`data/ruleset.json` is **`sm-era-10`** (SV-2, the world survives a restart; D80/Q108). HQ ids
+are never used twice, and an agent slot is emptied when its agent leaves (S05). New hashed
+state: `nextHqId`, and `nextRaidId`, which was never hashed. New server command `resume`
+(64, S10). No tuned number changed; `server.json` has `saveSeconds`.
+
+## Era 9 (2026-12-25)
+
+`data/ruleset.json` was **`sm-era-9`** (SV-1, nobody can tell a person's Firm from an AI's;
 D80/Q106). Rules in S07 and S11. New hashed state: `firm.aiOffset`, and `firm.nameId` of a
 Firm nobody has played yet. No number in the data changed; `firms.json` has a sixteenth
 name. A world of `spawnAiFirms` plays exactly as in era 8, only its hashes move. On a

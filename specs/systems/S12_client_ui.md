@@ -526,3 +526,14 @@ sends; the engine refuses, `reject.*` says why. The hostile presses are function
 - **A phone held sideways, or any low window**, gets the splash in two columns, so that the
   code shown once is inside the screen; there the lines at the left of the HUD stand side by
   side. The rest of the city has not been laid out for a sideways phone.
+
+## Another city, another Firm (SV-2, 2026-12-25; D80/Q106, Q108)
+
+- The splash names the player's own Firm. It printed the number.
+- The end of a season says which Firm he has now (`season.newFirm`). `seasonRotated` comes
+  before the `welcome` that carries it, so the line appears with the second.
+- `briefing.sortieLost`: the city was begun again while he was in it. The page leaves the
+  empty city for the splash, and the splash says so (`splash.sortieLost`) until he lands.
+- A restart in which the city goes on needs nothing: the socket comes back by itself, and he
+  stands where he stood, protected for two minutes (S10).
+- `npm run ui` goes through all three with a real server.

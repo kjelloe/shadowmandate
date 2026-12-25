@@ -21,7 +21,7 @@ six districts. Next: traffic, sound, a crowd, and what a public server needs
 
 ```bash
 npm install && npm start     # then open http://localhost:8080 and play
-npm test                     # about 750 tests
+npm test                     # about 900 tests
 npm run gallery              # every visual and portrait -> reports/gallery.png
 ```
 

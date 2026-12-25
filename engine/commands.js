@@ -65,6 +65,8 @@ export const CMD_RECONNECT = 62;
 // D80/Q106. The server says which Firms are an AI's and what each is called: it drew
 // that from a secret, so it is an input like any other and a replay must have it.
 export const CMD_SEAT_FIRMS = 63;
+// D80/Q108. The server was away, and nobody is connected any more: S10, "After a restart".
+export const CMD_RESUME = 64;
 
 const INT = (v) => Number.isInteger(v);
 const isAiSeat = (a) => INT(a?.firmId) && INT(a.personality) && INT(a.deployTick) && INT(a.offset);
@@ -77,6 +79,7 @@ export function validate(command) {
   if (!INT(command.type)) return false;
   switch (command.type) {
     case CMD_ADVANCE_TICK:
+    case CMD_RESUME:
       return true;
     case CMD_DROP_IN:
       return INT(command.firmId) && INT(command.cellX) && INT(command.cellY);
@@ -176,4 +179,5 @@ export const COMMAND_NAMES = Object.freeze({
   [CMD_DISCONNECT]: "disconnect",
   [CMD_RECONNECT]: "reconnect",
   [CMD_SEAT_FIRMS]: "seatFirms",
+  [CMD_RESUME]: "resume",
 });

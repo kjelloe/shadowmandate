@@ -141,6 +141,7 @@ test("every command in the vocabulary is implemented", () => {
     [CMD.CMD_REDROP]: { firmId: 0 },
     [CMD.CMD_DISCONNECT]: { firmId: 0 },
     [CMD.CMD_RECONNECT]: { firmId: 0 },
+    [CMD.CMD_RESUME]: {},
     [CMD.CMD_SEAT_FIRMS]: { names: s.firms.map((f) => f.id), ai: [] },
     [CMD.CMD_MOVE]: { agentId: 0, cellX: 5, cellY: 5 },
     [CMD.CMD_SET_STANCE]: { agentId: 0, stance: 1 },

@@ -75,7 +75,8 @@ function checkOldRecords(path) {
   const read = (more) => {
     writeFileSync(path, JSON.stringify({ version: 2, worlds: {}, firms: { "w:1": { ...old, ...more } },
       tokens: { one: { recoveryHash: "bo", firmId: 1 } } }));
-    return new LedgerStore(path, { startingBank: 200 }).get("w", 1, "bo");
+    const store = new LedgerStore(path, { startingBank: 200 });
+    return store.get("w", 1, store.codeKey.personOf("bo"));
   };
   const fixed = read({});
   assert.equal(fixed.sorties, 0);

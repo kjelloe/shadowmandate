@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, existsSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, existsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { commitName } from "../server/version.js";
@@ -69,4 +69,18 @@ test("every script in package.json names a file that is there", () => {
   for (const [name, line] of Object.entries(scripts)) {
     for (const file of line.match(/\S+\.(sh|js|mjs)\b/g) ?? []) if (!file.includes("*")) assert.ok(existsSync(join(ROOT, file)), `${name}: ${file}`);
   }
+});
+
+test("no gate, probe or test starts a server on the owner's own ledger and world", () => {
+  let servers = 0;
+  for (const dir of ["tools", "debugging", "test"]) {
+    for (const file of readdirSync(join(ROOT, dir)).filter((f) => /\.m?js$/.test(f))) {
+      const code = readFileSync(join(ROOT, dir, file), "utf8");
+      for (const started of code.matchAll(/spawn\([^;]*?"server\/index\.js"[^;]*;/g)) {
+        servers += 1;
+        assert.match(started[0], /LEDGER_PATH: join|LEDGER_PATH: joinPath/, `${dir}/${file}`);
+      }
+    }
+  }
+  assert.ok(servers >= 16, `${servers} found`);
 });

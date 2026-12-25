@@ -2,7 +2,7 @@
 
 ```bash
 npm install          # one dependency: ws
-npm test             # about 800 tests
+npm test             # about 900 tests
 npm start            # http://localhost:8080
 ```
 
@@ -12,6 +12,10 @@ npm start            # http://localhost:8080
 | `SEED`, `SIZE` | 4711, 64 | The city; 128 is the big one |
 | `WORLD` | sample | The name of the one world this server runs. Nobody can join another |
 | `LEDGER_PATH` | `reports/ledger.json` | Banks, tiers, identities, and whose Firm is whose |
+| `SAVE_PATH` | `<ledger>.world-<WORLD>.json` | The saved world, beside the ledger |
+| `SAVE_SECONDS` | 60 | How often it is saved; at least 1 |
+| `CODE_KEY_PATH` | `<ledger file>.key` | The secret behind the recovery codes, made at the first start |
+| `SEAT_SECRET` | random at each start | Which Firms are an AI's is drawn from it. For tests and gates only; on a public server leave it out, or keep it like a password. At least 16 characters |
 | `TICK_MS` | 100 | Pacing only; the gates run slower |
 | `STREET_ATTACKS` | from `data/season.json`, now on | `on` or `off` |
 | `IDENTITIES_PER_ADDRESS` | 4 | New players from one address in 24 hours |
@@ -57,6 +61,30 @@ splash shows the world's state; **Drop In** puts you on the map.
 - **GIVE UP**, twice, drops a running contract (not a contested one, a recovery, or one whose
   goods you carry)
 
+## Stopping, starting, and what to back up
+
+Stop the server with SIGTERM or Ctrl-C: it saves the world and exits, with 1 if it could not.
+Started again it goes on where it was, and everybody in the city is protected for two minutes.
+The world is also saved every `SAVE_SECONDS`, so a crash costs at most that much.
+
+A new version goes on with the city too, **unless its era (`data/ruleset.json`) is another**.
+Then every sortie in the field ends, with its cache; banks, tiers, Firms, the city's streets and
+the day of the season stay, and whoever was in the city is told on the splash. So deploy an era
+when few are playing.
+
+| File | |
+|---|---|
+| `ledger.json` | Everything that must not be lost |
+| `ledger.json.key` | Without it no recovery code works, and the server does not start. **Back it up, but apart from the ledger**: it protects the codes only as long as the two are not found together |
+| `ledger.world-sample.json`, `.prev` | The world, and the save before it. Nothing is lost for good without them but the sorties |
+| `*.refused` | A save that could not be used, put aside. The log says why |
+| `ledger.json.v2` | The ledger before careers were split. Delete it when all is well: it still has the codes' old hashes |
+
+The ledger also holds the tokens browsers play with, readable. Treat it like a password file.
+One world has one server: two on the same ledger overwrite each other.
+
+## Your code and your Firm
+
 Your **recovery code** is shown once on first connection. Write it down: the
 server keeps only a hash, and it is the only way back to your Firm from another
 browser (D10/D32). On the splash, **I HAVE A RECOVERY CODE**
@@ -88,4 +116,4 @@ says by which server, and stops. `UI_PORT`, `SMOKE_PORT`, `MOBILE_PORT` and
 
 The renderer is a three.js diorama with a tilted camera in four quarter turns; the 2D
 canvas that came first is the radar in the corner. Every model is built in code (D46).
-Only the ledger is saved: a restart ends every sortie and begins the season's days again.
+The world and the ledger are saved; a season cannot be replayed from the beginning.

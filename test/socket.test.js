@@ -5,59 +5,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { connect as dial, createServer } from "node:net";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { connect as dial } from "node:net";
 import { join } from "node:path";
 import { WebSocket } from "ws";
 import { CMD_ACTIVATE_EVAC, CMD_DROP_IN, CMD_SET_STANCE } from "../engine/commands.js";
+import { connect, hostedServer, tempDir, until } from "./live_server.js";
 import { RULES } from "./helpers.js";
-
-async function until(what, ready) {
-  for (let i = 0; i < 500; i++) {
-    const got = await ready();
-    if (got) return got;
-    await new Promise((r) => setTimeout(r, 20));
-  }
-  throw new Error(`timed out waiting for ${what}`);
-}
-
-const freePort = () => new Promise((resolve) => {
-  const probe = createServer().listen(0, () => {
-    const { port } = probe.address();
-    probe.close(() => resolve(port));
-  });
-});
-
-async function connect(port, token = null, { headers = {}, expect = "welcome" } = {}) {
-  const got = [];
-  const socket = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers });
-  socket.on("message", (raw) => got.push(JSON.parse(raw)));
-  await new Promise((resolve, fail) => { socket.on("open", resolve); socket.on("error", fail); });
-  const send = (frame) => socket.send(JSON.stringify(frame));
-  const next = (type, from = 0) => until(type, () => got.slice(from).find((m) => m.type === type));
-  send({ type: "hello", token });
-  return { socket, got, send, next, [expect]: await next(expect) };
-}
-
-// With this one no AI Firm lands in the first seven minutes of a season, so nobody
-// stands where a test wants to land.
-const QUIET = "a gate or a test, 2105";
-
-async function hostedServer(t, more = {}) {
-  const dir = mkdtempSync(join(tmpdir(), "sm-socket-"));
-  const port = await freePort();
-  const server = spawn(process.execPath, ["server/index.js"], {
-    cwd: new URL("..", import.meta.url).pathname, stdio: ["ignore", "ignore", "pipe"],
-    env: { ...process.env, PORT: String(port), LEDGER_PATH: join(dir, "ledger.json"), TICK_MS: "20", SEAT_SECRET: QUIET, ...more },
-  });
-  let said = "";
-  server.stderr.on("data", (d) => { said += d; });
-  t.after(() => { server.kill(); rmSync(dir, { recursive: true, force: true }); });
-  const get = (path) => fetch(`http://127.0.0.1:${port}${path}`).then((r) => r.json(), () => null);
-  await until("the server", () => get("/health"));
-  return { port, get, said: () => said, server };
-}
 
 const closing = (tab) => until("the server's close", () => tab.socket.readyState === WebSocket.CLOSED);
 
@@ -193,7 +146,8 @@ test("a frame that cannot be read ends its own connection at most", async (t) =>
 test("a server that cannot have its port says so and stops", async (t) => {
   const { port } = await hostedServer(t);
   const second = spawn(process.execPath, ["server/index.js"], {
-    cwd: new URL("..", import.meta.url).pathname, stdio: "ignore", env: { ...process.env, PORT: String(port) },
+    cwd: new URL("..", import.meta.url).pathname, stdio: "ignore",
+    env: { ...process.env, PORT: String(port), LEDGER_PATH: join(tempDir(t), "ledger.json") },
   });
   t.after(() => second.kill());
   assert.equal(await new Promise((resolve) => second.on("exit", resolve)), 1);

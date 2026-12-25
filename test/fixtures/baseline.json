@@ -1,37 +1,37 @@
 {
   "era": "sm-era-0",
-  "reason": "sm-era-9 (SV-1, D80/Q106): new hashed firm field aiOffset, and a named Firm is hashed before anybody plays it. The script names and deploys nobody, so no hash moved; the re-pin records the era.",
+  "reason": "Era 10 (SV-2): nextHqId and nextRaidId are hashed; no event moved",
   "seed": 20260804,
   "size": 64,
   "steps": [
     {
       "step": -1,
       "command": "init",
-      "hash": "00c8698bd8f15f6a",
+      "hash": "e38cbf88f4a7f0aa",
       "events": []
     },
     {
       "step": 0,
       "command": 1,
-      "hash": "c16c24e0b9e77a4d",
+      "hash": "5511784c101405ed",
       "events": []
     },
     {
       "step": 1,
       "command": 1,
-      "hash": "52002591d55437ec",
+      "hash": "9e42de9245596d6c",
       "events": []
     },
     {
       "step": 2,
       "command": 1,
-      "hash": "90cc10011c5d9abf",
+      "hash": "e62e6f7da51d289f",
       "events": []
     },
     {
       "step": 3,
       "command": 21,
-      "hash": "90cc10011c5d9abf",
+      "hash": "e62e6f7da51d289f",
       "events": [
         "rejected"
       ]
@@ -39,19 +39,19 @@
     {
       "step": 4,
       "command": 1,
-      "hash": "5c7966e6f2de44be",
+      "hash": "d14a8ed927e7c87e",
       "events": []
     },
     {
       "step": 5,
       "command": 1,
-      "hash": "66aead24871ec281",
+      "hash": "8633579def9f5ca1",
       "events": []
     },
     {
       "step": 6,
       "command": 21,
-      "hash": "66aead24871ec281",
+      "hash": "8633579def9f5ca1",
       "events": [
         "rejected"
       ]
@@ -59,43 +59,43 @@
     {
       "step": 7,
       "command": 1,
-      "hash": "814a583b5c599f80",
+      "hash": "86405bbfb8288f80",
       "events": []
     },
     {
       "step": 8,
       "command": 1,
-      "hash": "deca8374046a01f3",
+      "hash": "7422b4d186177e53",
       "events": []
     },
     {
       "step": 9,
       "command": 1,
-      "hash": "b08663aaeeee89b2",
+      "hash": "7b4cd96f41bb33f2",
       "events": []
     },
     {
       "step": 10,
       "command": 1,
-      "hash": "6fea31bb269b6055",
+      "hash": "09261518253afcf5",
       "events": []
     },
     {
       "step": 11,
       "command": 1,
-      "hash": "51ae8b6ebacc9f54",
+      "hash": "8c8e447b41dad1d4",
       "events": []
     },
     {
       "step": 12,
       "command": 1,
-      "hash": "c2fae986d157de87",
+      "hash": "becbb65d68afb567",
       "events": []
     },
     {
       "step": 13,
       "command": 1,
-      "hash": "44fddd078ef85566",
+      "hash": "56fb2510ecec7e26",
       "events": []
     }
   ]

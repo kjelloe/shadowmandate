@@ -11,6 +11,7 @@ import { World } from "../server/world.js";
 import { cellToWorld } from "../shared/fixedmath.js";
 import { scheduleRaid } from "../engine/raids.js";
 import { raiseAlarm } from "../engine/security.js";
+import { seasonEndTick } from "../engine/season.js";
 
 const ACTIVE = 1, DOWNED = 2, NOTICED = 1, STREET = 1;
 // With this SEAT_SECRET no AI Firm lands in the first seven minutes of a season, so none
@@ -75,6 +76,17 @@ const SCENES = {
     const job = state.contractPool.find((c) => c.id === contractIds[0]);
     Object.assign(job, { contested: 1, contestedBy: [firmId, 0], contenders: [0], reservedBy: -1 });
   },
+  // Everybody the scenes made up goes. Nobody plays them, so a save with them in it is
+  // not one of this ledger's (S10).
+  alone(state, firmId) {
+    const madeUp = state.firms.filter((f) => f.state !== 0 && !f.isAi && f.id !== firmId).map((f) => f.id);
+    for (const id of madeUp) state.firms[id].state = 0;
+    for (const a of state.agents) if (madeUp.includes(a.firmId)) Object.assign(a, { state: 0, firmId: -1 });
+    state.standoffs = [];
+    state.pacts = [];
+  },
+  // Three ticks before the season is over.
+  seasonEnd(state) { state.tick = seasonEndTick(state.rules.season) - 3; },
   hot(state) { state.districts.forEach((d, i) => { d.heat = 5 - (i % 3) * 2; }); },
 };
 

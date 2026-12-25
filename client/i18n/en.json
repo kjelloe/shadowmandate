@@ -128,6 +128,8 @@
   "splash.dayEndless": "{0} (NO END)",
   "splash.rivalTiers": "RIVAL TIERS",
   "season.rotated": "SEASON {0} HAS ENDED. THE CITY HAS BEEN REDRAWN.",
+  "season.newFirm": "Firms are drawn anew each season.\nYours is {0} now.",
+  "splash.sortieLost": "THE CITY HAD TO BEGIN AGAIN.\nYour sortie and its cache are lost.\nBank, tier and season go on.",
   "season.carried": "Recognition carries. Bank and tier reset.",
   "junction.cut": "CUT POWER",
   "toast.junctionCut": "Power cut — the lights are out",

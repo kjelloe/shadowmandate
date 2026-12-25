@@ -140,6 +140,12 @@ export function engageByHand(state, agentId) {
   });
 }
 
+// Somebody goes home in the middle of it (S05).
+export function leaveStandoff(state, agentId) {
+  const standoff = inStandoff(state, agentId);
+  if (standoff) endStandoff(state, standoff, "left");
+}
+
 // D75/Q72: a shot by either side, or into either side, ends the talking.
 export function endStandoffByShot(state, agentIds) {
   for (const id of agentIds) {

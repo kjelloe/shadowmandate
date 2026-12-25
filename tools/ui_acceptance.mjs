@@ -17,12 +17,13 @@ import { launchBrowser } from "./browser.mjs";
 import { claimPort } from "./port.mjs";
 import { askFor, QUIET } from "./stage.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join as joinPath } from "node:path";
 
 const HEADED = process.env.HEADED === "1";
 const PORT = Number(process.env.UI_PORT ?? 8978);
+const LEDGER_DIR = mkdtempSync(joinPath(tmpdir(), "sm-uigate-"));
 
 function startServer() {
   const proc = spawn(process.execPath, ["--import", "./tools/stage.mjs", "server/index.js"], {
@@ -38,7 +39,7 @@ function startServer() {
       // (playtest 6), and against the shared reports/ledger.json every run
       // would debit the same persisted firm until the gate went red from
       // accumulated poverty.
-      LEDGER_PATH: joinPath(mkdtempSync(joinPath(tmpdir(), "sm-uigate-")), "ledger.json") },
+      LEDGER_PATH: joinPath(LEDGER_DIR, "ledger.json") },
     stdio: ["ignore", "pipe", "pipe", "ipc"],
   });
   const log = [];
@@ -111,7 +112,7 @@ async function main() {
   catch { console.error("playwright not installed: npm i -D playwright"); process.exit(2); }
 
   await claimPort(PORT, "UI_PORT");
-  const { proc, log } = startServer();
+  let { proc, log } = startServer();
   const failures = [];
   const check = (name, ok, detail = "") => {
     if (!ok) failures.push(`${name}${detail ? ` — ${detail}` : ""}`);
@@ -734,6 +735,51 @@ async function main() {
       check("the standing row keeps its interpolated numbers",
         /\d+/.test(rank) && !/\{\d+\}/.test(rank) && !/\s{2,}/.test(rank.trim()), rank);
     }
+
+    // --- the server stops and starts under his feet (D80/Q108) --------------
+    const restart = async (between = () => {}) => {
+      const gone = new Promise((done) => proc.on("exit", done));
+      proc.kill("SIGTERM");
+      await gone;
+      between();
+      ({ proc, log } = startServer());
+      if (!await waitForHealth()) throw new Error("the server did not come back: " + log.join(""));
+    };
+    const place = () => page.evaluate(() => ({ screen: window.__smDebug?.screen, firm: window.__smDebug?.firmId, tick: window.__smView?.tick ?? 0,
+      id: window.__smDebug?.agent?.id, x: window.__smDebug?.agent?.x, y: window.__smDebug?.agent?.y }));
+    await askFor(proc, "alone", firm);
+    const before = await place();
+    await restart();
+    const after = await until(place, (x) => x.tick > before.tick + 3, 200);
+    check("after a restart of the server the page is back in the same city by itself, and he is where he was",
+      after.screen === "world" && after.firm === before.firm && after.id === before.id && after.tick > before.tick
+      && Math.abs(after.x - before.x) + Math.abs(after.y - before.y) < 1024, JSON.stringify({ before, after }));
+
+    // --- a season ends while he plays: another city, another Firm (D80/Q106) --
+    const read = (id) => page.evaluate((x) => document.getElementById(x).textContent, id);
+    const nameNow = () => page.evaluate(() => window.__smView?.firm?.nameId ?? null);
+    const names = JSON.parse(readFileSync("data/firms.json", "utf8")).firms;
+    const tilesOf = () => page.evaluate(() => (window.__smTiles ?? []).join(""));
+    const oldCity = await tilesOf();
+    await askFor(proc, "seasonEnd", before.firm);
+    const told = await until(() => read("debrief-terminal"), (x) => /has ended/i.test(x) && /Yours is/.test(x), 100);
+    const nameId = await nameNow();
+    const name = names.find((n) => n.id === nameId)?.name;
+    check("the end of a season says so, and which Firm he has now", /SEASON 1 HAS ENDED/.test(told) && !!name && told.includes(name), told);
+    await page.click("#debrief-return");
+    const splash = await until(() => read("splash-terminal"), (x) => x.includes(name), 20);
+    check("the splash names his Firm", new RegExp(`YOUR FIRM\\.+ ${name}`).test(splash), splash);
+    await page.click("#drop-in");
+    const landed = await until(place, (x) => x.screen === "world" && x.id !== undefined, 200);
+    check("and he can land with it, in the new city", landed.screen === "world" && await tilesOf() !== oldCity, JSON.stringify(landed));
+
+    // --- a city that cannot go on -------------------------------------------
+    await restart(() => {
+      for (const file of readdirSync(LEDGER_DIR).filter((f) => f.includes(".world-"))) writeFileSync(joinPath(LEDGER_DIR, file), "damaged");
+    });
+    const lost = await until(async () => ({ text: await read("splash-terminal"), ...await place() }), (x) => x.screen === "splash" && /BEGIN AGAIN/.test(x.text), 200);
+    check("when the city had to begin again the page says that the sortie is lost, on the splash",
+      lost.screen === "splash" && /BEGIN AGAIN/.test(lost.text) && lost.text.includes(name), JSON.stringify(lost));
 
   } catch (e) {
     failures.push(`harness: ${e.message}`);

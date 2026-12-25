@@ -10,12 +10,81 @@ seasons (D15). All I/O lives in `server/`; the engine stays pure.
 
 ## World persistence (server-side)
 
-**Not built (Q108).** Only the ledger is on disk; a restart begins the city again.
+**Built (SV-2, 2026-12-25, D80/Q108).** `World.save` and `goOn` in `server/world.js`,
+the file in `server/save.js`. Live sim at 10Hz while a person's Firm is deployed or
+somebody is connected; an empty world sleeps.
 
-- A world = `(seed, ruleset, commandLog, periodic canonical snapshots)`.
-- Snapshot rotation to disk (firepower save patterns); `.prev` shelving —
-  never silently overwrite (batch-lane lesson).
-- Live sim at 10Hz while ≥1 Firm deployed; empty world sleeps.
+**When.** Every `saveSeconds` (60, `data/server.json`), on SIGTERM and SIGINT, when the
+city falls asleep, when a season begins, and in the same tick in which the ledger is
+written for a player (landing, purchase, bail, debrief). So a server that is killed
+loses at most a minute of walking, and never the goods of a purchase that was paid.
+
+**The file**: `ledger.world-<name>.json`, beside the ledger and named after it. Line 1 is
+the SHA-256 of line 2. Line 2 is JSON:
+
+| Field | |
+|---|---|
+| `format`, `era`, `worldId`, `season`, `seed`, `size` | all must be this server's, or it is not loaded. `seed` is the one the server is started with |
+| `at`, `sleepingSince` | wall clock, for the sleep that goes on |
+| `hash` | `hashState` of the state; computed again when it is loaded |
+| `completedFor`, `completedKindFor` | jobs done in the running sorties, for their debriefs |
+| `state` | all of the engine's state but `rules` and the last command's events, the fields the hash leaves out too |
+
+It is 93 kB for a city of 64 and 162 kB for 128, and takes about 12 ms.
+
+**Not in it:** who is connected; orders that arrived in the last tenth of a second; the
+command log; the population band (it starts anew, S11); standings of past seasons, which
+are in memory only; anything of the ledger's.
+
+**Written** beside the old one, `fsync`, then renamed; the one before it stays as `.prev`.
+A disk that fails is said once in the log and stops nothing.
+
+**Loaded** only whole. Checksum, JSON or state hash wrong: the file is damaged, it becomes
+`.refused`, and `.prev` is tried. Era, season, world, seed or size another, or its Firms
+not the ones this ledger keeps: `.refused`, and `.prev` too, since that one can only be
+older. With nothing left the city begins again. Each step is one line in the log.
+
+**`.prev` is older than the ledger**, so what the ledger was told in between is there and in the
+city once more. It takes a damaged file on the server's own disk to get there; accepted.
+
+### After a restart
+
+- The state is the one that was saved, to the hash, and plays on to the same future.
+  Names, AI seats, `aiOffset` and landing ticks are in it and are not drawn again.
+- Nobody is connected. If somebody's agent is in the city it runs at once, with or
+  without him, as it does when he disconnects. If nobody's is, it sleeps, since the save.
+- **Everybody in the city gets the 120 seconds of D31, a fight or not (Q119)**: the server
+  left, not the player. Command `resume` (64), the first in the new log. It is
+  `protectedUntil`, for AI Firms too, and coming back does not end it: otherwise a restart
+  would show who is a person (D68). Hostile acts end it as always.
+- `STREET_ATTACKS` is as the server is started with it.
+- A city with somebody's agent in it stands still while the server is away, and its season
+  ends that much later. An empty one sleeps through it and ages, as always.
+
+### A new era, or no usable save
+
+| Kept | Lost |
+|---|---|
+| Season number and day; the time the server was away counts, as sleep does | Every sortie: agents, HQs, caches, prisoners, contracts, pacts |
+| The city itself: `seedOfSeason` goes from the first season's seed to this one's | Heat, patrols, alarms, bought knowledge, upgrades |
+| Names, AI seats and temperaments, kept Firms | What a person achieved in the sortie that was cut off: he has what he last extracted with |
+| Bank, tier, progress, reputation, careers | When the AI Firms land: drawn anew |
+| Tier, progress, reputation of the AI Firms, sortie included | |
+
+What must outlive the save is in the ledger, `worlds[id].carried`, written with every save:
+`tick`, `at`, `inCity` (people's Firms), `ai` (how far each has come). The AI Firms keep
+their tiers because people do: a tier would name them otherwise (D68).
+
+Whoever was in the city reads on the splash that his sortie is lost, until he lands
+again (`briefing.sortieLost`, S12).
+
+### What a replay can do now
+
+From `World.base`, the state of the last save, `World.commandLog` leads to the present
+state, to the hash; `stepAiFirms` runs before each `advanceTick`. That is the last
+minute. The log is emptied at every save, whether the disk took it or not, and
+`SAVE_SECONDS` may not be 0. **A whole season cannot be replayed**: nothing writes the log
+to the disk (option (c) of Q108 was not chosen).
 
 ## Dormancy transition (D16 — pinned design)
 
@@ -26,6 +95,10 @@ point). The reducer applies deterministically:
 - contract offer pool refresh (expiries + regeneration, S06),
 - **nothing else** — no rival progress, no simulated history.
 Replay-exact: the command with its elapsedMs is in the log like any other.
+
+**It is refused while any Firm is deployed, an AI's too**, and one nearly always is. So on a
+server a sleeping city mostly does not age, and the season with it (measured 2026-12-25,
+open: **Q120**).
 
 **Connections are in the log too (WH-1c, 2026-12-25).** `disconnect` (61) and
 `reconnect` (62), `{type, firmId}`, issued by the server only. The server used to
@@ -47,7 +120,11 @@ Two records, `server/ledger.js`:
 drop-in and the client in the briefing and the debrief. A sortie that ends is written to
 the Firm and to whoever played it. `seasonsPlayed` counts seasons in which he landed.
 
-- Written only on `extract` (clean or emergency) and bail events (S04).
+- Written on `extract` (clean or emergency), purchases and bail (S04). **An extraction is
+  written whether anybody is connected or not** (SV-2): a dropship that landed while the
+  connection was down lost the whole sortie. He gets the debrief after his next `welcome`,
+  once; it does not outlive the season.
+- Written like the world: beside the old one, `fsync`, rename.
 - Surfaced to the engine as drop-in input (initial-state injection) — the
   reducer never reads storage.
 - Return-visit briefing composes ledger + world news (headline events since
@@ -55,6 +132,18 @@ the Firm and to whoever played it. `seasonsPlayed` counts seasons in which he la
 
 ## Identity (D10)
 
+- **The hash of a code is keyed** (SV-2, `server/code_key.js`): HMAC-SHA-256, with 32 random
+  bytes in a file of its own beside the ledger (`ledger.json.key`, `CODE_KEY_PATH`), over
+  the SHA-256 of the code. A ledger alone, or a backup of it, says nothing about codes; with
+  the key file it says as much as it did before. **Fast on purpose**: a claim is a few
+  microseconds between two ticks, where a slow hash (scrypt, 19 ms measured) would be a fifth
+  of one, for everybody in the city. What bounds the tries is S11's limits.
+- Because the key goes over the OLD hash, a ledger from before version 4 is changed when it
+  is opened, for everybody at once; every old code works. The ledger names its key
+  (`codeKey`, a fingerprint). A missing or another key stops the server and says what to do.
+  `ledger.json.v2`, if there is one, still has the old hashes: delete it when it is not needed.
+- The ledger holds the browsers' tokens too, so the file stays private whatever the codes do
+  (Q121).
 - First join: server issues `firmToken` (random 128-bit, stored in
   localStorage) + shows a **recovery code** once (human-typeable,
   six words with dashes, D80/Q111) — hash stored server-side. Six from a list of 50 is
@@ -83,12 +172,14 @@ the Firm and to whoever played it. `seasonsPlayed` counts seasons in which he la
 recovery code, which is the person:
 
 - `kept`: Firm → person. Written when the Firm lands, saved at once, emptied by
-  `setSeason`. **After a restart** the city is new and every Firm is off the street, but
-  the kept ones still go to nobody else.
+  `setSeason`. **After a restart** the kept ones still go to nobody else, whether the
+  city goes on or begins again.
 - `firmOf`: person → Firm, for whoever has another than the one on his token. It ends
   with the season, and so does the number on the token (`givenAnew`): in a new season
   everybody is given a random Firm at his first `hello` (D80/Q106).
 - `seating`: who is who this season (S11), and how often the city was begun with it.
+- `carried`: what goes on when the city does not (above).
+- `waiting`: Firm → what its player has still to be told, `sortieLost` and `debrief`.
 
 **A save from before this** has no `kept`. There every Firm with a record counts as kept
 for the first person it was given to, so where two people share one, the first keeps

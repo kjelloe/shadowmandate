@@ -367,12 +367,14 @@ field, delete it from ONE twin and confirm the suite goes red. It takes one run
 and it is the only thing that distinguishes "the twins agree" from "the twins
 were never asked".
 
-## Where the instruments stand (2026-12-25, `sm-era-9`)
+## Where the instruments stand (2026-12-25, `sm-era-10`)
 
 **No era since 3 has a battery.** `0005-pacing` (n=300, 60000 ticks) is the last. Eras
-4 to 9 are void by rule. `sm_worldday 12` gave identical rows from era 4 to era 9,
+4 to 10 are void by rule. `sm_worldday 12` gave identical rows from era 4 to era 9,
 which says that AI Firms do not touch what changed: they never draw first and never
-disconnect. That is a limit of the instrument, not a sign that nothing happened. To
+disconnect. That is a limit of the instrument, not a sign that nothing happened.
+**Era 10 moved 7 of the 12 rows** (HQ ids and agent slots, S05): two AI HQs of one id used
+to go together. So era 3's numbers are of a game in which HQs sometimes vanished. To
 queue: `pacing 300 60000`, first for the 36% (HS-1), again right before CE-1.
 
 **Batteries and the random seats (SV-1).** `sm_worldday` and the probes seat their AI Firms
@@ -387,6 +389,14 @@ everything after it. No reading of the 36% exists on the current era.
 **Promises that had no guarding test**, found by mutation: Q56, Q57, Q81, Q91, Q94, Q102.
 They have one now, `test/rulings_guarded.test.js` (PL-0b). The D68 guard tests the difference since SV-1: `test/who_is_who.test.js` swaps an
 AI's Firm for a person's and compares everything that is sent.
+
+**Over a restart (SV-2).** `test/world_save.test.js` compares the loaded state with the saved
+one by hash AND field by field, because the hash leaves things out on purpose, and then plays
+both on for 3000 ticks. `test/restart.test.js` stops and kills the real server;
+`test/live_server.js` starts it, for `socket.test.js` too. `test/slots.test.js`: ids and agent
+slots. `test/code_key.test.js`: codes. `ui` restarts its server twice and ends a season in the
+page. **Every tool that starts a server gives it a `LEDGER_PATH` of its own**, or it would
+play in the owner's saved city; guarded in `version_ports.test.js`.
 
 **Browser gates**: on the CPU by default, `SM_GPU=1` for a real GPU, a port of their
 own each (`RUNNING.md`); a gate whose port is taken stops and says by whom

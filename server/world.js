@@ -8,7 +8,7 @@
 import { apply } from "../engine/reducer.js";
 import {
   CMD_ADVANCE_TICK, CMD_DISCONNECT, CMD_DORMANCY_TICK, CMD_DROP_IN, CMD_EXTRACT, CMD_RECONNECT,
-  CMD_SEAT_FIRMS, validate,
+  CMD_RESUME, CMD_SEAT_FIRMS, validate,
 } from "../engine/commands.js";
 import { createInitialState } from "../engine/state.js";
 import { randomInt } from "node:crypto";
@@ -44,16 +44,28 @@ export function nextSeasonSeed(seed, seasonNumber) {
   return (mixed ^ (mixed >>> 15)) >>> 0;
 }
 
+// The city a season is played in, when only the first one's seed is known.
+export function seedOfSeason(seed, seasonNumber) {
+  for (let n = 2; n <= seasonNumber; n++) seed = nextSeasonSeed(seed, n);
+  return seed;
+}
+
 const RAID_EVENTS = ["raidIncoming", "raidDispatched", "raidSucceeded", "raidEnded"];
+
+const SAVE_FORMAT = 1;
+
+// How far a Firm has come in its season.
+const standingOf = ({ reputation, recognition, tierUnlocked, completedThisTier }) =>
+  ({ reputation, recognition, tierUnlocked, completedThisTier });
 
 export class World {
   constructor({ id, seed, size, rules, ledger, aiCount = 3, now = () => Date.now(),
-    streetAttacks = null, seatSecret = newSeatSecret(), seating = null }) {
+    streetAttacks = null, seatSecret = newSeatSecret(), seating = null, saves = null, saveSeconds = 60 }) {
     this.id = id;
     this.rules = rules;
     this.ledger = ledger;
     this.now = now;                       // injectable so tests never sleep
-    this.seed = seed;
+    this.firstSeed = seed;
     this.size = size;
     this.aiCount = aiCount;
     this.seatSecret = seatSecret;
@@ -63,29 +75,97 @@ export class World {
     // state: rotation resets the tick to zero, so "which season is this" is a
     // fact about the SERVER's history of this world, not about the simulation.
     this.seasonNumber = ledger?.seasonOf?.(id) ?? 1;
-    this.buildWorld();
+    this.kept = new Map(Object.entries(ledger?.keptIn(id) ?? {}).map(([f, person]) => [Number(f), person]));
+    this.saves = saves;                   // where this world is on the disk, or nowhere
+    this.saveMs = saveSeconds * 1000;
+    this.savedAt = this.now();
+    this.saveDue = false;                 // the ledger was written for a player: not a minute later
 
     this.queue = [];
     this.seats = new Map();               // firmId -> { send, close, person, lastSeen }
     this.lastPerson = new Map();          // firmId -> who had its seat last
-    this.kept = new Map(Object.entries(ledger?.keptIn(id) ?? {}).map(([f, person]) => [Number(f), person]));
     this.pick = randomInt;                // not to be guessed, and never the simulation's own
     this.population = new PopulationBand(rules.season.population, now);
     this.archives = [];                   // season standings dumps (S10)
     this.sleepingSince = this.now();      // empty at birth
     this.timer = null;
+
+    const save = saves?.load((found) => this.problemWith(found)) ?? null;
+    if (save) this.goOn(save);
+    else this.beginAgain();
+  }
+
+  // ── Over a restart (S10, D80/Q108) ──────────────────────────────────────
+
+  // Everything that must be there again, and nothing about who is connected: nobody is.
+  // From here on a replay starts at this state, so the log before it may go.
+  save() {
+    if (!this.saves) return false;
+    const at = this.savedAt = this.now();
+    this.saveDue = false;
+    this.base = this.state;
+    this.commandLog = [];
+    const { rules, events, ...state } = this.state;
+    const inCity = state.firms.filter((f) => f.state !== 0 && !f.isAi).map((f) => f.id);
+    const ai = Object.fromEntries(state.firms.filter((f) => f.isAi).map((f) => [f.id, standingOf(f)]));
+    try {
+      this.ledger?.carry(this.id, { tick: state.tick, at: this.sleepingSince ?? at, inCity, ai });
+    } catch (err) { this.saves.say(`the day of the season is not saved: ${err.message}`); }
+    return this.saves.write({ format: SAVE_FORMAT, era: this.rules.version, worldId: this.id, season: this.seasonNumber,
+      seed: this.firstSeed, size: this.size, at, sleepingSince: this.sleepingSince, hash: hashState(this.state),
+      completedFor: [...this.completedFor ?? []], completedKindFor: [...this.completedKindFor ?? []], state });
+  }
+
+  // Why a save cannot be gone on with, or null.
+  problemWith(save) {
+    const mine = { format: SAVE_FORMAT, era: this.rules.version, worldId: this.id, season: this.seasonNumber,
+      seed: this.firstSeed, size: this.size };
+    const other = Object.keys(mine).find((key) => save[key] !== mine[key]);
+    if (other) return { other: `of ${other} ${save[other]}, and this is ${mine[other]}` };
+    if (hashState({ ...save.state, rules: this.rules }) !== save.hash) return { damaged: "its state is not the one it names" };
+    if (!this.ledger) return null;
+    const { names = [], ai = [] } = this.ledger.seatingOf(this.id) ?? {}, { firms } = save.state;
+    const same = firms.every((f) => f.nameId === names[f.id] && !!f.isAi === ai.includes(f.id)
+      && (f.isAi || f.state === 0 || this.kept.has(f.id)));
+    return same ? null : { other: "of another ledger: its Firms are not the ones kept there" };
+  }
+
+  goOn(save) {
+    this.state = { ...save.state, rules: this.rules, events: [] };
+    this.seed = this.state.worldSeed;
+    this.completedFor = new Map(save.completedFor);
+    this.completedKindFor = new Map(save.completedKindFor);
+    this.state.streetAttacks = this.streetAttacks === "on" ? 1 : 0;
+    this.base = this.state;
+    this.commandLog = [];
+    // Whoever was connected left when the server did.
+    this.sleepingSince = save.sleepingSince ?? (this.isEmpty ? save.at : null);
+    if (!this.isEmpty) this.run({ type: CMD_RESUME });
+  }
+
+  // No save, or none for this era: a new city, on the day the season has reached.
+  beginAgain() {
+    this.seed = seedOfSeason(this.firstSeed, this.seasonNumber);
+    const carried = this.ledger?.carriedOf(this.id) ?? null;
+    this.buildWorld(carried);
+    for (const firmId of carried?.inCity ?? []) this.ledger.tellLater(this.id, firmId, { sortieLost: true });
+    this.checkSeason();
   }
 
   // A fresh city for a fresh season. Also used by the constructor, so a rotated
   // world is built by exactly the same path a new one is — a season 2 world
   // that differed from a season 1 world would be a bug nobody would find until
   // the first rotation on the live host.
-  buildWorld() {
+  buildWorld(carried = null) {
+    const tick = carried ? carried.tick + elapsedTicks(this.now() - carried.at) : 0;
     // A replay starts here: from this state, with the log.
-    this.unseated = this.state = createInitialState({
-      seed: this.seed, size: this.size, rules: this.rules, streetAttacks: this.streetAttacks,
+    this.base = this.state = createInitialState({
+      tick, seed: this.seed, size: this.size, rules: this.rules, streetAttacks: this.streetAttacks,
       city: generateCity(this.seed, this.size, this.rules.citygen),
     });
+    // How far everybody has come. If only people had it, a tier would name them (D68).
+    for (const [firmId, person] of this.kept) Object.assign(this.state.firms[firmId], standingOf(this.ledger.get(this.id, firmId, person)));
+    for (const [firmId, standing] of Object.entries(carried?.ai ?? {})) Object.assign(this.state.firms[firmId], standing);
     refillPool(this.state, this.rules.contracts, this.rules.detection);
     rebuildOffers(this.state, this.rules.contracts, this.rules.detection);
     this.commandLog = [];
@@ -106,7 +186,8 @@ export class World {
     const landings = drawLandings({ ...draw, start: starts, count: seating.ai.length,
       withinTicks: deployment.minGapTicks, cadence: decisionCadence });
     const command = { type: CMD_SEAT_FIRMS, names: seating.names,
-      ai: seating.ai.map((firmId, i) => ({ firmId, personality: i % personalities.length, ...landings[i] })) };
+      ai: seating.ai.map((firmId, i) => ({ firmId, personality: i % personalities.length,
+        deployTick: this.state.tick + landings[i].deployTick, offset: landings[i].offset })) };
     this.state = apply(this.state, command);
     if (this.state.events.length) throw new Error(`world ${this.id} cannot be seated: ${this.state.events[0].reason}`);
     this.commandLog.push(command);
@@ -267,8 +348,8 @@ export class World {
     // would make the world unreproducible from its config alone.
     this.seed = nextSeasonSeed(this.seed, this.seasonNumber);
     this.queue = [];
-    this.buildWorld();
     this.kept.clear();
+    this.buildWorld();
     this.completedFor = this.completedKindFor = undefined;
     this.seatEverybodyAgain();
     this.population.observe(this.seats.size, this.absent());
@@ -287,6 +368,7 @@ export class World {
         seat.send(this.welcomeFor(firmId));
       } catch { this.unseat(firmId, seat.send); }
     }
+    this.save();
     return archive;
   }
 
@@ -327,6 +409,7 @@ export class World {
     if (this.isEmpty && this.sleepingSince === null) {
       this.sleepingSince = this.now();
       this.stop();
+      this.save();
       return true;
     }
     return false;
@@ -361,7 +444,11 @@ export class World {
   tick() {
     const events = this.drain();
     for (const e of events) {
-      if (e.type === "firmDeployed") this.keep(e.firmId);
+      if (e.type === "firmDeployed") {
+        this.keep(e.firmId);
+        if (this.ledger?.waitingFor(this.id, e.firmId).sortieLost) this.ledger.tellLater(this.id, e.firmId, { sortieLost: undefined });
+        this.saveDue = true;
+      }
       // Settle every priced event against the ledger. The reducer only ever
       // CHECKS command.bank (it stays pure, D30 bank-only); until playtest 5
       // nothing on the server subtracted the money, so every purchase and
@@ -373,6 +460,7 @@ export class World {
         // them here would bill a ledger seat the AI does not own — and if a
         // human ever held that seat id, THEIR bank.
         this.ledger?.spendBank(this.id, e.firmId, e.cost | 0);
+        this.saveDue = true;
       }
       if (e.type === "firmExtracted") {
         this.sendDebrief(e.firmId, {
@@ -431,6 +519,7 @@ export class World {
     // last view, not the empty world that replaces it.
     this.checkSeason();
     this.sleepIfEmpty();
+    if (this.saveDue || this.now() - this.savedAt >= this.saveMs) this.save();
     return events;
   }
 
@@ -583,13 +672,24 @@ export class World {
   // A debrief is the payoff beat the whole session builds toward (S05). It is
   // delivered directly to the extracting seat, because by the time it exists
   // that Firm has no agent and no HQ, so nothing else would carry it.
+  // It is written whether anybody is there or not; who is not gets it when he comes.
   sendDebrief(firmId, debrief) {
     const seat = this.seats.get(firmId);
-    if (!seat) return;
     const led = this.ledger ? this.ledger.applyDebrief(this.id, debrief, this.state.tick, this.personOf(firmId)) : null;
+    this.saveDue = true;
+    let told = false;
     try {
-      seat.send({ type: "debrief", debrief, ledger: led });
+      told = !!seat && seat.send({ type: "debrief", debrief, ledger: led }) !== false;
     } catch { this.unseat(firmId, seat.send); }
+    if (!told) this.ledger?.tellLater(this.id, firmId, { debrief });
+  }
+
+  // The debrief he was not there for, once.
+  takeDebrief(firmId) {
+    const { debrief } = this.ledger?.waitingFor(this.id, firmId) ?? {};
+    if (!debrief) return null;
+    this.ledger.tellLater(this.id, firmId, { debrief: undefined });
+    return { type: "debrief", debrief, ledger: this.ledgerOf(firmId) };
   }
 
   broadcast(events) {
@@ -628,6 +728,8 @@ export class World {
       worldId: this.id,
       tick: this.state.tick,
       ledger: led,
+      // The city was begun again while he was in it. Until he lands once more.
+      sortieLost: !!this.ledger?.waitingFor(this.id, firmId).sortieLost,
       news: worldNews(this.state, led?.lastExtractTick ?? 0, this.rules.detection, firmId),
       activeFirms: this.state.firms.filter((f) => f.state !== 0).length,
       contracts: this.state.contractPool.filter((c) => c.acceptedBy < 0).length,

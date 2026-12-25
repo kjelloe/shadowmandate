@@ -41,8 +41,7 @@ export function generateRecoveryCode() {
   return picked.join("-");
 }
 
-// Stored as a hash, never in the clear: a leaked ledger file must not hand
-// anyone else's Firm to whoever reads it.
+// Never stored: the ledger keys this once more before it writes it (code_key.js).
 export function hashCode(code) {
   return createHash("sha256").update(normaliseCode(code)).digest("hex");
 }

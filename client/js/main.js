@@ -27,7 +27,7 @@ import {
 } from "./hand.js";
 import {
   rescueCommand, captureCommand, capturePress, cancelEvacCommand, abandonCommand, raidLine, pactRows,
-  alarmLine, standoffAnswer, hotDistricts, contestedLine, firmLabel,
+  alarmLine, standoffAnswer, hotDistricts, contestedLine, firmLabel, newSeasonLines, sortieLostLines,
 } from "./controls.js";
 import { createAttract } from "./attract.js";
 
@@ -95,6 +95,7 @@ function splashText(b) {
     // The title itself is the #wordmark element now (playtest 10 ruling);
     // the terminal keeps the boot line and the numbers.
     t("splash.terminal"), "",
+    ...sortieLostLines(b, t),
     // A fresh identity just got its recovery code — this is a NEW director,
     // and the splash should say hello before it says numbers (playtest 3).
     ...(session.recoveryCode ? [t("splash.welcome"), ""] : []),
@@ -102,7 +103,7 @@ function splashText(b) {
     ...standingRows(b?.standing).map(([k, v, ...a]) => pad(t(k), t(v, ...a))),
     pad(t("splash.activeFirms"), b?.activeFirms ?? 0),
     pad(t("splash.contracts"), b?.contracts ?? 0),
-    pad(t("splash.yourFirm"), session.firmId ?? "—"),
+    pad(t("splash.yourFirm"), session.view ? firmLabel(session.content, session.view, session.firmId, t) : "—"),
     // Your money, before you commit to a drop (playtest 9): the bank rides on
     // the view from the welcome, so it is known before any deployment.
     pad(t("splash.bank"), session.view?.bank ?? 0),
@@ -115,6 +116,7 @@ function splashText(b) {
 // Q100: another tab has this Firm. Everything here is out of date, so everything
 // is put away, and nothing happens until he asks for it back.
 let wasElsewhere = false;
+let seasonShown = null;     // from the end of a season until the welcome that follows it
 function showElsewhere(asked) {
   if (!wasElsewhere) {
     wasElsewhere = true;
@@ -163,7 +165,8 @@ session.onChange((s, events) => {
   // deliberately clears the view, so handling it after `if (!s.view) return`
   // would drop the one message that explains why everything vanished.
   const rotated = (events ?? []).find((e) => e.type === "seasonRotated");
-  if (rotated) { showSeasonRotated(rotated); return; }
+  if (rotated) { showSeasonRotated(rotated); seasonShown = rotated; return; }
+  if (seasonShown && s.view) { showSeasonRotated(seasonShown); seasonShown = null; }
   // Turned away at the door: there is no view, so there is only the splash to say it on.
   const refusal = s.view ? null : (events ?? []).find((e) => e.type === "serverError");
   if (refusal || s.view) {
@@ -222,6 +225,13 @@ session.onChange((s, events) => {
     if (!localStorage.getItem("sm_intro_seen")) $("#intro").hidden = false;
   }
   if (!deployed) flightSeen = false;
+  if (deployed && s.briefing) s.briefing.sortieLost = false;
+  // The city he was in has been begun again: there is nothing left to look at in it.
+  if (!deployed && s.briefing?.sortieLost && !$("#world").hidden) {
+    $("#cityinfo").hidden = true;
+    $("#splash-terminal").textContent = splashText(s.briefing);
+    show("splash");
+  }
   paint(s, events ?? []);
   for (const e of events ?? []) {
     if (e.type === "shotFired") renderer.shot(e, s.view);
@@ -950,8 +960,7 @@ function renderActive(view) {
 // from a crash.
 function showSeasonRotated(e) {
   const lines = [
-    t("season.rotated", e.closed.season), "",
-    t("season.carried"), "",
+    ...newSeasonLines(e, session.content, session.view, session.firmId, t),
     ...standingRows(e.opened).map(([k, v, ...a]) => `${t(k).padEnd(26, ".")} ${t(v, ...a)}`),
   ];
   $("#debrief-terminal").textContent = lines.join("\n");

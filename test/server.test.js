@@ -681,7 +681,7 @@ test("the ledger settle skips AI purchases — cache money is not seat money", (
   // settle loop must NOT also bill the ledger seat for that firm id — if a
   // human ever held the same seat, it would be THEIR bank being drained.
   const spent = [];
-  const fakeLedger = { keptIn: () => ({}), seatingOf: () => null, recordSeating() {}, spendBank: (w, f, a) => { spent.push([f, a]); return true; } };
+  const fakeLedger = { keptIn: () => ({}), seatingOf: () => null, carriedOf: () => null, recordSeating() {}, spendBank: (w, f, a) => { spent.push([f, a]); return true; } };
   const world = new World({
     id: "settle-test", seed: 4711, size: 64, rules: RULES, ledger: fakeLedger,
     ...SEATS(0), now: () => 1_000_000,

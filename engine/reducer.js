@@ -17,7 +17,7 @@ import {
   CMD_CUT_JUNCTION, CMD_LIFT_CREDENTIAL,
   CMD_ENTER_BUILDING, CMD_EXIT_BUILDING, CMD_BUY_ITEM, CMD_STANDOFF_CHOICE,
   CMD_PAY_BAIL, CMD_DIALOGUE_CHOICE, CMD_DORMANCY_TICK, CMD_DISCONNECT, CMD_RECONNECT,
-  CMD_SEAT_FIRMS,
+  CMD_SEAT_FIRMS, CMD_RESUME,
   CMD_ENTER_VEHICLE, CMD_EXIT_VEHICLE,
   CMD_ENTER_AREA, CMD_EXIT_AREA, CMD_TAKEDOWN, CMD_HACK_TERMINAL,
 } from "./commands.js";
@@ -43,7 +43,7 @@ import {
 import {
   stepStandoffs, submitChoice, engageByHand, endStandoffByShot, CHOICE_ENGAGE,
 } from "./standoff.js";
-import { endGrace, endProtection, noteFight, startGrace } from "./protection.js";
+import { endGrace, endProtection, noteFight, shieldEverybody, startGrace } from "./protection.js";
 import { stepAlarms, cutJunction, alarmStageOf } from "./security.js";
 import { stepCivilians } from "./civilians.js";
 import { lightPhase } from "./season.js";
@@ -129,6 +129,7 @@ export function copyState(state) {
     nextContractId: state.nextContractId,
     nextStandoffId: state.nextStandoffId,
     nextRaidId: state.nextRaidId ?? 0,
+    nextHqId: state.nextHqId,
 
     events: [],
   };
@@ -717,6 +718,10 @@ function dispatch(next, command) {
       return applyConnection(next, command, startGrace);
     case CMD_RECONNECT:
       return applyConnection(next, command, endGrace);
+    case CMD_RESUME:
+      if (!next.rules) return reject(next, command, "no_ruleset");
+      shieldEverybody(next);
+      return next;
     case CMD_SEAT_FIRMS: {
       const refused = seatFirms(next, command);
       return refused ? reject(next, command, refused) : next;

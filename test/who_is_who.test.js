@@ -107,7 +107,7 @@ test("Q106: seating is one command, taken once, and a replay needs nothing but t
     assert.ok(!validate({ ...commandLog[0], ...wrong }), JSON.stringify(wrong));
   }
 
-  const start = world.unseated;
+  const start = world.base;
   const p = hello(world), zone = world.dropZones()[0];
   world.submit({ type: CMD_DROP_IN, firmId: p.firmId, cellX: zone.cellX, cellY: zone.cellY });
   for (let i = 0; i < 400; i++) world.tick();

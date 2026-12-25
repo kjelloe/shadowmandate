@@ -12,13 +12,13 @@
 // reducer later is refused by default instead of trusted by default.
 
 import {
-  validate, CMD_ADVANCE_TICK, CMD_DORMANCY_TICK, CMD_DISCONNECT, CMD_RECONNECT, CMD_SEAT_FIRMS, CMD_DROP_IN,
+  validate, CMD_ADVANCE_TICK, CMD_DORMANCY_TICK, CMD_DISCONNECT, CMD_RECONNECT, CMD_SEAT_FIRMS, CMD_RESUME, CMD_DROP_IN,
   CMD_PAY_BAIL, CMD_DIALOGUE_CHOICE, CMD_BUY_ITEM,
 } from "../engine/commands.js";
 
 // Issued by the pump (server/world.js) and by nobody else.
 export const SERVER_ONLY = Object.freeze([
-  CMD_ADVANCE_TICK, CMD_DORMANCY_TICK, CMD_DISCONNECT, CMD_RECONNECT, CMD_SEAT_FIRMS,
+  CMD_ADVANCE_TICK, CMD_DORMANCY_TICK, CMD_DISCONNECT, CMD_RECONNECT, CMD_SEAT_FIRMS, CMD_RESUME,
 ]);
 
 // Every field `validate()` checks on a player command. `bank` and `ledger` are

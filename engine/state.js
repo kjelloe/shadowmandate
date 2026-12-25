@@ -75,7 +75,13 @@ export function createAgent(id) {
   };
 }
 
-// Hands empty, nothing pending: a fresh arrival, or somebody going down.
+// The slots are a list of fixed length, so one is used again and again. Nobody takes
+// over what the last one was: burned, in disguise, on a bike.
+export function vacateSlot(agent) {
+  Object.assign(agent, createAgent(agent.id));
+}
+
+// Hands empty, nothing pending: somebody going down.
 export function resetHands(agent) {
   agent.drawn = 0;
   agent.standUntil = 0;
@@ -139,7 +145,7 @@ export function createInitialState(options = {}) {
   const city = options.city ?? null;
 
   const state = {
-    tick: 0,
+    tick: options.tick | 0,   // S10: a season that goes on in a city begun again
     worldSeed,
     size,
     slots,
@@ -188,6 +194,7 @@ export function createInitialState(options = {}) {
     nextContractId: 0,
     nextStandoffId: 0,
     nextRaidId: 0,
+    nextHqId: 0,        // never the length of the list: HQs leave it
 
     events: [],
   };

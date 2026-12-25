@@ -205,5 +205,19 @@ rival inside the HQ perimeter does, for both Firms, for as long as he is there.
 
 **What the client can ask for.** Drop in, redrop, raise the beacon, and call it off
 (`cancelEvac`, in the beacon's own panel; not in an emergency evac). A deployment
-lives in memory only: a restart of the server ends it, cache included (**Q108**).
+is saved with the world (S10): it outlives a restart, unless a new version changes the era.
 
+## Ids and slots (SV-2, 2026-12-25, era `sm-era-10`)
+
+- **An HQ's id is `state.nextHqId`, counted up and never given again.** It was the length
+  of the list. After the first of two HQs had left, the next one got the id of the one that
+  stayed; `extract` removes by id, so both went, one with its cache and without an
+  extraction. A location bought from an informant also turned into the next HQ of that id.
+- **Agent slots are used again**: the list has 64. `vacateSlot` empties one when its agent
+  flies home and again when somebody lands in it (drop-in, redrop). He used to arrive with
+  whatever the last one had left: burned, in a disguise, on a bike. On extraction a standoff
+  with him ends (`standoffEnded`, reason `left`), and no vehicle and no beam names him any more.
+- Every other id taken from the length of a list is safe, because nothing is ever removed
+  from it: sites (also those added near an HQ), areas, buildings, cameras, beams, junctions,
+  patrols, civilians, holding sites. Contracts, standoffs and raids had counters. Vehicles
+  are never made (V2).

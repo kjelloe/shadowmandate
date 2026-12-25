@@ -99,9 +99,9 @@ The original planning table follows, kept for the record of what was intended:
 
 ## 3. Long-lived world architecture (D3/D7)
 
-- One Node process hosts N worlds. Each world = seed + ruleset + accumulated command log + periodic canonical snapshots.
+- One Node process hosts one world (S11). A world on disk is its last saved state; the command log since then is in memory (S10, SV-2).
 - **Sim clock:** the world ticks at 10Hz while ≥1 Firm is deployed. While empty, the world sleeps; on next drop-in the server applies a **dormancy transition** (heat decay, contract refresh, NPC reshuffle) as a single deterministic command parameterised by elapsed wall time — never by free-running catch-up ticks. This keeps replays exact and cost flat (Q2 refines this).
-- **Persistence:** snapshot + command-log rotation to disk (firepower save patterns extended); the world ledger is a separate small store keyed `(worldId, firmId)`.
+- **Persistence:** the state every minute and at shutdown, one generation kept; the world ledger is a separate small store keyed `(worldId, firmId)`.
 - **Determinism boundary:** wall-clock time enters the sim only as an explicit field on the dormancy-transition and drop-in commands, stamped by the server. Nothing else may read a clock.
 - Ops target: single small VM, systemd, caddy for TLS, rsync-allowlist deploys (RetroMultiCiv pattern). Measured heap ~1MB per active game in the sibling projects; dormant worlds should cost ~0.
 - **Hosting model (D14):** an official public sample world runs on the existing VM from V1. Self-hosted servers choose per-server: public (heartbeat to the master index, V3) or invite-only (no heartbeat; join by world code only — the code IS the invitation).

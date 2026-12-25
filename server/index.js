@@ -13,9 +13,11 @@ import { LedgerStore } from "./ledger.js";
 import { claimWithCode } from "./identity.js";
 import { addressOf, Allowance, ClaimWait, NewIdentities, serverLimits } from "./limits.js";
 import { seatSecret } from "./seating.js";
+import { SaveFile } from "./save.js";
 import { World } from "./world.js";
 import { admitCommand } from "./admit.js";
 import { commitName } from "./version.js";
+import { hashState } from "../engine/snapshot.js";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 const CLIENT = join(ROOT, "client");
@@ -36,8 +38,10 @@ const rules = loadRuleset();
 // LEDGER_PATH exists for the browser gates: the ui gate BUYS things through
 // the real socket (playtest 6), and against the shared ledger every run
 // would debit the same persisted firm until the gate went red from poverty.
-const ledger = new LedgerStore(process.env.LEDGER_PATH ?? join(ROOT, "reports", "ledger.json"),
-  { startingBank: rules.hq.startingBank ?? 0 });
+const LEDGER = process.env.LEDGER_PATH || join(ROOT, "reports", "ledger.json");
+const ledger = new LedgerStore(LEDGER, { startingBank: rules.hq.startingBank ?? 0, codeKeyPath: process.env.CODE_KEY_PATH || undefined });
+// Beside the ledger and named after it, so whoever has a ledger of his own has a world of his own.
+const savePath = (id) => process.env.SAVE_PATH || `${LEDGER.replace(/\.json$/, "")}.world-${encodeURIComponent(id)}.json`;
 const LIMITS = serverLimits(rules, process.env);
 const STREET_ATTACKS = streetAttacksSetting(rules, process.env.STREET_ATTACKS);
 const SEAT_SECRET = seatSecret(process.env);
@@ -45,8 +49,10 @@ const worlds = new Map();
 
 function getWorld(id) {
   if (!worlds.has(id)) {
-    worlds.set(id, new World({ id, seed: SEED, size: SIZE, rules, ledger,
-      streetAttacks: STREET_ATTACKS, seatSecret: SEAT_SECRET }));
+    const world = new World({ id, seed: SEED, size: SIZE, rules, ledger, streetAttacks: STREET_ATTACKS, seatSecret: SEAT_SECRET,
+      saves: new SaveFile(savePath(id)), saveSeconds: LIMITS.saveSeconds });
+    worlds.set(id, world);
+    if (world.sleepingSince === null) world.start();      // somebody's agent is in the city
   }
   return worlds.get(id);
 }
@@ -145,7 +151,9 @@ wss.on("connection", (socket, req) => {
   if (req.headers["x-forwarded-for"] && !LIMITS.addressHeader) warnOfProxy();
   let world = null;                        // set once he has been given a seat
   const send = (msg) => {
-    if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(msg));
+    if (socket.readyState !== socket.OPEN) return false;
+    socket.send(JSON.stringify(msg));
+    return true;
   };
   if (LIMITS.connectionsPerAddress > 0 && (connections.get(address) ?? 0) >= LIMITS.connectionsPerAddress) {
     send({ type: "error", reason: "too_many_connections" });
@@ -188,6 +196,8 @@ wss.on("connection", (socket, req) => {
         world = joined;
         // The recovery code is shown ONCE, on issue, and never again.
         send({ ...world.welcomeFor(firmId), token: issued?.token ?? frame.token, recoveryCode: issued?.recoveryCode ?? null });
+        const missed = world.takeDebrief(firmId);
+        if (missed) send(missed);
         return;
       }
       case "claim": {
@@ -267,7 +277,33 @@ wss.on("error", (err) => {
   process.exit(1);
 });
 
+// What this process holds and the disk does not is written before it goes. Nothing is
+// awaited, so whoever is connected is cut off after the save, not before it.
+let stopping = false;
+for (const signal of ["SIGTERM", "SIGINT"]) {
+  process.on(signal, () => {
+    if (stopping) process.exit(1);
+    stopping = true;
+    let saved = true;
+    for (const world of worlds.values()) {
+      world.stop();
+      saved = world.save() && saved;
+      console.log(`  world "${world.id}" saved at tick ${world.state.tick}, hash ${world.stateHash()}`);
+    }
+    process.exit(saved ? 0 : 1);
+  });
+}
+
+// The world comes after the port: a server that cannot have it must not touch the files
+// of the one that does.
 http.listen(PORT, () => {
   console.log(`Shadow Mandate — ruleset ${rules.version}, commit ${COMMIT ?? "unknown"}`);
   console.log(`  http://localhost:${PORT}   (world "${WORLD_ID}", seed ${SEED}, ${SIZE}x${SIZE})`);
+  try {
+    const world = getWorld(WORLD_ID);
+    console.log(`  season ${world.seasonNumber}, tick ${world.base.tick}, hash ${hashState(world.base)}`);
+  } catch (err) {
+    console.error(`the world cannot be opened: ${err.stack}`);
+    process.exit(1);
+  }
 });

@@ -12,8 +12,9 @@
 import { spawn } from "node:child_process";
 import { launchBrowser } from "./browser.mjs";
 import { claimPort } from "./port.mjs";
-import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
+import { mkdirSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const OUT = process.argv[2] ?? "reports/gallery.png";
@@ -21,7 +22,8 @@ const PORT = Number(process.env.GALLERY_PORT ?? 8982);
 
 function startServer() {
   const proc = spawn(process.execPath, ["server/index.js"], {
-    env: { ...process.env, PORT: String(PORT), TICK_MS: "500" },
+    env: { ...process.env, PORT: String(PORT), TICK_MS: "500",
+      LEDGER_PATH: join(mkdtempSync(join(tmpdir(), "sm-gallery-")), "ledger.json") },
     stdio: ["ignore", "pipe", "pipe"],
   });
   const log = [];

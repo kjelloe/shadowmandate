@@ -9,12 +9,13 @@
 // banks it.
 
 import {
-  AGENT_ABSENT, AGENT_ACTIVE, AGENT_DOWNED, AGENT_HELD, resetHands,
+  AGENT_ABSENT, AGENT_ACTIVE, AGENT_DOWNED, AGENT_HELD, vacateSlot,
   FIRM_UNDEPLOYED, FIRM_DEPLOYED, FIRM_EVACUATING,
 } from "./state.js";
 import { agentCell, districtAt } from "./detection.js";
 import { clearCredentials } from "./access.js";
 import { noteFight } from "./protection.js";
+import { leaveStandoff } from "./standoff.js";
 import { recoveryContractFor } from "./contracts.js";
 import { cellToWorld, worldToCellFloor } from "../shared/fixedmath.js";
 import { isPassable } from "./terrain.js";
@@ -167,7 +168,7 @@ export function dropIn(state, firmId, cellX, cellY, cfg, agentsCfg, ledger = nul
     }
   }
 
-  const hq = createHq(state.hqs.length, firmId, landing.cellX, landing.cellY, landing.buildingId);
+  const hq = createHq(state.nextHqId++, firmId, landing.cellX, landing.cellY, landing.buildingId);
   state.hqs.push(hq);
   firm.hqId = hq.id;
   firm.state = FIRM_DEPLOYED;
@@ -186,6 +187,7 @@ export function dropIn(state, firmId, cellX, cellY, cfg, agentsCfg, ledger = nul
   // The lead agent lands with the HQ.
   const agent = state.agents.find((a) => a.state === 0);
   if (agent) {
+    vacateSlot(agent);
     agent.state = AGENT_ACTIVE;
     agent.firmId = firmId;
     agent.x = cellToWorld(landing.cellX);
@@ -193,10 +195,6 @@ export function dropIn(state, firmId, cellX, cellY, cfg, agentsCfg, ledger = nul
     agent.targetX = agent.x;
     agent.targetY = agent.y;
     agent.condition = agentsCfg.conditionMax;
-    agent.route = [];
-    agent.routeIdx = 0;
-    agent.itemReadyTick = 0;
-    resetHands(agent);
   }
   // D51: anyone this Firm left in custody becomes a job waiting on arrival.
   offerRecoveries(state, firmId, state.rules?.contracts);
@@ -245,6 +243,9 @@ export function redropAgent(state, firmId, hqCfg, combatCfg, agentsCfg) {
   const cost = combatCfg?.bail?.redropReputationHit ?? 0;
   firm.reputation = (firm.reputation - cost) | 0;
 
+  // The replacement arrives clean: a fresh face is the whole point, and
+  // inheriting the last operative's heat would make the option worthless.
+  vacateSlot(slot);
   slot.state = AGENT_ACTIVE;
   slot.firmId = firmId;
   slot.x = cellToWorld(hq.cellX);
@@ -252,15 +253,6 @@ export function redropAgent(state, firmId, hqCfg, combatCfg, agentsCfg) {
   slot.targetX = slot.x;
   slot.targetY = slot.y;
   slot.condition = agentsCfg.conditionMax;
-  slot.route = [];
-  slot.routeIdx = 0;
-  // The replacement arrives clean: a fresh face is the whole point, and
-  // inheriting the last operative's heat would make the option worthless.
-  slot.detection = 0;
-  slot.detectTimer = 0;
-  slot.itemReadyTick = 0;
-  resetHands(slot);
-  slot.stance = 1;
   protectLanding(state, firm, hqCfg);
 
   offerRecoveries(state, firmId, state.rules?.contracts);
@@ -506,13 +498,12 @@ export function extract(state, firmId, cfg) {
     // time you want the tier-2 door you go and get another pass — which keeps
     // them a thing you plan around rather than a permanent unlock.
     clearCredentials(state, lead.id);
-    lead.state = 0;
-    lead.firmId = -1;
-    lead.route = [];
-    lead.routeIdx = 0;
-    lead.contractIds = [];
-    lead.carryKind = 0;
-    lead.carryRef = -1;
+    // Whoever lands next has this slot, in the same tick perhaps. Nothing may go
+    // on naming it.
+    leaveStandoff(state, lead.id);
+    for (const v of state.vehicles) if (v.riderAgentId === lead.id) v.riderAgentId = -1;
+    for (const b of state.beams ?? []) b.inside = (b.inside ?? []).filter((id) => id !== lead.id);
+    vacateSlot(lead);
   }
   state.hqs = state.hqs.filter((h) => h.id !== hq.id);
   firm.state = FIRM_UNDEPLOYED;

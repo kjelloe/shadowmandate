@@ -107,6 +107,22 @@ export function contestedLine({ contested, rivals }) {
 // A curated name, or his number in the player's language (which name a Firm should
 // have is Q106).
 export function firmLabel(content, view, firmId, t) {
-  const nameId = view?.firms?.find((f) => f.id === firmId)?.nameId;
+  const nameId = [view?.firm, ...(view?.firms ?? [])].find((f) => f?.id === firmId)?.nameId;
   return content?.firms?.firms?.find((f) => f.id === nameId)?.name ?? t("firm.numbered", firmId);
+}
+
+// ── What happened to his city while he looked away ─────────────────────────
+// Above everything else on the splash, until he lands again.
+export function sortieLostLines(briefing, t) {
+  return briefing?.sortieLost ? [t("splash.sortieLost"), ""] : [];
+}
+
+// The season's own message comes before the welcome that says which Firm he has now, so
+// the name is there a moment later than the rest.
+export function newSeasonLines(rotated, content, view, firmId, t) {
+  return [
+    t("season.rotated", rotated.closed.season), "",
+    t("season.carried"),
+    ...(view ? [t("season.newFirm", firmLabel(content, view, firmId, t))] : []), "",
+  ];
 }

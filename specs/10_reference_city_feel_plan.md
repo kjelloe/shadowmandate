@@ -1016,7 +1016,7 @@ audit after it Q106–Q110, which are open. The text of all of them is in `dev-q
 
 ## 12. Status and order after 2026-12-25
 
-Written against `de4a4d3` and D79, after an audit of everything above. "Red" and "green" are results of a run;
+Written against `de4a4d3` and D79, after an audit of everything above; what is built since is marked in the table. "Red" and "green" are results of a run;
 sizes are S, M, L relative to the slices already built.
 
 ### 12.1 What the day changed
@@ -1045,13 +1045,13 @@ sizes are S, M, L relative to the slices already built.
 | # | Slice | What | Needs | Risk | Size | Gate | Era |
 |---|---|---|---|---|---|---|---|
 | 1 | **Playtest** | The stop of 8.3; approval of `debugging/look/` | Owner | More look work on a look he does not want | S | "Pleasant to walk for two minutes?", yes or no | — |
-| 2 | **SV-1** Seats and limits | Firms kept for their players, random seats, limits per address (D79); names and numbers that do not give people away (Q106); limits on worlds, frames, commands and code attempts; bad input handled at every entry | Q106 | Touches every test that seats a Firm | M | Two people and three AI Firms cannot be told apart from everything a seat receives; a hostile client over a real socket changes nothing for the others | no, if the seating is server-side |
-| 3 | **PL-0b** Connect | Buttons for rescue, capture, abandon, cancel evac; a field for the recovery code; Norwegian for Norwegian browsers; contested jobs, raid countdown, pact and your own standoff choice on screen | — | HUD room on phones | M | `ui` and `mobile` do each one; a second browser gets its Firm back | no |
+| 2 | **SV-1** Seats and limits — **BUILT**, `sm-era-9` | Firms kept for their players, random seats, limits per address (D79); names and numbers that do not give people away (Q106); limits on worlds, frames, commands and code attempts; bad input handled at every entry | Q106 | Touches every test that seats a Firm | M | Two people and three AI Firms cannot be told apart from everything a seat receives; a hostile client over a real socket changes nothing for the others | no, if the seating is server-side |
+| 3 | **PL-0b** Connect — **BUILT**, no era | Buttons for rescue, capture, abandon, cancel evac; a field for the recovery code; Norwegian for Norwegian browsers; contested jobs, raid countdown, pact and your own standoff choice on screen | — | HUD room on phones | M | `ui` and `mobile` do each one; a second browser gets its Firm back | no |
 | 4 | **HS-1** The 36% | Queue `pacing 300 60000` on the current era as the baseline; then A/B the open hypothesis on outcomes | Batch PC | It explains nothing (Q110) | M | Arrival at tier 3 and completions, n=300, not event counts | only if a fix ships |
 | 5 | **CF-4** Traffic | As in 8.1 | 1 | Hides the operative | M | As in 8.1 | — |
 | 6 | **CF-5** Sound | As in 8.1 | 1 | Taste | M | As in 8.1 | — |
 | 7 | **WH-3a** Fights repaired | Aim by target id; ENGAGE draws and the shots decide (Q85), which also closes Q90; what a pact does to a shot (Q107) | Q107 | Changes AI against AI | M | Same seed, same fight; whoever is marked is whoever is hit; protection stops ENGAGE; AI rejections 0 | bump |
-| 8 | **SV-2** A world that survives | State saved and loaded; the log bounded (Q108) | Q108 | A state from an older era | M | Kill the process in a sortie; the operative, cache and season day are back, same hash | no |
+| 8 | **SV-2** A world that survives — **BUILT**, `sm-era-10`: it also repaired HQ ids and agent slots | State saved and loaded; the log bounded (Q108; S10) | Q108 | A state from an older era | M | Kill the process in a sortie; the operative, cache and season day are back, same hash | no |
 | 9 | **UP-1** Upgrades and hands | The three upgrades work and are saved for the season (Q64, Q109); rescue 30 and capture 25 ticks (Q77) | 3, Q109 | Values are guesses | M | Each upgrade changes a measured value; both broken by a hit or a step | bump |
 | 10 | **CE-1** Street pace | As in 8.2, with the patrols' facing and shorter reach behind (Q80) | 4 | Patrols get easier twice in one era | L | As in 8.2, **against a baseline of the era just before it** | bump, battery |
 | 11 | **CE-2** The crowd | As in 8.2 | 10 | Drawing 40 figures; phones | L | As in 8.2 | bump |
@@ -1075,9 +1075,11 @@ sizes are S, M, L relative to the slices already built.
 
 ### 12.3 Before a public deploy
 
-- [ ] **SV-1** done: Firms kept (Q103), random seats and limits per address (Q105), nobody recognisable as a
+- [x] **SV-1** done: Firms kept (Q103), random seats and limits per address (Q105), nobody recognisable as a
       person (D68, Q106), limits on every kind of frame and request.
-- [ ] **SV-2** done, or its absence said on the splash (Q108).
+- [x] **SV-2** done (Q108). A deploy that changes the era still ends the sorties; the splash says so.
+- [ ] A city that sleeps with an AI Firm in it does not age (**Q120**): the season lasts longer than 28 days.
+- [ ] `ledger.json.key` backed up apart from the ledger (`RUNNING.md`).
 - [ ] **WH-3a** done, or `STREET_ATTACKS=off` on the official world until it is.
 - [x] The recovery code can be typed in (PL-0b).
 - [ ] The 36% decided: explained, or ruled acceptable (D73, Q110).

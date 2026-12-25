@@ -39,7 +39,7 @@ districtMap, content, ruleset}`, `view {view, events}` (the whole fog-filtered v
 ## Ops (M7, D14)
 
 Single VM, systemd unit, caddy TLS, rsync-allowlist deploy (runtime files
-only); official public sample world at a known URL; save rotation (S10, not built). `/version`
+only); official public sample world at a known URL; the world is saved (S10). `/version`
 names the ruleset, the world and the commit (`server/version.js`): `COMMIT` when the deploy
 sets it, which it must because it copies no `.git`; else what git says, with `-dirty` for
 code that is in no commit; else `null`. The repository is public, so this tells nobody
@@ -60,7 +60,7 @@ seats with an injectable clock, and the return-visit briefing.
 **Leaving and coming back are commands (WH-1c, 2026-12-25, D77/Q89).** `unseat`
 queues `disconnect`, so a shot that arrived first is played first. `seat` runs
 `reconnect` at once, because the welcome view is built next, and drops a
-`disconnect` of the same Firm still in the queue. Both are in `SERVER_ONLY`: a
+`disconnect` of the same Firm still in the queue. Both are in `SERVER_ONLY`, and so is `resume` (S10): a
 seat that could send its own would buy the grace. Neither emits an event. A rival
 in sight sees `protected` turn 1 when a Firm disconnects in peace, as before, and
 nothing at all when it disconnects in a fight.
@@ -126,17 +126,27 @@ Firms are an AI's.
   makes a random one. On a public server leave it out, or keep it like a password.
 - **The engine is told in one command**, `seatFirms` (63): names, AI Firms, the tick each
   of them first lands and the tick of the cadence it decides on. It is the first entry of
-  every season's log, so a replay needs the unseated city (`World.unseated`) and the log,
-  and never the secret. Only the server can send it, only at tick 0, only once.
-- **A restart** keeps names and AI Firms: they are in the ledger, because the Firms kept
-  for people are. Landing ticks are drawn again, so that no Firm lands twice at the same
-  one. An older save has no draw; the first start makes one and leaves out the Firms that
+  every city's log, so a replay needs the city as it was then (`World.base`) and the log,
+  and never the secret. Only the server can send it, only while nobody plays, only once.
+- **A restart** goes on with the saved city (S10), landing ticks included. When the city
+  has to begin again it keeps names and AI Firms: they are in the ledger, because the Firms
+  kept for people are. Landing ticks are drawn again then, so that no Firm lands twice at the
+  same one, and the AI Firms keep their tiers, as people do. An older save has no draw; the first start makes one and leaves out the Firms that
   are kept for somebody.
 - **A new season** seats everybody again, whoever is connected too. He gets
   `seasonRotated`, then a `welcome` with his new number, without a token.
 - A raid says that it comes, not from whom: only AI Firms raid.
 - What still differs is how somebody plays (D68 accepts that), and two things that wait
   for a ruling: **Q113**, **Q114**.
+
+**Start and stop (SV-2, D80/Q108).** The world is opened when the port is ours, not at the
+first request: somebody's agent may be in it. Start and stop each print season, tick and
+hash. SIGTERM and SIGINT stop the pump, save and exit, with 1 if the save failed; a second
+signal does not wait. Sockets end with the process, and the client comes back by itself
+(S12). SIGKILL and a power cut cost what S10 says.
+
+**What he missed.** After the `welcome` comes a `debrief` if his dropship landed while he
+was away. `briefing.sortieLost` is true if the city was begun again while he was in it.
 
 **Nothing that arrives may stop the server.** A request that cannot be read is answered
 400. A websocket frame that cannot be read ends its connection. A frame whose handling

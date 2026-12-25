@@ -192,6 +192,8 @@ export function hashState(state) {
   }
   w.writeI32LE(state.nextContractId);
   w.writeI32LE(state.nextStandoffId);
+  w.writeI32LE(state.nextRaidId);
+  w.writeI32LE(state.nextHqId);
 
   const { hashHi, hashLo } = computeFnv1a64(w.toBytes());
   return hashToHex64(hashHi, hashLo);

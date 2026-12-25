@@ -1,5 +1,7 @@
 {
   "note": "S11, D79/Q105. What one connection and one address may ask of a server. Nothing here is simulation: no number reaches the reducer, so none needs a new era. 0 switches a limit off. A server overrides the first four with IDENTITIES_PER_ADDRESS, CONNECTIONS_PER_ADDRESS, FRAMES_PER_SECOND and FRAME_BYTES.",
+  "saveSeconds": 60,
+  "note_save": "D80/Q108. The world is saved this often, when the server stops, and whenever the ledger is written for a player. Not 0: a save is also what bounds the log in memory. SAVE_SECONDS overrides it.",
   "identitiesPerAddress": 4,
   "connectionsPerAddress": 8,
   "framesPerSecond": 20,

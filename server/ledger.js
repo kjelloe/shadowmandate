@@ -9,10 +9,12 @@
 // Identity is per-SERVER (D32): one token and one recovery code cover all of a
 // player's Firms across that server's worlds.
 
-import { copyFileSync, readFileSync, writeFileSync, existsSync, mkdirSync, renameSync } from "node:fs";
+import { copyFileSync, readFileSync, existsSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
+import { CodeKey } from "./code_key.js";
+import { writeWhole } from "./files.js";
 
-const VERSION = 3;
+const VERSION = 4;
 
 const emptyFirm = (startingBank) => ({
   reputation: 0,
@@ -59,7 +61,9 @@ export class LedgerStore {
     this.path = path;
     this.startingBank = opts.startingBank | 0;
     this.data = { firms: {}, people: {}, tokens: {}, worlds: {} };
+    mkdirSync(dirname(path), { recursive: true });
     this.load();
+    this.keyCodes(opts.codeKeyPath ?? `${path}.key`);
   }
 
   load() {
@@ -125,12 +129,30 @@ export class LedgerStore {
     this.save();
   }
 
+  // Before version 4 a person was the plain hash of his code. Now it is that hash keyed
+  // with a secret kept beside the ledger, everywhere he is named.
+  keyCodes(keyPath) {
+    const codeKey = this.codeKey = new CodeKey(keyPath);
+    if (this.data.codeKey === codeKey.name) return;
+    if (this.data.codeKey) {
+      throw new Error(`the recovery codes in ${this.path} belong to another key than ${keyPath}. Put the right file back. `
+        + `If it is lost, take "codeKey" out of the ledger: everybody keeps his Firm in the browser he has, and no old code works`);
+    }
+    const isNew = !Object.keys(this.data.tokens).length;
+    const anew = (person) => (person ? codeKey.personOf(person) : person);
+    const byPerson = (table) => Object.fromEntries(Object.entries(table).map(([person, v]) => [anew(person), v]));
+    for (const known of Object.values(this.data.tokens)) known.recoveryHash = anew(known.recoveryHash);
+    this.data.people = byPerson(this.data.people);
+    for (const world of Object.values(this.data.worlds)) {
+      for (const [firmId, person] of Object.entries(world.kept ?? {})) world.kept[firmId] = anew(person);
+      if (world.firmOf) world.firmOf = byPerson(world.firmOf);
+    }
+    this.data.codeKey = codeKey.name;
+    if (!isNew) this.save();
+  }
+
   save() {
-    mkdirSync(dirname(this.path), { recursive: true });
-    // Write-then-rename: a crash mid-write must never truncate the ledger.
-    const tmp = `${this.path}.tmp`;
-    writeFileSync(tmp, JSON.stringify(this.data, null, 2));
-    renameSync(tmp, this.path);
+    writeWhole(this.path, JSON.stringify(this.data, null, 2));
   }
 
   key(worldId, firmId) { return `${worldId}:${firmId}`; }
@@ -214,8 +236,35 @@ export class LedgerStore {
     this.save();
   }
 
+  // ── What goes on when a city does not (D80/Q108) ────────────────────────
+  // The day of the season, who was in the city, and how far the AI Firms had come. In
+  // here and not in the world's own save, which another era cannot read.
+
+  carriedOf(worldId) {
+    return this.data.worlds[worldId]?.carried ?? null;
+  }
+
+  carry(worldId, carried) {
+    this.data.worlds[worldId] = { ...this.data.worlds[worldId], kept: this.keptIn(worldId), carried };
+    this.save();
+  }
+
+  // What a Firm's player has to be told, for as long as he has not been: `sortieLost`,
+  // `debrief`. Until the season ends.
+  waitingFor(worldId, firmId) {
+    return this.data.worlds[worldId]?.waiting?.[firmId] ?? {};
+  }
+
+  tellLater(worldId, firmId, news) {
+    const world = this.data.worlds[worldId] ?? {};
+    const waiting = { ...world.waiting, [firmId]: { ...world.waiting?.[firmId], ...news } };
+    if (Object.values(waiting[firmId]).every((v) => v === undefined)) delete waiting[firmId];
+    this.data.worlds[worldId] = { ...world, kept: this.keptIn(worldId), waiting };
+    this.save();
+  }
+
   // ── Whose Firm (D79/Q103) ───────────────────────────────────────────────
-  // A person is known by the hash of his recovery code, the same in every browser.
+  // A person is known by the keyed hash of his recovery code, the same in every browser.
 
   // Firms kept for somebody this season: firmId -> person. A file from before this
   // was recorded does not say who dropped in. There a Firm with a record is kept for
@@ -269,12 +318,13 @@ export class LedgerStore {
   }
 
   // Identity (D10/D32): a browser token plus a human-typeable recovery code.
-  registerToken(token, recoveryHash, firmId) {
-    this.data.tokens[token] = { recoveryHash, firmId };
+  registerToken(token, codeHash, firmId) {
+    this.data.tokens[token] = { recoveryHash: this.codeKey.personOf(codeHash), firmId };
     this.save();
   }
 
-  firmForRecovery(recoveryHash) {
+  firmForRecovery(codeHash) {
+    const recoveryHash = this.codeKey.personOf(codeHash);
     for (const entry of Object.values(this.data.tokens)) {
       if (entry.recoveryHash === recoveryHash) return entry.firmId;
     }
