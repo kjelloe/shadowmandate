@@ -477,5 +477,13 @@
   "reject.malformed_code": "That is not a recovery code",
   "reject.unknown_code": "Nobody has that recovery code",
   "reject.not_seated": "Not connected to a world yet",
+  "reject.too_many_identities": "Too many new players from your network today. Try again tomorrow",
+  "reject.too_many_connections": "Too many tabs open from your network. Close one and reload",
+  "reject.too_many_claims": "Wait a while before you try another code",
+  "reject.too_fast": "Too much at once. Slow down a little",
+  "failed.agent_held": "operative in custody",
+  "failed.caught_in_blast": "operative caught in the blast",
+  "failed.post_abandoned": "post abandoned",
+  "failed.other": "it could not be done",
   "reject.other": "That is not possible right now"
 }

@@ -1,0 +1,17 @@
+{
+  "note": "S11, D79/Q105. What one connection and one address may ask of a server. Nothing here is simulation: no number reaches the reducer, so none needs a new era. 0 switches a limit off. A server overrides the first four with IDENTITIES_PER_ADDRESS, CONNECTIONS_PER_ADDRESS, FRAMES_PER_SECOND and FRAME_BYTES.",
+  "identitiesPerAddress": 4,
+  "connectionsPerAddress": 8,
+  "framesPerSecond": 20,
+  "frameBytes": 4096,
+  "identityHours": 24,
+  "note_identities": "New identities one address may get in identityHours. A world has 13 places for people, so 4 is a household and less than a third of it. Several players behind one address share it. Whoever already has an identity is not counted.",
+  "note_connections": "Open at the same time: the same four people with two tabs each.",
+  "frameBurst": 40,
+  "note_frames": "What the client sends is a tap: a few frames a second. A burst of frameBurst is let through; beyond the rate a frame is refused, and a connection that goes on regardless is closed.",
+  "claimsPerConnection": 5,
+  "claimWaitSeconds": 1,
+  "claimWaitMaxSeconds": 3600,
+  "claimMemoryHours": 24,
+  "note_claims": "After each recovery code tried, right or wrong, the address waits: claimWaitSeconds, then twice as long each time, up to claimWaitMaxSeconds. Forgotten claimMemoryHours after the last one."
+}

@@ -28,6 +28,7 @@ function hosted({ ai = 3 } = {}) {
   const world = new World({ id: "pop", seed: 4711, size: 48, rules: RULES, ledger: null,
     aiCount: ai, now: () => clock });
   world.start = () => {};
+  world.pick = () => 0;
   const seated = new Map();
   return {
     world,
@@ -107,6 +108,17 @@ test("nobody reading for a long time does not keep an old crowd", () => {
   b.people.observe(1);
   b.at(40.5);
   assert.equal(b.read(), "few");
+});
+
+test("places kept for the absent count from the period they were kept all the way through", () => {
+  const b = band();
+  b.people.restart(5, 0);
+  b.at(0.5);
+  b.people.observe(5, 3);
+  b.at(1.5);
+  assert.equal(b.read(), "few", "they were still here at the start of the period");
+  b.at(2);
+  assert.equal(b.read(), "busy", "5 of the 10 that are left");
 });
 
 test("no room is said at once, and room again only at the next update", () => {

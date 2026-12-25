@@ -105,3 +105,29 @@ test("nobody can take over a seat he has", (t) => {
   session.takeOver();
   assert.equal(sockets.length, 1);
 });
+
+test("a connection that is opened and refused is tried again less and less often", (t) => {
+  const { sockets, wait } = connected(t);
+  sockets[0].drop();
+  for (const [i, pause] of [500, 1000, 2000, 4000, 8000, 8000].entries()) {
+    wait(pause - 1);
+    assert.equal(sockets.length, i + 1, `came back within ${pause} ms`);
+    wait(1);
+    sockets[i + 1].open();
+    sockets[i + 1].say({ type: "error", reason: "too_many_connections" });
+    sockets[i + 1].drop();
+  }
+});
+
+test("once he is let in, the next wait is the short one again", (t) => {
+  const { sockets, wait } = connected(t);
+  sockets[0].drop();
+  wait(500);
+  sockets[1].drop();
+  wait(1000);
+  sockets[2].open();
+  sockets[2].say({ type: "welcome", firmId: 3, token: "mine", view: { tick: 5 } });
+  sockets[2].drop();
+  wait(500);
+  assert.equal(sockets.length, 4);
+});

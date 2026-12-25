@@ -142,6 +142,7 @@ export function figureRings(figureScale, zoomCells) {
 export function drawnZoom(own, { across, down }, aspect) {
   return Math.max(own, across, down * aspect);
 }
+const sameList = (a, b) => a === b || (a?.length === b?.length && !!a && a.every((v, i) => v === b[i]));
 export const RING_RADIUS = 0.62, RING_TUBE = 0.07;
 
 const FLINCH = 0.45;               // radians a figure leans back when it is hit
@@ -472,8 +473,30 @@ export function createScene(canvas) {
     dropship.rotation.y = flight.offsetCells <= 0 ? Math.atan2(ax, az) : Math.atan2(-ax, -az);
   }
 
+  // Takes geometry, materials and textures off the graphics card; three.js frees
+  // none of them by itself.
+  function free(group) {
+    scene.remove(group);
+    group.traverse((o) => {
+      if (!o.isMesh) return;
+      o.geometry.dispose();
+      if (o.isInstancedMesh) o.dispose();
+      for (const v of Object.values(o.material)) if (v?.isTexture) v.dispose();
+      o.material.dispose();
+    });
+  }
+
+  // Called with whatever city the server last sent, so a new season's, or one that
+  // came with a reconnect, replaces the one on screen. True when it built one.
+  let shown = null;
   function setTerrain(tiles, size, seed, districts = null) {
-    if (terrain) { scene.remove(terrain); terrain = null; }
+    if (shown && shown.size === size && shown.seed === seed && sameList(shown.tiles, tiles)
+      && sameList(shown.owner, districts?.owner) && sameList(shown.traits, districts?.traits)) return false;
+    shown = { tiles, size, seed, owner: districts?.owner, traits: districts?.traits };
+    if (terrain) { free(terrain); terrain = null; }
+    if (areaGroup) { free(areaGroup); areaGroup = null; areaGroupId = -1; }
+    lanes = null;
+    eased.clear(); gaits.clear();
     mapSize = size;
     terrainTiles = tiles;
     terrain = new THREE.Group();
@@ -507,6 +530,7 @@ export function createScene(canvas) {
     lampGlow = roads?.userData.glow ?? [];
     lampHeads = roads?.userData.heads ?? [];
     scene.add(terrain);
+    return true;
   }
 
   function resize() {
@@ -568,7 +592,9 @@ export function createScene(canvas) {
     const aspect = (canvas.clientWidth || 1) / (canvas.clientHeight || 1);
     const halfX = shownCells / 2;
     const halfY = halfX / aspect;
-    const margin = clampMargin(halfX, halfY, PITCH, drawnAzimuth);
+    // With a weapon drawn the camera goes a little past the edge of the map: whoever
+    // he can hit there must be in the picture, from his boots to his head.
+    const margin = Math.max(0, clampMargin(halfX, halfY, PITCH, drawnAzimuth) - tokens.camera.drawn.overscroll * drawnShare);
     const c = clampCamera(target, mapSize, margin, margin);
     const back = HEIGHT / Math.tan(PITCH);
     camera.position.set(c.x + back * Math.sin(drawnAzimuth), HEIGHT, c.y + back * Math.cos(drawnAzimuth));
@@ -798,6 +824,8 @@ export function createScene(canvas) {
     // The walking position (D61): slew the drawn offset toward the pure
     // decision, so kerb-hops and street crossings are visible movement. A
     // null decision means "standing — hold the position you have".
+    const dest = moveTarget(view);
+    if (moveHint && dest) moveHint = { ...moveHint, ...dest };
     const laneTarget = walkOffset(view, terrainTiles, mapSize, moveHint);
     if (laneTarget) {
       // First sight of the operative: he is already standing there.
@@ -859,7 +887,6 @@ export function createScene(canvas) {
     // The destination pin: a bobbing cone over the cell the move order is
     // heading for, with a small ground ring. Rendered through the ring pool's
     // rules (depth-free) so a tower can never hide where you are going.
-    const dest = moveTarget(view);
     if (dest) {
       if (!movePin) {
         movePin = new THREE.Mesh(pinGeo, new THREE.MeshBasicMaterial({
@@ -968,7 +995,7 @@ export function createScene(canvas) {
     if (terrain) terrain.visible = false;
     if (movePin) { movePin.visible = false; movePinRing.visible = false; }
     if (areaGroupId !== area.id) {
-      if (areaGroup) scene.remove(areaGroup);
+      if (areaGroup) free(areaGroup);
       areaGroup = buildArea(area, AREA_ORIGIN.x, AREA_ORIGIN.z);
       areaGroupId = area.id;
       scene.add(areaGroup);
@@ -1093,7 +1120,6 @@ export function createScene(canvas) {
   return {
     draw, resize, setTerrain, screenToCell, screenToAreaCell, setMoveHint, drawDropship,
     cameraDistance: () => CAMERA_DISTANCE,
-    hasTerrain: () => terrain !== null,
     zoomBy(f) {
       zoomCells = shownCells = Math.max(1.5, Math.min(70, shownCells * f));
       drawnShare = 0; zoomIsHis = true;

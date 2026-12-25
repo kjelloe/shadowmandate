@@ -2,8 +2,11 @@
 let catalog = {};
 let locale = "en";
 
+// Browsers call it nb-NO or nn-NO; plain "no" is rare.
+export const localeFor = (language) => (/^(no|nb|nn)(-|$)/i.test(language ?? "") ? "no" : "en");
+
 export async function loadLocale(preferred) {
-  locale = preferred ?? (navigator.language?.startsWith("no") ? "no" : "en");
+  locale = preferred ?? localeFor(navigator.language);
   const res = await fetch(`i18n/${locale}.json`);
   catalog = await res.json();
   return locale;

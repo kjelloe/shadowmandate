@@ -136,6 +136,24 @@ test("someone on a door cell stands at its street side, and a tap in front of th
     "a tap in front of the door is the truth");
 });
 
+test("SCENE: he stays at the spot that was tapped once he is there, on every kind of ground", async () => {
+  const size = 16, open = new Array(size * size).fill(3);                         // a plaza
+  const crossing = new Array(size * size).fill(1);
+  const door = new Array(size * size).fill(4);
+  for (let x = 0; x < size; x++) door[7 * size + x] = 1;
+  door[8 * size + 8] = 5;                                                          // its door looks north
+  for (const [name, tiles, hint] of [["plaza", open, { dx: -0.3, dz: 0.25 }], ["crossing", crossing, { dx: 0.3, dz: 0.2 }],
+    ["door", door, { dx: 0.3, dz: -0.2 }]]) {
+    const stage = await openScene({ tiles, size });
+    stage.client.setMoveHint(hint);
+    const walk = (y, seconds) => { for (let t = 0; t < seconds; t += 1 / 30) stage.draw(streetView(size, { agents: [operative(8, y, { targetX: at(8), targetY: at(8) })] }), 1 / 30); };
+    walk(7, 0.5);                       // one cell is not time enough to get to the spot
+    walk(8, 12);
+    const { x, z } = stage.people("agent")[0].position;
+    assert.ok(Math.hypot(x - 8.5 - hint.dx, z - 8.5 - hint.dz) < 0.02, `${name}: he stands at ${(x - 8.5).toFixed(2)}, ${(z - 8.5).toFixed(2)}`);
+  }
+});
+
 test("patrols and passers-by keep to one pavement, inside their own cell", () => {
   const size = 8, tiles = new Uint8Array(size * size);
   for (let i = 0; i < size; i++) { tiles[3 * size + i] = 1; tiles[i * size + 5] = 1; }

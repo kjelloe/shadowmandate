@@ -34,6 +34,8 @@ function startServer() {
   const proc = spawn(process.execPath, ["server/index.js"], {
     env: { ...process.env, PORT: String(PORT), SEED: "4711", SIZE: "64",
       LEDGER_PATH: joinPath(mkdtempSync(joinPath(tmpdir(), "sm-mobile-")), "ledger.json"),
+      // One new player for each viewport, so that the one after them is turned away.
+      IDENTITIES_PER_ADDRESS: String(VIEWPORTS.length),
       TICK_MS: process.env.TICK_MS ?? "250" },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -89,6 +91,23 @@ async function main() {
       }));
       check("splash does not scroll horizontally", overflowSplash.scrollW <= overflowSplash.clientW + 1,
         JSON.stringify(overflowSplash));
+
+      // A first visit is the tallest splash there is: it carries the recovery code,
+      // which is shown once. The code's words differ in length, so the longest are
+      // put in, or this would pass on one run and fail on the next.
+      await page.waitForFunction(() => !document.getElementById("recovery").hidden);
+      const first = await page.evaluate(() => {
+        const el = document.getElementById("recovery");
+        el.textContent = el.textContent.replace(/[a-z]+(-[a-z]+){3}/, Array(4).fill("obsidian").join("-"));
+        const inside = (id) => {
+          const e = document.getElementById(id), r = e.getBoundingClientRect();
+          return { id, box: [r.left, r.top, r.right, r.bottom].map(Math.round), cut: e.scrollWidth > e.clientWidth + 1,
+            ok: r.height > 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight };
+        };
+        return { longest: el.textContent.includes("obsidian"), parts: ["wordmark", "splash-terminal", "drop-in", "splash-city", "recovery"].map(inside) };
+      });
+      check("first visit: title, numbers, buttons and recovery code are all inside the screen",
+        first.longest && first.parts.every((p) => p.ok && !p.cut), JSON.stringify(first.parts.filter((p) => !p.ok || p.cut)));
 
       // Every visible control must be thumb-sized BEFORE we go anywhere.
       const smallOnSplash = await page.evaluate((min) => {
@@ -235,6 +254,24 @@ async function main() {
       }
       await ctx.close();
     }
+
+    // Turned away at the door (D79/Q105), in a Norwegian browser on the small phone.
+    const { width, height } = VIEWPORTS.at(-1);
+    const late = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, locale: "nb-NO" });
+    const page = await late.newPage();
+    await page.goto(url);
+    await page.waitForFunction(() => !document.getElementById("refused").hidden, null, { timeout: 15000 }).catch(() => {});
+    const door = await page.evaluate(async () => {
+      const el = document.getElementById("refused"), r = el.getBoundingClientRect();
+      const texts = await (await fetch("i18n/no.json")).json();
+      return { said: el.textContent, ok: el.textContent === texts["reject.too_many_identities"],
+        inside: r.height > 0 && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth,
+        dropIn: document.getElementById("drop-in").disabled };
+    });
+    const turned = door.ok && door.inside && door.dropIn;
+    console.log(`\n${turned ? "ok  " : "FAIL"} a player who is turned away reads why, in Norwegian`);
+    if (!turned) failures.push(`turned away: ${JSON.stringify(door)}`);
+    await late.close();
   } catch (e) {
     failures.push(`harness: ${e.message.split("\n")[0]}`);
   } finally {

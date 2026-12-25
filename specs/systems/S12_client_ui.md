@@ -31,15 +31,13 @@ stance selector · pinch zoom. Buttons ≥ 44px on coarse pointers.
 
 ## Model modules (pure, unit-tested; thin DOM/canvas views)
 
-`board_model.js`, `heat_model.js`, `detection_model.js`, `standoff_model.js`,
-`evac_model.js`, `debrief_model.js`, `overlay_model.js` (S09),
-`briefing_model.js`. Session seam: `session.js` / `session-remote.js` —
-every module reads `session.state`, calls `session.apply()`.
+`models.js` holds them all, `hand.js` the weapon, `motion.js` the walk. Session seam:
+`session.js` — every module reads `session.view` and calls `session.send()`.
 
 ## Renderer
 
-Fireline three.js diorama reused: tilted orthographic, constrained zoom, no
-rotation, Centre-on-Agent action; interpolates 10Hz snapshots; strictly
+Fireline three.js diorama reused: tilted orthographic, constrained zoom, four
+quarter turns (PT13-A), Centre-on-Agent action; interpolates 10Hz snapshots; strictly
 non-authoritative; WebGL1-fallback pinned three version (old GPUs);
 SwiftShader-verified headless. 64×64 default; render path must handle 128
 (D26 perf check at M7).
@@ -51,7 +49,8 @@ timelines (S05); presentation only.
 
 ## i18n
 
-Every string through `en`/`no` catalogs (S13); key-parity enforced by test;
+Every string through `en`/`no` catalogs (S13); a browser set to `no`, `nb` or `nn` gets
+Norwegian (`localeFor`); key-parity enforced by test;
 zero literal "Syndicate" (D8) — suite greps the client tree.
 
 ## Gates & fixtures
@@ -320,7 +319,8 @@ rival (red flash) and walks the captive off. Rules it lives under:
 
 ## City Info (CI-1, owner-ruled 2026-08-28)
 
-One panel, five tabs, reachable from the splash and the field.
+One panel, reachable from the splash and the field. It began with these five tabs and has
+eleven now (CI-2, CI-3/CI-4 below).
 
 | Tab | Owns | Source |
 |---|---|---|
@@ -400,7 +400,14 @@ Built from `specs/10_reference_city_feel_plan.md`. Client only.
 - **The cut-away** (`cutaway.js`) drops building fragments between the operative
   and the camera while a building hides him. It cannot reveal what fog hides:
   the shader sees only its own fragment and his position, and whatever stands
-  behind the wall is drawn from the view or not at all.
+  behind the wall is drawn from the view or not at all. Walls thin out grain by grain;
+  smoke, which is transparent, simply gets thinner.
+- **He stays where the tap was.** The walk to the spot inside the cell outlasts the
+  engine's, which ends at the cell; standing, he finishes it and holds it, on every kind
+  of ground.
+- **Another city replaces the one on screen.** `setTerrain` is given whatever the server
+  last sent and builds only when it differs: after a season change, and after a reconnect
+  across one. What was built for the old one is freed.
 - **Outlines** are a manifest flag. Only the operative and the people whose ring
   already shows through walls have one; a passer-by has neither.
 - **Drawing offsets stay inside the cell.** Patrols and passers-by keep to one
@@ -437,8 +444,12 @@ what was allowed is `rejected`. The client works out no range, line or protectio
   across on a phone and 5.2 on a 16:9 screen, where the height is what runs out. A
   target at full range, standing or on a pavement, is then inside with 4% of the
   picture to spare from boots to crown, in all four views at 1280x720, 390x844 and
-  360x640 (`test/client_hand.test.js`). Not covered: the corner of the map, where the
-  camera stops at the edge, and a patrol on the corner of a crossing (its head).
+  360x640 (`test/client_hand.test.js`). Meanwhile the camera goes `overscroll` (1.1) cells
+  past its usual stop at the edge of the map, so the same holds there, with 2% to spare.
+  Not covered: a patrol on the corner of a crossing (its head).
+- **The radar makes room while a weapon is drawn**: from 180 pixels to 11% of the width on
+  screens over 600 pixels wide (`#world.armed`). At full size it lay over a target at the
+  lower left. It shrinks rather than fades, because a faded map over a target spoils both.
 - **The player's own zoom is never overruled.** It starts from what he sees, ends the
   camera's help until the next draw, and is still his after holstering. Zoomed out
   further than needed, nothing moves. Reduced motion: a cut, not a glide.
@@ -454,7 +465,10 @@ what was allowed is `rejected`. The client works out no range, line or protectio
   `shotFired`, which does not flash a second time; a refused shot shows no hit.
 - **Refusals are sentences.** `reject.<reason>` in both catalogues, for every reason
   in the engine's and the server's code; the test reads the code. Anything unknown
-  gets `reject.other`. No raw reason reaches the screen.
+  gets `reject.other`. Why a contract failed is a line too (`failed.<reason>`). No raw
+  reason reaches the screen.
+- **Turned away at the door** (no room, or over a limit; S11): there is no city to show a
+  toast over, so the splash says it (`#refused`) and DROP IN is off until a welcome.
 - With a weapon drawn a double tap walks and does not ask for HURRY.
 - **Reduced motion**: no flash, no light, no leaning; the line stands for 600 ms.
 - The buttons and the words over the picture are kept and only their text changes.
@@ -475,7 +489,8 @@ what was allowed is `rejected`. The client works out no range, line or protectio
   the welcome the button reads TAKING OVER; if the server is away it keeps trying.
 - `session.elsewhere` is true from `seat_taken` to that welcome. Then the city if the
   Firm is in the field, else the splash: the other tab may have dropped in or left.
-- Every other lost connection comes back by itself as before (500 ms, doubling to 8 s).
+- Every other lost connection comes back by itself as before (500 ms, doubling to 8 s, and
+  short again only after a welcome: a server may open a connection and refuse it).
 - An event from a connection that is no longer the current one is ignored.
 - The splash and the season change say how many people are here, in words
   (`splash.population`, `population.<band>`). No screen ever showed the number.

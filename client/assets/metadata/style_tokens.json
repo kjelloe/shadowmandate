@@ -319,11 +319,12 @@
   "leanSneak": 10,
   "sneakHeight": 0.92
  },
- "note_camera": "Q93. drawn: the least the picture shows while a weapon is drawn, in cells: across on a narrow screen, down on a wide one (measured on the screen, not along the ground). A target at full range (2 cells) stands 1.0 to 1.2 cells up or down the picture, and a head is 0.13 more. easeSeconds: time to get there and back. The player's own zoom is never overruled (S12).",
+ "note_camera": "Q93. drawn: the least the picture shows while a weapon is drawn, in cells: across on a narrow screen, down on a wide one (measured on the screen, not along the ground). A target at full range (2 cells) stands 1.0 to 1.2 cells up or down the picture, and a head is 0.13 more. overscroll: how far past its usual stop at the edge of the map the camera may go meanwhile, in cells. easeSeconds: time to get there and back. The player's own zoom is never overruled (S12).",
  "camera": {
   "drawn": {
    "across": 4.5,
    "down": 2.9,
+   "overscroll": 1.1,
    "easeSeconds": 0.35
   }
  },

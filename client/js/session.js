@@ -64,7 +64,6 @@ export function createRemoteSession({ url, token }) {
   function connect() {
     const mine = socket = new WebSocket(url);
     mine.addEventListener("open", () => {
-      backoff = 500;
       session.connected = true;
       mine.send(JSON.stringify({ type: "hello", token: localStorage.getItem("sm.token") }));
     });
@@ -74,6 +73,7 @@ export function createRemoteSession({ url, token }) {
       try { msg = JSON.parse(ev.data); } catch { return; }
       switch (msg.type) {
         case "welcome":
+          backoff = 500;               // not when it opens: a server may open and refuse
           session.elsewhere = false;
           session.firmId = msg.firmId;
           session.briefing = msg.briefing;

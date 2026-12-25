@@ -293,6 +293,8 @@ async function main() {
     check("the hand shows a button per item, by name and state", h.shown && /disruptor.*holstered/i.test(h.text ?? ""), JSON.stringify(h));
     check("landing protection is on screen and counts in seconds", /\d+ s/i.test(h.shield) && h.protectedTicks > 0, JSON.stringify(h));
 
+    const radarWidth = () => evalT(() => document.getElementById("minimap").getBoundingClientRect().width, undefined, "measure the radar");
+    const radarFull = await radarWidth();
     await pressHand(DISRUPTOR);
     const warned = await until(toasts, (x) => x.some((s) => WARN.test(s)));
     h = await hand(DISRUPTOR);
@@ -300,6 +302,8 @@ async function main() {
     await pressHand(DISRUPTOR);
     h = await until(() => hand(DISRUPTOR), (x) => x.drawn === DISRUPTOR + 1);
     check("the second press draws, and the server agrees", h.drawn === DISRUPTOR + 1 && h.pressed === "true", JSON.stringify(h));
+    const radarDrawn = await radarWidth();
+    check("the radar makes room while a weapon is drawn", radarDrawn > 0 && radarDrawn < radarFull * 0.6, `${radarFull} -> ${radarDrawn}`);
     const ended = await until(toasts, (x) => x.some((s) => /protection ended/i.test(s)));
     h = await until(() => hand(DISRUPTOR), (x) => !x.shield);
     check("drawing ended the protection, and the page says so", ended.some((s) => /protection ended/i.test(s)) && !h.shield, JSON.stringify({ ended, h }));
@@ -312,8 +316,9 @@ async function main() {
     await pressHand(DISRUPTOR);
     h = await until(() => hand(DISRUPTOR), (x) => x.drawn === 0);
     const marksLeft = await until(() => evalT(() => window.__smAims().length, undefined, "marks"), (n) => n === 0);
-    check("holstering puts it away and takes the marks off the picture", h.drawn === 0 && h.pressed === "false" && marksLeft === 0,
-      JSON.stringify({ h, marksLeft }));
+    const radarAgain = await radarWidth();
+    check("holstering puts it away, takes the marks off the picture and brings the radar back",
+      h.drawn === 0 && h.pressed === "false" && marksLeft === 0 && radarAgain === radarFull, JSON.stringify({ h, marksLeft, radarAgain }));
 
     // Off he goes, for the shot at the end of this gate: a rival who comes to his
     // HQ is attacking it, and that ends the rival's own protection.

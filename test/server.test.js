@@ -15,7 +15,7 @@ import { World } from "../server/world.js";
 const ROOT = new URL("..", import.meta.url).pathname;
 import { LedgerStore } from "../server/ledger.js";
 import {
-  issueIdentity, claimWithCode, resolveToken, looksLikeCode, normaliseCode,
+  issueIdentity, claimWithCode, looksLikeCode, normaliseCode,
   generateRecoveryCode, CODE_WORDS,
 } from "../server/identity.js";
 import { buildView, FORBIDDEN_IN_VIEW } from "../engine/view.js";
@@ -62,8 +62,8 @@ test("D10: a token identifies a Firm, and a recovery code restores it", () => {
   const { store, dir } = tempStore();
   try {
     const id = issueIdentity(store, 3);
-    assert.equal(resolveToken(store, id.token), 3);
-    assert.equal(resolveToken(store, "not-a-token"), null);
+    assert.equal(store.whoIs(id.token, "sample").firmId, 3);
+    assert.equal(store.whoIs("not-a-token", "sample"), null);
 
     // A new browser claims the same Firm with the code.
     const claimed = claimWithCode(store, id.recoveryCode);
@@ -71,7 +71,7 @@ test("D10: a token identifies a Firm, and a recovery code restores it", () => {
     assert.notEqual(claimed.token, id.token, "claiming should mint a fresh token");
     // ...and the original device keeps working: reinstalling a browser should
     // not log you out of the phone you still have open.
-    assert.equal(resolveToken(store, id.token), 3);
+    assert.equal(store.whoIs(id.token, "sample").firmId, 3);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -322,6 +322,39 @@ test("a seat whose connection fails while sending has left like any other", () =
   world.drain();
   assert.equal(left(world), 1);
   assert.equal(world.state.firms[0].graceTicks, RULES.season.reconnectGraceTicks);
+});
+
+test("a connection that says hello for another Firm leaves the first one's seat, like any disconnect", () => {
+  for (const fighting of [false, true]) {
+    const { world } = hostedWorld({ ai: 0 });
+    world.start = () => {};
+    const got = [], send = (m) => got.push(m);
+    world.seat(0, send);
+    world.state.firms[0].state = 1;
+    if (fighting) world.state.firms[0].fightUntil = 50;
+    world.seat(1, send);
+    assert.deepEqual([world.holdsSeat(0, send), world.holdsSeat(1, send)], [false, true]);
+    world.tick();
+    assert.deepEqual(world.commandLog.filter((c) => c.type === CMD_DISCONNECT), [{ type: CMD_DISCONNECT, firmId: 0 }]);
+    assert.equal(world.state.firms[0].graceTicks > 0, !fighting, "the rule for leaving in a fight (Q89)");
+    assert.deepEqual(got.map((m) => [m.type, m.view?.firm.id]), [["view", 1]], "one connection, one view");
+    world.unseat(1, send);
+    world.state.firms[0].state = 0;
+    assert.ok(world.isEmpty, "a seat was left behind");
+  }
+});
+
+test("the population band never counts a connection twice while it changes Firm", () => {
+  const { world, advance } = hostedWorld({ ai: 0 });
+  world.start = () => {};
+  const { updateSeconds } = RULES.season.population;
+  const people = [...Array(8)].map(() => () => {});
+  for (let i = 0; i < 7; i++) world.seat(i, people[i]);
+  advance(updateSeconds * 1000);
+  assert.equal(world.populationBand(), "few", "seven of sixteen");
+  world.seat(9, people[0]);
+  advance(updateSeconds * 1000);
+  assert.equal(world.populationBand(), "few");
 });
 
 test("a world sleeps when the last player leaves, and wakes with one dormancy command", () => {
@@ -635,7 +668,7 @@ test("the ledger settle skips AI purchases — cache money is not seat money", (
   // settle loop must NOT also bill the ledger seat for that firm id — if a
   // human ever held the same seat, it would be THEIR bank being drained.
   const spent = [];
-  const fakeLedger = { spendBank: (w, f, a) => { spent.push([f, a]); return true; } };
+  const fakeLedger = { keptIn: () => ({}), spendBank: (w, f, a) => { spent.push([f, a]); return true; } };
   const world = new World({
     id: "settle-test", seed: 4711, size: 64, rules: RULES, ledger: fakeLedger,
     aiCount: 0, now: () => 1_000_000,

@@ -1121,6 +1121,13 @@ test("D61: the four walking positions pick the one nearest the line to the desti
     targetX: 2 * 256 + 128, targetY: 3 * 256 + 128 }] };
   assert.equal(walkOffset(standing, tiles, size), null,
     "standing still must HOLD the current position, not snap to centre");
+  assert.equal(walkOffset(standing, plaza, size, { dx: -0.3, dz: 0.3 }), null,
+    "off the road he drifted back to the middle of the cell");
+  assert.deepEqual(walkOffset(standing, plaza, size, { dx: -0.3, dz: 0.3, cellX: 2, cellY: 3 }), { dx: -0.3, dz: 0.3 },
+    "in the cell he was sent to, he finishes the walk to the spot");
+  assert.equal(walkOffset(standing, plaza, size, { dx: -0.3, dz: 0.3, cellX: 6, cellY: 3 }), null, "that tap was for another place");
+  const crossing = new Uint8Array(size * size).fill(1);
+  assert.equal(walkOffset(standing, crossing, size, { dx: -0.3, dz: 0.3 }), null, "and so he did on a crossing");
 });
 
 test("the journal maps events to timestamped lines (playtest 12)", async () => {
@@ -1411,4 +1418,24 @@ test("D70: tier progress is visible, and its denominator comes from the engine",
     .replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
   assert.ok(!src.includes("unlockCompletions"),
     "the client restates the tier-unlock rule instead of reading it from the view");
+});
+
+test("a Norwegian browser gets Norwegian, whichever of its names it uses", async () => {
+  const { localeFor } = await import("../client/js/i18n.js");
+  for (const language of ["no", "nb", "nn", "nb-NO", "nn-NO", "no-NO", "NB-no"]) assert.equal(localeFor(language), "no", language);
+  for (const language of ["en", "en-GB", "nl-NL", "nds", "nov", "sv-SE", "", undefined]) assert.equal(localeFor(language), "en", String(language));
+});
+
+test("a contract that failed says why in words, in both languages", async () => {
+  const { journalLine } = await import("../client/js/models.js");
+  const code = readFileSync(join(JS_DIR, "../../engine/contracts.js"), "utf8") + readFileSync(join(JS_DIR, "../../engine/areas.js"), "utf8");
+  const reasons = [...code.matchAll(/failContract\([^;]*?"([a-z_]+)"\)/g)].map((m) => m[1]);
+  assert.ok(reasons.length >= 3, reasons.join());
+  for (const lang of ["en", "no"]) {
+    const texts = JSON.parse(readFileSync(join(JS_DIR, `../i18n/${lang}.json`), "utf8"));
+    for (const reason of [...reasons, undefined]) {
+      const [arg] = journalLine({ type: "contractFailed", reason }).args;
+      assert.ok(texts[arg] && !texts[arg].includes("_"), `${lang}: ${arg}`);
+    }
+  }
 });

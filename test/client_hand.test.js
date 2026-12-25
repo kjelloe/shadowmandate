@@ -184,6 +184,7 @@ const NEVER_SHOWN = {
   invalid_command: "malformed", not_implemented: "no control", unknown_effect: "bad data", unknown_item: "a slot no button has",
   world_not_empty: "server start", not_a_cover_shop: "the button is not shown", not_a_dialogue: "the button is not shown",
   not_a_shop: "the button is not shown", use_buy_cover: "the button is not shown", unknown_frame: "malformed",
+  frame_too_long: "malformed", unknown_world: "the page never names a world",
   bad_frame: "malformed", bad_json: "malformed", server_only: "malformed", not_active: "engine internal",
 };
 function reasons() {
@@ -431,26 +432,33 @@ test("SCENE: your own shot flashes at the tap, shows its hit with the answer, an
 
 // ── The camera while a weapon is drawn (Q93) ───────────────────────────────
 
-const SCREENS = [[1280, 720], [390, 844], [360, 640]];
+const SCREENS = [[1280, 720], [960, 540], [640, 360], [390, 844], [360, 640]];
 const TOKENS = json("client/assets/metadata/style_tokens.json");
 const roomy = (width, height) => openScene({ tiles: new Array(32 * 32).fill(3), size: 32, width, height });
 const armed = (drawn, more = {}) => streetView(32, { agents: [operative(16, 16, { drawn, aim: [] })], ...more });
 const settle = (stage, view) => { for (let i = 0; i < 120; i++) stage.draw(view); };
 
-test("SCENE: with a weapon drawn a target at full range is inside the picture, in every view and on every screen", async () => {
-  const MARGIN = 0.04;                                    // of the picture's width and height, from boots to crown
-  const range = Math.max(...items.filter((i) => i.needsDrawn).map((i) => i.range));
-  const places = [];
+const FULL_RANGE = Math.max(...items.filter((i) => i.needsDrawn).map((i) => i.range));
+// Everywhere a target at full range can stand, in cells from the operative.
+function atFullRange() {
+  const range = FULL_RANGE, places = [];
   for (let dx = -range; dx <= range; dx++) {
     for (const dy of new Set([range - Math.abs(dx), Math.abs(dx) - range])) places.push([dx, dy]);
   }
   assert.equal(places.length, 4 * range);
   // Straight along a street a patrol keeps to a pavement, 0.4 of a cell to one side.
   for (const along of [range, -range]) for (const kerb of [0.4, -0.4]) places.push([along, kerb], [kerb, along]);
+  return places;
+}
+const TALL = FIGURE_HEIGHT * TOKENS.scale.figure;
+
+test("SCENE: with a weapon drawn a target at full range is inside the picture, in every view and on every screen", async () => {
+  const MARGIN = 0.04;                                    // of the picture's width and height, from boots to crown
+  const places = atFullRange();
   for (const [width, height] of SCREENS) {
     const stage = await roomy(width, height);
-    const { camera } = stage.client.inspect(), tall = FIGURE_HEIGHT * TOKENS.scale.figure;
-    const room = () => Math.min(...places.flatMap(([dx, dy]) => [0, tall].map((up) => {
+    const { camera } = stage.client.inspect();
+    const room = () => Math.min(...places.flatMap(([dx, dy]) => [0, TALL].map((up) => {
       const p = new Vector3(16.5 + dx, up, 16.5 + dy).project(camera);
       return (1 - Math.max(Math.abs(p.x), Math.abs(p.y))) / 2;
     })));
@@ -461,6 +469,65 @@ test("SCENE: with a weapon drawn a target at full range is inside the picture, i
     }
     settle(stage, armed(0));
     assert.equal(stage.client.inspect().shownCells, 3.5, "holstering does not bring the picture back");
+  }
+});
+
+test("SCENE: at the edge of the map a target at full range is inside the picture too", async () => {
+  for (const [width, height] of SCREENS) {
+    const stage = await roomy(width, height);
+    const { camera } = stage.client.inspect();
+    settle(stage, streetView(32, { agents: [operative(0, 0)] }));
+    const before = camera.position.x;
+    assert.ok(before - 90 * Math.SQRT1_2 > 0.9, "without a weapon the picture is not kept inside the map");
+    for (let quarter = 0; quarter < 4; quarter++) {
+      for (const [x, y] of [[0, 0], [31, 0], [0, 31], [31, 31], [0, 12], [31, 12], [12, 0], [12, 31], [1, 1]]) {
+        settle(stage, streetView(32, { agents: [operative(x, y, { drawn: 3, aim: [] })] }));
+        for (const [dx, dy] of atFullRange()) {
+          const at = [x + 0.5 + dx, y + 0.5 + dy];
+          if (at.some((v) => v < 0 || v > 32)) continue;
+          for (const up of [0, TALL]) {
+            const p = new Vector3(at[0], up, at[1]).project(camera), room = (1 - Math.max(Math.abs(p.x), Math.abs(p.y))) / 2;
+            assert.ok(room >= 0.02, `${width}x${height}, view ${quarter}, from ${x},${y} to ${at}: ${room.toFixed(3)} to spare`);
+          }
+        }
+      }
+      stage.client.rotateBy(1);
+    }
+    settle(stage, streetView(32, { agents: [operative(0, 0)] }));
+    assert.ok(Math.abs(camera.position.x - before) < 1e-3, "holstered, the camera stops at the edge again");
+  }
+});
+
+// The radar's box on a screen, from the stylesheet.
+const CSS = readFileSync(new URL("client/style.css", root), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+function radarBox(width, height, drawn) {
+  const rem = 16, base = CSS.match(/\n#minimap \{([^}]*)\}/)[1];
+  const read = (rule, name) => { const m = rule?.match(new RegExp(`(?:^|[;{\\s])${name}:\\s*([\\d.]+)(px|rem)`)); return m ? m[1] * (m[2] === "rem" ? rem : 1) : null; };
+  const narrow = CSS.match(/@media \(max-width: 600px\) \{ #minimap \{([^}]*)\} \}/)[1];
+  const wide = CSS.match(/@media \(min-width: 601px\) \{ #world\.armed #minimap \{ width: min\((\d+)px, (\d+)vw\); height: min\(\1px, \2vw\); \} \}/);
+  let w = read(base, "width");
+  if (width <= 600) w = read(narrow, "width");
+  else if (drawn && wide) w = Math.min(wide[1], (width * wide[2]) / 100);
+  const left = read(base, "left"), bottom = read(base, "bottom");
+  return { left, right: left + w, top: height - bottom - w, bottom: height - bottom };
+}
+
+test("SCENE: with a weapon drawn the radar covers nobody at full range, in any view", async () => {
+  const HALF = 0.14 / 2 + 0.05;            // half a figure's width in cells, and a little air
+  for (const [width, height] of [...SCREENS, [844, 390], [700, 420]]) {
+    const stage = await roomy(width, height), radar = radarBox(width, height, true);
+    const { camera } = stage.client.inspect();
+    for (let quarter = 0; quarter < 4; quarter++) {
+      settle(stage, armed(3));
+      const px = width / stage.client.inspect().shownCells;
+      for (const [dx, dy] of atFullRange()) {
+        const [foot, head] = [0, TALL].map((up) => new Vector3(16.5 + dx, up, 16.5 + dy).project(camera));
+        const x = ((foot.x + 1) / 2) * width, low = ((1 - foot.y) / 2) * height, high = ((1 - head.y) / 2) * height;
+        const covered = x + HALF * px > radar.left && x - HALF * px < radar.right && low > radar.top && high < radar.bottom;
+        assert.ok(!covered, `${width}x${height}, view ${quarter}: a target at ${x.toFixed(0)},${low.toFixed(0)} is under the radar ${JSON.stringify(radar)}`);
+      }
+      stage.client.rotateBy(1);
+    }
   }
 });
 

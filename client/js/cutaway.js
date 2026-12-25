@@ -83,7 +83,11 @@ export function createCutaway(cfg) {
     // "In the way" is measured on the GROUND, toward the camera. Plain depth
     // would also cut the wall behind him: high up, it is nearer to a tilted
     // camera than his feet are.
+    // Walls are solid, so they thin out grain by grain. Smoke is transparent and
+    // simply gets thinner; the pattern on it was a grainy rim.
     patch(material) {
+      const cut = material.transparent
+        ? "diffuseColor.a *= 1.0 - cutShare;" : "if (cutShare > cutGrain(gl_FragCoord.xy)) discard;";
       material.onBeforeCompile = (shader) => {
         Object.assign(shader.uniforms, uniforms);
         shader.vertexShader = shader.vertexShader
@@ -107,7 +111,7 @@ export function createCutaway(cfg) {
             if (dot(cutD.xz, cutToward) > 0.02) {
               float cutR = length(vec2(dot(cutD, cutRight), dot(cutD, cutUp)));
               float cutShare = 1.0 - smoothstep(cutRadii.x, max(cutRadii.y, cutRadii.x + 0.0001), cutR);
-              if (cutShare > cutGrain(gl_FragCoord.xy)) discard;
+              ${cut}
             }`);
       };
       material.needsUpdate = true;

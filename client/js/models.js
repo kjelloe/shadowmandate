@@ -634,12 +634,16 @@ export function walkOffset(view, tiles, size, hint = null) {
   // walks to the EXACT spot the player pointed at — both axes, any tile —
   // clamped inside the destination cell so the engine's cell-granular story
   // still holds.
-  if (dest && hint
-    && Math.abs(dest.cellX - cellX) + Math.abs(dest.cellY - cellY) <= 2) {
+  // Once he is there it still is: the walk to the spot outlasts the engine's, which
+  // ends at the cell. `hint.cellX/cellY` is where the order he got with it led.
+  const goal = dest ?? (hint?.cellX === cellX && hint?.cellY === cellY ? hint : null);
+  if (goal && hint
+    && Math.abs(goal.cellX - cellX) + Math.abs(goal.cellY - cellY) <= 2) {
     const spot = { dx: inCell(hint.dx), dz: inCell(hint.dz) };
     if (!door || spot.dx * door.dx + spot.dz * door.dz > 0.1) return spot;
   }
   if (door) return { dx: door.dx * ARRIVE_CLAMP, dz: door.dz * ARRIVE_CLAMP };
+  if (!dest) return null;                         // standing: hold position
   const t = tiles[cellY * size + cellX];
   if (t !== 1 && t !== 6) return { dx: 0, dz: 0 };
   const road = (x, y) => {
@@ -650,7 +654,6 @@ export function walkOffset(view, tiles, size, hint = null) {
   const ew = road(cellX - 1, cellY) || road(cellX + 1, cellY);
   const ns = road(cellX, cellY - 1) || road(cellX, cellY + 1);
   if (ew === ns) return { dx: 0, dz: 0 };        // intersection or orphan cell
-  if (!dest) return null;                         // standing: hold position
   // The SENSIBLE side (playtest 10 ruling): en route, walk the right-hand
   // sidewalk of the travel direction like a pedestrian — through turns, the
   // side swaps with the heading.
@@ -723,7 +726,7 @@ export function journalLine(e) {
     case "firmDeployed": return { key: "journal.deployed", args: [] };
     case "contractAccepted": return { key: "journal.accepted", args: [kind(e.kind)] };
     case "contractCompleted": return { key: "journal.completed", args: [kind(e.kind), e.reward ?? 0] };
-    case "contractFailed": return { key: "journal.failed", args: [e.reason ?? ""] };
+    case "contractFailed": return { key: "journal.failed", args: [`failed.${e.reason ?? "other"}`] };
     case "contractExpired": return { key: "journal.expired", args: [] };
     case "agentBurned": return { key: "journal.burned", args: [] };
     case "agentCaptured": return { key: "journal.captured", args: [] };

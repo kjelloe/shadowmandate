@@ -477,5 +477,13 @@
   "reject.malformed_code": "Det er ikke en gjenopprettingskode",
   "reject.unknown_code": "Ingen har den gjenopprettingskoden",
   "reject.not_seated": "Ikke koblet til en verden ennå",
+  "reject.too_many_identities": "For mange nye spillere fra nettverket ditt i dag. Prøv igjen i morgen",
+  "reject.too_many_connections": "For mange faner åpne fra nettverket ditt. Lukk en og last siden på nytt",
+  "reject.too_many_claims": "Vent en stund før du prøver en kode til",
+  "reject.too_fast": "For mye på en gang. Ta det litt roligere",
+  "failed.agent_held": "agenten er i varetekt",
+  "failed.caught_in_blast": "agenten ble tatt av eksplosjonen",
+  "failed.post_abandoned": "posten ble forlatt",
+  "failed.other": "det lot seg ikke gjøre",
   "reject.other": "Det går ikke akkurat nå"
 }

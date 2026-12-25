@@ -72,7 +72,7 @@ button:disabled { color: var(--type-menu-dim); text-shadow: none; }
    normal case, no tracking, no glow, plain ink — this is the half of finding 8
    that is easy to lose while making the other half look good. */
 #building-greet, #building-options span, .city-rows li span:not(.when):not(.val),
-#captured-options .opt-note, #zone-districts .meta, #recovery, #elsewhere p,
+#captured-options .opt-note, #zone-districts .meta, #recovery, #refused, #elsewhere p,
 .toast, #intro-card p, #evac-note, #evac-eta, #standoff-who {
   font-family: var(--type-body);
   letter-spacing: normal;
@@ -118,6 +118,16 @@ button[aria-pressed="true"] { background: var(--teal); border-color: var(--teal)
 #elsewhere p { line-height: 1.5; }
 #recovery { color: var(--amber); background: var(--panel); border: 1px dashed var(--amber);
   padding: .8rem 1rem; border-radius: 5px; max-width: 34rem; text-align: center; }
+#refused { margin: 0; color: var(--ink); background: var(--panel); border: 1px solid var(--alarm);
+  padding: .6rem 1rem; border-radius: 5px; max-width: 34rem; text-align: center; }
+/* A first visit on a small phone: the recovery code comes on top of everything
+   else, and the wordmark, the one part that may shrink, went to nothing. */
+#wordmark { flex: none; }
+@media (max-width: 480px) and (max-height: 760px) {
+  #splash { gap: .6rem; padding: .6rem; }
+  #splash-terminal { margin: 0; padding: .7rem 1rem; line-height: 1.45; }
+  #recovery { margin: 0; padding: .5rem .8rem; }
+}
 
 #world { padding: 0; }
 #view { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
@@ -209,6 +219,9 @@ button[aria-pressed="true"] { background: var(--teal); border-color: var(--teal)
   border: 1px solid var(--line); border-radius: 4px; background: #0F1114;
   opacity: .9; pointer-events: none; }
 @media (max-width: 600px) { #minimap { width: 116px; height: 116px; } }
+/* With a weapon drawn a target at full range can stand where the radar is. It
+   gives way by size, so that nothing is hidden and nothing is hard to read. */
+@media (min-width: 601px) { #world.armed #minimap { width: min(180px, 11vw); height: min(180px, 11vw); } }
 
 #errbar { position: absolute; left: 0; right: 0; top: 0; z-index: 99;
   background: #4A1410; color: #FFD9D2; border-bottom: 2px solid var(--burn);

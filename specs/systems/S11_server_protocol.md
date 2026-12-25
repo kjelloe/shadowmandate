@@ -10,21 +10,22 @@ reconnect — so V2 adds humans, not architecture.
 
 ## Topology
 
-- `server/worlds.js`: world registry, lifecycle (create from seed, sleep,
-  dormancy wake, season rotation via S10).
+- `server/index.js`: HTTP, sockets and the one world this process runs (`WORLD`).
+  `server/world.js`: its life (create from seed, sleep, dormancy wake, season
+  rotation via S10).
 - One world = one command queue + reducer pump + snapshot/broadcast (firepower
   server pattern, largely reused).
-- URL/config surface: `?world=<code>`; server config file for season, size
-  (64 default / 128 capable — D26), slots (16 default).
+- Config: environment variables (`RUNNING.md`) over `data/season.json` and
+  `data/server.json`. Size 64 or 128 (D26), 16 Firms.
 
 ## Protocol (frames over ws, allowlist-validated)
 
-Client→server: `hello {firmToken|new}`, `claimFirm {recoveryCode}`,
-`requestDropZones`, `dropIn`, then gameplay commands (S02–S09 command set),
-`ping`.
-Server→client: `welcome {firmId, view, ledger, worldMeta}`, `view {delta}`
-(fog-filtered, 10Hz), `event {…}` (own-relevant events), `dropZones`,
-`extractResult {debrief}`, `error`.
+Client→server: `hello {token, world?}`, `claim {code}`, `dropZones`,
+`command {command}` (S02–S09 command set, the drop-in included).
+Server→client: `welcome {firmId, token, recoveryCode, briefing, view, tiles,
+districtMap, content, ruleset}`, `view {view, events}` (the whole fog-filtered view at
+10Hz, with this Firm's events), `dropZones`, `debrief {debrief, ledger}`,
+`seasonRotated {closed, opened}`, `claimed {token, firmId}`, `error {reason}`.
 
 - **Views cross the wire, never state.** Per-Firm filtering in `engine/view.js`
   before transport (firepower invariant). Payload assertions in tests: no
@@ -38,9 +39,8 @@ Server→client: `welcome {firmId, view, ledger, worldMeta}`, `view {delta}`
 ## Ops (M7, D14)
 
 Single VM, systemd unit, caddy TLS, rsync-allowlist deploy (runtime files
-only); official public sample world at a known URL; connection/game caps,
-per-IP limits, save rotation (S10). `/version` endpoint names the commit
-(batch-lane lesson: results must name their commit).
+only); official public sample world at a known URL; save rotation (S10, not built). `/version`
+names the ruleset and the world, not yet the commit.
 
 ## Gates & fixtures
 
@@ -74,6 +74,49 @@ Closing it is safe because the client treats `seat_taken` as final and comes bac
 only when the player asks (S12). A client that reconnects after every close would
 make two tabs throw each other out for ever.
 
+**A connection has one seat too.** A `hello` with another person's token on a connection
+that already plays leaves the first Firm like any disconnect, with the grace or without
+it (Q89), and never closes the connection.
+
+**Whose Firm (D79/Q103, Q105), `World.join`:**
+
+- A person is the hash of his recovery code, the same in every browser.
+- His own Firm, unless it is an AI's, or kept for or in the hands of somebody else.
+  Then, and for a newcomer, a **random** free one (`crypto.randomInt`).
+- Free: not in the city, nobody connected, no landing in the queue, and not **kept**.
+  A Firm is kept for its player from the tick it lands until the season ends. It is
+  saved in the ledger (S10), so a restart does not give it away.
+- The choice is made outside the simulation. The commands carry the Firm's number, so a
+  replay needs nothing more.
+- `world_full` when there is none. A full world whose season ended while it slept is
+  woken by the next newcomer; otherwise nobody could.
+
+**What one connection and one address may ask, `server/limits.js`, `data/server.json`:**
+
+| Limit | Default | Over it |
+|---|---|---|
+| New identities per address in 24 h (`IDENTITIES_PER_ADDRESS`) | 4: a household, under a third of the 13 places | `too_many_identities`, before anything is said about room. A known token still gets in |
+| Open connections per address (`CONNECTIONS_PER_ADDRESS`) | 8: the same people with two tabs each | `too_many_connections`, closed |
+| Frames per second per connection (`FRAMES_PER_SECOND`) | 20, burst 40; commands are frames | `too_fast`, said once a second; after 50 bursts refused, closed |
+| Frame length (`FRAME_BYTES`) | 4096 | `frame_too_long`; beyond 16 times that, closed with 1009 |
+| Recovery codes per connection | 5 | `too_many_claims` |
+| Recovery codes per address | one, then a wait of 1 s that doubles each time up to an hour; forgotten 24 h after the last | `too_many_claims` |
+| World name | the one in `WORLD` | `unknown_world` |
+
+- An address is the socket's own, or the last entry of `ADDRESS_HEADER` when that is
+  set. IPv6 counts by its first 56 bits. Counts are in memory only: addresses are never
+  written down, and a restart forgets them.
+- Codes: a right one counts like a wrong one and is refused like one during a wait. Text
+  that is no code at all costs nothing. After the first hour an address has 24 tries a
+  day, so all 6.25 million codes take one address about 700 years, and a thousand
+  addresses 260 days (**Q111**: is four words enough?).
+
+**Nothing that arrives may stop the server.** A request that cannot be read is answered
+400. A websocket frame that cannot be read ends its connection. A frame whose handling
+fails is answered `bad_frame`. A command the engine cannot play is left out, of the log
+too, and the world goes on. What still gets through is logged once and survived. Only a
+port that cannot be had stops the process.
+
 **How many people are connected is a band, never a number (D78/Q99, D68).**
 `population` is `empty`, `few`, `busy` or `full`, in `/worlds`, `/health`,
 `/healthz`, `briefing.standing`, and both halves of `seasonRotated`.
@@ -83,8 +126,8 @@ make two tabs throw each other out for ever.
 |---|---|
 | `empty` | nobody connected |
 | `few` | below `busyPct` (50) percent of the Firms people can have: 1 to 6 of 13 (16 less 3 AI) |
-| `busy` | from there up: 7 or more of 13 |
-| `full` | `World.freeFirm()` finds none, so a newcomer would get `world_full`. The same function answers both. A Firm left in the city keeps its place |
+| `busy` | from there up: 7 or more of 13. Firms kept for people who are not here are taken off the 13 first |
+| `full` | `World.freeFirms()` finds none, so a newcomer would get `world_full`. The same function answers both. A Firm left in the city or kept for its player has its place, also while the world sleeps |
 
 - **It moves only every `updateSeconds` (600), to the most people there were at once
   in the period before.** Somebody who leaves is counted for another 10 to 20
@@ -135,12 +178,11 @@ derived from `data/combat.json`.
 (contract pool, rng, rules, districtOwner, reachable). Add a field to the view
 and you must decide whether it belongs; you cannot inherit the decision.
 
-**NOT implemented:** the ws transport itself (`server/index.js`), reconnect
-over a real socket, caps/limits, and the ops deploy.
+**NOT implemented:** the ops deploy, and more than one world in a process.
 
 ## To pin
 
-`⚙` caps/limits · deploy runbook (M7 doc). (Reconnect grace ruled: D31, 120s.)
+Deploy runbook (M7 doc). (Reconnect grace ruled: D31, 120s.)
 
 ## Playtest 5 additions (2026-08-22)
 

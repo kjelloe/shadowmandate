@@ -2,12 +2,34 @@
 
 ```bash
 npm install          # one dependency: ws
-npm test             # 171 tests
+npm test             # about 800 tests
 npm start            # http://localhost:8080
 ```
 
-Environment: `PORT` (8080), `SEED` (4711), `SIZE` (64 or 128), `WORLD` (sample),
-`STREET_ATTACKS` (`on` or `off`).
+| Environment | Default | |
+|---|---|---|
+| `PORT` | 8080 | A port that is taken stops the server with an error |
+| `SEED`, `SIZE` | 4711, 64 | The city; 128 is the big one |
+| `WORLD` | sample | The name of the one world this server runs. Nobody can join another |
+| `LEDGER_PATH` | `reports/ledger.json` | Banks, tiers, identities, and whose Firm is whose |
+| `TICK_MS` | 100 | Pacing only; the gates run slower |
+| `STREET_ATTACKS` | from `data/season.json`, now on | `on` or `off` |
+| `IDENTITIES_PER_ADDRESS` | 4 | New players from one address in 24 hours |
+| `CONNECTIONS_PER_ADDRESS` | 8 | Open at the same time |
+| `FRAMES_PER_SECOND` | 20 | For each connection, with a burst of 40 |
+| `FRAME_BYTES` | 4096 | The longest message a client may send |
+| `ADDRESS_HEADER` | not set | Behind a proxy: the header it writes the player's address in |
+
+The four limits come from `data/server.json`; 0 switches one off, and anything that is
+no whole number stops the server at start. Several players behind one address share
+them, so raise the first two for a classroom or a LAN party.
+
+**Behind a proxy, set `ADDRESS_HEADER`** (for example `x-forwarded-for`). Without it
+every player has the proxy's address, and the fifth new one of the day is turned
+away; the server says so once in its log. Its last entry is used, the one the nearest
+proxy wrote. Set it only when players cannot reach the server past the proxy,
+because then anybody can write the header himself. Addresses are kept in memory only,
+so a restart forgets the counts.
 
 `STREET_ATTACKS` says whether Firms may shoot each other's agents in the street.
 Unset, the ruleset decides (`data/season.json`, now on). Anything but `on` or `off`
@@ -28,12 +50,15 @@ splash shows the world's state; **Drop In** puts you on the map.
   target to use it. A white line can hit, a grey broken one says why not
 - Stance chips: Sneak / Move / Hurry — cover plus Sneak is what actually
   defeats a patrol, not stance alone
-- **CONTRACTS** opens your five offers (yours alone — D18)
+- **CITY INFO** opens on your five offers (yours alone — D18); ten more tabs beside it
 - **EVAC** raises the beacon; hold the HQ for 30 seconds
 
 Your **recovery code** is shown once on first connection. Write it down: the
 server keeps only a hash, and it is the only way back to your Firm from another
-browser (D10/D32).
+browser (D10/D32). The page has no field to enter it in yet; the server answers it.
+
+Your Firm is yours from the first landing until the season ends (D79). If you never
+dropped in, somebody else may have it when you come back, and you get another.
 
 ## Inspecting a world without playing
 
@@ -55,8 +80,6 @@ first one's server, and nothing says so. `UI_PORT`, `SMOKE_PORT`, `MOBILE_PORT` 
 
 ## Known state
 
-The renderer is a **2D top-down canvas**, not the three.js 2.5D diorama the
-design specifies (S12). That is a deliberate staging decision: the renderer is
-non-authoritative and every model module is renderer-agnostic, so the swap is
-contained — and a loop you can feel now is worth more than a prettier one
-later. No art assets yet; everything is drawn as coloured primitives.
+The renderer is a three.js diorama with a tilted camera in four quarter turns; the 2D
+canvas that came first is the radar in the corner. Every model is built in code (D46).
+Only the ledger is saved: a restart ends every sortie and begins the season's days again.

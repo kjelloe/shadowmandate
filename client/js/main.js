@@ -134,6 +134,13 @@ session.onChange((s, events) => {
   // would drop the one message that explains why everything vanished.
   const rotated = (events ?? []).find((e) => e.type === "seasonRotated");
   if (rotated) { showSeasonRotated(rotated); return; }
+  // Turned away at the door: there is no view, so there is only the splash to say it on.
+  const refusal = s.view ? null : (events ?? []).find((e) => e.type === "serverError");
+  if (refusal || s.view) {
+    $("#refused").hidden = !refusal;
+    $("#drop-in").disabled = !!refusal;
+    if (refusal) $("#refused").textContent = t(rejectionKey(refusal.reason, known));
+  }
   if (!s.view) return;
   if ((events ?? []).some((e) => e.type === "dropZonesReady")) showZonePicker();
   if ((events ?? []).some((e) => e.type === "debriefReady")) { showDebrief(s); return; }
@@ -292,11 +299,10 @@ function paint(s, events) {
     renderer.setPixelLook(pixelLook());
   }
   if (!minimap) minimap = createMinimap($("#minimap"));
-  // Terrain arrives once, with the welcome (and again with the drop-zone
-  // reply). Build the mesh the first time it turns up.
+  // The city comes with every welcome and every drop-zone reply, and is another
+  // one after a season change. The scene builds it only when it is.
   try {
-    if (session.tiles && !renderer.hasTerrain()) {
-      renderer.setTerrain(session.tiles, view.size, view.worldSeed ?? 1, session.districtMap);
+    if (session.tiles && renderer.setTerrain(session.tiles, view.size, view.worldSeed ?? 1, session.districtMap)) {
       minimap.setTiles(session.tiles, view.size);
     }
   } catch (err) {
@@ -374,6 +380,7 @@ const handButtons = new Map();
 function renderHand(view) {
   const host = $("#hand"), rows = handSlots(view, session.content?.items);
   host.hidden = !rows.length;
+  $("#world").classList.toggle("armed", rows.some((r) => r.drawn));
   for (const row of rows) {
     if (!handButtons.has(row.slot)) {
       const b = document.createElement("button");
@@ -862,8 +869,8 @@ function showSeasonRotated(e) {
     ...standingRows(e.opened).map(([k, v, ...a]) => `${t(k).padEnd(26, ".")} ${t(v, ...a)}`),
   ];
   $("#debrief-terminal").textContent = lines.join("\n");
-  // The renderer is holding geometry for a city that no longer exists.
   boardSignature = ""; activeSignature = "";
+  pinned.clear();   // those contracts went with the old city
   show("debrief");
 }
 

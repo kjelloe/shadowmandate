@@ -7,9 +7,10 @@
 
 import { apply } from "../engine/reducer.js";
 import {
-  CMD_ADVANCE_TICK, CMD_DISCONNECT, CMD_DORMANCY_TICK, CMD_EXTRACT, CMD_RECONNECT, validate,
+  CMD_ADVANCE_TICK, CMD_DISCONNECT, CMD_DORMANCY_TICK, CMD_DROP_IN, CMD_EXTRACT, CMD_RECONNECT, validate,
 } from "../engine/commands.js";
 import { createInitialState } from "../engine/state.js";
+import { randomInt } from "node:crypto";
 import { generateCity, findDropZones, autoSelectDropZone } from "../engine/citygen.js";
 import { buildView, sightOf } from "../engine/view.js";
 import { heatBandFor } from "../engine/detection.js";
@@ -19,11 +20,12 @@ import { hqLandingFor } from "../engine/hq.js";
 import { bailQuote } from "../engine/combat.js";
 import { refillPool, rebuildOffers } from "../engine/contracts.js";
 import { spawnAiFirms, stepAiFirms } from "../engine/ai_firms.js";
-import { worldNews } from "../engine/dormancy.js";
+import { elapsedTicks, worldNews } from "../engine/dormancy.js";
 import { isSeasonOver, seasonStanding } from "../engine/season.js";
 import { worldToCellFloor } from "../shared/fixedmath.js";
 import { streetAttacksSetting } from "./ruleset.js";
 import { PopulationBand } from "./population.js";
+import { issueIdentity } from "./identity.js";
 
 // 10 Hz. Overridable for OPS ONLY — the browser gates run slower because
 // headless software rendering cannot keep up with a 10Hz diorama and every
@@ -58,7 +60,10 @@ export class World {
     this.buildWorld();
 
     this.queue = [];
-    this.seats = new Map();               // firmId -> { send, close, lastSeen }
+    this.seats = new Map();               // firmId -> { send, close, person, lastSeen }
+    this.lastPerson = new Map();          // firmId -> who had its seat last
+    this.kept = new Map(Object.entries(ledger?.keptIn(id) ?? {}).map(([f, person]) => [Number(f), person]));
+    this.pick = randomInt;                // not to be guessed, and never the simulation's own
     this.population = new PopulationBand(rules.season.population, now);
     this.commandLog = [];
     this.archives = [];                   // season standings dumps (S10)
@@ -111,13 +116,64 @@ export class World {
   }
 
   populationBand() {
-    if (this.sleepingSince !== null) return "empty";
-    return this.population.read(this.state.firms.filter((f) => !f.isAi).length, !!this.freeFirm());
+    const room = this.freeFirms().length > 0;
+    if (this.sleepingSince !== null) return room || this.seasonEndedAsleep() ? "empty" : "full";
+    return this.population.read(this.state.firms.filter((f) => !f.isAi).length, room);
   }
 
-  // The Firm a newcomer gets. AI Firms hold the low ids, so scan past them.
+  // How many Firms are kept for people who are not here.
+  absent() {
+    return [...this.kept.keys()].filter((id) => !this.seats.has(id)).length;
+  }
+
+  // ── Whose Firm (D79/Q103, Q105) ─────────────────────────────────────────
+  // Outside the simulation: which Firm somebody plays is on his commands already.
+
+  freeFirms() {
+    return this.state.firms.filter((f) => !f.isAi && f.state === 0 && !this.seats.has(f.id) && !this.kept.has(f.id)
+      && !this.queue.some((c) => c.type === CMD_DROP_IN && c.firmId === f.id));
+  }
+
+  // A random one, because the lowest would tell a newcomer how many are taken.
   freeFirm() {
-    return this.state.firms.find((f) => !f.isAi && f.state === 0 && !this.seats.has(f.id));
+    const free = this.freeFirms();
+    return free.length ? free[this.pick(free.length)] : undefined;
+  }
+
+  isAnothers(firmId, person) {
+    const firm = this.state.firms[firmId];
+    if (!firm || firm.isAi) return true;
+    const holder = this.kept.get(firmId) ?? this.seats.get(firmId)?.person;
+    return holder !== undefined && holder !== person;
+  }
+
+  // From the moment he lands. A Firm that never landed goes back when he leaves.
+  keep(firmId) {
+    if (this.kept.has(firmId)) return;
+    const person = this.lastPerson.get(firmId) ?? null;
+    this.kept.set(firmId, person);
+    this.ledger?.keep(this.id, firmId, person);
+    this.population.observe(this.seats.size, this.absent());
+  }
+
+  // Somebody says hello: he gets the seat of his own Firm, or of a free one when he
+  // is new or his went to someone else. `newcomer` may refuse new people.
+  join(token, send, close = () => {}, newcomer = { room: () => true, count: () => {} }) {
+    const known = this.ledger.whoIs(token, this.id);
+    if (!known && !newcomer.room()) return { error: "too_many_identities" };
+    // Or a full world whose season ended in its sleep would stay full: only somebody
+    // who gets in wakes it.
+    if (this.seasonEndedAsleep()) { this.wake(); this.sleepIfEmpty(); }
+    const own = known && !this.isAnothers(known.firmId, known.person);
+    const firmId = own ? known.firmId : this.freeFirm()?.id;
+    if (firmId === undefined) return { error: "world_full" };
+    let issued = null;
+    if (!known) {
+      issued = issueIdentity(this.ledger, firmId);
+      newcomer.count();
+    } else if (!own) this.ledger.bind(this.id, known.person, firmId);
+    this.seat(firmId, send, close, (known ?? this.ledger.whoIs(issued.token, this.id)).person);
+    return { firmId, issued };
   }
 
   // What the client needs to explain a refused attack, once with the welcome.
@@ -135,6 +191,11 @@ export class World {
   checkSeason() {
     if (!isSeasonOver(this.state.tick, this.rules.season)) return null;
     return this.rotateSeason();
+  }
+
+  seasonEndedAsleep() {
+    return this.sleepingSince !== null
+      && isSeasonOver(this.state.tick + elapsedTicks(this.now() - this.sleepingSince), this.rules.season);
   }
 
   rotateSeason() {
@@ -169,6 +230,8 @@ export class World {
     this.buildWorld();
     this.commandLog = [];
     this.queue = [];
+    this.kept.clear();
+    this.population.observe(this.seats.size, this.absent());
 
     // Everyone seated is now standing in a world that no longer exists. Tell
     // them explicitly: a client whose agent and HQ silently vanished would look
@@ -227,15 +290,23 @@ export class World {
     return events;
   }
 
+  // The state is replaced only by a command that played to its end, so one that
+  // fails leaves the world as it was, and is not in the log a replay reads.
   run(command) {
+    try {
+      this.state = apply(this.state, command);
+    } catch (err) {
+      console.error(`world ${this.id}: a command of type ${command.type} failed and was left out:`, err);
+      return [];
+    }
     this.commandLog.push(command);
-    this.state = apply(this.state, command);
     return this.state.events;
   }
 
   tick() {
     const events = this.drain();
     for (const e of events) {
+      if (e.type === "firmDeployed") this.keep(e.firmId);
       // Settle every priced event against the ledger. The reducer only ever
       // CHECKS command.bank (it stays pure, D30 bank-only); until playtest 5
       // nothing on the server subtracted the money, so every purchase and
@@ -321,13 +392,16 @@ export class World {
   // ── Seats ───────────────────────────────────────────────────────────────
   // One connection per Firm, known by its `send`. The newest has the seat. The
   // one before it is told why, then closed (Q100); its client waits to be asked.
-  seat(firmId, send, close = () => {}) {
+  seat(firmId, send, close = () => {}, person = null) {
     const slept = this.sleepingSince !== null;
     this.wake();
     const before = this.seats.get(firmId);
-    this.seats.set(firmId, { send, close, lastSeen: this.now() });
-    if (slept) this.population.restart(this.seats.size);
-    else this.population.observe(this.seats.size);
+    this.seats.set(firmId, { send, close, person, lastSeen: this.now() });
+    this.lastPerson.set(firmId, person);
+    // A connection has one seat: saying hello for another Firm leaves the first.
+    for (const other of [...this.seats.keys()]) if (other !== firmId) this.unseat(other, send);
+    if (slept) this.population.restart(this.seats.size, this.absent());
+    else this.population.observe(this.seats.size, this.absent());
     if (before && before.send !== send) {
       before.send({ type: "error", reason: "seat_taken" });
       before.close();
@@ -347,7 +421,7 @@ export class World {
   unseat(firmId, send) {
     if (!this.holdsSeat(firmId, send)) return;
     this.seats.delete(firmId);
-    this.population.observe(this.seats.size);
+    this.population.observe(this.seats.size, this.absent());
     // D31: 120s of grace before the world treats them as gone. The world does
     // NOT pause. Queued like any command, so a shot that arrived before he left
     // is played before he left (Q89).

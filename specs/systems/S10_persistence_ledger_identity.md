@@ -10,6 +10,8 @@ seasons (D15). All I/O lives in `server/`; the engine stays pure.
 
 ## World persistence (server-side)
 
+**Not built (Q108).** Only the ledger is on disk; a restart begins the city again.
+
 - A world = `(seed, ruleset, commandLog, periodic canonical snapshots)`.
 - Snapshot rotation to disk (firepower save patterns); `.prev` shelving —
   never silently overwrite (batch-lane lesson).
@@ -48,7 +50,8 @@ Store keyed `(worldId, firmId)`:
 - First join: server issues `firmToken` (random 128-bit, stored in
   localStorage) + shows a **recovery code** once (human-typeable,
   `word-word-word-word` `⚙` format) — hash stored server-side.
-- `claimFirm(worldCode, recoveryCode)` re-binds a new browser to the ledger.
+- `claim {code}` gives a new browser a token for the same person. The page has no field
+  for it yet. Tries are limited (S11).
 - No accounts, no passwords, no email in V1 (OTP is V2 M13).
 - Tokens are **per-server** (D32): one token + recovery code covers all your
   Firms/worlds on that server.
@@ -62,6 +65,25 @@ Store keyed `(worldId, firmId)`:
   identity, D32). Registered V3 requirement: persistent Firm-building across
   seasons — the V3 meta layer designs what else accumulates.
 - Self-host: `season.days` configurable, 0 = never rotate.
+
+### Whose Firm (2026-12-25, D79/Q103)
+
+`worlds[id]` in the ledger holds the season and two tables, both by the hash of the
+recovery code, which is the person:
+
+- `kept`: Firm → person. Written when the Firm lands, saved at once, emptied by
+  `setSeason`. **After a restart** the city is new and every Firm is off the street, but
+  the kept ones still go to nobody else.
+- `firmOf`: person → Firm, for whoever had to be given another than the one on his
+  token. It outlives the season.
+
+**A save from before this** has no `kept`. There every Firm with a record counts as kept
+for the first person it was given to, so where two people share one, the first keeps
+Firm, bank and tier, and the other gets a Firm of his own at his next `hello`. Such a
+record may be from an earlier season; it is then kept until this one ends.
+
+A Firm that goes to somebody else in a later season takes its recognition and career
+figures along (**Q112**).
 
 ### AS BUILT (7d, 2026-08-06)
 

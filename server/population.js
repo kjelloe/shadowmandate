@@ -15,23 +15,30 @@ export class PopulationBand {
   }
 
   // From nothing: a world that slept had nobody, and that it woke is public.
-  restart(count) {
+  restart(count, absent = 0) {
     this.since = this.now();
     this.count = this.peak = this.shown = count;
+    this.absent = this.fewestAbsent = this.shownAbsent = absent;
     this.fullUntil = 0;
   }
 
-  observe(count) {
+  // `absent`: places kept for people who are not here (D79/Q103). They leave fewer
+  // for everybody else, and move at the same fixed times as the count.
+  observe(count, absent = 0) {
     this.roll();
     this.count = count;
     this.peak = Math.max(this.peak, count);
+    this.absent = absent;
+    this.fewestAbsent = Math.min(this.fewestAbsent, absent);
   }
 
   roll() {
     const periods = Math.floor((this.now() - this.since) / this.periodMs);
     if (periods < 1) return;
     this.shown = periods === 1 ? this.peak : this.count;
+    this.shownAbsent = periods === 1 ? this.fewestAbsent : this.absent;
     this.peak = this.count;
+    this.fewestAbsent = this.absent;
     this.since += periods * this.periodMs;
   }
 
@@ -42,6 +49,6 @@ export class PopulationBand {
     if (!room) this.fullUntil = this.since + this.periodMs;
     if (this.now() < this.fullUntil) return "full";
     if (this.shown === 0) return "empty";
-    return this.shown * 100 >= capacity * this.busyPct ? "busy" : "few";
+    return this.shown * 100 >= (capacity - this.shownAbsent) * this.busyPct ? "busy" : "few";
   }
 }

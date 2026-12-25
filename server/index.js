@@ -10,7 +10,8 @@ import { join, extname, normalize } from "node:path";
 import { WebSocketServer } from "ws";
 import { loadRuleset, streetAttacksSetting } from "./ruleset.js";
 import { LedgerStore } from "./ledger.js";
-import { issueIdentity, claimWithCode, resolveToken } from "./identity.js";
+import { claimWithCode } from "./identity.js";
+import { addressOf, Allowance, ClaimWait, NewIdentities, serverLimits } from "./limits.js";
 import { World } from "./world.js";
 import { admitCommand } from "./admit.js";
 import { itemCatalog } from "../engine/combat.js";
@@ -35,6 +36,7 @@ const rules = loadRuleset();
 // would debit the same persisted firm until the gate went red from poverty.
 const ledger = new LedgerStore(process.env.LEDGER_PATH ?? join(ROOT, "reports", "ledger.json"),
   { startingBank: rules.hq.startingBank ?? 0 });
+const LIMITS = serverLimits(rules, process.env);
 const STREET_ATTACKS = streetAttacksSetting(rules, process.env.STREET_ATTACKS);
 const worlds = new Map();
 
@@ -46,9 +48,18 @@ function getWorld(id) {
   return worlds.get(id);
 }
 
+const isHost = (host) => host === undefined || /^[\w.:[\]-]*$/.test(host);
+
 // ── Static files ──────────────────────────────────────────────────────────
 const http = createServer((req, res) => {
-  const url = new URL(req.url, `http://${req.headers.host}`);
+  let url;
+  try {
+    // The path is all that is used, so what the request says about its host is not read.
+    if (!isHost(req.headers.host)) throw new Error("no such host");
+    url = new URL(req.url, "http://localhost");
+  } catch {
+    res.writeHead(400); res.end("bad request"); return;
+  }
   if (url.pathname === "/version") {
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ ruleset: rules.version, worlds: [...worlds.keys()] }));
@@ -116,35 +127,64 @@ const http = createServer((req, res) => {
 });
 
 // ── The socket ────────────────────────────────────────────────────────────
-const wss = new WebSocketServer({ server: http, path: "/ws" });
+// Far beyond the limit the connection ends (ws closes it with 1009); a little beyond
+// it the frame is refused by name.
+const wss = new WebSocketServer({ server: http, path: "/ws", maxPayload: LIMITS.frameBytes * 16 });
+const newIdentities = new NewIdentities(LIMITS), claims = new ClaimWait(LIMITS);
+const connections = new Map();             // address -> how many are open
+const FLOOD = 50;                          // bursts refused before a connection is closed
 
-wss.on("connection", (socket) => {
+wss.on("connection", (socket, req) => {
+  // A frame that cannot be read is an "error" here, and ws closes the connection.
+  // Without a listener it would be the whole server's error.
+  socket.on("error", () => {});
+  const address = addressOf(req, LIMITS.addressHeader);
+  if (req.headers["x-forwarded-for"] && !LIMITS.addressHeader) warnOfProxy();
   let firmId = null;
   let world = null;
   const send = (msg) => {
     if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(msg));
   };
+  if (LIMITS.connectionsPerAddress > 0 && (connections.get(address) ?? 0) >= LIMITS.connectionsPerAddress) {
+    send({ type: "error", reason: "too_many_connections" });
+    return socket.close();
+  }
+  connections.set(address, (connections.get(address) ?? 0) + 1);
+  const frames = new Allowance(LIMITS.framesPerSecond, LIMITS.frameBurst);
+  let refused = 0, toldAt = 0;
 
   socket.on("message", (raw) => {
     // What arrives while it is being closed gets no answer, and no seat.
     if (socket.readyState !== socket.OPEN) return;
+    if (!frames.take()) {
+      refused += 1;
+      if (refused > LIMITS.frameBurst * FLOOD) return socket.close(1008, "too_fast");
+      if (Date.now() - toldAt < 1000) return;
+      toldAt = Date.now();
+      return send({ type: "error", reason: "too_fast" });
+    }
+    if (LIMITS.frameBytes > 0 && raw.length > LIMITS.frameBytes) return send({ type: "error", reason: "frame_too_long" });
     let frame;
     try { frame = JSON.parse(raw.toString()); } catch { return send({ type: "error", reason: "bad_json" }); }
     if (!frame || typeof frame !== "object") return send({ type: "error", reason: "bad_frame" });
+    try {
+      answer(frame);
+    } catch (err) {
+      console.error(`a "${String(frame.type).slice(0, 20)}" frame failed:`, err);
+      send({ type: "error", reason: "bad_frame" });
+    }
+  });
 
+  function answer(frame) {
     switch (frame.type) {
       case "hello": {
-        world = getWorld(frame.world ?? WORLD_ID);
-        let id = resolveToken(ledger, frame.token);
-        let issued = null;
-        if (id === null) {
-          const free = world.freeFirm();
-          if (!free) return send({ type: "error", reason: "world_full" });
-          issued = issueIdentity(ledger, free.id);
-          id = free.id;
-        }
-        firmId = id;
-        world.seat(firmId, send, () => socket.close());
+        if (frame.world !== undefined && frame.world !== WORLD_ID) return send({ type: "error", reason: "unknown_world" });
+        const joined = getWorld(WORLD_ID);
+        const { firmId: given, issued, error } = joined.join(frame.token, send, () => socket.close(),
+          { room: () => newIdentities.room(address), count: () => newIdentities.count(address) });
+        if (error) return send({ type: "error", reason: error });
+        world = joined;
+        firmId = given;
         send({
           type: "welcome",
           firmId,
@@ -170,7 +210,10 @@ wss.on("connection", (socket) => {
         return;
       }
       case "claim": {
+        if (!claims.ready(address, socket)) return send({ type: "error", reason: "too_many_claims" });
         const claimed = claimWithCode(ledger, frame.code);
+        // Something that is no code at all is a slip, not a try.
+        if (claimed.error !== "malformed_code") claims.count(address, socket);
         if (claimed.error) return send({ type: "error", reason: claimed.error });
         return send({ type: "claimed", token: claimed.token, firmId: claimed.firmId });
       }
@@ -207,11 +250,38 @@ wss.on("connection", (socket) => {
       default:
         return send({ type: "error", reason: "unknown_frame" });
     }
-  });
+  }
 
   socket.on("close", () => {
+    const open = connections.get(address) - 1;
+    if (open > 0) connections.set(address, open); else connections.delete(address);
     if (world && firmId !== null) world.unseat(firmId, send);
   });
+});
+
+// Behind a proxy every player has the proxy's address, and shares one limit with all
+// the others, until the server is told where to read the real one.
+let warned = false;
+function warnOfProxy() {
+  if (warned) return;
+  warned = true;
+  console.warn("Connections come through a proxy (x-forwarded-for) and ADDRESS_HEADER is not set: "
+    + "everybody behind it counts as one address (RUNNING.md)");
+}
+
+// The last resort. Every way in is guarded where it is; a mistake in one of them
+// must not take the city away from everybody in it.
+// Said once each: the pump runs ten times a second.
+const said = new Set();
+process.on("uncaughtException", (err) => {
+  if (said.has(String(err)) || said.size > 100) return;
+  said.add(String(err));
+  console.error("not caught anywhere:", err);
+});
+// ws passes on what goes wrong with the HTTP server.
+wss.on("error", (err) => {
+  console.error(`cannot serve on port ${PORT}: ${err.message}`);
+  process.exit(1);
 });
 
 http.listen(PORT, () => {

@@ -160,8 +160,47 @@ export class LedgerStore {
 
   setSeason(worldId, season) {
     if (!this.data.worlds) this.data.worlds = {};
-    this.data.worlds[worldId] = { season: season | 0 };
+    // Every Firm may be given out again (D79/Q103).
+    this.data.worlds[worldId] = { ...this.data.worlds[worldId], season: season | 0, kept: {} };
     this.save();
+  }
+
+  // ── Whose Firm (D79/Q103) ───────────────────────────────────────────────
+  // A person is known by the hash of his recovery code, the same in every browser.
+
+  // Firms kept for somebody this season: firmId -> person. A file from before this
+  // was recorded does not say who dropped in. There a Firm with a record is kept for
+  // the FIRST person it was given to: whoever got it later got it by mistake.
+  keptIn(worldId) {
+    const { kept } = this.data.worlds[worldId] ?? {};
+    if (kept) return kept;
+    const people = Object.values(this.data.tokens), out = {};
+    for (const key of Object.keys(this.data.firms)) {
+      if (!key.startsWith(`${worldId}:`)) continue;
+      const firmId = Number(key.slice(worldId.length + 1));
+      const first = people.find((p) => p.firmId === firmId);
+      if (first) out[firmId] = first.recoveryHash;
+    }
+    return out;
+  }
+
+  keep(worldId, firmId, person) {
+    this.data.worlds[worldId] = { ...this.data.worlds[worldId], kept: { ...this.keptIn(worldId), [firmId]: person } };
+    this.save();
+  }
+
+  // Another Firm for somebody whose own went to someone else.
+  bind(worldId, person, firmId) {
+    const world = this.data.worlds[worldId] ?? {};
+    this.data.worlds[worldId] = { ...world, kept: this.keptIn(worldId), firmOf: { ...world.firmOf, [person]: firmId } };
+    this.save();
+  }
+
+  whoIs(token, worldId) {
+    const known = typeof token === "string" && Object.hasOwn(this.data.tokens, token) ? this.data.tokens[token] : null;
+    if (!known) return null;
+    const person = known.recoveryHash;
+    return { person, firmId: this.data.worlds[worldId]?.firmOf?.[person] ?? known.firmId };
   }
 
   // Season rotation (D33): the world's numbers reset; lifetime honor carries.
@@ -185,10 +224,6 @@ export class LedgerStore {
   registerToken(token, recoveryHash, firmId) {
     this.data.tokens[token] = { recoveryHash, firmId };
     this.save();
-  }
-
-  firmForToken(token) {
-    return this.data.tokens[token]?.firmId ?? null;
   }
 
   firmForRecovery(recoveryHash) {

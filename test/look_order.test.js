@@ -288,3 +288,22 @@ test("the cut-away thins out toward its rim instead of ending at a line", () => 
   assert.match(shader.fragmentShader, /cutShare = 1\.0 - smoothstep\(cutRadii\.x/);
   assert.match(shader.fragmentShader, /cutShare > cutGrain\(gl_FragCoord\.xy\)\) discard/, "the share is not what decides");
 });
+
+test("SCENE: smoke fades out round the operative; only what is solid is cut grain by grain", async () => {
+  const stage = await openScene({ tiles: street(), size: SIZE, districts: { owner: new Array(SIZE * SIZE).fill(0), traits: [TRAIT_STYLES.indexOf("industrial")] } });
+  const cutOf = (pick) => {
+    let shader = null;
+    stage.scene.traverse((o) => {
+      if (shader || !o.isMesh || !pick(o)) return;
+      shader = { ...THREE.ShaderLib.lambert, uniforms: {} };
+      o.material.onBeforeCompile(shader);
+    });
+    return shader.fragmentShader;
+  };
+  const smoke = cutOf((o) => o.isInstancedMesh && o.geometry.type === "SphereGeometry" && o.material.transparent);
+  const wall = cutOf((o) => o.userData.role === "mass");
+  assert.match(smoke, /diffuseColor\.a \*= 1\.0 - cutShare/);
+  assert.doesNotMatch(smoke, /discard/, "a grainy rim on something that could simply be thinner");
+  assert.ok(smoke.indexOf("vec4 diffuseColor") < smoke.indexOf("diffuseColor.a *="), "three.js moved the colour below the hook");
+  assert.match(wall, /cutGrain\(gl_FragCoord\.xy\)\) discard/);
+});

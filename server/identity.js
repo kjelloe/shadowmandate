@@ -66,12 +66,6 @@ export function issueIdentity(store, firmId) {
   return { token, recoveryCode, firmId };
 }
 
-export function resolveToken(store, token) {
-  if (!token || typeof token !== "string") return null;
-  const firmId = store.firmForToken(token);
-  return firmId === null ? null : firmId;
-}
-
 // Claim an existing identity from a new browser. Returns a FRESH token: the
 // old one keeps working too, because a player who reinstalls a browser should
 // not lose the tab they still have open on their phone.

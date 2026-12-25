@@ -16,6 +16,7 @@
   "season.json",
   "security.json",
   "areas.json",
-  "civilians.json"
+  "civilians.json",
+  "server.json"
  ]
 }
