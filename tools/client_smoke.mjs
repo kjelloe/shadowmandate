@@ -13,6 +13,7 @@
 // Exit 0 = healthy · 1 = FAILURES (listed) · 2 = playwright not installed.
 
 import { spawn } from "node:child_process";
+import { launchBrowser } from "./browser.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -76,7 +77,7 @@ async function main() {
       process.exit(1);
     }
     const url = `http://127.0.0.1:${PORT}`;
-    browser = await chromium.launch({ headless: !HEADED });
+    browser = await launchBrowser(chromium, { headless: !HEADED });
     // Small viewport on purpose: headless SwiftShader renders unthrottled rAF
     // frames, and a full-size 3D scene saturates the main thread and starves
     // the click queue. That is a harness artefact, not a client bug (real GPUs

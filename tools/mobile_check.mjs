@@ -12,6 +12,7 @@
 // Exit 0 = all pass · 1 = failures listed · 2 = playwright missing.
 
 import { spawn } from "node:child_process";
+import { launchBrowser } from "./browser.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -63,7 +64,7 @@ async function main() {
   try {
     if (!await waitForHealth()) { console.error("server never healthy:\n" + log.join("")); process.exit(1); }
     const url = `http://127.0.0.1:${PORT}`;
-    browser = await chromium.launch({ headless: !HEADED });
+    browser = await launchBrowser(chromium, { headless: !HEADED });
 
     for (const vp of VIEWPORTS) {
       console.log(`\n--- ${vp.name} ---`);
@@ -136,6 +137,14 @@ async function main() {
         }, TAP_MIN);
         check(`HUD tap targets >= ${TAP_MIN}px`, smallInWorld.length === 0, smallInWorld.join(", "));
 
+        // The hand (WH-1) is there on a phone too, and the two sides of the HUD
+        // do not run into each other.
+        const sides = await page.evaluate(() => {
+          const box = (id) => document.getElementById(id).getBoundingClientRect();
+          return { hand: document.querySelectorAll("#hand button").length, left: box("hud-left").right, right: box("hud-right").left };
+        });
+        check("the hand's buttons are on screen beside the rest", sides.hand === 2 && sides.left <= sides.right, JSON.stringify(sides));
+
         // The minimap must not eat the screen on a small device.
         const mini = await page.evaluate(() => {
           const el = document.getElementById("minimap");
@@ -149,7 +158,7 @@ async function main() {
         // Nothing in the HUD may sit off-screen where a thumb cannot reach it.
         const offscreen = await page.evaluate(() => {
           const out = [];
-          for (const el of document.querySelectorAll("#hud-left, #hud-right, #stance, #city-btn, #minimap")) {
+          for (const el of document.querySelectorAll("#hud-left, #hud-right, #stance, #hand, #protection, #city-btn, #minimap")) {
             if (el.offsetParent === null) continue;
             const r = el.getBoundingClientRect();
             if (r.right > window.innerWidth + 1 || r.bottom > window.innerHeight + 1

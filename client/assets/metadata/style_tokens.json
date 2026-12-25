@@ -56,7 +56,10 @@
   "terminal": "#D9A441",
   "civilian": "#6E6A5E",
   "hoverCar": "#3E6E8E",
-  "cubby": "#4E5A50"
+  "cubby": "#4E5A50",
+  "protected": "#86D07C",
+  "aimClear": "#FFFFFF",
+  "aimBlocked": "#8C949E"
  },
  "note_body": "Body colours are the PAINTED part — the part a tint never touches. Keeping them separate from marks is what lets detection state stay readable: the coat stays the coat while the state band changes colour.",
  "body": {
@@ -70,7 +73,10 @@
   "canvas": "#3E4650",
   "post": "#5A6068",
   "bars": "#6E747C",
-  "plinth": "#2A2E36"
+  "plinth": "#2A2E36",
+  "sidearm": "#D3D8DE",
+  "disruptor": "#8FA2B8",
+  "disruptorTip": "#7FD4FF"
  },
  "note_firms": "S15 palettes. Firm identity is carried by COLOUR AND SYMBOL together — colour alone fails for a colourblind player, which is the same reason the 7a silhouette pass exists.",
  "firms": [
@@ -102,40 +108,65 @@
  "note_terrain": "The TILE look — the other half of Q41c, retuned 2026-08-18 to the dystopian night reference (playtest 3, finding 3; debugging/dystopia-city-01.png): colder, darker, streets kept a step brighter than the mass so navigation survives the murk, warm sodium reserved for entrances and checkpoints. Values are the authored hex; consumers convert with a plain /255, NOT through THREE.Color — colour management would sRGB-decode them and darken the ground by a factor of five.",
  "terrain": {
   "tiles": {
-   "0": "#1E2124",
-   "1": "#49515E",
-   "2": "#2A2F36",
+   "0": "#282B2E",
+   "1": "#343B46",
+   "2": "#333840",
    "3": "#545B67",
    "4": "#101318",
    "5": "#6A5B3E",
-   "6": "#4A5566",
+   "6": "#363F4C",
    "7": "#7A4A3A",
-   "8": "#2A2D28",
-   "9": "#2A2724",
+   "8": "#34382F",
+   "9": "#35302C",
    "10": "#152028"
   },
-  "note_block": "Building mass tone ramp. A second seeded hash draw picks a point on it, so tone and height vary independently — keying both off one value makes every tall block the same shade, which reads as authored rather than grown.",
-  "blockLo": "#20242F",
-  "blockHi": "#3A424F",
+  "note_walls": "Three wall colours where a district names none of its own. A building draws one of them, by a hash of its own, so colour and height vary independently. ORDER OF BRIGHTNESS (specs/10, 5.1), as shown on screen at night: paving 95, road 65, walls 60, roofs 42, people 33. test/look_order.test.js works it out from these values and the lights, for every district, by day and by night.",
+  "walls": ["#20242A", "#282D34", "#31373F"],
   "unknown": "#222222",
   "backdrop": "#0B0E14",
   "note_windows": "The lit windows are what make a dark tower read as a TOWER rather than a hole in the render (the reference image is mostly windows). Deterministic per seed; density is the fraction of sockets lit. Warm is interior sodium, cool is screen-glow — two temperatures is what makes a facade look inhabited rather than printed.",
   "windows": {
-   "lit": "#E4C87A",
-   "cool": "#8FB6C9",
-   "density": 0.16
+   "lit": "#E4B45A",
+   "cool": "#7FB6D9",
+   "density": 0.4
   },
-  "note_road": "The street dressing (playtest 5): streets are 2-lane with centre dashes, transit avenues are 4-lane with a double centre line and lane dashes, and lamp posts stand at the kerb — some lit (warm sodium or cool halide), some dead, some blinking. All deterministic per seed, all decorative: markings are paint on the ground and lamps sit OFF the cell centres, so nothing covers an agent or implies an obstacle. lampChance is per road cell; litShare/blinkShare partition the lamps (the remainder are dead — this city does not maintain its streets).",
+  "note_facade": "Buildings at human size (specs/10, section 4; D75). storey and bay in cells: a person is 0.182. storeys: how many, on a street front and behind it, where a district style names no range of its own. ledge, parapet: height in cells. Shades multiply the wall's own tone, before gamma: roofShade 0.45 is about 0.7 on the screen. door: one per building with a street front, dark and shut, because nobody can use it. shopGlass: brightness of a shop window beside its sign. binChance: per street front.",
+  "facade": {
+   "storey": 0.22,
+   "bay": 0.115,
+   "storeys": { "front": [3, 5], "back": [3, 10] },
+   "ledge": 0.02,
+   "parapet": 0.012,
+   "plinthShade": 0.72,
+   "ledgeShade": 1.35,
+   "parapetShade": 1.2,
+   "roofShade": 0.45,
+   "door": { "width": 0.11, "height": 0.2 },
+   "doorLeaf": "#101317",
+   "doorFrame": "#4A5058",
+   "awning": "#3A3036",
+   "shopGlass": 0.5,
+   "bin": "#2F3A38",
+   "binChance": 0.09
+  },
+  "note_road": "The street dressing (playtest 5): streets are 2-lane with a broken centre line (D75), transit avenues are 4-lane with a double centre line and lane dashes, and lamp posts stand at the kerb — some lit (warm sodium or cool halide; cone and pool are their opacities, dayGlow the share of them left by day), some dead, some blinking. All deterministic per seed, all decorative: markings are paint on the ground and lamps sit OFF the cell centres, so nothing covers an agent or implies an obstacle. lampGap: cells between lamps, on alternating sides. litShare/blinkShare partition the lamps (the remainder are dead — this city does not maintain its streets). sidewalk and frontage where a district names no paving. kerbShade: the kerb stone against its paving.",
   "road": {
    "marking": "#787E86",
-   "sidewalk": "#5A616C",
+   "sidewalk": "#6A655D",
+   "frontage": "#44413C",
+   "kerbShade": 1.25,
+   "slabTones": [1, 0.94, 0.88],
+   "slabJoint": 0.72,
    "lampPost": "#2C3138",
-   "lampWarm": "#E4C87A",
-   "lampCool": "#C9D6E8",
+   "lampWarm": "#E4BC58",
+   "lampCool": "#8FB8F0",
    "lampOff": "#3E4650",
-   "lampChance": 0.22,
-   "litShare": 0.6,
-   "blinkShare": 0.15
+   "lampGap": 1.4,
+   "litShare": 0.75,
+   "blinkShare": 0.15,
+   "cone": 0.14,
+   "pool": 0.4,
+   "dayGlow": 0.25
   },
   "note_clutter": "Street furniture (playtest 3, finding 3 — the reference city is CLUTTERED at ground level). Purely cosmetic, deterministic per seed, placed only on alleys, yards and rough ground, and kept low and OFF cell centres: the honesty rule means decoration must never cover an agent or read as an obstacle the simulation does not model. density is per eligible cell.",
   "clutter": {
@@ -145,14 +176,15 @@
    "tarp": "#4E3A30",
    "density": 0.55
   },
-  "note_districts": "District identity (playtest 5): each engine district trait styles its building mass — ramp colours, window density/temperature/size, height scale, and which decorations grow on roofs and facades. Industrial is low with big factory glazing and stacks; residential is mid-rise with warm windows, balconies, rooftop gardens and lit ground-floor shopfronts; commercial keeps the highriser canyon; government is austere and dark; research runs cool screen-glow; port is low and utilitarian. windows.scale multiplies the socket size (a factory window is a WALL of glass); warmShare splits sodium interiors from screen glow.",
+  "note_districts": "District identity (playtest 5): each engine district trait styles its building mass — walls (three colours), paving (the pavement, then the frontage nobody walks on; its hue is far from the walls' and warmer than the road), accent (awnings and door frames), window density/temperature/size, storeys on the street front and behind it, and which decorations grow on roofs and facades. Industrial is low with big factory glazing and stacks; residential is mid-rise with warm windows, balconies, rooftop gardens and lit ground-floor shopfronts; commercial keeps the highriser canyon; government is austere and dark; research runs cool screen-glow; port is low and utilitarian. windows.scale multiplies the socket size (a factory window is a WALL of glass); warmShare splits sodium interiors from screen glow.",
   "districtStyles": {
    "industrial": {
-    "blockLo": "#23261F",
-    "blockHi": "#3B4030",
-    "heightScale": 0.6,
+    "walls": ["#352015", "#43281A", "#533120"],
+    "paving": ["#606B59", "#3E443A"],
+    "accent": "#6E5A34",
+    "storeys": { "front": [2, 3], "back": [2, 3] },
     "windows": {
-     "density": 0.1,
+     "density": 0.35,
      "scale": 2,
      "warmShare": 0.6
     },
@@ -162,19 +194,20 @@
     "smokeDensity": 0.7
    },
    "residential": {
-    "blockLo": "#272430",
-    "blockHi": "#403A48",
-    "heightScale": 0.85,
+    "walls": ["#381B2D", "#472138", "#582946"],
+    "paving": ["#6E6552", "#474135"],
+    "accent": "#4E5A6E",
+    "storeys": { "front": [3, 4], "back": [3, 6] },
     "windows": {
-     "density": 0.22,
+     "density": 0.5,
      "scale": 1,
      "warmShare": 0.85
     },
-    "shopfront": "#E4A85A",
+    "shopfront": "#D6DA5A",
     "garden": "#33472F",
     "balcony": "#1A1D22",
     "neon": [
-     "#FFB13F"
+     "#D6DA5A"
     ],
     "neonDensity": 0.08,
     "park": {
@@ -187,58 +220,62 @@
     }
    },
    "commercial": {
-    "blockLo": "#20242F",
-    "blockHi": "#3A424F",
-    "heightScale": 1.0,
+    "walls": ["#231F47", "#2C275A", "#373070"],
+    "paving": ["#73605F", "#4A3E3D"],
+    "accent": "#6E3A62",
+    "storeys": { "front": [4, 5], "back": [4, 9] },
     "windows": {
-     "density": 0.16,
+     "density": 0.42,
      "scale": 1,
      "warmShare": 0.72
     },
     "shopfront": "#C96A8A",
     "neon": [
      "#FF3FA4",
-     "#3FE8FF",
-     "#FFB13F"
+     "#6060FF",
+     "#7FCB3E"
     ],
     "neonDensity": 0.45
    },
    "government": {
-    "blockLo": "#2A2D33",
-    "blockHi": "#4A4E55",
-    "heightScale": 0.9,
+    "walls": ["#262324", "#302C2E", "#3B3638"],
+    "paving": ["#69665A", "#43423A"],
+    "accent": "#5E5A44",
+    "storeys": { "front": [4, 5], "back": [4, 7] },
     "windows": {
-     "density": 0.07,
+     "density": 0.2,
      "scale": 1,
      "warmShare": 0.5
     }
    },
    "research": {
-    "blockLo": "#212B2E",
-    "blockHi": "#38474C",
-    "heightScale": 0.95,
+    "walls": ["#112E30", "#153B3C", "#1A494B"],
+    "paving": ["#706065", "#483E41"],
+    "accent": "#3C4E72",
+    "storeys": { "front": [3, 5], "back": [3, 8] },
     "windows": {
-     "density": 0.2,
+     "density": 0.5,
      "scale": 1,
      "warmShare": 0.3
     },
     "neon": [
-     "#3FE8FF",
-     "#7FE8F0"
+     "#6060FF",
+     "#5CF0A0"
     ],
     "neonDensity": 0.2
    },
    "port": {
-    "blockLo": "#212827",
-    "blockHi": "#37413E",
-    "heightScale": 0.55,
+    "walls": ["#1A2E15", "#213A1A", "#28471F"],
+    "paving": ["#746254", "#4A3F36"],
+    "accent": "#6A4630",
+    "storeys": { "front": [2, 3], "back": [2, 3] },
     "windows": {
-     "density": 0.12,
+     "density": 0.35,
      "scale": 2,
      "warmShare": 0.55
     },
     "neon": [
-     "#FFB13F",
+     "#D6DA5A",
      "#FF3FA4"
     ],
     "neonDensity": 0.15
@@ -247,17 +284,50 @@
   "note_roofdecor": "Roof furniture (playtest 5): antenna masts with red beacon tips on the tall towers, water tanks on the mid-rise, slimmer setback tops, gardens on residential flats. Colours here; placement is hashed in the massing.",
   "roofDecor": {
    "mast": "#33383F",
-   "beacon": "#C2452F",
+   "beacon": "#FF3FA4",
    "tank": "#3A4046"
   },
   "note_districtRound2": "DC-2 (2026-08-27, ref cyperpunk-example.png): facade NEON per district - commercial pink-dominant and dense, research cool cyan, port/residential sparse and warm; INDUSTRIAL grows external pipe runs. Densities are look judgements refined against screenshots, like the massing weights.",
   "note_park": "District character round three (playtest 13, finding 7): 'industrial area needs piping with smoke coming out, residential areas should have some parks'. Smoke is a drifting plume above the works stacks, keyed off the world tick like the faulty lamps. A park is a lawn patch with trees and a path, grown on OPEN and YARD ground inside residential districts only — the one district whose identity was still carried entirely by window temperature. density is the share of eligible open cells that become parkland."
  },
+ "note_shot": "A shot as it is seen (specs/10, 6.6). Times in milliseconds: the line from muzzle to target, the flash with its light on the ground, the spark where it lands, and how long whoever was hit leans back. light: strength and reach in cells of a real light, one of two in the scene. Under prefers-reduced-motion there is no flash, no light and no leaning; the line stands for stillMs instead.",
+ "shot": {
+  "line": "#FFF2C8", "flash": "#FFE9A8", "spark": "#FFFFFF",
+  "lineMs": 80, "flashMs": 100, "sparkMs": 500, "flinchMs": 300, "stillMs": 600, "wordMs": 1400,
+  "light": { "intensity": 1.4, "reach": 1.6 }
+ },
  "note_scale": "World scale (playtest 7, D60): the engine grid is untouched — cells are cells — but FIGURES render at 1/8 of a cell (playtest 12: 1/16 figures were a few pixels — the ruled ratio is figures 8x taller on screen with roads 4x wider, i.e. figures 2x relative plus a much closer camera; the closest zoom delivers the full 8x). Applied by manifest CLASS at build time in the scene; a per-entry `scale` in the manifest overrides the class (the dropship is a vehicle, not a person). Rings that mark a CELL (HQ, pins, re-spray) stay cell-scale; the ring under a figure follows the figure.",
+ "note_ground": "Soft patches on the ground (specs/10, 5.2): shade under a figure, carShade under a car, doorLight before a door that opens. radius in cells.",
+ "ground": {
+  "shade": { "color": "#000000", "opacity": 0.5, "radius": 0.1 },
+  "carShade": { "color": "#000000", "opacity": 0.4, "radius": 0.16 },
+  "doorLight": { "color": "#E4BC58", "opacity": 0.3, "radius": 0.34 }
+ },
  "scale": {
   "figure": 0.125,
   "marker": 0.5,
   "structure": 1.0
+ },
+ "note_walk": "How figures move (specs/10, 3.1). turnSeconds: time to face a new direction. steps: [speed in cells a second, step in cells] for SNEAK, MOVE and HURRY; steps follow distance, never time. maxSwing: the furthest a leg swings, radians. bob: lift of the body in cells. leanHurry and leanSneak: degrees forward. sneakHeight: how far a sneaking figure keeps down, as a share of its height.",
+ "walk": {
+  "turnSeconds": 0.1,
+  "steps": [[0.2, 0.07], [0.47, 0.13], [0.74, 0.18]],
+  "maxSwing": 0.7,
+  "bob": 0.004,
+  "leanHurry": 6,
+  "leanSneak": 10,
+  "sneakHeight": 0.92
+ },
+ "note_cutaway": "Seeing your own operative behind a building (specs/10, 3.1). Building fragments between him and the camera are dropped within `clear` cells of him on the screen, and ever fewer of them out to `dither`, so the hole has no edge. fadeSeconds: time to open and close.",
+ "cutaway": {
+  "clear": 0.22,
+  "dither": 0.62,
+  "fadeSeconds": 0.15
+ },
+ "note_pixelPass": "The pixel look, a setting that is off by default (D75). pixel: screen pixels per drawn one. steps: colour steps per channel, with an ordered dither between them.",
+ "pixelPass": {
+  "pixel": 2,
+  "steps": 14
  },
  "note_budget": "Triangle budgets are a MOBILE constraint, not an aesthetic one. The client already runs on a phone (7b) and a busy street draws dozens of these. Raised 2026-08-18 for the detail pass (playtest 3, finding 3: 'many more vertices'). triFloor is the other half of the same promise: a builder that quietly regresses to boxes stays under budget and green, so the floor is what makes the detail pass assertable.",
  "triBudget": {
@@ -270,58 +340,19 @@
   "marker": 100,
   "structure": 220
  },
- "note_light": "Lighting IS art direction, not renderer plumbing. Retuned 2026-08-18 with the dystopian pass (finding 3): the warm evening key became a cold skyglow key — the city is NIGHT now, and warmth belongs to the windows and doorways, not the sky. Retuned again 2026-08-22 for the 45-degree camera (playtest 4): the camera now looks from the south-east, so the key moved to the CAMERA side — a key behind the buildings left every visible facade in raw ambient and the whole city read as black — and the teal bounce swapped to the north-west as a rim. Keeping it in tokens means a look candidate (Q41c) can change the mood without touching scene.js.",
+ "note_light": "Lighting IS art direction, not renderer plumbing. `lighting` is the night look, the dystopia as authored: a cold skyglow, warmth only from windows and doorways. Since CF-3 (specs/10, 5.2) the lights TURN WITH THE CAMERA: elevation is degrees above the ground, offset is degrees round from the camera's own side (client/js/lighting.js). The key stands 14 degrees to one side, so the two visible walls show at about 1.0 and 0.83. The bounce is a teal rim from behind. The ambient is cool and low, but not lower: the 7a lesson was figures reading as dark blobs.",
  "lighting": {
   "clear": "#0B0E14",
-  "key": {
-   "color": "#C9D6E8",
-   "intensity": 1.05,
-   "position": [
-    35,
-    60,
-    45
-   ]
-  },
-  "ambient": {
-   "color": "#3D4654",
-   "intensity": 0.8,
-   "note": "Cool and LOW, but not lower: the 7a lesson was figures reading as dark blobs, and the coats are still the same dark paint."
-  },
-  "bounce": {
-   "color": "#3E8E8C",
-   "intensity": 0.24,
-   "position": [
-    -30,
-    20,
-    -40
-   ]
-  }
+  "key": { "color": "#C9D6E8", "intensity": 1.75, "elevation": 38, "offset": 14 },
+  "ambient": { "color": "#5A6880", "intensity": 1.5 },
+  "bounce": { "color": "#3E8E8C", "intensity": 0.24, "elevation": 20, "offset": 180 }
  },
- "note_lightingDay": "D63a. The base `lighting` IS the night look (the dystopia was authored dark); `lightingDay` is the overcast working day the cycle lerps toward — brighter and a touch warmer, never sunny: the city does not get nice weather. The scene eases between the two off view.night.",
+ "note_lightingDay": "D63a. The overcast working day the cycle eases toward, off view.night — brighter and a touch warmer, never sunny: the city does not get nice weather. The lights stand where they stand at night, so the order of brightness holds.",
  "lightingDay": {
   "clear": "#1A2027",
-  "key": {
-   "color": "#D8D2C4",
-   "intensity": 1.45,
-   "position": [
-    35,
-    60,
-    45
-   ]
-  },
-  "ambient": {
-   "color": "#6A6E76",
-   "intensity": 1.0
-  },
-  "bounce": {
-   "color": "#5E8E8A",
-   "intensity": 0.18,
-   "position": [
-    -30,
-    20,
-    -40
-   ]
-  }
+  "key": { "color": "#E0D8C8", "intensity": 3.6 },
+  "ambient": { "color": "#7C8088", "intensity": 2.2 },
+  "bounce": { "color": "#5E8E8A", "intensity": 0.3 }
  },
  "note_portrait": "D47 portrait palette. Lived as a literal PALETTE object inside portraits.js until 2026-08-07 — the last colours outside this file, and the reason V1 acceptance criterion 14 stayed PARTIAL: a look candidate (Q41c/D48) reached the world but not the faces. Now a look is genuinely one file.",
  "portrait": {

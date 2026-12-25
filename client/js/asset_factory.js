@@ -89,15 +89,27 @@ function tilt(mesh, rx = 0, ry = 0, rz = 0) { mesh.rotation.set(rx, ry, rz); ret
 // The numbers are laid out so the parts CONNECT rather than float: boots
 // 0.00-0.08, legs 0.08-0.44, coat skirt 0.30-0.72 (overlapping the thigh),
 // coat body 0.70-1.04, head crown at 1.45.
+//
+// The legs are two named groups hung from the hip, so the scene can swing them.
+export const FIGURE_HIP = 0.44;
+export const FIGURE_HEIGHT = 1.455;
+
+function leg(name, x) {
+  const C = body();
+  const g = new THREE.Group();
+  g.name = name;
+  g.position.set(x, FIGURE_HIP, 0);
+  g.add(place(box(0.11, 0.08, 0.16, C.visor), 0, 0.04 - FIGURE_HIP, 0.01));
+  g.add(place(box(0.10, 0.36, 0.13, C.trouser), 0, 0.26 - FIGURE_HIP, 0));
+  return g;
+}
+
 function personCore(coatHex) {
   const g = new THREE.Group();
   const C = body();
   // Boots, then long narrow legs. Narrower than before: "sleeker" is mostly a
   // width decision, and the legs are the part a coat does not hide.
-  g.add(place(box(0.11, 0.08, 0.16, C.visor), -0.075, 0.04, 0.01));
-  g.add(place(box(0.11, 0.08, 0.16, C.visor), 0.075, 0.04, 0.01));
-  g.add(place(box(0.10, 0.36, 0.13, C.trouser), -0.075, 0.26, 0));
-  g.add(place(box(0.10, 0.36, 0.13, C.trouser), 0.075, 0.26, 0));
+  g.add(leg("legL", -0.075), leg("legR", 0.075));
   // The coat: a long flared skirt below, a fitted body above. Two masses
   // rather than one box — that break at the waist is what stops a tall figure
   // reading as a plank.
@@ -107,11 +119,56 @@ function personCore(coatHex) {
   // 0.09 tilt, which put the hands 0.58 apart — wider than the figure was
   // anything else, and the real reason it read as stocky. Measure the whole
   // bounding box, not the coat: sleekness is decided by the widest thing.
-  g.add(place(tilt(box(0.085, 0.44, 0.115, coatHex), 0, 0, 0.05), -0.175, 0.85, 0));
+  // His right arm is named, because a drawn weapon raises it (holding, below).
+  const right = [
+    place(tilt(box(0.085, 0.44, 0.115, coatHex), 0, 0, 0.05), -0.175, 0.85, 0),
+    place(box(0.07, 0.07, 0.09, C.skin), -0.19, 0.62, 0.02),
+  ];
+  for (const part of right) { part.name = "armDown"; g.add(part); }
   g.add(place(tilt(box(0.085, 0.44, 0.115, coatHex), 0, 0, -0.05), 0.175, 0.85, 0));
-  g.add(place(box(0.07, 0.07, 0.09, C.skin), -0.19, 0.62, 0.02));
   g.add(place(box(0.07, 0.07, 0.09, C.skin), 0.19, 0.62, 0.02));
   return g;
+}
+
+// The same arm raised, with each item that can be in the hand (WH-1). A hand's
+// weapon at true size is two pixels at street zoom, so these are about twice life
+// size, and pale, because the coat and the road behind them are dark.
+// Keyed as `drawn` counts: the item's slot + 1.
+const HELD = {
+  2: (C) => [
+    place(box(0.10, 0.12, 0.30, C.disruptor, "wornMetal"), -0.17, 0.98, 0.56),
+    place(box(0.13, 0.15, 0.07, C.disruptorTip, "signal"), -0.17, 0.98, 0.74),
+  ],
+  3: (C) => [
+    place(box(0.07, 0.09, 0.40, C.sidearm, "wornMetal"), -0.17, 1.0, 0.62),
+    place(box(0.06, 0.15, 0.08, C.visor), -0.17, 0.90, 0.48),
+  ],
+};
+function holding(g, coatHex) {
+  const C = body();
+  const raised = new THREE.Group();
+  raised.name = "armRaised";
+  raised.visible = false;
+  raised.add(place(box(0.09, 0.10, 0.34, coatHex), -0.17, 0.98, 0.24));
+  raised.add(place(box(0.08, 0.08, 0.08, C.skin), -0.17, 0.97, 0.43));
+  for (const [drawn, parts] of Object.entries(HELD)) {
+    const held = new THREE.Group();
+    held.name = `held${drawn}`;
+    held.add(...parts(C));
+    raised.add(held);
+  }
+  g.add(raised);
+  return g;
+}
+
+// `drawn` as the engine reports it: 0, or the item's slot + 1. A figure without
+// a raised arm (a patrol, a passer-by's shape) is left alone.
+export function setHeld(figure, drawn) {
+  const raised = figure.getObjectByName("armRaised");
+  if (!raised) return;
+  raised.visible = drawn > 0;
+  for (const o of figure.children) if (o.name === "armDown") o.visible = !(drawn > 0);
+  for (const o of raised.children) if (o.name.startsWith("held")) o.visible = o.name === `held${drawn}`;
 }
 
 // An upright person. The tintable band sits at the shoulders where it reads
@@ -126,7 +183,7 @@ function buildAgent() {
   g.add(place(box(0.24, 0.11, 0.20, C.coatDark), 0, 1.21, -0.015));
   g.add(place(sphere(0.115, 12, 9, C.skin), 0, 1.31, 0));
   g.add(place(sphere(0.105, 10, 6, C.visor), 0, 1.35, -0.025));     // hair cap
-  return g;
+  return holding(g, C.coat);
 }
 
 // A rival reads as a person too — the shape is the same because they ARE the
@@ -138,7 +195,7 @@ function buildRival() {
   g.add(place(box(0.24, 0.11, 0.20, C.trouser), 0, 1.21, -0.015));
   g.add(place(sphere(0.115, 12, 9, C.skin), 0, 1.31, 0));
   g.add(place(sphere(0.105, 10, 6, C.visor), 0, 1.35, -0.025));
-  return g;
+  return holding(g, C.coatDark);
 }
 
 // A patrol is a thing that is LOOKING. The peaked cap and visor give it a
@@ -499,6 +556,45 @@ export function applyTint(group, colorHex) {
     }
   });
   return touched;
+}
+
+// A flat silhouette of a figure, visible only where something stands in front
+// of it (specs/10, 3.1). It is drawn before the body and after the world, so
+// the body never counts as "something". Returns the material: its colour is the
+// caller's business. One mesh for the body and one per leg, so a silhouette
+// costs three draw calls.
+const OUTLINE_BIAS = "0.04";     // cells toward the camera
+export function buildOutline(figure) {
+  const material = new THREE.MeshBasicMaterial({ depthFunc: THREE.GreaterDepth, depthWrite: false });
+  // Only what stands well in front counts. A foot passing over raised road paint
+  // or a kerb edge is a few hundredths of a cell "behind" it and would flash.
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace("#include <project_vertex>",
+      `#include <project_vertex>
+      gl_Position = projectionMatrix * (mvPosition + vec4(0.0, 0.0, ${OUTLINE_BIAS}, 0.0));`);
+  };
+  figure.updateMatrixWorld(true);
+  for (const part of [figure, ...figure.children.filter((o) => o.isGroup)]) {
+    const inverse = part.matrixWorld.clone().invert(), positions = [];
+    const collect = (o) => {
+      if (o !== part && o.isGroup) return;
+      if (o.isMesh) {
+        o.renderOrder = 4;
+        const geo = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone())
+          .applyMatrix4(o.matrixWorld).applyMatrix4(inverse);
+        for (const v of geo.attributes.position.array) positions.push(v);
+      }
+      o.children.forEach(collect);
+    };
+    collect(part);
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    const silhouette = new THREE.Mesh(geometry, material);
+    silhouette.userData.role = "outline";
+    silhouette.renderOrder = 3;
+    part.add(silhouette);
+  }
+  return material;
 }
 
 export function countTriangles(object3d) {

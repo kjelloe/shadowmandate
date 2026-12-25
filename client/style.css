@@ -3,7 +3,7 @@
 :root {
   --ink: #E8E6E0; --dim: #8A867E; --bg: #14161A; --panel: #1D2026;
   --line: #2C3038; --slate: #5A6472; --amber: #D9A441; --teal: #3E8E8C;
-  --alarm: #B5613C; --burn: #C2452F;
+  --alarm: #B5613C; --burn: #C2452F; --shield: #86D07C;
 }
 /* TYPOGRAPHY (playtest 13, finding 8): "a cyberpunk font and colouring for all
    menus, whereas dialog text needs to prioritize readability and keep the plain
@@ -58,6 +58,8 @@ button, h1, h2, h3, .pill, .chips button, #mission-kind,
 @media (max-width: 480px) {
   :root { --type-display-tracking: normal; }
   #hud-right button { font-size: .74rem; letter-spacing: normal; padding: 0 .65rem; }
+  .chips button { padding: 0 .5rem; }
+  #hand { flex-direction: column; }
 }
 button, .pill { color: var(--type-menu-ink); }
 h1, h2, h3 { color: var(--type-menu-ink);
@@ -150,6 +152,22 @@ button[aria-pressed="true"] { background: var(--teal); border-color: var(--teal)
 #recentre { border-color: var(--amber); color: var(--amber); }
 .chips { display: flex; gap: .3rem; pointer-events: auto; }
 .chips button { min-width: 64px; font-size: .78rem; }
+/* The hand (WH-1): one button for each item that is held to be used. The bar is
+   the shared busy time, running down. */
+#hand button { display: grid; justify-items: start; align-content: center; gap: .1rem;
+  position: relative; overflow: hidden; min-width: 7.2rem; line-height: 1.1; }
+#hand .state { font-size: .64rem; opacity: .8; letter-spacing: normal; text-transform: none; }
+#hand .busy { position: absolute; left: 0; bottom: 0; height: 4px; width: 0; background: var(--amber); }
+#protection { color: var(--shield); border-color: var(--shield); }
+#withdrawing { color: var(--amber); }
+#over-view { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+#over-view span { position: absolute; left: 0; top: 0; white-space: nowrap;
+  font-family: var(--type-display); font-size: .68rem; letter-spacing: .06em;
+  padding: .08rem .35rem; border-radius: 3px; background: rgba(16,14,20,.78); color: var(--ink); }
+#over-view .blocked { color: #AEB6C0; }
+#over-view .word { font-size: .95rem; font-weight: 700; background: none; text-shadow: 0 0 4px #000, 0 1px 2px #000; }
+#over-view .word.good { color: #FFF2C8; } #over-view .word.bad { color: #FF8A70; }
+
 .pill.unseen { color: var(--teal); } .pill.noticed { color: var(--amber); }
 .pill.burned { color: var(--burn); border-color: var(--burn); }
 .pill.calm { color: var(--teal); } .pill.tense { color: var(--amber); }

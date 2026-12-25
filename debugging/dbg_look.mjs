@@ -1,6 +1,7 @@
 // debugging/dbg_look.mjs — drop in and photograph the live look (kept: playtest 3 art pass).
 // Drop in and photograph the new look, twice: wide and street level.
 import { chromium } from "playwright";
+import { launchBrowser } from "../tools/browser.mjs";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join as joinPath } from "node:path";
@@ -21,7 +22,7 @@ try {
     try { const r = await fetch(`http://127.0.0.1:${PORT}/health`); if (r.ok) break; } catch {}
     await sleep(250);
   }
-  const browser = await chromium.launch();
+  const browser = await launchBrowser(chromium);
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   await page.goto(`http://127.0.0.1:${PORT}/`);
   await sleep(1500);

@@ -266,7 +266,7 @@ test("a drawn weapon is seen by whoever sees the man, and by nobody else", () =>
   const near = buildView(armed, 1, RULES.detection).rivals.find((r) => r.id === 0);
   assert.equal(near.drawn, ITEM_SIDEARM + 1);
   assert.deepEqual(Object.keys(near).sort(),
-    ["detection", "drawn", "facing", "firmId", "id", "state", "x", "y"], "a new field about a rival");
+    ["detection", "drawn", "facing", "firmId", "id", "protected", "state", "x", "y"], "a new field about a rival");
   assert.equal(buildView(s, 1, RULES.detection).rivals[0].drawn, 0);
 
   const away = quietCellFarFrom(armed, armed.agents[0]);

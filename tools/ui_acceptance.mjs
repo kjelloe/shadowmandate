@@ -13,6 +13,7 @@
 // Exit 0 = all pass · 1 = failures listed · 2 = playwright missing.
 
 import { spawn } from "node:child_process";
+import { launchBrowser } from "./browser.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -53,6 +54,55 @@ async function waitForHealth(timeoutMs = 15000) {
   return false;
 }
 
+// A second player with no page: a seat of its own on the same server. It lands as
+// near as it is let, walks to `where()`, and does what the check asks.
+async function joinAsRival(where) {
+  const { default: WebSocket } = await import("ws");
+  const socket = new WebSocket(`ws://127.0.0.1:${PORT}/ws`);
+  let view = null, firmId = null, zones = null, refused = 0, goal = "";
+  const send = (msg) => socket.readyState === WebSocket.OPEN && socket.send(JSON.stringify(msg));
+  const command = (c) => send({ type: "command", command: c });
+  socket.on("message", (raw) => {
+    const msg = JSON.parse(raw);
+    if (msg.type === "welcome") { ({ firmId, view } = msg); }
+    if (msg.type === "dropZones") zones = msg.zones;
+    if (msg.type === "view") { view = msg.view; refused += (msg.events ?? []).filter((e) => e.type === "rejected").length; }
+  });
+  socket.on("open", () => send({ type: "hello", token: null }));
+  const me = () => view?.agents?.find((a) => a.state === 1 || a.state === 2) ?? null;
+  const waitFor = async (ok, what) => {
+    for (let i = 0; i < 100 && !ok(); i++) await sleep(100);
+    if (!ok()) throw new Error(`the second seat: ${what}`);
+  };
+  await waitFor(() => view, "no welcome");
+  send({ type: "dropZones" });
+  await waitFor(() => zones, "no drop zones");
+  const at = await where();
+  const far = (z) => Math.abs(z.cellX - at.x) + Math.abs(z.cellY - at.y);
+  for (const zone of [...zones].sort((a, b) => far(a) - far(b)).filter((_, i) => i % 6 === 0)) {
+    const before = refused;
+    command({ type: 10, firmId, cellX: zone.cellX, cellY: zone.cellY });
+    await waitFor(() => me() || refused > before, "no answer to the drop");
+    if (me()) break;
+  }
+  if (!me()) throw new Error("the second seat found nowhere to land");
+  const walk = setInterval(async () => {
+    const to = await where().catch(() => null), a = me();
+    if (!to || !a || a.drawn) return;
+    const close = Math.abs(Math.floor(a.x / 256) - to.x) + Math.abs(Math.floor(a.y / 256) - to.y) <= 2;
+    const next = close ? "here" : `${to.x},${to.y}`;
+    if (next === goal) return;
+    goal = next;
+    command({ type: 21, agentId: a.id, stance: 2 });
+    command(close ? { type: 20, agentId: a.id, cellX: Math.floor(a.x / 256), cellY: Math.floor(a.y / 256) } : { type: 20, agentId: a.id, cellX: to.x, cellY: to.y });
+  }, 400);
+  return {
+    draw: (slot) => command({ type: 38, agentId: me().id, slot }),
+    condition: () => me()?.condition ?? null,
+    leave() { clearInterval(walk); socket.close(); },
+  };
+}
+
 async function main() {
   let chromium;
   try { ({ chromium } = await import("playwright")); }
@@ -69,7 +119,7 @@ async function main() {
   try {
     if (!await waitForHealth()) { console.error("server never healthy:\n" + log.join("")); process.exit(1); }
     const url = `http://127.0.0.1:${PORT}`;
-    browser = await chromium.launch({ headless: !HEADED });
+    browser = await launchBrowser(chromium, { headless: !HEADED });
     // Keep frames cheap: headless SwiftShader runs rAF unthrottled and a busy
     // scene starves the click queue. Harness artefact, not a client bug.
     const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
@@ -219,6 +269,61 @@ async function main() {
     check("a stance button changes the agent's stance server-side", changed,
       `stance stayed ${stanceBefore}`);
 
+    // --- the weapon in the hand (WH-1) -------------------------------------
+    // Draw and holster through the real socket. The shot comes last of all.
+    const hand = (slot) => evalT((i) => {
+      const b = document.querySelector(`#hand [data-item="${i}"]`);
+      const a = window.__smView.agents.find((x) => x.state === 1);
+      return { shown: !!b && !document.getElementById("hand").hidden, pressed: b?.getAttribute("aria-pressed"),
+        text: b?.textContent, drawn: a?.drawn, waits: a?.itemReadyIn, protectedTicks: a?.protectedTicks,
+        shield: document.getElementById("protection").hidden ? "" : document.getElementById("protection").textContent };
+    }, slot, "read the hand");
+    const pressHand = (slot) => evalT((i) => document.querySelector(`#hand [data-item="${i}"]`).click(), slot, "press the hand");
+    const toasts = () => evalT(() => [...document.querySelectorAll(".toast")].map((el) => el.textContent), undefined, "read toasts");
+    const until = async (read, ok, tries = 30) => {
+      let last = await read();
+      for (let i = 0; i < tries && !ok(last); i++) { await sleep(150); last = await read(); }
+      return last;
+    };
+    const DISRUPTOR = 1, SIDEARM = 2, WARN = /protected for \d+ s/i;
+    let h = await until(() => hand(DISRUPTOR), (x) => x.shown);
+    check("the hand shows a button per item, by name and state", h.shown && /disruptor.*holstered/i.test(h.text ?? ""), JSON.stringify(h));
+    check("landing protection is on screen and counts in seconds", /\d+ s/i.test(h.shield) && h.protectedTicks > 0, JSON.stringify(h));
+
+    await pressHand(DISRUPTOR);
+    const warned = await until(toasts, (x) => x.some((s) => WARN.test(s)));
+    h = await hand(DISRUPTOR);
+    check("under protection the first press only warns", warned.some((s) => WARN.test(s)) && h.drawn === 0, JSON.stringify({ warned, h }));
+    await pressHand(DISRUPTOR);
+    h = await until(() => hand(DISRUPTOR), (x) => x.drawn === DISRUPTOR + 1);
+    check("the second press draws, and the server agrees", h.drawn === DISRUPTOR + 1 && h.pressed === "true", JSON.stringify(h));
+    const ended = await until(toasts, (x) => x.some((s) => /protection ended/i.test(s)));
+    h = await until(() => hand(DISRUPTOR), (x) => !x.shield);
+    check("drawing ended the protection, and the page says so", ended.some((s) => /protection ended/i.test(s)) && !h.shield, JSON.stringify({ ended, h }));
+
+    await evalT(() => document.querySelectorAll("#stance button")[2].click(), undefined, "press HURRY");
+    const refused = await until(toasts, (x) => x.some((s) => /holster your weapon/i.test(s)));
+    check("a refusal is a sentence, not the engine's word for it",
+      refused.some((s) => /holster your weapon/i.test(s)) && !refused.some((s) => /[a-z]_[a-z]/.test(s)), JSON.stringify(refused));
+
+    await pressHand(DISRUPTOR);
+    h = await until(() => hand(DISRUPTOR), (x) => x.drawn === 0);
+    const marksLeft = await until(() => evalT(() => window.__smAims().length, undefined, "marks"), (n) => n === 0);
+    check("holstering puts it away and takes the marks off the picture", h.drawn === 0 && h.pressed === "false" && marksLeft === 0,
+      JSON.stringify({ h, marksLeft }));
+
+    // Off he goes, for the shot at the end of this gate: a rival who comes to his
+    // HQ is attacking it, and that ends the rival's own protection.
+    const HQ_AWAY = 7;
+    await evalT((away) => {
+      const { hq, size, agents } = window.__smView, a = agents.find((x) => x.state === 1);
+      const from = (i) => Math.abs((i % size) - hq.cellX) + Math.abs(Math.floor(i / size) - hq.cellY);
+      const streets = window.__smTiles.map((t, i) => (t === 1 && from(i) >= away ? i : -1)).filter((i) => i >= 0);
+      const to = streets.reduce((best, i) => (from(i) < from(best) ? i : best));
+      window.__smSend({ type: 21, agentId: a.id, stance: 2 });
+      window.__smSend({ type: 20, agentId: a.id, cellX: to % size, cellY: Math.floor(to / size) });
+    }, HQ_AWAY, "walk away from the HQ");
+
     // --- mission board -----------------------------------------------------
     // The board folded into City Info as its DEFAULT tab (owner-ruled
     // 2026-08-29), so reaching it is one press of CITY INFO rather than of a
@@ -287,6 +392,59 @@ async function main() {
     });
     check("accepting a contract reveals the objective", !objective.hidden && objective.text.length > 0,
       JSON.stringify(objective));
+
+    // --- may anybody be attacked in this street? ---------------------------
+    const street = await evalT(async () => {
+      if (document.getElementById("cityinfo").hidden) document.getElementById("city-btn").click();
+      [...document.querySelectorAll("#city-tabs button")].find((b) => b.textContent.trim() === "CITY").click();
+      await new Promise((r) => setTimeout(r, 250));
+      return [...document.querySelectorAll("#city-pane-rows li")].map((li) => li.textContent).find((s) => /street attacks/i.test(s)) ?? null;
+    }, undefined, "read the CITY tab");
+    check("City Info says whether street attacks are allowed", /allowed/i.test(street ?? ""), String(street));
+
+    // --- a shot at a legal target (WH-1, Q63) -------------------------------
+    // A second Firm joins over a socket of its own and walks up to him. Just
+    // landed, it may not be attacked, and the mark must say so; then it draws,
+    // which ends that, and he may fire. Last, because a shot burns whoever fires.
+    await evalT(() => { document.getElementById("cityinfo").hidden = true; });
+    await until(() => evalT(() => {
+      const { hq, agents } = window.__smView, a = agents.find((x) => x.state === 1);
+      return Math.abs(Math.floor(a.x / 256) - hq.cellX) + Math.abs(Math.floor(a.y / 256) - hq.cellY);
+    }, undefined, "how far he has got"), (d) => d >= HQ_AWAY, 400);
+    await pressHand(SIDEARM);
+    await until(() => hand(SIDEARM), (x) => x.drawn === SIDEARM + 1 && x.waits === 0);
+    const rival = await joinAsRival(() => evalT(() => {
+      const a = window.__smView.agents.find((x) => x.state === 1);
+      return a ? { x: Math.floor(a.x / 256), y: Math.floor(a.y / 256) } : null;
+    }, undefined, "where he stands"));
+    const labels = () => evalT(() => ({
+      aims: window.__smAims(), over: [...document.querySelectorAll("#over-view span")].filter((el) => !el.hidden).map((el) => el.textContent),
+    }), undefined, "read the marks");
+    try {
+      const near = await until(labels, (x) => x.aims.some((a) => a.blocked === "target_protected"), 800);
+      check("somebody who has just landed is marked as protected, in words",
+        near.aims.some((a) => a.blocked === "target_protected") && near.over.includes("PROTECTED"), JSON.stringify(near));
+      rival.draw(SIDEARM);
+      const clear = await until(labels, (x) => x.aims.some((a) => !a.blocked), 100);
+      check("once it draws, the line is clear and says FIRE", clear.aims.some((a) => !a.blocked) && clear.over.includes("FIRE"), JSON.stringify(clear));
+      const before = rival.condition();
+      // Tapped where it is drawn, on whatever element is really there.
+      const under = await evalT(() => {
+        const t = window.__smAims().find((a) => !a.blocked), r = document.getElementById("view").getBoundingClientRect();
+        if (!t) return "no target";
+        const at = { clientX: r.left + t.sx, clientY: r.top + t.sy }, el = document.elementFromPoint(at.clientX, at.clientY);
+        el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, pointerType: "mouse", ...at }));
+        return el.id || el.tagName;
+      }, undefined, "tap the target");
+      check("the marked target is what a finger touches", under === "view", under);
+      const seen = await until(async () => ({ ...await labels(), condition: rival.condition(), waits: (await hand(SIDEARM)).waits }),
+        (x) => x.over.some((w) => w === "HIT") && x.condition < before, 40);
+      check("the shot landed: the page says HIT, and the other seat lost condition",
+        seen.over.includes("HIT") && seen.condition < before, `${before} -> ${seen.condition}, ${JSON.stringify(seen.over)}`);
+      await pressHand(SIDEARM);
+      h = await until(() => hand(SIDEARM), (x) => x.drawn === 0);
+      check("and he holsters again", h.drawn === 0, JSON.stringify(h));
+    } finally { rival.leave(); }
 
     // --- no silent failures ------------------------------------------------
     // fatal() must put errors ON THE PAGE. An error bar that only exists in the

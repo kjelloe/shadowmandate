@@ -10,6 +10,7 @@
 // Exit 0 = rendered · 1 = the page reported errors · 2 = playwright missing.
 
 import { spawn } from "node:child_process";
+import { launchBrowser } from "./browser.mjs";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -40,7 +41,7 @@ async function main() {
       try { if ((await fetch(`http://127.0.0.1:${PORT}/health`)).ok) break; } catch { /* not up */ }
       await sleep(200);
     }
-    browser = await chromium.launch();
+    browser = await launchBrowser(chromium);
     const page = await browser.newPage({ viewport: { width: 1240, height: 1200 } });
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));

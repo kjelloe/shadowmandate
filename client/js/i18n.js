@@ -17,6 +17,9 @@ export function t(key, ...args) {
   return s.replace(/\{(\d+)\}/g, (_, i) => args[Number(i)] ?? "");
 }
 
+// Whether the catalogue has this key, for text whose key comes from the server.
+export const known = (key) => catalog[key] !== undefined;
+
 export function applyStatic(root = document) {
   for (const el of root.querySelectorAll("[data-i18n]")) {
     el.textContent = t(el.getAttribute("data-i18n"));

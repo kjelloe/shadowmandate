@@ -1,0 +1,132 @@
+// client/js/hand.js — the weapon in the hand, as a player sees it (WH-1,
+// specs/10 section 6; S04, S12). Pure: views and events in, decisions out.
+//
+// THE ENGINE ANSWERS, THIS FILE ONLY SAYS IT. Who can be hit, and why not, comes
+// from `aim[]`; whether a command was allowed comes back as `rejected`. Nothing
+// here works out a range, a line of fire or a protection for itself, so what the
+// player is shown cannot disagree with what happens to his shot.
+
+import { ownAgent } from "./models.js";
+
+const CMD_USE_ITEM = 30, CMD_DRAW = 38, CMD_HOLSTER = 39;
+const TICKS_PER_SECOND = 10;
+
+// The operative who may hold something: on his feet and on the street. In a
+// building or a compound the engine refuses every item, so there is no button.
+export function armedAgent(view) {
+  const a = ownAgent(view);
+  return a && a.state === 1 && !(a.insideAreaId >= 0) && !(a.insideBuildingId >= 0) ? a : null;
+}
+
+// One row per item that is held to be used. `busy` is 0..1 of the item's own
+// time and is shared by all of them (Q76): both buttons run down together.
+export function handSlots(view, items) {
+  const agent = armedAgent(view);
+  if (!agent) return [];
+  const longest = Math.max(1, ...(items ?? []).map((i) => i.ticks));
+  return (items ?? []).filter((i) => i.needsDrawn).map(({ slot, key }) => {
+    const drawn = agent.drawn === slot + 1, waits = agent.itemReadyIn | 0;
+    return {
+      slot, nameKey: `item.${key}`, drawn,
+      stateKey: waits > 0 ? "hand.busy" : drawn ? "hand.ready" : "hand.holstered",
+      seconds: (waits / TICKS_PER_SECOND).toFixed(1),
+      busy: Math.min(1, waits / longest),
+      command: drawn ? { type: CMD_HOLSTER, agentId: agent.id } : { type: CMD_DRAW, agentId: agent.id, slot },
+    };
+  });
+}
+
+// ── Aim ────────────────────────────────────────────────────────────────────
+// Everybody who can be hit is marked. Somebody who cannot is marked while he is
+// near enough to be in the picture, with the reason.
+const AIM_NEAR_CELLS = 5, AIM_AT_MOST = 6;
+
+export function aimMarks(view) {
+  const agent = armedAgent(view);
+  if (!agent || !agent.drawn) return [];
+  const here = [Math.floor(agent.x / 256), Math.floor(agent.y / 256)];
+  return (agent.aim ?? [])
+    .map((t) => ({ ...t, slot: agent.drawn - 1, away: Math.abs(t.cellX - here[0]) + Math.abs(t.cellY - here[1]) }))
+    .filter((t) => !t.blocked || t.away <= AIM_NEAR_CELLS)
+    .sort((a, b) => (a.blocked ? 1 : 0) - (b.blocked ? 1 : 0) || a.away - b.away || a.id - b.id)
+    .slice(0, AIM_AT_MOST);
+}
+
+const AIM_REASONS = ["out_of_range", "no_line_of_fire", "street_attacks_off", "target_protected"];
+export function aimLabelKey({ kind, blocked }) {
+  if (!blocked) return kind === "patrol" ? "aim.stun" : "aim.fire";
+  return `aim.${AIM_REASONS.includes(blocked) ? blocked : "blocked"}`;
+}
+
+// Two cells is as far as a street picture reaches, so a target can stand past its
+// edge. Its mark then waits at the edge, where a tap still finds it — and beside
+// the buttons, never under one (`buttons`: their rectangles in the picture).
+const EDGE = { side: 52, top: 24, foot: 40 }, CLEAR = 24;
+export function insidePicture(point, width, height, buttons = []) {
+  let sx = Math.max(EDGE.side, Math.min(width - EDGE.side, point.sx));
+  let sy = Math.max(EDGE.top, Math.min(height - EDGE.foot, point.sy));
+  const under = () => buttons.find((b) =>
+    sx > b.left - CLEAR && sx < b.right + CLEAR && sy > b.top - CLEAR && sy < b.bottom + CLEAR);
+  // Toward the middle first; between two columns with no room, down past them.
+  for (let i = 0; i < 12; i++) {
+    const b = under();
+    if (!b) break;
+    if (i < 4) sx = (b.left + b.right) / 2 > width / 2 ? b.left - CLEAR : b.right + CLEAR;
+    else sy = b.bottom + CLEAR;
+  }
+  return { sx, sy };
+}
+
+// The marked target under a tap, or null. `points` carry screen places; a thumb
+// is 44 pixels wide, hence the reach.
+export function targetUnder(points, x, y, reach = 24) {
+  let best = null, nearest = reach;
+  for (const p of points) {
+    const d = Math.hypot(p.sx - x, p.sy - y);
+    if (d <= nearest) { nearest = d; best = p; }
+  }
+  return best;
+}
+
+// Aimed at a blocked target too: the view may be a tick old, a refusal costs
+// nothing, and the answer is then the engine's own.
+export function fireCommand(view, target) {
+  const agent = armedAgent(view);
+  if (!agent || !agent.drawn) return null;
+  return { type: CMD_USE_ITEM, agentId: agent.id, slot: agent.drawn - 1, cellX: target.cellX, cellY: target.cellY };
+}
+
+// ── Protection (Q63, Q88) ──────────────────────────────────────────────────
+// Landing protection ends with the player's own first hostile act, and drawing
+// is one. So the first press only says so; the second one, soon after, does it.
+export const WARN_MS = 5000;
+export function hostileStep(armed, act, protectedTicks, now) {
+  if (!(protectedTicks > 0)) return { go: true, armed: null };
+  if (armed?.act === act && now < armed.until) return { go: true, armed: null };
+  return { go: false, armed: { act, until: now + WARN_MS } };
+}
+export const secondsOf = (ticks) => Math.ceil((ticks | 0) / TICKS_PER_SECOND);
+
+// ── What a shot did ────────────────────────────────────────────────────────
+// The word shown at the place it happened, or null for other people's business.
+export function shotWord(event, view) {
+  const mine = (id) => (view?.agents ?? []).some((a) => a.id === id);
+  if (event.type === "agentHurt" && mine(event.agentId)) {
+    return { key: "shot.hurt", args: [event.condition], bad: true, agentId: event.agentId };
+  }
+  if (event.type !== "shotFired") return null;
+  if (mine(event.agentId)) {
+    // Only the disruptor hits without a body to name: it works on patrols.
+    if (!event.hit) return { key: "shot.miss" };
+    return { key: event.targetAgentId >= 0 ? "shot.hit" : "shot.stunned", good: true };
+  }
+  return mine(event.targetAgentId) && !event.hit ? { key: "shot.missedYou" } : null;
+}
+
+// ── Refusals ───────────────────────────────────────────────────────────────
+// `known(key)` says whether the catalogue has it. A reason nobody has written a
+// line for still gets a sentence, never the engine's own word for it.
+export function rejectionKey(reason, known) {
+  const key = `reject.${reason}`;
+  return known(key) ? key : "reject.other";
+}

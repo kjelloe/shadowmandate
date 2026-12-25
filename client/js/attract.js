@@ -12,6 +12,7 @@
 // unit-testable without WebGL — the same split as models.js everywhere else.
 
 import * as THREE from "three";
+import { lightFrom } from "./lighting.js";
 import { buildGround, buildBlocks, buildRoads, setTerrainTokens } from "./terrain3d.js";
 import { buildProcedural, applyTint } from "./asset_factory.js";
 import { art } from "./assets.js";
@@ -86,7 +87,7 @@ export function createAttract(canvas) {
 
   const L = tokens.lighting;
   const key = new THREE.DirectionalLight(new THREE.Color(L.key.color), L.key.intensity);
-  key.position.set(...L.key.position);
+  key.position.set(...lightFrom(L.key, 0));      // this camera looks from +Z
   scene.add(key);
   scene.add(new THREE.AmbientLight(new THREE.Color(L.ambient.color), L.ambient.intensity));
 

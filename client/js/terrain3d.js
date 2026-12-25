@@ -19,8 +19,8 @@ import * as THREE from "three";
 // hex copy in minimap.js. They are style tokens now (D46) — Q41c is a judgement
 // about the tile look, and it cannot be a token edit while the tiles are hard
 // wired into two renderers that can drift apart.
-let COLOUR = null, BLOCK_LO = null, BLOCK_SPAN = null, WINDOWS = null, CLUTTER = null, ROAD = null;
-let DISTRICT_STYLES = null, ROOF_DECOR = null;
+let COLOUR = null, WALLS = null, WINDOWS = null, CLUTTER = null, ROAD = null;
+let DISTRICT_STYLES = null, ROOF_DECOR = null, FACADE = null;
 
 // Raw /255, deliberately NOT THREE.Color: these floats are written straight
 // into a vertex-colour buffer, and three's colour management would sRGB-decode
@@ -32,24 +32,45 @@ export function hexRgb(hex) {
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 }
 
+// Signs, shop lights and beacons are drawn unlit, so their colour goes through
+// THREE.Color: the screen then shows the authored hex. Written raw they came out
+// washed, and nobody could say how close a sign was to a mark.
+const lamplike = (hex, k = 1) => new THREE.MeshBasicMaterial({
+  color: new THREE.Color(hex).multiplyScalar(k),
+});
+
+// Opacity, as a texture: `share(u, v)` over the unit square, 0 to 1.
+export function fadeTexture(share, n = 32) {
+  const data = new Uint8Array(n * n * 4);
+  for (let i = 0; i < n * n; i++) {
+    const v = Math.round(255 * Math.max(0, share((i % n + 0.5) / n, (Math.floor(i / n) + 0.5) / n)));
+    data.set([v, v, v, 255], i * 4);
+  }
+  const tex = new THREE.DataTexture(data, n, n);
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+// Strongest in the middle of a disc, gone at its rim.
+export const softDisc = () => fadeTexture((u, v) => 1 - 4 * ((u - 0.5) ** 2 + (v - 0.5) ** 2));
+
 export function setTerrainTokens(terrain) {
   if (!terrain) {
-    COLOUR = null; BLOCK_LO = null; BLOCK_SPAN = null;
+    COLOUR = null; WALLS = null;
     WINDOWS = null; CLUTTER = null; ROAD = null;
-    DISTRICT_STYLES = null; ROOF_DECOR = null;
+    DISTRICT_STYLES = null; ROOF_DECOR = null; FACADE = null;
     return;
   }
   COLOUR = {};
   for (const [id, hex] of Object.entries(terrain.tiles)) COLOUR[Number(id)] = hexRgb(hex);
   COLOUR.unknown = hexRgb(terrain.unknown);
-  BLOCK_LO = hexRgb(terrain.blockLo);
-  const hi = hexRgb(terrain.blockHi);
-  BLOCK_SPAN = hi.map((c, i) => c - BLOCK_LO[i]);
+  WALLS = terrain.walls;
   WINDOWS = terrain.windows ?? null;
   CLUTTER = terrain.clutter ?? null;
   ROAD = terrain.road ?? null;
   DISTRICT_STYLES = terrain.districtStyles ?? null;
   ROOF_DECOR = terrain.roofDecor ?? null;
+  FACADE = terrain.facade ?? null;
 }
 
 // Purely cosmetic relief. Water sinks, yards and rough sit slightly proud.
@@ -95,6 +116,8 @@ function blendedColour(tiles, size, x, y) {
 }
 
 // The ground: one indexed mesh over the whole map.
+// Two triangles per cell, split from the north-east corner to the south-west.
+// groundHeightAt below reads the same split.
 export function buildGround(tiles, size, seed) {
   const verts = (size + 1) * (size + 1);
   const positions = new Float32Array(verts * 3);
@@ -122,7 +145,9 @@ export function buildGround(tiles, size, seed) {
   geo.setAttribute("color", new THREE.BufferAttribute(colours, 3));
   geo.setIndex(indices);
   geo.computeVertexNormals();
-  return new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const ground = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  ground.userData.role = "ground";
+  return ground;
 }
 
 // The lit-window sheet (playtest 3, finding 3). What makes a dark tower read
@@ -131,34 +156,37 @@ export function buildGround(tiles, size, seed) {
 // is identical on every machine and testable without a DOM. Deterministic
 // from the seed via hash2, like everything else here.
 //
-// Layout: WIN_TEX x WIN_TEX texels; the bottom ROOF_BAND rows stay black and
-// the box's top face is remapped onto them, so roofs never glow — a glowing
-// roof under the tilted camera would read as a lit plaza, which is a
-// gameplay lie. Sockets are 2x3 texels on a 4x5 pitch; a socket is lit with
-// probability `density`, warm or cool by a second draw.
-export const WIN_TEX = 64;
-export const ROOF_BAND = 5;
-// `scale` multiplies the socket size and pitch (playtest 5: a factory window
-// is a WALL of glass, not an apartment grid); `warmShare` splits sodium
-// interiors from screen glow, so a research district can read as monitors.
+// Layout: SHEET_SLOTS x SHEET_SLOTS window slots, one per bay and storey, each
+// SLOT_TEX texels square. Every wall takes its own stretch of the sheet, one row
+// per storey, so a window has the same size on every building (specs/10, 4.1).
+// The outer texels of a slot stay black; plain masonry and roofs read one of
+// them (DARK_UV) — a glowing roof under the tilted camera would read as a lit
+// plaza, which is a gameplay lie. A slot is lit with probability `density`, warm
+// or cool by a second draw.
+export const SHEET_SLOTS = 16, SLOT_TEX = 8;
+export const WIN_TEX = SHEET_SLOTS * SLOT_TEX;
+export const DARK_UV = 0.5 / WIN_TEX;
+// `scale` above 1 is factory glazing (playtest 5: a WALL of glass, not an
+// apartment grid): the pane fills its slot, and the slot itself is drawn that
+// much wider. `warmShare` splits sodium interiors from screen glow, so a
+// research district can read as monitors.
 export function buildWindowData(seed, windows, scale = 1) {
   const data = new Uint8Array(WIN_TEX * WIN_TEX * 4);
   const warm = hexRgb(windows.lit).map((c) => Math.round(c * 255));
   const cool = hexRgb(windows.cool).map((c) => Math.round(c * 255));
   const density = windows.density ?? 0.16;
   const warmShare = windows.warmShare ?? 0.72;
-  const pw = 4 * scale, ph = 5 * scale;           // socket pitch
-  const sw = 2 * scale, sh = 3 * scale;           // lit pane size
-  for (let wy = 0; wy * ph + ROOF_BAND + sh < WIN_TEX; wy++) {
-    for (let wx = 0; wx * pw + sw + 1 <= WIN_TEX; wx++) {
+  const pane = scale > 1 ? { x: 1, y: 2, w: 6, h: 4 } : { x: 2, y: 3, w: 4, h: 3 };
+  for (let wy = 0; wy < SHEET_SLOTS; wy++) {
+    for (let wx = 0; wx < SHEET_SLOTS; wx++) {
       if (hash2(seed ^ 0x33b1, wx, wy) >= density) continue;
       const c = hash2(seed ^ 0x77aa, wx, wy) < warmShare ? warm : cool;
-      // A lit socket flickers in brightness a little between neighbours, so a
+      // A lit window differs in brightness a little from its neighbours, so a
       // facade reads as many rooms rather than one printed pattern.
       const dim = 0.6 + hash2(seed ^ 0x1234, wx, wy) * 0.4;
-      for (let py = 0; py < sh; py++) {
-        for (let px = 0; px < sw; px++) {
-          const x = wx * pw + 1 + px, y = ROOF_BAND + wy * ph + 1 + py;
+      for (let py = 0; py < pane.h; py++) {
+        for (let px = 0; px < pane.w; px++) {
+          const x = wx * SLOT_TEX + pane.x + px, y = wy * SLOT_TEX + pane.y + py;
           const i = (y * WIN_TEX + x) * 4;
           data[i] = Math.round(c[0] * dim);
           data[i + 1] = Math.round(c[1] * dim);
@@ -184,11 +212,19 @@ export function buildWindowData(seed, windows, scale = 1) {
 // is untouched: the drawn footprint is exactly the block tiles either way, and
 // height still implies nothing the simulation does not model.
 
-export const MASSING_MAX_H = 3.8;
+//
+// THE STREET OPENED (specs/10, 3.3 and 4; D75). Walls stand SETBACK back from a
+// kerb, on ground that is drawn as shop frontage and still cannot be walked:
+// D55's "footprint is exactly the block tiles" now has that one exception, on
+// road sides only. Heights are whole storeys of human size. What faces a road
+// stays low; towers stand a cell back from it.
+
+export const MASSING_MAX_H = 2.4;
+export const SETBACK = 0.2;
 // Cells of a multi-cell block overlap their neighbours slightly. Exactly
 // touching boxes leave coincident faces that z-fight, and any visible seam
 // splits the building back into the tower row this pass exists to kill.
-export const MASSING_JOIN_W = 1.02;
+export const MASSING_JOIN = 0.01;
 
 export function blockRegions(tiles, size) {
   const seen = new Uint8Array(size * size);
@@ -323,17 +359,49 @@ const clamp01 = (v) => Math.max(0, Math.min(1, v));
 // the cell's own mass. Every height carries a per-cell jitter term — two
 // coplanar roofs in the overlap strip would z-fight, and a dead-flat block
 // reads as printed rather than built.
-// Streets a facade can address (for balconies and shopfronts).
+// Streets a facade can address (for balconies and pipes); a road face is one a
+// shop or a front door opens on.
 const FACES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-const streetFace = (tiles, size, x, y) => {
+const faceOn = (kinds) => (tiles, size, x, y) => {
   for (const [dx, dy] of FACES) {
     const nx = x + dx, ny = y + dy;
     if (nx < 0 || ny < 0 || nx >= size || ny >= size) continue;
-    const t = tiles[ny * size + nx];
-    if (t === STREET_TILE || t === TRANSIT_TILE || t === 2) return [dx, dy];
+    if (kinds.includes(tiles[ny * size + nx])) return [dx, dy];
   }
   return null;
 };
+const streetFace = faceOn([1, 6, 2]);
+const roadFace = faceOn([1, 6]);
+
+// The ground plan of one cell's mass: back from every kerb, a hair over the
+// line to its neighbours inside the block, and its own width when it stands
+// alone.
+function cellBox(tiles, size, seed, x, y, joined) {
+  const half = joined ? 0.5 : (0.86 + hash2(seed ^ 0x51ed, x, y) * 0.10) / 2;
+  const reach = ([dx, dy]) => {
+    if (isRoad(tiles, size, x + dx, y + dy)) return Math.min(half, 0.5 - SETBACK);
+    const nx = x + dx, ny = y + dy;
+    const inside = nx >= 0 && ny >= 0 && nx < size && ny < size && tiles[ny * size + nx] === BLOCK_TILE;
+    return inside ? half + MASSING_JOIN : half;
+  };
+  const [e, w, south, north] = FACES.map(reach);
+  return { x0: x + 0.5 - w, x1: x + 0.5 + e, z0: y + 0.5 - north, z1: y + 0.5 + south };
+}
+const centredBox = (x, y, w) =>
+  ({ x0: x + 0.5 - w / 2, x1: x + 0.5 + w / 2, z0: y + 0.5 - w / 2, z1: y + 0.5 + w / 2 });
+
+// How far up its storey range a cell of this template goes, 0..1.
+function storeyShare(template, { k, n, j, parcelRoll, x, y, phase }) {
+  switch (template) {
+    case "tower": return 0.6 + j * 0.4;
+    case "slab": return 0.15 + parcelRoll * 0.6;
+    case "steps": return 0.8 - (k / Math.max(1, n - 1)) * 0.8;
+    case "courtyard": return 0.15 + parcelRoll * 0.4;
+    case "podium": return 0.05 + j * 0.2;
+    case "rows": return (x + y + phase) % 2 ? 0.45 : 0.05;
+    default: return j * 0.2;                    // huts and industrial sheds
+  }
+}
 
 // Shared instancing helpers. These lived inside the decor builder until parks
 // (playtest 13, finding 7) needed the same two lines; a second copy is how the
@@ -351,19 +419,28 @@ function put(mesh, i, px, py, pz, sx = 1, sy = 1, sz = 1) {
   mesh.setMatrixAt(i, _m);
 }
 
+// A point on a decoration's wall: `out` cells in front of it, `along` it.
+function onWall(d, y, out, along = 0) {
+  return [d.x + 0.5 + d.dirX * (d.wall + out) + (d.dirX ? 0 : along), y,
+    d.y + 0.5 + d.dirZ * (d.wall + out) + (d.dirZ ? 0 : along)];
+}
+
 export function blockMassing(tiles, size, seed, districts = null) {
+  if (!FACADE) throw new Error("terrain3d: setTerrainTokens() was never called");
+  const { storey } = FACADE;
+  const maxStoreys = Math.floor(MASSING_MAX_H / storey);
   const regions = blockRegions(tiles, size);
   const instances = [];
   const decor = [];
   for (const region of regions) {
-    // Join width is a REGION property: parcels inside one block terrace
+    // Joining is a REGION property: parcels inside one block terrace
     // against each other, distinguished by height and paint, not by gaps.
     const joined = region.cells.length > 1;
     const [rx, ry] = region.anchor;
     const style = styleAt(districts, size, rx, ry);
     region.style = style;
     const styleCfg = style ? DISTRICT_STYLES[style] : null;
-    const hScale = styleCfg?.heightScale ?? 1;
+    const ranges = styleCfg?.storeys ?? FACADE.storeys;
     const parcels = parcelize(region, seed);
     region.parcels = [];
     for (const cells of parcels) {
@@ -377,94 +454,95 @@ export function blockMassing(tiles, size, seed, districts = null) {
       // Tone is anchored per PARCEL so each building on the block reads as one
       // paint, with a small per-cell drift for weathering.
       const baseTone = hash2(seed ^ 0x9e37, ax, ay);
+      // Which of the district's wall colours the building wears.
+      const paint = Math.min(2, Math.floor(baseTone * 3));
       const parcelRoll = hash2(seed ^ 0x51ab, ax, ay);
       const inSet = new Set(interior.map(([x, y]) => y * size + x));
       const phase = hash2(seed ^ 0x0517, ax, ay) < 0.5 ? 0 : 1;
+      const fronts = cells.filter(([x, y]) => roadFace(tiles, size, x, y));
+      // One front door per building that has a street front.
+      const [doorX, doorY] = fronts.length
+        ? fronts[Math.floor(hash2(seed ^ 0xd007, ax, ay) * fronts.length) % fronts.length] : [-1, -1];
       for (let k = 0; k < n; k++) {
         const [x, y] = cells[k];
         const j = hash2(seed, x, y);
-        let h;
-        if (template === "tower") h = 1.8 + j * 1.8;
-        else if (template === "hut") h = 0.8 + j * 0.6;
-        else if (template === "slab") h = 1.3 + parcelRoll * 0.9 + (j - 0.5) * 0.25;
-        else if (template === "steps") h = 2.0 - (k / Math.max(1, n - 1)) * 1.2 + (j - 0.5) * 0.12;
-        else if (template === "courtyard") {
-          h = inSet.has(y * size + x) ? 0.3 + j * 0.1
-            : 1.3 + parcelRoll * 0.6 + (j - 0.5) * 0.3;
-        } else if (template === "podium") h = 0.9 + j * 0.4;
-        else if (template === "rows") h = ((x + y + phase) % 2 ? 1.25 : 0.8) + (j - 0.5) * 0.2;
-        else h = 0.55 + j * 0.35;   // industrial sheds
-        // The district's height scale bends the whole skyline: industrial
-        // stays low even when its templates would not (playtest 5), but a
-        // scaled building never drops below a hut.
-        h = Math.min(MASSING_MAX_H, Math.max(0.5, h * hScale));
-        const w = joined ? MASSING_JOIN_W : 0.86 + hash2(seed ^ 0x51ed, x, y) * 0.10;
+        const front = roadFace(tiles, size, x, y);
+        const [lo, hi] = front ? ranges.front : ranges.back;
+        const well = template === "courtyard" && inSet.has(y * size + x);
+        const share = storeyShare(template, { k, n, j, parcelRoll, x, y, phase });
+        const storeys = well ? 1 : Math.min(maxStoreys, Math.max(2, Math.round(lo + share * (hi - lo))));
+        // The parapet differs by a hair from cell to cell: two coplanar roofs in
+        // the overlap strip would z-fight.
+        const h = storeys * storey + FACADE.parapet * (1 + 0.1 * hash2(seed ^ 0x9a7a, x, y));
         const tone = clamp01(baseTone + (hash2(seed ^ 0x0b70, x, y) - 0.5) * 0.12);
-        instances.push({ x, y, w, h, tone, style, sub: false });
+        const box = cellBox(tiles, size, seed, x, y, joined);
+        instances.push({ x, y, ...box, h, storeys, tone, paint, style, sub: false });
+        const wallAt = ([dx, dy]) => (dx ? Math.abs((dx > 0 ? box.x1 : box.x0) - x - 0.5)
+          : Math.abs((dy > 0 ? box.z1 : box.z0) - y - 0.5));
+        const on = (dir) => ({ x, y, dirX: dir[0], dirZ: dir[1], wall: wallAt(dir), style });
 
         // ── Roof and facade decoration (playtest 5) ──
-        // Slimmer setback tops on the tall buildings…
-        if (h >= 2.0 && hash2(seed ^ 0x5e7b, x, y) < 0.3) {
+        // Slimmer setback tops on the tall buildings, never on a street front…
+        const extra = 1 + Math.floor(j * 2);
+        if (!front && storeys >= 5 && storeys + extra <= maxStoreys && hash2(seed ^ 0x5e7b, x, y) < 0.3) {
           instances.push({
-            x, y, w: w * 0.55, h: 0.3 + j * 0.5, lift: h,
-            tone: clamp01(baseTone - 0.06), style, sub: true,
+            x, y, ...centredBox(x, y, 0.55), lift: h, h: extra * storey, storeys: extra,
+            tone: clamp01(baseTone - 0.06), paint, style, sub: true,
           });
         }
         // …antenna masts on the towers, water tanks on the mid-rise…
-        if (h >= 2.4 && hash2(seed ^ 0x0a57, x, y) < 0.22) {
-          decor.push({ kind: "mast", x, y, top: h, h: 0.4 + j * 0.5 });
-        } else if (h >= 1.0 && h <= 2.4 && hash2(seed ^ 0x7a2c, x, y) < 0.14) {
+        if (storeys >= 7 && hash2(seed ^ 0x0a57, x, y) < 0.22) {
+          decor.push({ kind: "mast", x, y, top: h, h: 0.3 + j * 0.3 });
+        } else if (storeys >= 3 && storeys < 7 && hash2(seed ^ 0x7a2c, x, y) < 0.14) {
           decor.push({ kind: "tank", x, y, top: h });
         }
         // …gardens on residential flats, balconies and shopfronts on the
         // street-facing residential/commercial facades.
-        if (styleCfg?.garden && h <= 1.8 && hash2(seed ^ 0x9a2d, x, y) < 0.13) {
+        if (styleCfg?.garden && storeys <= 5 && hash2(seed ^ 0x9a2d, x, y) < 0.13) {
           decor.push({ kind: "garden", x, y, top: h });
         }
+        const isDoor = x === doorX && y === doorY;
+        if (isDoor) decor.push({ kind: "door", ...on(front) });
         const face = streetFace(tiles, size, x, y);
-        if (face && styleCfg?.balcony && h >= 1.1) {
-          decor.push({
-            kind: "balcony", x, y, dirX: face[0], dirZ: face[1],
-            floors: Math.max(1, Math.min(4, Math.floor(h / 0.38) - 1)),
-          });
+        if (face && styleCfg?.balcony && storeys >= 3) {
+          decor.push({ kind: "balcony", ...on(face), floors: Math.min(4, storeys - 2) });
         }
-        if (face && styleCfg?.shopfront && hash2(seed ^ 0x5a0f, x, y) < 0.5) {
-          decor.push({ kind: "shopfront", x, y, dirX: face[0], dirZ: face[1], style });
+        const shop = front && !isDoor && styleCfg?.shopfront && hash2(seed ^ 0x5a0f, x, y) < 0.5;
+        if (shop) decor.push({ kind: "shopfront", ...on(front) });
+        if (front && !shop && hash2(seed ^ 0xb125, x, y) < FACADE.binChance) {
+          decor.push({ kind: "bin", ...on(front), along: hash2(seed ^ 0xb126, x, y) < 0.5 ? -0.3 : 0.3 });
         }
         // DC-2 (ref cyperpunk-example.png): NEON on the street faces — the
         // commercial identity lever. The roll picks colour and shape too, so
         // one hash decides the whole sign and reruns are stable.
-        if (face && styleCfg?.neon && h >= 0.9) {
-          const roll = hash2(seed ^ 0x2e02, x, y);
-          if (roll < (styleCfg.neonDensity ?? 0)) {
-            decor.push({
-              kind: "neon", x, y, dirX: face[0], dirZ: face[1], top: h, style,
-              variant: hash2(seed ^ 0x7e01, x, y),
-            });
-          }
+        if (face && styleCfg?.neon && storeys >= 3
+          && hash2(seed ^ 0x2e02, x, y) < (styleCfg.neonDensity ?? 0)) {
+          decor.push({ kind: "neon", ...on(face), top: h, variant: hash2(seed ^ 0x7e01, x, y) });
         }
         // …and industrial facades grow external PIPE runs, the works worn
         // on the outside of the building.
-        if (face && styleCfg?.pipes && h >= 0.7
-          && hash2(seed ^ 0x9199, x, y) < (styleCfg.pipeDensity ?? 0)) {
-          decor.push({ kind: "pipes", x, y, dirX: face[0], dirZ: face[1], top: h,
-            style, variant: hash2(seed ^ 0x9139, x, y) });
+        if (face && styleCfg?.pipes && hash2(seed ^ 0x9199, x, y) < (styleCfg.pipeDensity ?? 0)) {
+          decor.push({ kind: "pipes", ...on(face), top: h, variant: hash2(seed ^ 0x9139, x, y) });
         }
       }
-      // The vertical accents: towers out of a podium, stacks out of a works.
+      // The vertical accents: towers out of a podium, stacks out of a works. A
+      // tower keeps one cell away from the street; a stack is thin enough not
+      // to hide anybody.
       if (template === "podium" || template === "industrial") {
         const count = template === "podium"
           ? Math.max(1, Math.round(n / 6))
           : 1 + (hash2(seed ^ 0x57ac, ax, ay) < 0.4 ? 1 : 0);
-        const ranked = [...cells].sort((a, b) =>
-          hash2(seed ^ 0x7071, a[0], a[1]) - hash2(seed ^ 0x7071, b[0], b[1]));
+        const ranked = (template === "podium" ? cells.filter(([x, y]) => !roadFace(tiles, size, x, y)) : [...cells])
+          .sort((a, b) => hash2(seed ^ 0x7071, a[0], a[1]) - hash2(seed ^ 0x7071, b[0], b[1]));
         for (let t = 0; t < Math.min(count, ranked.length); t++) {
           const [x, y] = ranked[t];
           const j = hash2(seed ^ 0x7071, x, y);
-          const stackH = 2.2 + j * 0.8;
+          const [lo, hi] = ranges.back;
+          const storeys = Math.min(maxStoreys, Math.max(lo + 3, Math.round(hi * (0.75 + j * 0.25))));
+          const stackH = 1.6 + j * 0.7;
           instances.push(template === "podium"
-            ? { x, y, w: 0.58, h: Math.min(MASSING_MAX_H, (2.4 + j * 1.6) * Math.max(hScale, 0.75)), tone: clamp01(baseTone - 0.1), style, sub: true }
-            : { x, y, w: 0.16, h: stackH, tone: clamp01(baseTone - 0.15), style, sub: true });
+            ? { x, y, ...centredBox(x, y, 0.58), h: storeys * storey, storeys, tone: clamp01(baseTone - 0.1), paint, style, sub: true }
+            : { x, y, ...centredBox(x, y, 0.16), h: stackH, storeys: 0, tone: clamp01(baseTone - 0.15), paint, style, sub: true });
           // "Industrial area, with smoke coming out" (playtest 13, finding 7).
           // Emitted WITH the stack rather than placed independently, so a plume
           // can never end up hanging over open ground with nothing under it.
@@ -483,80 +561,136 @@ export function blockMassing(tiles, size, seed, districts = null) {
   return { regions, instances, decor };
 }
 
-// One window-sheeted box geometry + material pair per district style, so an
-// industrial facade can carry factory glazing while a research block glows
-// like a wall of monitors — the texture is per MATERIAL, so styles need their
-// own mesh each (there are at most seven: six traits plus unstyled).
+// One window sheet and material per district style, so an industrial facade can
+// carry factory glazing while a research block glows like a wall of monitors —
+// the texture is per MATERIAL, so styles need their own mesh each (there are at
+// most seven: six traits plus unstyled).
 function blockMaterialFor(seed, styleKey, styleIdx) {
-  const geo = new THREE.BoxGeometry(1, 1, 1);
-  // NOT `vertexColors: true`. A BoxGeometry has no `color` attribute, and a
-  // material that asks for one multiplies by the default (0,0,0): every wall
-  // and roof rendered pure black, and only the emissive windows showed. The
-  // per-building tone is an INSTANCE colour (`setColorAt`), which needs no flag.
-  const mat = new THREE.MeshLambertMaterial();
+  // `vertexColors` needs the geometry to HAVE colours: asked for on a box that
+  // had none, it once rendered every wall in the city pure black.
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const styleCfg = styleKey ? DISTRICT_STYLES?.[styleKey] : null;
+  const windows = { ...WINDOWS, ...(styleCfg?.windows ?? {}) };
   if (WINDOWS) {
-    const merged = { ...WINDOWS, ...(styleCfg?.windows ?? {}) };
     const tex = new THREE.DataTexture(
-      buildWindowData(seed ^ (styleIdx * 0x0101), merged, merged.scale ?? 1),
+      buildWindowData(seed ^ (styleIdx * 0x0101), windows, windows.scale ?? 1),
       WIN_TEX, WIN_TEX);
+    tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
     tex.magFilter = THREE.NearestFilter;
     tex.minFilter = THREE.LinearFilter;
     tex.needsUpdate = true;
     mat.emissive = new THREE.Color(1, 1, 1);
     mat.emissiveMap = tex;
-    // BoxGeometry face order: +x,-x,+y,-y,+z,-z, four uv pairs each. Faces 2
-    // and 3 (top and bottom) collapse onto one texel inside the roof band.
-    const uv = geo.attributes.uv;
-    const dead = (ROOF_BAND - 2) / WIN_TEX;
-    for (let v = 8; v < 16; v++) uv.setXY(v, dead, dead);
-    uv.needsUpdate = true;
   }
-  const lo = styleCfg?.blockLo ? hexRgb(styleCfg.blockLo) : BLOCK_LO;
-  const hi = styleCfg?.blockHi ? hexRgb(styleCfg.blockHi) : null;
-  const span = hi ? hi.map((c, i) => c - lo[i]) : BLOCK_SPAN;
-  return { geo, mat, lo, span };
+  const walls = (styleCfg?.walls ?? WALLS).map(hexRgb);
+  return { mat, walls, bay: FACADE.bay * (windows.scale ?? 1) };
+}
+
+// A pile of quads becoming one mesh.
+function quadPile() {
+  const position = [], normal = [], uv = [], color = [], index = [];
+  return {
+    // Corners run anticlockwise seen from outside; uvs follow them.
+    quad(corners, n, uvs, rgb) {
+      const base = position.length / 3;
+      corners.forEach((c, i) => { position.push(...c); normal.push(...n); uv.push(...uvs[i]); color.push(...rgb); });
+      index.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    },
+    geometry() {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
+      geo.setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3));
+      geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+      geo.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
+      geo.setIndex(index);
+      return geo;
+    },
+  };
+}
+
+// The two ends of a box's wall on one side, left to right seen from outside.
+function wallEnds(b, [dx, dz]) {
+  if (dx > 0) return [[b.x1, b.z1], [b.x1, b.z0]];
+  if (dx < 0) return [[b.x0, b.z0], [b.x0, b.z1]];
+  if (dz > 0) return [[b.x0, b.z1], [b.x1, b.z1]];
+  return [[b.x1, b.z0], [b.x0, b.z0]];
+}
+
+// How high the next cell's building covers this wall: a wall nobody can see is
+// not built, and one that rises above its neighbour starts at the neighbour's
+// roof.
+function coveredBy(next, b, [dx]) {
+  if (!next) return null;
+  const spans = dx ? next.z0 <= b.z0 + 1e-6 && next.z1 >= b.z1 - 1e-6
+    : next.x0 <= b.x0 + 1e-6 && next.x1 >= b.x1 - 1e-6;
+  return spans ? next : null;
+}
+
+// The facade kit (specs/10, 4.2). From below: a plinth without windows, storeys
+// of one window row each, a ledge under every third, a parapet. Windows are
+// whole and of one size on every building; no wall stretches them.
+function buildFacade(pile, b, next, rgb, bay, seed) {
+  const { storey, ledge, plinthShade, ledgeShade, parapetShade } = FACADE;
+  const lift = b.lift ?? 0, dark = [DARK_UV, DARK_UV];
+  const shaded = (k) => rgb.map((c) => Math.min(1, c * k));
+  const offU = Math.floor(hash2(seed ^ 0x2b5f, b.x, b.y) * SHEET_SLOTS);
+  const offV = Math.floor(hash2(seed ^ 0x2b60, b.x, b.y) * SHEET_SLOTS);
+  FACES.forEach((dir, side) => {
+    const [[ax, az], [bx, bz]] = wallEnds(b, dir);
+    const bays = Math.max(1, Math.round((Math.abs(bx - ax) + Math.abs(bz - az)) / bay));
+    const cover = coveredBy(next[side], b, dir);
+    const strip = (y0, y1, shade, v0 = null, v1 = null) => {
+      const u0 = (offU + side * 5) / SHEET_SLOTS, u1 = u0 + bays / SHEET_SLOTS;
+      const uvs = v0 === null ? [dark, dark, dark, dark] : [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+      pile.quad([[ax, y0, az], [bx, y0, bz], [bx, y1, bz], [ax, y1, az]], [dir[0], 0, dir[1]], uvs, shaded(shade));
+    };
+    if (!b.storeys) { strip(lift, lift + b.h, 1); return; }
+    const first = cover ? Math.min(b.storeys, cover.storeys) : 0;
+    for (let s = first; s < b.storeys; s++) {
+      const y = lift + s * storey, row = offV + s;
+      if (s === 0 && !b.sub) { strip(y, y + storey, plinthShade); continue; }
+      const cutIn = s % 3 === 0 ? ledge : 0;
+      if (cutIn) strip(y, y + ledge, ledgeShade);
+      strip(y + cutIn, y + storey, 1, (row + cutIn / storey) / SHEET_SLOTS, (row + 1) / SHEET_SLOTS);
+    }
+    const eaves = lift + b.storeys * storey;
+    if (lift + b.h > eaves + 1e-6 && !(cover && cover.h >= b.h)) strip(eaves, lift + b.h, parapetShade);
+  });
+  const top = lift + b.h;
+  pile.quad([[b.x0, top, b.z1], [b.x1, top, b.z1], [b.x1, top, b.z0], [b.x0, top, b.z0]],
+    [0, 1, 0], [dark, dark, dark, dark], shaded(FACADE.roofShade));
 }
 
 // Building mass over the massing descriptors, plus the decoration meshes.
 export function buildBlocks(tiles, size, seed, districts = null) {
+  if (!WALLS || !FACADE) throw new Error("terrain3d: setTerrainTokens() was never called");
   const { instances, decor } = blockMassing(tiles, size, seed, districts);
   if (!instances.length) return null;
-  if (!BLOCK_LO) throw new Error("terrain3d: setTerrainTokens() was never called");
   const group = new THREE.Group();
-  const m = new THREE.Matrix4();
-  const pos = new THREE.Vector3(), scl = new THREE.Vector3();
-  const quat = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-  const colour = new THREE.Color();
+  group.userData.boxes = instances;
 
-  const byStyle = new Map();
+  const byStyle = new Map(), baseAt = new Map();
   for (const inst of instances) {
     const key = inst.style ?? "";
     if (!byStyle.has(key)) byStyle.set(key, []);
     byStyle.get(key).push(inst);
+    if (!inst.sub) baseAt.set(inst.y * size + inst.x, inst);
   }
   let styleIdx = 0;
   for (const [styleKey, list] of byStyle) {
-    const { geo, mat, lo, span } = blockMaterialFor(seed, styleKey || null, styleIdx++);
-    const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+    const { mat, walls, bay } = blockMaterialFor(seed, styleKey || null, styleIdx++);
+    const pile = quadPile();
+    for (const b of list) {
+      const next = b.sub ? [] : FACES.map(([dx, dy]) =>
+        (b.x + dx < 0 || b.x + dx >= size ? null : baseAt.get((b.y + dy) * size + b.x + dx)));
+      const weather = 0.94 + b.tone * 0.12;
+      buildFacade(pile, b, next, walls[b.paint].map((c) => c * weather), bay, seed);
+    }
+    const mesh = new THREE.Mesh(pile.geometry(), mat);
     // Named, because the tests used to find building mass by the material's
     // `vertexColors` flag — the very flag that painted it black.
     mesh.userData.role = "mass";
-    for (let i = 0; i < list.length; i++) {
-      const { x, y, w, h, tone, lift } = list[i];
-      // A quarter-turn per instance: four different facades from one window
-      // sheet, which breaks the repetition an instanced texture would
-      // otherwise print across the whole city.
-      quat.setFromAxisAngle(up, Math.floor(hash2(seed ^ 0x2b5f, x, y) * 4) * (Math.PI / 2));
-      pos.set(x + 0.5, (lift ?? 0) + h / 2, y + 0.5);
-      scl.set(w, h, w);
-      m.compose(pos, quat, scl);
-      mesh.setMatrixAt(i, m);
-      colour.setRGB(lo[0] + tone * span[0], lo[1] + tone * span[1], lo[2] + tone * span[2]);
-      mesh.setColorAt(i, colour);
-    }
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.userData.boxes = list.length;
     mesh.castShadow = false;
     group.add(mesh);
   }
@@ -571,7 +705,7 @@ export function buildBlocks(tiles, size, seed, districts = null) {
   const balconies = [];
   for (const b of kinds.get("balcony") ?? []) {
     for (let f = 1; f <= b.floors; f++) {
-      balconies.push({ x: b.x, y: b.y, dirX: b.dirX, dirZ: b.dirZ, fy: f * 0.38 });
+      balconies.push({ ...b, fy: (f + 1) * FACADE.storey });
     }
   }
   const styleHex = (d, field, fallback) =>
@@ -584,7 +718,7 @@ export function buildBlocks(tiles, size, seed, districts = null) {
         new THREE.BoxGeometry(0.03, 1, 0.03), lambert(ROOF_DECOR.mast), masts.length);
       const tip = new THREE.InstancedMesh(
         new THREE.BoxGeometry(0.05, 0.05, 0.05),
-        new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(...hexRgb(ROOF_DECOR.beacon)) }),
+        lamplike(ROOF_DECOR.beacon),
         masts.length);
       for (let i = 0; i < masts.length; i++) {
         const d = masts[i];
@@ -629,8 +763,7 @@ export function buildBlocks(tiles, size, seed, districts = null) {
       for (let i = 0; i < balconies.length; i++) {
         const b = balconies[i];
         put(slab, i,
-          b.x + 0.5 + b.dirX * 0.56, b.fy, b.y + 0.5 + b.dirZ * 0.56,
-          b.dirX ? 0.24 : 1, 1, b.dirZ ? 0.24 : 1);
+          ...onWall(b, b.fy, 0.05), b.dirX ? 0.2 : 1, 1, b.dirZ ? 0.2 : 1);
       }
       slab.instanceMatrix.needsUpdate = true;
       group.add(slab);
@@ -652,7 +785,7 @@ export function buildBlocks(tiles, size, seed, districts = null) {
     for (const [hex, list] of byHex) {
       const mesh = new THREE.InstancedMesh(
         new THREE.BoxGeometry(1, 1, 1),
-        new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(...hexRgb(hex)) }),
+        lamplike(hex),
         list.length);
       for (let i = 0; i < list.length; i++) {
         const d = list[i];
@@ -662,10 +795,10 @@ export function buildBlocks(tiles, size, seed, districts = null) {
           : 0.09;
         const wide = vertical ? 0.07 : 0.38 + d.variant * 0.2;
         const mountY = vertical
-          ? Math.min(d.top - len / 2 - 0.06, 0.55 + d.variant * 0.9)
-          : Math.min(d.top - 0.12, 0.5 + d.variant * 1.1);
+          ? Math.min(d.top - len / 2 - 0.1, 0.55 + d.variant * 0.9)
+          : Math.min(d.top - 0.15, 0.5 + d.variant * 1.1);
         put(mesh, i,
-          d.x + 0.5 + d.dirX * 0.56, mountY, d.y + 0.5 + d.dirZ * 0.56,
+          ...onWall(d, mountY, 0.04),
           d.dirX ? 0.045 : wide, len, d.dirZ ? 0.045 : wide);
       }
       mesh.instanceMatrix.needsUpdate = true;
@@ -685,8 +818,8 @@ export function buildBlocks(tiles, size, seed, districts = null) {
       for (let i = 0; i < pipes.length; i++) {
         const d = pipes[i];
         const off = 0.18 + d.variant * 0.5;   // where along the face it climbs
-        const px = d.x + 0.5 + d.dirX * 0.55 + (d.dirX ? 0 : off - 0.5);
-        const pz = d.y + 0.5 + d.dirZ * 0.55 + (d.dirZ ? 0 : off - 0.5);
+        const px = d.x + 0.5 + d.dirX * (d.wall + 0.03) + (d.dirX ? 0 : (off - 0.5) * 0.6);
+        const pz = d.y + 0.5 + d.dirZ * (d.wall + 0.03) + (d.dirZ ? 0 : (off - 0.5) * 0.6);
         put(run, i, px, d.top * 0.5, pz, 0.05, d.top * 0.96, 0.05);
         put(stub, i,
           px + (d.dirZ ? 0.09 : 0), d.top * (0.62 + d.variant * 0.25),
@@ -743,30 +876,51 @@ export function buildBlocks(tiles, size, seed, districts = null) {
   if (shopfronts.length) {
     // Bucketed by style so a residential café strip and a commercial neon
     // strip carry their own colour.
-    const byHex = new Map();
+    const byStyle = new Map();
     for (const d of shopfronts) {
-      const hex = styleHex(d, "shopfront", null);
-      if (!hex) continue;
-      if (!byHex.has(hex)) byHex.set(hex, []);
-      byHex.get(hex).push(d);
+      if (!styleHex(d, "shopfront", null)) continue;
+      if (!byStyle.has(d.style)) byStyle.set(d.style, []);
+      byStyle.get(d.style).push(d);
     }
-    for (const [hex, list] of byHex) {
-      const strip = new THREE.InstancedMesh(
-        new THREE.BoxGeometry(0.7, 0.16, 0.05),
-        new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(...hexRgb(hex)) }),
-        list.length);
+    // Three parts, sized to a person: a dim window at street level, an awning
+    // over the frontage, and the lit sign above head height.
+    const wide = (d, w) => (d.dirX ? [0.02, w] : [w, 0.02]);
+    for (const list of byStyle.values()) {
+      const hex = styleHex(list[0], "shopfront", null);
+      const glass = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.12, 1), lamplike(hex, FACADE.shopGlass), list.length);
+      const sign = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.06, 1), lamplike(hex), list.length);
+      const awning = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.012, 1), lambert(styleHex(list[0], "accent", FACADE.awning)), list.length);
       for (let i = 0; i < list.length; i++) {
         const d = list[i];
-        // An x-facing strip swaps its long axis onto z (0.05/0.7 and back),
-        // so the glow always runs ALONG the facade, never into it.
-        put(strip, i,
-          d.x + 0.5 + d.dirX * 0.53, 0.16, d.y + 0.5 + d.dirZ * 0.53,
-          d.dirX ? 0.05 / 0.7 : 1, 1, d.dirX ? 0.7 / 0.05 : 1);
+        const [gx, gz] = wide(d, 0.5), [sx, sz] = wide(d, 0.4);
+        put(glass, i, ...onWall(d, 0.12, 0), gx, 1, gz);
+        put(sign, i, ...onWall(d, 0.29, 0.01), sx, 1, sz);
+        put(awning, i, ...onWall(d, 0.215, 0.055), d.dirX ? 0.11 : 0.56, 1, d.dirX ? 0.56 : 0.11);
       }
-      strip.instanceMatrix.needsUpdate = true;
-      group.add(strip);
+      for (const m of [glass, sign, awning]) { m.instanceMatrix.needsUpdate = true; group.add(m); }
     }
   }
+
+  // Front doors nobody can use (D75/Q71): dark, shut, no glow, no ring. The
+  // doors that open are the lit kiosks.
+  const boxesOn = (list, hex, size3, y, out, along = () => 0) => {
+    if (!list.length) return;
+    const [w, h, deep] = size3;
+    const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), lambert(hex), list.length);
+    list.forEach((d, i) => put(mesh, i, ...onWall(d, y, out, along(d)),
+      d.dirX ? deep : w, h, d.dirX ? w : deep));
+    mesh.instanceMatrix.needsUpdate = true;
+    group.add(mesh);
+  };
+  const { door } = FACADE, doors = kinds.get("door") ?? [];
+  const frames = new Map();
+  for (const d of doors) {
+    const hex = styleHex(d, "accent", FACADE.doorFrame);
+    frames.set(hex, [...(frames.get(hex) ?? []), d]);
+  }
+  for (const [hex, list] of frames) boxesOn(list, hex, [door.width + 0.03, door.height + 0.055, 0.02], (door.height + 0.055) / 2, 0);
+  boxesOn(doors, FACADE.doorLeaf, [door.width, door.height, 0.028], door.height / 2 + 0.036, 0);
+  boxesOn(kinds.get("bin") ?? [], FACADE.bin, [0.06, 0.08, 0.05], 0.076, 0.04, (d) => d.along);
   return group;
 }
 
@@ -871,6 +1025,17 @@ export function parkPlacements(tiles, size, seed, districts = null) {
   return out;
 }
 
+const LAWN_LIFT = 0.012, PATH_LIFT = 0.008, LAWN_INSET = 0.04, PATH_HALF = 0.06;
+
+// The lawn's four corners (north-west, south-west, south-east, north-east) and
+// its path, ON the relief of their cell.
+function lawnHeights(tiles, size, seed, x, y) {
+  const at = (cx, cy) => heightAt(tiles, size, seed, cx, cy) + LAWN_LIFT;
+  const h00 = at(x, y), h01 = at(x, y + 1), h11 = at(x + 1, y + 1), h10 = at(x + 1, y);
+  const mean = (h00 + h01 + h11 + h10) / 4;
+  return { h00, h01, h11, h10, mean, path: mean + PATH_LIFT };
+}
+
 export function buildParks(tiles, size, seed, districts = null) {
   const cfg = DISTRICT_STYLES?.residential?.park;
   const spots = parkPlacements(tiles, size, seed, districts);
@@ -887,23 +1052,20 @@ export function buildParks(tiles, size, seed, districts = null) {
   // plausibly" in the intended green.
   const lawnPos = [];
   const pathPos = [];
-  const LIFT = 0.012;
-  const groundAt = (x, y) => heightAt(tiles, size, seed, x, y);
   for (const p of spots) {
-    const x0 = p.x + 0.04, x1 = p.x + 0.96, z0 = p.y + 0.04, z1 = p.y + 0.96;
+    const x0 = p.x + LAWN_INSET, x1 = p.x + 1 - LAWN_INSET;
+    const z0 = p.y + LAWN_INSET, z1 = p.y + 1 - LAWN_INSET;
     // The cell's four lattice corners, so the lawn sits ON the relief rather
     // than through it.
-    const h00 = groundAt(p.x, p.y) + LIFT, h01 = groundAt(p.x, p.y + 1) + LIFT;
-    const h11 = groundAt(p.x + 1, p.y + 1) + LIFT, h10 = groundAt(p.x + 1, p.y) + LIFT;
+    const { h00, h01, h11, h10, mean, path: hm } = lawnHeights(tiles, size, seed, p.x, p.y);
     lawnPos.push(x0, h00, z0, x0, h01, z1, x1, h11, z1,
       x0, h00, z0, x1, h11, z1, x1, h10, z0);
     if (p.path) {
-      const a = p.y + 0.44, b = p.y + 0.56;
-      const hm = (h00 + h01 + h11 + h10) / 4 + 0.008;
+      const a = p.y + 0.5 - PATH_HALF, b = p.y + 0.5 + PATH_HALF;
       pathPos.push(x0, hm, a, x0, hm, b, x1, hm, b,
         x0, hm, a, x1, hm, b, x1, hm, a);
     }
-    p.groundH = (h00 + h01 + h11 + h10) / 4;
+    p.groundH = mean;
   }
   const quads = (positions, hex) => {
     const geo = new THREE.BufferGeometry();
@@ -943,6 +1105,7 @@ export function buildParks(tiles, size, seed, districts = null) {
   const a = canopy(main, cfg.foliage), b = canopy(alt, cfg.foliageAlt);
   if (a) group.add(a);
   if (b) group.add(b);
+  for (const m of group.children) m.userData.role = "park";
   return group;
 }
 
@@ -992,11 +1155,17 @@ export const LAMP_KERB = 0.38;       // perpendicular offset — ON the sidewalk
                                      // (0.30..0.50 from the centre line) and
                                      // outside the clearance ring
 
+const CROSSING_DEEP = 0.2, CROSSING_LANES = [-0.24, -0.12, 0, 0.12, 0.24];
+
 const isRoad = (tiles, size, x, y) => {
   if (x < 0 || y < 0 || x >= size || y >= size) return false;
   const t = tiles[y * size + x];
   return t === STREET_TILE || t === TRANSIT_TILE;
 };
+
+const isJunction = (tiles, size, x, y) => isRoad(tiles, size, x, y)
+  && (isRoad(tiles, size, x - 1, y) || isRoad(tiles, size, x + 1, y))
+  && (isRoad(tiles, size, x, y - 1) || isRoad(tiles, size, x, y + 1));
 
 // Pure: where the paint, the kerbs and the posts go. Markings carry an axis
 // (0 = the road runs east-west, 1 = north-south) and a lane offset;
@@ -1006,73 +1175,182 @@ const isRoad = (tiles, size, x, y) => {
 // outer lane — a transit avenue adds solid edge lines on top, and every road
 // edge that borders non-road gets a SIDEWALK strip.
 export function roadFeatures(tiles, size, seed, road) {
+  const all = { markings: [], lamps: [], sidewalks: [], corners: [] };
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const cell = roadCell(tiles, size, seed, road, x, y);
+      if (!cell) continue;
+      for (const kind of Object.keys(all)) all[kind].push(...cell[kind]);
+    }
+  }
+  return all;
+}
+
+// One cell of the above, or null off the road. Everything it holds stays inside
+// the cell, which is what lets surfaceHeightAt ask about a single one.
+function roadCell(tiles, size, seed, road, x, y) {
+  const t = tiles[y * size + x];
+  if (t !== STREET_TILE && t !== TRANSIT_TILE) return null;
   const markings = [];
   const lamps = [];
   const sidewalks = [];
-  const litShare = road?.litShare ?? 0.6;
-  const blinkShare = road?.blinkShare ?? 0.15;
-  const lampChance = road?.lampChance ?? 0.22;
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const t = tiles[y * size + x];
-      if (t !== STREET_TILE && t !== TRANSIT_TILE) continue;
-      const ew = isRoad(tiles, size, x - 1, y) || isRoad(tiles, size, x + 1, y);
-      const ns = isRoad(tiles, size, x, y - 1) || isRoad(tiles, size, x, y + 1);
-      const axis = ew && !ns ? 0 : ns && !ew ? 1 : -1;
-      const yLift = t === TRANSIT_TILE ? 0.062 : 0.042;   // above the relief
+  const corners = [];
+  const { litShare, blinkShare, lampGap } = road;
+  const ew = isRoad(tiles, size, x - 1, y) || isRoad(tiles, size, x + 1, y);
+  const ns = isRoad(tiles, size, x, y - 1) || isRoad(tiles, size, x, y + 1);
+  const axis = ew && !ns ? 0 : ns && !ew ? 1 : -1;
+  const yLift = t === TRANSIT_TILE ? 0.062 : 0.042;   // above the relief
 
-      // Sidewalks hug every edge that faces off the road — intersections
-      // included, which is what keeps the kerb line continuous around
-      // corners.
-      for (const [dx, dy] of FACES) {
-        if (isRoad(tiles, size, x + dx, y + dy)) continue;
-        sidewalks.push({ x, y, dx, dy, h: yLift - 0.006 });
-      }
+  // Sidewalks hug every edge that faces off the road — intersections
+  // included, which is what keeps the kerb line continuous around
+  // corners.
+  for (const [dx, dy] of FACES) {
+    if (isRoad(tiles, size, x + dx, y + dy)) continue;
+    sidewalks.push({ x, y, dx, dy, h: yLift - 0.006 });
+  }
 
-      if (axis >= 0) {
-        // 4-lane: double solid centre line + a dash per outer lane.
-        markings.push({ x, y, axis, lane: -0.03, len: 1.0, solid: 1, h: yLift });
-        markings.push({ x, y, axis, lane: 0.03, len: 1.0, solid: 1, h: yLift });
-        markings.push({ x, y, axis, lane: -0.21, len: 0.3, solid: 0, h: yLift });
-        markings.push({ x, y, axis, lane: 0.21, len: 0.3, solid: 0, h: yLift });
-        if (t === TRANSIT_TILE) {
-          // An avenue reads wider: solid edge lines along the outer lanes.
-          markings.push({ x, y, axis, lane: -0.38, len: 1.0, solid: 1, h: yLift });
-          markings.push({ x, y, axis, lane: 0.38, len: 1.0, solid: 1, h: yLift });
-        }
-      }
+  // The pavement turns the corner: where two streets meet, the square between
+  // the two kerbs belongs to it.
+  for (const [dx, dy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    if (isRoad(tiles, size, x + dx, y) && isRoad(tiles, size, x, y + dy)
+      && !isRoad(tiles, size, x + dx, y + dy)) corners.push({ x, y, dx, dy, h: yLift - 0.006 });
+  }
 
-      if (hash2(seed ^ 0x1a90, x, y) < lampChance) {
-        const side = hash2(seed ^ 0x51de, x, y) < 0.5 ? -1 : 1;
-        const along = (hash2(seed ^ 0x0a10, x, y) - 0.5) * 0.5;
-        const r = hash2(seed ^ 0x57a7, x, y);
-        const state = r < litShare ? "lit"
-          : r < litShare + blinkShare
-            ? (hash2(seed ^ 0x0b1b, x, y) < 0.5 ? "blinkA" : "blinkB")
-            : "off";
-        const warm = hash2(seed ^ 0x3a3a, x, y) < 0.7;
-        // Perpendicular to the road axis; on an intersection (axis -1) pick a
-        // corner so the post never stands in either travel line.
-        const dx = axis === 0 ? along : side * LAMP_KERB;
-        const dz = axis === 0 ? side * LAMP_KERB : axis === 1 ? along : side * LAMP_KERB;
-        lamps.push({ x, y, dx, dz, state, warm, h: yLift - 0.006 });
+  if (axis >= 0) {
+    const [ax, ay] = axis === 0 ? [1, 0] : [0, 1];
+    // Stripes across the mouth of every junction arm.
+    const mouths = [-1, 1].filter((end) => isJunction(tiles, size, x + ax * end, y + ay * end));
+    for (const end of mouths) {
+      for (const lane of CROSSING_LANES) {
+        markings.push({ x, y, axis, lane, len: CROSSING_DEEP, along: end * (0.5 - CROSSING_DEEP / 2), solid: 0, crossing: 1, h: yLift });
       }
     }
+    // Lines stop short of a crossing.
+    const from = mouths.includes(-1) ? -0.5 + CROSSING_DEEP + 0.05 : -0.5;
+    const to = mouths.includes(1) ? 0.5 - CROSSING_DEEP - 0.05 : 0.5;
+    const solid = (lane) => markings.push({ x, y, axis, lane, len: to - from, along: (from + to) / 2, solid: 1, h: yLift });
+    const dash = (lane, along) => {
+      if (along - 0.13 >= from && along + 0.13 <= to) markings.push({ x, y, axis, lane, len: 0.26, along, solid: 0, h: yLift });
+    };
+    if (t === TRANSIT_TILE) {
+      // An avenue, 4 lanes: double solid centre line, a dash per outer lane,
+      // solid edge lines.
+      for (const lane of [-0.03, 0.03, -0.38, 0.38]) solid(lane);
+      dash(-0.21, 0); dash(0.21, 0);
+    } else {
+      // A street, 2 lanes (D75, which revises the four of playtest 6): one
+      // broken centre line. Four lanes were each narrower than a car.
+      dash(0, -0.25); dash(0, 0); dash(0, 0.25);
+    }
   }
-  return { markings, lamps, sidewalks };
+
+  // Lamps stand by rule (specs/10, 5.2): one each lampGap cells along the street,
+  // on alternating sides, none on a junction. Only which of them are broken is
+  // chance.
+  if (axis >= 0) {
+    const [along, row] = axis === 0 ? [x, y] : [y, x];
+    const start = hash2(seed ^ 0x1a90, row, axis) * lampGap;
+    const n = Math.ceil((along - start) / lampGap), at = start + n * lampGap;
+    if (at < along + 1) {
+      const r = hash2(seed ^ 0x57a7, x, y);
+      const state = r < litShare ? "lit"
+        : r < litShare + blinkShare
+          ? (hash2(seed ^ 0x0b1b, x, y) < 0.5 ? "blinkA" : "blinkB")
+          : "off";
+      const warm = hash2(seed ^ 0x3a3a, x, y) < 0.7;
+      const side = (n % 2 ? 1 : -1) * LAMP_KERB, off = at - along - 0.5;
+      lamps.push({ x, y, dx: axis === 0 ? off : side, dz: axis === 0 ? side : off, state, warm, h: yLift - 0.006 });
+    }
+  }
+  return { markings, lamps, sidewalks, corners };
 }
+
+// Drawn thickness of kerbs and paint, shared by the meshes and by
+// surfaceHeightAt.
+const KERB_THICK = 0.012, PAINT_THICK = 0.008, PAINT_WIDTH = 0.045;
 
 // Proportioned for 1/8-cell figures (playtest 12): a lamp is ~5 figure
 // heights, which is what a street light actually is.
-const LAMP_H = 0.56;
+const LAMP_H = 0.5;
 
 // The meshes. One instanced mesh per material; the blinking lamps' glowing
 // parts land in two groups (A and B, opposite phases) that the scene toggles
 // per frame — a city where every faulty tube blinks in unison reads as a
 // stage set.
-export function buildRoads(tiles, size, seed) {
+// Paving (specs/10, 3.3): slabs with dark joints in one of three tones, on the
+// pavement, on its corners, and on the frontage — the strip between the kerb
+// and the walls. The frontage has a tone of its own, because nobody can walk on
+// it: its cell is a building.
+const SLAB = 0.25, PAVING_SLABS = 8, SLAB_TEX = 16;
+export function buildPavingData(seed) {
+  const n = PAVING_SLABS * SLAB_TEX, data = new Uint8Array(n * n * 4);
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const joint = x % SLAB_TEX === 0 || y % SLAB_TEX === 0;
+      const tone = ROAD.slabTones[Math.floor(hash2(seed, Math.floor(x / SLAB_TEX), Math.floor(y / SLAB_TEX)) * 3) % 3];
+      const v = Math.round(255 * (joint ? ROAD.slabJoint : tone));
+      data.set([v, v, v, 255], (y * n + x) * 4);
+    }
+  }
+  return { data, size: n };
+}
+
+function buildPaving(tiles, size, sidewalks, corners, districts) {
+  const walked = quadPile(), front = quadPile();
+  const flat = (pile, x0, x1, z0, z1, y, rgb) => {
+    const at = (x, z) => [x / (SLAB * PAVING_SLABS), z / (SLAB * PAVING_SLABS)];
+    pile.quad([[x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0]], [0, 1, 0],
+      [at(x0, z1), at(x1, z1), at(x1, z0), at(x0, z0)], rgb);
+  };
+  const toneOf = (hexes) => {
+    const [paving, frontage] = hexes.map(hexRgb);
+    return { paving, frontage, edge: paving.map((c) => Math.min(1, c * ROAD.kerbShade)) };
+  };
+  const plain = toneOf([ROAD.sidewalk, ROAD.frontage]);
+  const byStyle = new Map(Object.entries(DISTRICT_STYLES ?? {}).map(([k, v]) => [k, toneOf(v.paving)]));
+  const toneAt = (x, y) => byStyle.get(styleAt(districts, size, x, y)) ?? plain;
+  // One strip along a cell edge, from `near` to `far` cells off its centre.
+  const strip = (pile, s, near, far, y, rgb) => {
+    const cx = s.x + 0.5, cz = s.y + 0.5;
+    const [a, b] = [near, far].map((d) => (s.dx ? cx + s.dx * d : cz + s.dy * d)).sort((m, n) => m - n);
+    if (s.dx) flat(pile, a, b, cz - 0.5, cz + 0.5, y, rgb); else flat(pile, cx - 0.5, cx + 0.5, a, b, y, rgb);
+  };
+  for (const s of sidewalks) {
+    const top = s.h + KERB_THICK / 2, { paving, frontage, edge } = toneAt(s.x, s.y);
+    strip(walked, s, 0.5 - SIDEWALK_W, 0.5, top, paving);
+    // The kerb stone: the street side of the pavement, a light edge going down.
+    const k = 0.5 - SIDEWALK_W, cx = s.x + 0.5 + s.dx * k, cz = s.y + 0.5 + s.dy * k;
+    const [px, pz] = [Math.abs(s.dy) * 0.5, Math.abs(s.dx) * 0.5];
+    const ends = wallEnds({ x0: cx - px, x1: cx + px, z0: cz - pz, z1: cz + pz }, [-s.dx, -s.dy]);
+    const uv = [0.5 / (PAVING_SLABS * SLAB_TEX) * 5, 0.5 / (PAVING_SLABS * SLAB_TEX) * 5];
+    const [[ax, az], [bx, bz]] = ends;
+    walked.quad([[ax, 0, az], [bx, 0, bz], [bx, top, bz], [ax, top, az]], [-s.dx, 0, -s.dy], [uv, uv, uv, uv], edge);
+    const nx = s.x + s.dx, ny = s.y + s.dy;
+    if (nx >= 0 && ny >= 0 && nx < size && ny < size && tiles[ny * size + nx] === BLOCK_TILE) {
+      strip(front, s, 0.5, 0.5 + SETBACK + 0.01, top, frontage);
+    }
+  }
+  for (const c of corners) {
+    const cx = c.x + 0.5, cz = c.y + 0.5, inner = 0.5 - SIDEWALK_W;
+    const [x0, x1] = [cx + c.dx * inner, cx + c.dx * 0.5].sort((m, n) => m - n);
+    const [z0, z1] = [cz + c.dy * inner, cz + c.dy * 0.5].sort((m, n) => m - n);
+    flat(walked, x0, x1, z0, z1, c.h + KERB_THICK / 2, toneAt(c.x, c.y).paving);
+  }
+  const { data, size: n } = buildPavingData(0x51ab);
+  const map = new THREE.DataTexture(data, n, n);
+  map.wrapS = THREE.RepeatWrapping; map.wrapT = THREE.RepeatWrapping;
+  map.magFilter = THREE.NearestFilter; map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.generateMipmaps = true; map.needsUpdate = true;
+  return [[walked, "pavement"], [front, "frontage"]].map(([pile, role]) => {
+    const mesh = new THREE.Mesh(pile.geometry(), new THREE.MeshLambertMaterial({ map, vertexColors: true }));
+    mesh.userData.role = role;
+    return mesh;
+  });
+}
+
+export function buildRoads(tiles, size, seed, districts = null) {
   if (!ROAD) return null;
-  const { markings, lamps, sidewalks } = roadFeatures(tiles, size, seed, ROAD);
+  const { markings, lamps, sidewalks, corners } = roadFeatures(tiles, size, seed, ROAD);
   if (!markings.length && !lamps.length && !sidewalks.length) return null;
   const group = new THREE.Group();
   const m = new THREE.Matrix4();
@@ -1084,42 +1362,26 @@ export function buildRoads(tiles, size, seed) {
       ? { transparent: true, opacity, depthWrite: false } : {}),
   });
 
-  if (sidewalks.length && ROAD.sidewalk) {
-    const kerb = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(1, 0.012, 1),
-      new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(...hexRgb(ROAD.sidewalk)) }),
-      sidewalks.length);
-    for (let i = 0; i < sidewalks.length; i++) {
-      const s = sidewalks[i];
-      pos.set(s.x + 0.5 + s.dx * (0.5 - SIDEWALK_W / 2), s.h,
-        s.y + 0.5 + s.dy * (0.5 - SIDEWALK_W / 2));
-      scl.set(s.dx ? SIDEWALK_W : 1, 1, s.dy ? SIDEWALK_W : 1);
-      quat.identity();
-      m.compose(pos, quat, scl);
-      kerb.setMatrixAt(i, m);
-    }
-    kerb.instanceMatrix.needsUpdate = true;
-    group.add(kerb);
-  }
+  if (sidewalks.length && ROAD.sidewalk) group.add(...buildPaving(tiles, size, sidewalks, corners, districts));
 
   if (markings.length) {
     const paint = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(1, 0.008, 1),
+      new THREE.BoxGeometry(1, PAINT_THICK, 1),
       new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(...hexRgb(ROAD.marking)) }),
       markings.length);
     for (let i = 0; i < markings.length; i++) {
       const k = markings[i];
-      const alongOff = k.along ?? 0;
       pos.set(
-        k.x + 0.5 + (k.axis === 0 ? alongOff : k.lane),
+        k.x + 0.5 + (k.axis === 0 ? k.along : k.lane),
         k.h,
-        k.y + 0.5 + (k.axis === 0 ? k.lane : alongOff));
-      scl.set(k.axis === 0 ? k.len : 0.045, 1, k.axis === 0 ? 0.045 : k.len);
+        k.y + 0.5 + (k.axis === 0 ? k.lane : k.along));
+      scl.set(k.axis === 0 ? k.len : PAINT_WIDTH, 1, k.axis === 0 ? PAINT_WIDTH : k.len);
       quat.identity();
       m.compose(pos, quat, scl);
       paint.setMatrixAt(i, m);
     }
     paint.instanceMatrix.needsUpdate = true;
+    paint.userData.role = "paint";
     group.add(paint);
   }
 
@@ -1139,25 +1401,6 @@ export function buildRoads(tiles, size, seed) {
     posts.instanceMatrix.needsUpdate = true;
     group.add(posts);
 
-    // A pavement pad under every post (playtest 8: "under lightposts, there
-    // needs to be pavement colour, not road colour") — intersection corners
-    // have no sidewalk strip, so the pad guarantees the kerb read everywhere.
-    if (ROAD.sidewalk) {
-      const pads = new THREE.InstancedMesh(
-        new THREE.BoxGeometry(0.16, 0.012, 0.16),
-        new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(...hexRgb(ROAD.sidewalk)) }),
-        lamps.length);
-      for (let i = 0; i < lamps.length; i++) {
-        const l = lamps[i];
-        pos.set(l.x + 0.5 + l.dx, l.h ?? 0.036, l.y + 0.5 + l.dz);
-        scl.set(1, 1, 1); quat.identity();
-        m.compose(pos, quat, scl);
-        pads.setMatrixAt(i, m);
-      }
-      pads.instanceMatrix.needsUpdate = true;
-      group.add(pads);
-    }
-
     // Heads, cones and light pools, bucketed by (state, warmth).
     const buckets = new Map();
     for (const l of lamps) {
@@ -1167,8 +1410,17 @@ export function buildRoads(tiles, size, seed) {
     }
     const blink = { A: [], B: [] };
     const headGeo = new THREE.BoxGeometry(0.055, 0.035, 0.055);
-    const coneGeo = new THREE.ConeGeometry(0.3, LAMP_H - 0.06, 8, 1, true);
-    const poolGeo = new THREE.CircleGeometry(0.34, 12);
+    const coneGeo = new THREE.ConeGeometry(0.3, LAMP_H - 0.06, 16, 1, true);
+    const poolGeo = new THREE.CircleGeometry(0.42, 20);
+    // Light has no rim: the pool fades outward and the cone fades downward.
+    const poolFade = softDisc(), coneFade = fadeTexture((u, v) => v);
+    const glow = [];
+    const glowing = (hex, opacity, alphaMap) => {
+      const m = basic(hex, opacity);
+      m.alphaMap = alphaMap;
+      glow.push({ material: m, opacity });
+      return m;
+    };
     for (const [key, list] of buckets) {
       const off = key === "off";
       const warm = key.endsWith("warm");
@@ -1181,8 +1433,8 @@ export function buildRoads(tiles, size, seed) {
       const parts = [head];
       let cone = null, pool = null;
       if (!off) {
-        cone = new THREE.InstancedMesh(coneGeo, basic(headHex, 0.1), list.length);
-        pool = new THREE.InstancedMesh(poolGeo, basic(headHex, 0.2), list.length);
+        cone = new THREE.InstancedMesh(coneGeo, glowing(headHex, ROAD.cone, coneFade), list.length);
+        pool = new THREE.InstancedMesh(poolGeo, glowing(headHex, ROAD.pool, poolFade), list.length);
         parts.push(cone, pool);
       }
       for (let i = 0; i < list.length; i++) {
@@ -1211,8 +1463,63 @@ export function buildRoads(tiles, size, seed) {
     }
     // The scene toggles these by tick phase; posts stay, only the glow blinks.
     group.userData.blink = blink;
+    group.userData.glow = glow;
   }
   return group;
+}
+
+// ── What a foot stands on (specs/10, 3.1) ──────────────────────────────────
+// Figures used to be placed at height 0 while everything they walk on is drawn
+// above it: relief up to 0.06, kerbs at 0.042, the avenue at 0.062. With
+// figures 0.18 tall their boots were always inside the ground.
+
+export function createSurface(tiles, size, seed, districts = null) {
+  const lawns = new Map(parkPlacements(tiles, size, seed, districts)
+    .map((p) => [p.y * size + p.x, { hasPath: p.path, ...lawnHeights(tiles, size, seed, p.x, p.y) }]));
+  return { tiles, size, seed, lawns };
+}
+
+function groundHeightAt({ tiles, size, seed }, x, y, u, v) {
+  const h = (dx, dy) => heightAt(tiles, size, seed, x + dx, y + dy);
+  const ne = h(1, 0), sw = h(0, 1);
+  if (u + v <= 1) { const nw = h(0, 0); return nw + (ne - nw) * u + (sw - nw) * v; }
+  const se = h(1, 1);
+  return se + (sw - se) * (1 - u) + (ne - se) * (1 - v);
+}
+
+function lawnHeightAt(lawn, u, v) {
+  const s = (u - LAWN_INSET) / (1 - 2 * LAWN_INSET), t = (v - LAWN_INSET) / (1 - 2 * LAWN_INSET);
+  if (s < 0 || s > 1 || t < 0 || t > 1) return -Infinity;
+  const { h00, h01, h11, h10 } = lawn;
+  const grass = t >= s ? h00 + (h01 - h00) * t + (h11 - h01) * s
+    : h00 + (h10 - h00) * s + (h11 - h10) * t;
+  return lawn.hasPath && Math.abs(v - 0.5) <= PATH_HALF ? Math.max(grass, lawn.path) : grass;
+}
+
+// The height of the topmost drawn ground at (px, pz), in cells.
+export function surfaceHeightAt(surface, px, pz) {
+  const { tiles, size, seed, lawns } = surface;
+  const x = Math.max(0, Math.min(size - 1, Math.floor(px)));
+  const y = Math.max(0, Math.min(size - 1, Math.floor(pz)));
+  const u = px - x, v = pz - y, cx = u - 0.5, cz = v - 0.5;
+  let top = groundHeightAt(surface, x, y, u, v);
+  const lawn = lawns.get(y * size + x);
+  if (lawn) top = Math.max(top, lawnHeightAt(lawn, u, v));
+  const road = ROAD ? roadCell(tiles, size, seed, ROAD, x, y) : null;
+  if (!road) return top;
+  for (const s of road.sidewalks) {
+    if (cx * s.dx + cz * s.dy >= 0.5 - SIDEWALK_W) top = Math.max(top, s.h + KERB_THICK / 2);
+  }
+  for (const c of road.corners) {
+    if (cx * c.dx >= 0.5 - SIDEWALK_W && cz * c.dy >= 0.5 - SIDEWALK_W) top = Math.max(top, c.h + KERB_THICK / 2);
+  }
+  for (const m of road.markings) {
+    const along = m.axis === 0 ? cx : cz, across = m.axis === 0 ? cz : cx;
+    if (Math.abs(along - m.along) <= m.len / 2 && Math.abs(across - m.lane) <= PAINT_WIDTH / 2) {
+      top = Math.max(top, m.h + PAINT_THICK / 2);
+    }
+  }
+  return top;
 }
 
 export function countBlocks(tiles) {

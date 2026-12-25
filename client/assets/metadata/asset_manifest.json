@@ -1,42 +1,50 @@
 {
  "note": "Manifest-driven visuals (S15, D46). The renderer asks the resolver WHAT to show; this file and the factory decide HOW. No geometry decision lives in scene.js, so swapping a procedural stand-in for a painted model later is a manifest edit rather than a renderer edit.",
  "note_tint": "`tint` names the mark token a visual takes at runtime. A visual with tint:null is fully painted and never recoloured. Meshes named \"tint\" inside a group are the only ones a tint touches \u2014 that is what keeps detection state readable without repainting the coat.",
+ "note_outline": "`outline`: a flat silhouette shows this figure where something hides it (specs/10, 3.1). Only for the operative and the people whose ring already shows through walls; a passer-by has no ring and gets none.",
  "figures": {
   "agent": {
    "procedural": "agent",
    "class": "figure",
+   "outline": true,
    "tint": "state",
    "note": "tint is the DETECTION state (unseen/noticed/burned), which is gameplay information, not decoration."
   },
   "rival": {
    "procedural": "rival",
    "class": "figure",
+   "outline": true,
    "tint": "rival"
   },
   "patrol": {
    "procedural": "patrol",
    "class": "figure",
+   "outline": true,
    "tint": "patrol"
   },
   "patrolAlert": {
    "procedural": "patrol",
    "class": "figure",
+   "outline": true,
    "tint": "patrolAlert"
   },
   "guard": {
    "procedural": "patrol",
    "class": "figure",
+   "outline": true,
    "tint": "guard",
    "note": "S17 indoor guard: the patrol body, tinted with its own mark so a retune of street patrols cannot silently restyle the indoor game."
   },
   "guardAlert": {
    "procedural": "patrol",
    "class": "figure",
+   "outline": true,
    "tint": "guardAlert"
   },
   "guardDown": {
    "procedural": "patrol",
    "class": "figure",
+   "outline": true,
    "tint": "guardDown"
   },
   "civilian": {
@@ -121,16 +129,19 @@
   "informant": {
    "procedural": "kioskTall",
    "class": "structure",
+   "scale": 0.6,
    "tint": "informant"
   },
   "market": {
    "procedural": "kioskWide",
    "class": "structure",
+   "scale": 0.6,
    "tint": "market"
   },
   "coverShop": {
    "procedural": "kioskPeak",
    "class": "structure",
+   "scale": 0.6,
    "tint": "coverShop"
   },
   "holding": {

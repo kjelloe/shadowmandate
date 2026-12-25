@@ -1,0 +1,71 @@
+// test/feel_scene.js — the REAL diorama in node, for the walking tests.
+//
+// three.js needs a WebGL context only to put pixels on a screen. A stand-in
+// context that answers every call lets createScene() and draw() run as shipped,
+// so a test can read where the figures are, how they are turned and what the
+// building materials were told. No pixel is checked here: that is the job of
+// debugging/dbg_feel.mjs, in a browser.
+
+import { readFileSync } from "node:fs";
+
+const root = new URL("../", import.meta.url);
+export const json = (path) => JSON.parse(readFileSync(new URL(path, root), "utf8"));
+
+function standInContext() {
+  const answers = {
+    getContextAttributes: () => ({ alpha: false, antialias: false }),
+    getExtension: () => null,
+    getShaderPrecisionFormat: () => ({ precision: 23, rangeMin: 127, rangeMax: 127 }),
+    getSupportedExtensions: () => [],
+    getProgramInfoLog: () => "", getShaderInfoLog: () => "",
+    getShaderParameter: () => true,
+    getProgramParameter: (_, name) => (name === "LINK_STATUS" ? true : 0),
+    getError: () => 0, isContextLost: () => false, checkFramebufferStatus: () => 0,
+    getParameter: (name) => (name === "VERSION" ? "WebGL 2.0" : name === "SHADING_LANGUAGE_VERSION" ? "WebGL GLSL ES 3.00"
+      : name === "SCISSOR_BOX" || name === "VIEWPORT" ? [0, 0, 640, 360] : 16384),
+  };
+  return new Proxy({}, {
+    get: (_, key) => answers[key] ?? (/^[A-Z0-9_]+$/.test(String(key)) ? String(key) : () => ({})),
+  });
+}
+
+let clock = 1000;
+
+export async function openScene({ tiles, size, seed = 4711, districts = null }) {
+  globalThis.window ??= { devicePixelRatio: 1 };
+  globalThis.self ??= globalThis;
+  performance.now = () => clock;
+  globalThis.fetch = async (path) => ({ json: async () => json(`client/${path}`) });
+  const { loadArt } = await import("../client/js/assets.js");
+  const { createScene } = await import("../client/js/scene.js");
+  await loadArt();
+  const context = standInContext();
+  const canvas = {
+    width: 640, height: 360, clientWidth: 640, clientHeight: 360, style: {},
+    getContext: () => context, addEventListener() {}, removeEventListener() {},
+  };
+  const client = createScene(canvas);
+  client.setTerrain(tiles, size, seed, districts);
+  const { scene } = client.inspect();
+  return {
+    client, scene,
+    draw(view, seconds = 1 / 60) { clock += seconds * 1000; client.draw(view); },
+    people(role) {
+      const out = [];
+      scene.traverse((o) => { if (o.isGroup && o.visible && o.userData.role === role) out.push(o); });
+      return out;
+    },
+  };
+}
+
+export const at = (cell) => cell * 256 + 128;
+export function streetView(size, more = {}) {
+  return {
+    tick: 0, size, night: true, sites: [], buildings: [], holdingSites: [], hq: null, rivalHqs: [],
+    patrols: [], rivals: [], civilians: [], agents: [], active: [], districts: [], ...more,
+  };
+}
+export function operative(x, y, more = {}) {
+  return { id: 0, state: 1, x: at(x), y: at(y), targetX: at(x), targetY: at(y), facing: 6,
+    stance: 1, detection: 0, insideAreaId: -1, insideBuildingId: -1, contractIds: [], ...more };
+}

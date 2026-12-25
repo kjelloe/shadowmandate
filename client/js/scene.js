@@ -24,12 +24,20 @@
 // arrival — the simulation stays exactly as discrete as it was.
 
 import * as THREE from "three";
-import { buildGround, buildBlocks, buildClutter, buildRoads, buildParks, setTerrainTokens } from "./terrain3d.js";
+import { buildGround, buildBlocks, buildClutter, buildRoads, buildParks, setTerrainTokens, createSurface, surfaceHeightAt, softDisc } from "./terrain3d.js";
 import { buildArea, setAreaTokens } from "./area3d.js";
-import { siteRoles, objectiveCell, buildingRole, siteVisual, burnedGuidance, coverShops, pinnedCells, hqInBuilding, moveTarget, walkOffset, ARRIVE_CLAMP, areaView, transitLanes, hoverCarsAt } from "./models.js";
-import { buildProcedural, applyTint } from "./asset_factory.js";
+import { siteRoles, objectiveCell, buildingRole, siteVisual, burnedGuidance, coverShops, pinnedCells, hqInBuilding, moveTarget, walkOffset, pavementOffset, doorFront, ARRIVE_CLAMP, areaView, transitLanes, hoverCarsAt } from "./models.js";
+import { buildProcedural, applyTint, buildOutline, setHeld, FIGURE_HIP, FIGURE_HEIGHT } from "./asset_factory.js";
+import { slewAlpha, smoothTo, startGait, advanceGait, gaitPose } from "./motion.js";
+import { createPixelPass } from "./pixelpass.js";
+import { lightFrom } from "./lighting.js";
+import { createHandLayer } from "./handlayer.js";
+import { aimMarks, insidePicture } from "./hand.js";
+import { createCutaway, massIndex, figureBehindMass } from "./cutaway.js";
 import { resolveVisual, tintFor, detectionMark } from "./asset_resolver.js";
 import { art } from "./assets.js";
+
+export { slewAlpha, smoothTo };
 
 export const CELL = 256;   // world units per cell, matching the engine
 
@@ -120,23 +128,18 @@ export function panDelta(dxPx, dyPx, azimuth, pitch, unitsPerPixel) {
   return { dx: -(dx * c + dy * s), dy: -(dx * -s + dy * c) };
 }
 
-// Frame-rate independent easing. A fixed per-frame factor was fine while
-// drawing happened only on a 10Hz snapshot; on rAF it would ease six times
-// faster on a 60Hz screen than a 10Hz one, making the smoothing itself a
-// function of the player's monitor.
-export function slewAlpha(dtSeconds, tauSeconds) {
-  if (!(dtSeconds > 0)) return 0;
-  return 1 - Math.exp(-dtSeconds / Math.max(1e-4, tauSeconds));
+// The ring under a figure follows its size and the zoom. Yours is the bigger one:
+// it is how you find yourself. It stays below the shoulders at street zoom
+// (specs/10, 5.6); zoomed out it grows past them, because there it is the marker.
+const OWN_RING = 1.73, NPC_RING = 1.45;
+export function figureRings(figureScale, zoomCells) {
+  const zoom = figureScale * Math.max(0.6, Math.min(3, zoomCells / 10));
+  return { own: OWN_RING * zoom, npc: NPC_RING * zoom };
 }
+export const RING_RADIUS = 0.62, RING_TUBE = 0.07;
 
-// Ease a coordinate toward its reported value, but SNAP across large jumps.
-// Entering a compound, exiting one, and a drop-in are all teleports; easing
-// through them would draw the operative sliding across sixty cells of void.
-export function smoothTo(prev, next, alpha, snap) {
-  if (prev === null || prev === undefined) return next;
-  if (Math.abs(next - prev) > snap) return next;
-  return prev + (next - prev) * alpha;
-}
+const FLINCH = 0.45;               // radians a figure leans back when it is hit
+const POSTURE = ["sneak", null, "hurry"];
 
 export function createScene(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -154,16 +157,12 @@ export function createScene(canvas) {
   // If depth cueing is wanted later, derive the range from CAMERA_DISTANCE
   // below rather than guessing constants.
 
-  // Light from the north-west, low: long shadows read as evening, and the
-  // painted low-poly look wants shape more than brightness.
   const L = tokens.lighting;
   const key = new THREE.DirectionalLight(new THREE.Color(L.key.color), L.key.intensity);
-  key.position.set(...L.key.position);
   scene.add(key);
   const ambient = new THREE.AmbientLight(new THREE.Color(L.ambient.color), L.ambient.intensity);
   scene.add(ambient);
   const bounce = new THREE.DirectionalLight(new THREE.Color(L.bounce.color), L.bounce.intensity);
-  bounce.position.set(...L.bounce.position);
   scene.add(bounce);
   // D63a: the base tokens are the NIGHT look; lightingDay is what the cycle
   // eases toward. Both ends precomputed; the mix slews so dawn is a fade, not
@@ -176,14 +175,27 @@ export function createScene(canvas) {
     clear: [new THREE.Color(L.clear), new THREE.Color(DAY.clear)],
   } : null;
   let dayMix = 0;   // 0 = night look, 1 = day look
+  function turnLights(azimuth) {
+    key.position.set(...lightFrom(L.key, azimuth));
+    bounce.position.set(...lightFrom(L.bounce, azimuth));
+  }
 
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 500);
   let zoomCells = 3.5;         // how many cells fit across the view — the
                                // playtest-12 ruling: figures ~50px at default,
                                // the full 8x at closest zoom, buildings 4x on
                                // screen; overview is a zoom-out or the minimap
+  let surface = null;          // what a foot stands on (specs/10, 3.1)
+  let mass = null;             // the building boxes, for "does one hide him?"
+  let pixelPass = null;        // built the first time the pixel look is asked for
+  let pixelLook = false;
+  const show = () => (pixelLook ? pixelPass.render(scene, camera) : renderer.render(scene, camera));
+  let cutOpen = 0;             // how far the hole round the operative is open
+  const cutaway = createCutaway(tokens.cutaway);
+  const stillLegs = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
   let terrainTiles = null;     // kept for the walking-position decision (D61)
   const lane = { x: 0, z: 0 }; // the slewed lateral walk offset (D61)
+  let lampGlow = [];           // cones and pools of the street lamps, dimmed by day
   let blinkGroups = null;      // faulty street lamps (playtest 5), toggled by tick
   let smokeGroups = null;      // chimney plumes (playtest 13), drifted by tick
   const smokeMat = new THREE.Matrix4();
@@ -203,7 +215,7 @@ export function createScene(canvas) {
   // The one piece of geometry that is not a manifest visual: the ring under
   // your own operative, which is a HUD affordance rather than a thing in the
   // world — it is how you find yourself in a busy street.
-  const ringGeo = new THREE.TorusGeometry(0.62, 0.07, 6, 18);
+  const ringGeo = new THREE.TorusGeometry(RING_RADIUS, RING_TUBE, 6, 18);
   const warned = new Set();
   // The objective beacon: a tall thin column you can see over building mass,
   // which is the whole point — an objective you can only see when you are
@@ -239,6 +251,8 @@ export function createScene(canvas) {
       // manifest scale overrides.
       const baseScale = resolved.entry.scale ?? tokens.scale?.[resolved.entry.class] ?? 1;
       group.scale.setScalar(baseScale);
+      group.userData.role = role;
+      if (resolved.entry.outline) group.userData.outline = buildOutline(group);
       m = { role, group, inUse: false, baseScale };
       pool.push(m);
       markers.add(group);
@@ -251,6 +265,75 @@ export function createScene(canvas) {
     const tint = tintFor(tokens, resolved.entry, stateMark);
     if (tint) applyTint(m.group, tint);
     return m.group;
+  }
+
+  // ── People (specs/10, 3.1) ──────────────────────────────────────────────
+  // Everybody on foot goes through here: eased to the reported place, turned the
+  // way they go, stepping with the distance covered, standing on the drawn
+  // ground. `facing` overrides the walked direction where the engine's own
+  // facing is information (an indoor guard's back is where you take him down).
+  const figureScale = tokens.scale?.figure ?? 1;
+  const gaits = new Map();
+  const DEG = Math.PI / 180;
+  let frameDt = 0, frameAt = 0;
+  // Where everybody was drawn this frame, by the same keys as the easing.
+  const placed = new Map();
+  const placeOf = (key) => placed.get(key) ?? null;
+  const hand = createHandLayer(scene, tokens, { still: stillLegs });
+  function drawPerson(key, role, x, z, { mark = null, posture = null, facing = null,
+    heading = 0, ground = () => 0, down = false, drawn = 0 } = {}) {
+    const p = smoothPos(key, x, z);
+    const walk = tokens.walk;
+    const before = gaits.get(key);
+    facing = hand.facing(key, frameAt, placeOf) ?? facing;
+    const gait = advanceGait(before ?? startGait(p.x, p.z, facing ?? heading),
+      p.x, p.z, frameDt, walk, { snap: SNAP_CELLS, facing });
+    gait.crouch = smoothTo(before?.crouch, posture === "sneak" ? 1 : 0, frameAlpha, 2);
+    gait.level = smoothTo(before?.level, ground(p.x, p.z), slewAlpha(frameDt, 0.04), 1);
+    gaits.set(key, gait);
+    const g = takeVisual(role, mark);
+    placed.set(key, { x: p.x, y: gait.level, z: p.z });
+    if (!g) return { ...p, y: gait.level };
+    setHeld(g, down ? 0 : drawn);
+    const pose = stillLegs ? { leg: 0, lift: 0 } : gaitPose(gait, walk, FIGURE_HIP * figureScale);
+    const lean = (posture === "sneak" ? walk.leanSneak : posture === "hurry" ? walk.leanHurry : 0)
+      * DEG * gait.going;
+    g.position.set(p.x, gait.level + (down ? 0 : pose.lift), p.z);
+    g.rotation.order = "YXZ";
+    g.rotation.set(down ? -Math.PI / 2 : lean - FLINCH * hand.flinch(key, frameAt), gait.heading, 0);
+    g.scale.y *= 1 - (1 - walk.sneakHeight) * gait.crouch;
+    // The lean is the body's: a leg that leaned too would push its foot into the ground.
+    for (const [name, side] of [["legL", 1], ["legR", -1]]) {
+      g.traverse((o) => { if (o.name === name) o.rotation.x = down ? 0 : side * pose.leg - lean; });
+    }
+    if (g.userData.outline) g.userData.outline.color.set(tokens.marks[mark ?? role]);
+    takeDisc(tokens.ground.shade, p.x, gait.level, p.z);
+    return { ...p, y: gait.level, heading: gait.heading };
+  }
+  const onStreet = (x, z) => (surface ? surfaceHeightAt(surface, x, z) : 0);
+
+  const spotOf = (cellX, cellY) => {
+    const x = cellX + 0.5, z = cellY + 0.5;
+    return { x, y: onStreet(x, z), z };
+  };
+  // Standing with a weapon drawn, he looks at the first one he could hit.
+  function facingAim(key, aims) {
+    const me = eased.get(key), target = aims.find((a) => !a.blocked);
+    if (!me || !target || (gaits.get(key)?.going ?? 0) > 0.3) return null;
+    const p = placeOf(target.at) ?? target.spot;
+    return Math.atan2(p.x - me.x, p.z - me.z);
+  }
+  let aimed = [];                 // the marks drawn last frame, for a tap to hit
+
+  // Open the buildings in front of the operative while one hides him.
+  function drawCutaway(at) {
+    const height = FIGURE_HEIGHT * figureScale;
+    const hidden = !!at && !!mass
+      && figureBehindMass(mass, at.x, at.y, at.z, height, drawnAzimuth, PITCH);
+    cutOpen += ((hidden ? 1 : 0) - cutOpen) * slewAlpha(frameDt, tokens.cutaway.fadeSeconds / 3);
+    if (cutOpen < 0.01) cutOpen = 0;
+    cutaway.open(cutOpen);
+    if (at) cutaway.aim(at.x, at.y + height / 2, at.z, drawnAzimuth, PITCH);
   }
 
   // A beam is a variable-length line rather than a fixed model, so it is drawn
@@ -291,6 +374,7 @@ export function createScene(canvas) {
       }));
       mesh.renderOrder = 5;
       mesh.rotation.x = -Math.PI / 2;
+      mesh.userData.role = "hud";
       m = { role, group: mesh, inUse: false };
       pool.push(m);
       markers.add(mesh);
@@ -305,6 +389,30 @@ export function createScene(canvas) {
     // rings (HQ, pins, re-spray) stay cell-sized.
     m.group.scale.setScalar(scalar);
     return m.group;
+  }
+
+  // A soft round patch on the ground (specs/10, 5.2): dark under a figure or a
+  // car, which is what makes it stand there, and light before a door that opens.
+  const discGeo = new THREE.CircleGeometry(1, 20);
+  const discFade = softDisc();
+  function takeDisc({ color, opacity, radius }, x, y, z) {
+    let m = pool.find((d) => !d.inUse && d.role === "__disc");
+    if (!m) {
+      const mesh = new THREE.Mesh(discGeo, new THREE.MeshBasicMaterial({
+        alphaMap: discFade, transparent: true, depthWrite: false,
+        polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+      }));
+      mesh.rotation.x = -Math.PI / 2;
+      m = { role: "__disc", group: mesh, inUse: false };
+      pool.push(m);
+      markers.add(mesh);
+    }
+    m.inUse = true;
+    m.group.visible = true;
+    m.group.material.color.set(color);
+    m.group.material.opacity = opacity;
+    m.group.scale.setScalar(radius);
+    m.group.position.set(x, y + 0.004, z);
   }
 
   function ensureBeacon() {
@@ -359,8 +467,11 @@ export function createScene(canvas) {
     terrain = new THREE.Group();
     terrain.add(buildGround(tiles, size, seed));
     const blocks = buildBlocks(tiles, size, seed, districts);
+    surface = createSurface(tiles, size, seed, districts);
+    mass = blocks ? massIndex(blocks.userData.boxes, size) : null;
     if (blocks) {
       terrain.add(blocks);
+      blocks.traverse((o) => { if (o.isMesh) cutaway.patch(o.material); });
       // Chimney smoke rides on the block group (playtest 13, finding 7); it is
       // drifted per frame from the world tick, like the faulty street lamps.
       smokeGroups = blocks.userData?.smoke ?? null;
@@ -372,9 +483,10 @@ export function createScene(canvas) {
     if (parks) terrain.add(parks);
     const clutter = buildClutter(tiles, size, seed);
     if (clutter) terrain.add(clutter);
-    const roads = buildRoads(tiles, size, seed);
-    if (roads) { terrain.add(roads); blinkGroups = roads.userData.blink ?? null; }
-    else blinkGroups = null;
+    const roads = buildRoads(tiles, size, seed, districts);
+    if (roads) terrain.add(roads);
+    blinkGroups = roads?.userData.blink ?? null;
+    lampGlow = roads?.userData.glow ?? [];
     scene.add(terrain);
   }
 
@@ -449,7 +561,7 @@ export function createScene(canvas) {
   // last drawn — which after a sortie is a different city.
   function sweepEased() {
     for (const [k, v] of eased) {
-      if (!v.seen) eased.delete(k); else v.seen = false;
+      if (!v.seen) { eased.delete(k); gaits.delete(k); } else v.seen = false;
     }
   }
 
@@ -464,6 +576,9 @@ export function createScene(canvas) {
     const dt = lastFrameAt ? Math.min(0.25, (now - lastFrameAt) / 1000) : 0.1;
     lastFrameAt = now;
     frameAlpha = slewAlpha(dt, 0.07);
+    frameDt = dt;
+    frameAt = now;
+    placed.clear();
     // The quarter turn eases; going the short way round matters, or turning
     // from the last quarter to the first spins three-quarters backwards.
     const turn = slewAlpha(dt, 0.12);
@@ -471,19 +586,14 @@ export function createScene(canvas) {
     while (delta > Math.PI) delta -= Math.PI * 2;
     while (delta < -Math.PI) delta += Math.PI * 2;
     drawnAzimuth += delta * turn;
+    turnLights(drawnAzimuth);
 
     for (const m of pool) { m.inUse = false; m.group.visible = false; }
 
     // Every HUD ring breathes with the zoom (playtest 8): close in they
     // shrink to neat markers, zoomed out they grow so they stay findable.
     const ringZoom = Math.max(0.4, Math.min(2, zoomCells / 12));
-    // Figure rings follow the figure scale AND the zoom; defined here because
-    // patrols and rivals draw before the agents do.
-    const figureRing = (tokens.scale?.figure ?? 1) * 2.6
-      * Math.max(0.6, Math.min(3, zoomCells / 10));
-    // NPC rings are deliberately smaller than your own: findable, not
-    // shouting — YOUR ring is how you find yourself.
-    const npcRing = figureRing * 0.7;
+    const { own: figureRing, npc: npcRing } = figureRings(figureScale, zoomCells);
     // Information markers shrink to a quarter at full close-up (playtest 9).
     const markerZoom = Math.max(0.25, Math.min(1, zoomCells / 12));
 
@@ -503,15 +613,18 @@ export function createScene(canvas) {
       bounce.color.lerpColors(lightEnds.bounce[0], lightEnds.bounce[1], m);
       bounce.intensity = lightEnds.bounce[2] + (lightEnds.bounce[3] - lightEnds.bounce[2]) * m;
       renderer.setClearColor(new THREE.Color().lerpColors(lightEnds.clear[0], lightEnds.clear[1], m));
+      for (const g of lampGlow) g.material.opacity = g.opacity * (1 - (1 - tokens.terrain.road.dayGlow) * m);
     }
 
     // S17: inside a mission area the diorama IS the compound. The street
     // stays loaded and hidden — exit is a visibility flip, not a rebuild.
     const av = areaView(view);
     if (av) {
+      aimed = [];
+      hand.draw(now, { me: null, aims: [], placeOf });
       drawAreaMode(av, view.tick);
       sweepEased();
-      renderer.render(scene, camera);
+      show();
       return;
     }
     if (areaGroup) areaGroup.visible = false;
@@ -542,7 +655,13 @@ export function createScene(canvas) {
       at(takeVisual(sv.role, sv.mark, markerZoom), s.cellX + 0.5, s.cellY + 0.5);
     }
     for (const b of view.buildings) {
-      at(takeVisual(buildingRole(b.kind)), b.cellX + 0.5, b.cellY + 0.5);
+      // Set back into the building behind, with its own door toward the street.
+      const front = doorFront(terrainTiles, mapSize, b.cellX, b.cellY) ?? { dx: 0, dz: 0 };
+      const premises = at(takeVisual(buildingRole(b.kind)),
+        b.cellX + 0.5 - front.dx * 0.26, b.cellY + 0.5 - front.dz * 0.26);
+      if (premises) premises.rotation.y = Math.atan2(front.dx, front.dz);
+      const [px, pz] = [b.cellX + 0.5 + front.dx * 0.14, b.cellY + 0.5 + front.dz * 0.14];
+      takeDisc(tokens.ground.doorLight, px, onStreet(px, pz), pz);
     }
     for (const h of view.holdingSites) at(takeVisual("holding"), h.cellX + 0.5, h.cellY + 0.5);
     if (view.hq) {
@@ -570,9 +689,11 @@ export function createScene(canvas) {
       // figure is pixels tall, and a patrol you cannot see is an ambush —
       // the opposition doctrine, applied to the renderer. Same mark colours
       // the radar speaks, so the two surfaces agree.
-      const role = p.alerted ? "patrolAlert" : "patrol";
-      const sp = smoothPos(`patrol:${p.id}`, p.x + 0.5, p.y + 0.5);
-      at(takeVisual(role), sp.x, sp.z);
+      // One that has been put out lies down, like the guards in a compound.
+      const role = p.disabled ? "guardDown" : p.alerted ? "patrolAlert" : "patrol";
+      const kerb = pavementOffset(terrainTiles, mapSize, p.x, p.y, p.id);
+      const sp = drawPerson(`patrol:${p.id}`, role, p.x + 0.5 + kerb.dx, p.y + 0.5 + kerb.dz,
+        { posture: p.alerted ? "hurry" : null, ground: onStreet, down: !!p.disabled });
       // An alerted patrol PULSES and wears a bigger ring (playtest 13, finding
       // 4: "patrols when spotted should be red-marked in game"). The tint alone
       // was doing the work, and at 1/8 figure scale a recoloured figure the
@@ -580,7 +701,7 @@ export function createScene(canvas) {
       const ring = p.alerted
         ? npcRing * 1.55 * (1 + 0.14 * Math.sin(view.tick / 2))
         : npcRing;
-      at(takeRing(tokens.marks[role], ring), sp.x, sp.z, 0.04);
+      at(takeRing(tokens.marks[role], ring), sp.x, sp.z, sp.y);
     }
     // Sensor beams (S16 8c). Drawn low and thin, spanning both endpoints, so
     // the line you must not be standing in is unambiguous.
@@ -610,16 +731,17 @@ export function createScene(canvas) {
       obj.rotation.y = octantToRadians(c.facing);
     }
     for (const r of view.rivals) {
-      const sr = smoothPos(`rival:${r.id}`, r.x / CELL, r.y / CELL);
-      at(takeVisual("rival"), sr.x, sr.z);
-      at(takeRing(tokens.marks.rival, npcRing), sr.x, sr.z, 0.04);
+      const sr = drawPerson(`rival:${r.id}`, "rival", r.x / CELL, r.y / CELL,
+        { heading: octantToRadians(r.facing), ground: onStreet, drawn: r.drawn, down: r.state === 2 });
+      at(takeRing(tokens.marks.rival, npcRing), sr.x, sr.z, sr.y);
+      if (r.protected) at(takeRing(tokens.marks.protected, npcRing * 1.45, true), sr.x, sr.z, sr.y);
     }
     // S17 ambient life: the crowd. No rings — rings are for things that
     // matter, and a bystander's whole message is that they do not.
     for (const c of view.civilians ?? []) {
-      const sc = smoothPos(`civ:${c.id}`, c.x + 0.5, c.y + 0.5);
-      const fig = at(takeVisual("civilian"), sc.x, sc.z);
-      if (fig) fig.rotation.y = octantToRadians(c.facing);
+      const kerb = pavementOffset(terrainTiles, mapSize, c.x, c.y, c.id);
+      drawPerson(`civ:${c.id}`, "civilian", c.x + 0.5 + kerb.dx, c.y + 0.5 + kerb.dz,
+        { posture: c.fleeing ? "hurry" : null, heading: octantToRadians(c.facing), ground: onStreet });
     }
     // Hover cars: client-side theatre on the transit lanes, derived from the
     // tick so every client shows the same traffic. Lanes computed once per
@@ -628,28 +750,47 @@ export function createScene(canvas) {
     const carCount = 2 * Math.max(1, view.districts?.length ?? 3);
     for (const car of hoverCarsAt(view.tick, lanes ?? [], carCount)) {
       const fig = at(takeVisual("hoverCar"), car.x + 0.5, car.y + 0.5);
-      if (fig) fig.rotation.y = Math.atan2(car.dx, car.dy);
+      if (!fig) continue;
+      fig.rotation.y = Math.atan2(car.dx, car.dy);
+      takeDisc(tokens.ground.carShade, car.x + 0.5, onStreet(car.x + 0.5, car.y + 0.5), car.y + 0.5);
     }
     // The walking position (D61): slew the drawn offset toward the pure
     // decision, so kerb-hops and street crossings are visible movement. A
     // null decision means "standing — hold the position you have".
     const laneTarget = walkOffset(view, terrainTiles, mapSize, moveHint);
     if (laneTarget) {
-      const laneEase = slewAlpha(dt, 1.25);
+      // First sight of the operative: he is already standing there.
+      const laneEase = own && eased.has(`agent:${own.id}`) ? slewAlpha(dt, 1.25) : 1;
       lane.x += (laneTarget.dx - lane.x) * laneEase;
       lane.z += (laneTarget.dz - lane.z) * laneEase;
     }
+    let hero = null;
+    const aims = aimMarks(view).map((a) => ({
+      ...a, at: a.kind === "agent" ? `rival:${a.id}` : `patrol:${a.id}`,
+      spot: spotOf(a.cellX, a.cellY),
+    }));
     for (const a of view.agents) {
       // The agent's tint is its DETECTION state — gameplay information, so it
       // comes from the resolver rather than being decided here.
       const stateMark = detectionMark(a.detection);
-      const p = smoothPos(`agent:${a.id}`, a.x / CELL + lane.x, a.y / CELL + lane.z);
-      at(takeVisual("agent", stateMark), p.x, p.z);
+      const p = drawPerson(`agent:${a.id}`, "agent", a.x / CELL + lane.x, a.y / CELL + lane.z,
+        { mark: stateMark, posture: POSTURE[a.stance], heading: octantToRadians(a.facing), ground: onStreet,
+          facing: a === own ? facingAim(`agent:${a.id}`, aims) : null, drawn: a.drawn, down: a.state === 2 });
+      if (a === own) hero = p;
+      if (a.protectedTicks > 0) at(takeRing(tokens.marks.protected, figureRing * 1.35, true), p.x, p.z, p.y);
       // The ring is how you find your own operative in a busy street. It is a
       // HUD affordance rather than a thing in the world, so it is not a
       // manifest visual.
-      at(takeRing(tokens.marks[stateMark], figureRing), p.x, p.z, 0.04);
+      at(takeRing(tokens.marks[stateMark], figureRing), p.x, p.z, p.y);
     }
+    drawCutaway(hero);
+    for (const a of aims) {
+      const p = placeOf(a.at) ?? a.spot;
+      at(takeRing(tokens.marks[a.blocked ? "aimBlocked" : "aimClear"], npcRing * 1.8, true), p.x, p.z, p.y);
+    }
+    hand.draw(now, { me: aims.length ? hero : null, heading: hero?.heading, aims, placeOf,
+      pixel: zoomCells / (canvas.clientWidth || 1) });
+    aimed = aims;
     // Pinned contracts (playtest 3): a steady watched-ring at each pinned
     // objective, in the pinned mark — the pulse stays reserved for the
     // CURRENT objective below.
@@ -754,7 +895,7 @@ export function createScene(canvas) {
     }
 
     sweepEased();
-    renderer.render(scene, camera);
+    show();
   }
 
   // ── S17: the compound diorama ────────────────────────────────────────────
@@ -780,10 +921,9 @@ export function createScene(canvas) {
     const s = {
       tick,
       ringZoom: Math.max(0.4, Math.min(2, zoomCells / 12)),
-      figureRing: (tokens.scale?.figure ?? 1) * 2.6 * Math.max(0.6, Math.min(3, zoomCells / 10)),
+      rings: figureRings(figureScale, zoomCells),
       markerZoom: Math.max(0.25, Math.min(1, zoomCells / 12)),
     };
-    s.npcRing = s.figureRing * 0.7;
     if (terrain) terrain.visible = false;
     if (movePin) { movePin.visible = false; movePinRing.visible = false; }
     if (areaGroupId !== area.id) {
@@ -819,29 +959,30 @@ export function createScene(canvas) {
       return obj;
     };
 
+    const inArea = (gx, gy) => [AREA_ORIGIN.x + gx + 0.5, AREA_ORIGIN.z + gy + 0.5];
+    const ring = (colour, scale, p) => takeRing(colour, scale).position.set(p.x, 0.04, p.z);
+
     // Guards: role carries the state (manifest tints), ring matches the radarless
     // indoor read — same mark vocabulary as street patrols. Positions are eased
     // like everything else: indoors the engine moves in WHOLE cells every few
     // ticks, which is the harshest stepping anywhere in the game.
     for (const g of area.guards) {
       const role = g.down ? "guardDown" : g.alerted ? "guardAlert" : "guard";
-      const p = smoothPos(`aguard:${area.id}:${g.id}`, g.x, g.y);
-      const fig = at(takeVisual(role), p.x, p.z);
       // A downed guard lies down — the one pose change that must be legible.
-      if (fig) fig.rotation.x = g.down ? -Math.PI / 2 : 0;
-      at(takeRing(tokens.marks[role], s.npcRing), p.x, p.z, 0.04);
+      // Compounds count quarter turns where the street counts eighths.
+      const p = drawPerson(`aguard:${area.id}:${g.id}`, role, ...inArea(g.x, g.y),
+        { facing: octantToRadians(g.facing * 2), down: !!g.down, posture: g.alerted ? "hurry" : null });
+      ring(tokens.marks[role], s.rings.npc, p);
     }
     for (const t of area.terminals) at(takeVisual("terminal"), t.x, t.y);
     for (const o of area.occupants ?? []) {
-      const p = smoothPos(`aocc:${area.id}:${o.id}`, o.x, o.y);
-      const fig = at(takeVisual("rival"), p.x, p.z);
-      if (fig) fig.rotation.x = o.state === 2 ? -Math.PI / 2 : 0;
-      at(takeRing(tokens.marks.rival, s.npcRing), p.x, p.z, 0.04);
+      const p = drawPerson(`aocc:${area.id}:${o.id}`, "rival", ...inArea(o.x, o.y), { down: o.state === 2 });
+      ring(tokens.marks.rival, s.rings.npc, p);
     }
     const stateMark = detectionMark(self.detection);
-    const sp = smoothPos(`aself:${area.id}`, self.areaCol, self.areaRow);
-    at(takeVisual("agent", stateMark), sp.x, sp.z);
-    at(takeRing(tokens.marks[stateMark], s.figureRing), sp.x, sp.z, 0.04);
+    const sp = drawPerson(`aself:${area.id}`, "agent", ...inArea(self.areaCol, self.areaRow),
+      { mark: stateMark, posture: POSTURE[self.stance] });
+    ring(tokens.marks[stateMark], s.rings.own, sp);
 
     // Exit affordance: a steady ring on each entry door, in the landing mark —
     // the "where you leave" colour the player already knows from drop-in.
@@ -892,6 +1033,16 @@ export function createScene(canvas) {
     return { x, y, fx: hit.x - x, fz: hit.z - y };
   }
 
+  // Where a place in the world is on the screen, in the canvas's own pixels.
+  function onScreen({ x, y, z }, up = 0) {
+    const v = new THREE.Vector3(x, y + up, z).project(camera);
+    return { sx: ((v.x + 1) / 2) * canvas.clientWidth, sy: ((1 - v.y) / 2) * canvas.clientHeight };
+  }
+  const shotKeys = (e, own) => {
+    const keyOf = (id) => (id < 0 ? null : own.has(id) ? `agent:${id}` : `rival:${id}`);
+    return { by: keyOf(e.agentId), target: keyOf(e.targetAgentId ?? -1) };
+  };
+
   // The lateral the player ASKED for, remembered per move order (D61).
   let moveHint = null;
   // S17: transit lanes for the hover-car theatre, computed once per terrain.
@@ -918,5 +1069,35 @@ export function createScene(canvas) {
     },
     recentre() { pan = null; },
     isPanned: () => pan !== null,
+    setPixelLook(on) {
+      pixelLook = !!on;
+      if (on) pixelPass ??= createPixelPass(renderer, tokens.pixelPass);
+    },
+    // ── Weapons (WH-1) ─────────────────────────────────────────────────────
+    // A `shotFired` event and the view it came with.
+    shot(e, view) {
+      const own = new Set((view.agents ?? []).map((a) => a.id));
+      const patrol = e.targetAgentId < 0 && e.hit
+        ? (view.patrols ?? []).find((p) => Math.abs(p.x - e.cellX) + Math.abs(p.y - e.cellY) <= 1 && p.disabled) : null;
+      const keys = shotKeys(e, own);
+      hand.shot(e, { ...keys, target: patrol ? `patrol:${patrol.id}` : keys.target,
+        from: { ...spotOf(0, 0), x: e.fromX / CELL, z: e.fromY / CELL }, spot: spotOf(e.cellX, e.cellY) }, performance.now());
+    },
+    // A word over whoever it concerns: `agentId`, or the cell that was shot at.
+    word(text, e) {
+      const own = text.agentId !== undefined;
+      hand.word(text, { target: own ? `agent:${text.agentId}` : null,
+        spot: own ? { x: 0, y: 0, z: 0 } : spotOf(e.cellX, e.cellY) }, performance.now());
+    },
+    // What the page writes over the picture: aim marks and words, in pixels.
+    overlay(buttons = []) {
+      return {
+        aims: aimed.map((a) => ({ ...a, ...insidePicture(onScreen(placeOf(a.at) ?? a.spot, 0.1), canvas.clientWidth, canvas.clientHeight, buttons) })),
+        words: hand.words(performance.now(), placeOf).map((w) => ({ ...w, ...insidePicture(onScreen(w.place, 0.26 + 0.08 * w.age), canvas.clientWidth, canvas.clientHeight) })),
+      };
+    },
+    // Read by debugging/dbg_feel.mjs, which measures THIS renderer's picture
+    // instead of rebuilding a scene of its own that could drift from it.
+    inspect: () => ({ scene, camera, renderer }),
   };
 }

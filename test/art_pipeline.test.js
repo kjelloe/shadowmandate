@@ -25,7 +25,7 @@ import {
 } from "../client/js/portraits.js";
 import {
   setTerrainTokens, hexRgb, buildGround, buildBlocks, buildWindowData,
-  buildClutter, clutterPlacements, WIN_TEX, ROOF_BAND, BLOCK_TILE,
+  buildClutter, clutterPlacements, WIN_TEX, SLOT_TEX, DARK_UV, BLOCK_TILE,
   CLUTTER_TILES, CLUTTER_KINDS, CLUTTER_CLEARANCE, SIDEWALK_W,
 } from "../client/js/terrain3d.js";
 import { buildingRole, siteVisual } from "../client/js/models.js";
@@ -109,6 +109,8 @@ test("PLAYTEST 13: figures stand tall and lean enough for a trench coat", async 
   for (const role of figures) {
     const entry = manifestEntry(manifest, role);
     const group = buildProcedural(entry.procedural);
+    // The arm that comes up with a drawn weapon is a pose, hidden until then.
+    group.getObjectByName("armRaised")?.removeFromParent();
     const box3 = new THREE.Box3().setFromObject(group);
     const height = box3.max.y - box3.min.y;
     const width = Math.max(box3.max.x - box3.min.x, box3.max.z - box3.min.z);
@@ -235,7 +237,7 @@ test("every tile the engine can emit has a colour token", () => {
     assert.ok(tokens.terrain.tiles[id], `tile id ${id} has no colour in style_tokens.json`);
   }
   assert.ok(tokens.terrain.unknown, "no fallback colour for a tile id the tokens do not know");
-  assert.ok(tokens.terrain.blockLo && tokens.terrain.blockHi, "building mass has no tone ramp");
+  assert.equal(tokens.terrain.walls.length, 3, "building mass has no wall colours");
 });
 
 test("the diorama and the radar read the SAME tile table", () => {
@@ -285,15 +287,19 @@ test("the window sheet is deterministic per seed, and actually lit", () => {
   assert.ok(lit.length * 4 < a.length / 2, "more than half the sheet lit — that is an office at noon, not a dystopia");
 });
 
-test("the roof band stays black — a glowing roof reads as a lit plaza", () => {
-  const data = buildWindowData(4711, tokens.terrain.windows);
-  for (let y = 0; y < ROOF_BAND; y++) {
-    for (let x = 0; x < WIN_TEX; x++) {
-      const i = (y * WIN_TEX + x) * 4;
-      assert.equal(data[i] + data[i + 1] + data[i + 2], 0,
-        `texel ${x},${y} inside the roof band is lit`);
+test("masonry and roofs stay black — a glowing roof reads as a lit plaza", () => {
+  // Everything without windows reads the texel at DARK_UV; a pane must also keep
+  // off the rim of its slot, or it would bleed into the storey above.
+  for (const scale of [1, 2]) {
+    const data = buildWindowData(4711, { ...tokens.terrain.windows, density: 1 }, scale);
+    for (let y = 0; y < WIN_TEX; y++) {
+      for (let x = 0; x < WIN_TEX; x++) {
+        const rim = [0, SLOT_TEX - 1].includes(x % SLOT_TEX) || [0, SLOT_TEX - 1].includes(y % SLOT_TEX);
+        if (rim) assert.equal(data[(y * WIN_TEX + x) * 4 + 3], 0, `rim texel ${x},${y} is lit`);
+      }
     }
   }
+  assert.equal(Math.floor(DARK_UV * WIN_TEX), 0, "the dark texel must be a rim texel");
 });
 
 test("building mass carries the window sheet as an emissive map", () => {
@@ -315,14 +321,15 @@ test("building mass carries the window sheet as an emissive map", () => {
     // are emissive, so the city still "looked like something".
     assert.ok(!mesh.material.vertexColors || mesh.geometry.attributes.color,
       "building mass asks for vertex colours its geometry does not have — the walls render black");
-    assert.ok(mesh.instanceColor, "building mass lost its per-building tone");
+    const { color, uv, normal } = mesh.geometry.attributes;
+    const tones = new Set();
+    for (let v = 0; v < color.count; v++) if (normal.getY(v) > 0.5) tones.add(color.getX(v).toFixed(4));
+    assert.ok(tones.size > 1, "building mass lost its per-building tone");
     assert.ok(mesh.material.emissiveMap, "a facade has no emissive map — windows would be painted on, not lit");
-    // The top face samples the reserved band: BoxGeometry verts 8..15 are the
-    // +y and -y faces.
-    const uv = mesh.geometry.attributes.uv;
-    for (let v = 8; v < 16; v++) {
-      assert.ok(uv.getY(v) * WIN_TEX < ROOF_BAND,
-        `roof/floor vertex ${v} samples outside the dark band`);
+    for (let v = 0; v < uv.count; v++) {
+      if (normal.getY(v) < 0.5) continue;
+      assert.ok(Math.abs(uv.getX(v) - DARK_UV) < 1e-6 && Math.abs(uv.getY(v) - DARK_UV) < 1e-6,
+        `roof vertex ${v} samples a window`);
     }
   }
 });

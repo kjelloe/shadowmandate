@@ -365,11 +365,21 @@ const TOASTS = {
   // S09/Q45 wait-for-dark.
   waitingForDark: { key: "toast.waitingForDark" },
   waitedForDark: { key: "toast.waitedForDark" },
+  // Q63: it ends with your own first hostile act, and only then is it sent.
+  protectionEnded: { key: "toast.protectionEnded", alarm: true },
+  // S08: a standoff that simply vanishes from the screen explains nothing.
+  standoffBetrayed: { key: "toast.standoffBetrayed", alarm: true },
+  pactAgreed: { key: "toast.pactAgreed" },
 };
+const STANDOFF_ENDS = ["withdrawn", "left", "shot"];
 
 export function toastsFor(events) {
-  return events.map((e) => TOASTS[e.type] && { ...TOASTS[e.type], event: e })
-    .filter(Boolean);
+  return events.map((e) => {
+    if (e.type === "standoffEnded" && STANDOFF_ENDS.includes(e.reason)) {
+      return { key: `toast.standoffEnded.${e.reason}`, event: e };
+    }
+    return TOASTS[e.type] && { ...TOASTS[e.type], event: e };
+  }).filter(Boolean);
 }
 
 
@@ -460,6 +470,9 @@ export function standingRows(standing) {
     : ["splash.day", `${displayDay(standing.day)} / ${standing.days | 0}`]);
   // A world with no Firms in it yet has no tier range, and printing "0–0"
   // would read as a claim about the opposition rather than as its absence.
+  if (standing.streetAttacks !== undefined) {
+    rows.push(["splash.street", standing.streetAttacks ? "street.on" : "street.off"]);
+  }
   if ((standing.tierHigh | 0) > 0) {
     rows.push(["splash.rivalTiers",
       standing.tierLow === standing.tierHigh
@@ -577,6 +590,37 @@ export const WALK_POSITIONS = [-0.4, -0.15, 0.15, 0.4];
 // How far off the cell centre the drawn figure may stand (playtest 11): far
 // enough to reach the spot the player tapped, never outside the cell.
 export const ARRIVE_CLAMP = 0.42;
+
+// Which way a door cell opens: toward its street, else its alley or square.
+// The front of the premises stands back against the building behind it, and
+// anyone on the cell is drawn at the street side, not inside (specs/10, 3.1).
+const T_DOOR = 5;
+export function doorFront(tiles, size, cellX, cellY) {
+  if (tiles?.[cellY * size + cellX] !== T_DOOR) return null;
+  const sides = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+  for (const front of [[1, 6], [2], [3]]) {
+    for (const [dx, dy] of sides) {
+      const x = cellX + dx, y = cellY + dy;
+      if (x < 0 || y < 0 || x >= size || y >= size) continue;
+      if (front.includes(tiles[y * size + x])) return { dx, dz: dy };
+    }
+  }
+  return null;
+}
+
+// Everybody else on a road walks its pavement, not its centre line. One side
+// per person: a side that followed the heading would send a wandering passer-by
+// across the street at every turn. A junction keeps the same corner, so nobody
+// swerves into its middle. Inside the cell, like every other drawing offset.
+export function pavementOffset(tiles, size, cellX, cellY, side) {
+  const road = (x, y) => x >= 0 && y >= 0 && x < size && y < size
+    && [1, 6].includes(tiles?.[y * size + x]);
+  if (!road(cellX, cellY)) return { dx: 0, dz: 0 };
+  const ew = road(cellX - 1, cellY) || road(cellX + 1, cellY);
+  const ns = road(cellX, cellY - 1) || road(cellX, cellY + 1);
+  const kerb = (side % 2 ? 1 : -1) * WALK_POSITIONS[3];
+  return { dx: ns ? kerb : 0, dz: ew ? kerb : 0 };
+}
 const inCell = (v) => Math.max(-ARRIVE_CLAMP, Math.min(ARRIVE_CLAMP, v));
 
 export function walkOffset(view, tiles, size, hint = null) {
@@ -584,14 +628,17 @@ export function walkOffset(view, tiles, size, hint = null) {
   if (!a || !tiles) return { dx: 0, dz: 0 };
   const cellX = Math.floor(a.x / 256), cellY = Math.floor(a.y / 256);
   const dest = moveTarget(view);
+  const door = doorFront(tiles, size, cellX, cellY);
   // On the FINAL stretch the tap is the truth (playtest 11): the operative
   // walks to the EXACT spot the player pointed at — both axes, any tile —
   // clamped inside the destination cell so the engine's cell-granular story
   // still holds.
   if (dest && hint
     && Math.abs(dest.cellX - cellX) + Math.abs(dest.cellY - cellY) <= 2) {
-    return { dx: inCell(hint.dx), dz: inCell(hint.dz) };
+    const spot = { dx: inCell(hint.dx), dz: inCell(hint.dz) };
+    if (!door || spot.dx * door.dx + spot.dz * door.dz > 0.1) return spot;
   }
+  if (door) return { dx: door.dx * ARRIVE_CLAMP, dz: door.dz * ARRIVE_CLAMP };
   const t = tiles[cellY * size + cellX];
   if (t !== 1 && t !== 6) return { dx: 0, dz: 0 };
   const road = (x, y) => {
@@ -697,6 +744,7 @@ export function journalLine(e) {
     // when you got it. It has always been a toast, which is gone in four
     // seconds — the one thing a log is for.
     case "credentialGained": return { key: "journal.credential", args: [e.tier ?? 0] };
+    case "protectionEnded": return { key: "journal.protectionEnded", args: [] };
     case "agentReleased": return { key: "journal.released", args: [] };
     case "coverBought": return { key: "journal.coverBought", args: [e.cost ?? 0] };
     case "itemBought": return { key: "journal.itemBought", args: [e.itemKey ?? "", e.cost ?? 0] };
@@ -978,6 +1026,7 @@ export function cityPanel(view, briefing) {
       ? (st.endless ? `${displayDay(st.day)}` : `${displayDay(st.day)} / ${st.days}`)
       : "—"],
     ["city.city.phase", view?.night ? "hud.phase.night" : "hud.phase.day"],
+    ["city.city.street", st?.streetAttacks === undefined ? "—" : st.streetAttacks ? "street.on" : "street.off"],
     ["city.city.districts", districts.length],
     ["city.city.contracts", briefing?.contracts ?? (view?.board?.contracts ?? []).length],
     // LIVE first, briefing second. The briefing is sent once at welcome and
@@ -1034,7 +1083,7 @@ export function firmsPanel(view, metIds) {
 // is asserted against `tokens.marks`, and anything deliberately left out has to
 // say why. A test fails on any mark that is in neither list.
 export const LEGEND_GROUPS = [
-  { key: "legend.group.you", marks: ["agentUnseen", "agentNoticed", "agentBurned", "ownHq", "dropZone"] },
+  { key: "legend.group.you", marks: ["agentUnseen", "agentNoticed", "agentBurned", "ownHq", "dropZone", "protected", "aimClear", "aimBlocked"] },
   { key: "legend.group.threat", marks: ["patrol", "patrolAlert", "camera", "cameraDisabled",
     "beamLive", "beamDark", "guard", "guardAlert", "guardDown"] },
   { key: "legend.group.work", marks: ["objective", "siteActive", "siteOffered", "site", "pinned", "terminal"] },

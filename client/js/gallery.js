@@ -11,7 +11,9 @@
 // ambiguity once with the fog bug.
 
 import * as THREE from "three";
-import { buildProcedural, applyTint, countTriangles, setStyleTokens } from "./asset_factory.js";
+import { lightFrom } from "./lighting.js";
+import { hexRgb } from "./terrain3d.js";
+import { buildProcedural, applyTint, setHeld, countTriangles, setStyleTokens } from "./asset_factory.js";
 import { manifestEntry, resolveVisual, tintFor, detectionMark } from "./asset_resolver.js";
 import {
   portraitLayers, layerDiff, disguiseCount, drawPortrait, setPortraitTokens,
@@ -31,6 +33,10 @@ const ROLES = [
   "camera", "cameraDisabled", "junction", "junctionCut",
   "informant", "market", "coverShop", "cubby", "holding", "ownHq", "rivalHq", "dropship",
 ];
+
+// Poses worth a look of their own: [role, what is in the hand].
+const POSES = [["agent", 2], ["agent", 3], ["rival", 3]];
+const STAGE = [...ROLES.map((role) => [role, 0]), ...POSES];
 
 async function main() {
   const [tokens, manifest] = await Promise.all([
@@ -52,11 +58,11 @@ async function main() {
   const scene = new THREE.Scene();
   const L = tokens.lighting;
   const key = new THREE.DirectionalLight(new THREE.Color(L.key.color), L.key.intensity);
-  key.position.set(...L.key.position);
+  key.position.set(...lightFrom(L.key, 0));      // this camera looks from +Z
   scene.add(key);
   scene.add(new THREE.AmbientLight(new THREE.Color(L.ambient.color), L.ambient.intensity));
   const bounce = new THREE.DirectionalLight(new THREE.Color(L.bounce.color), L.bounce.intensity);
-  bounce.position.set(...L.bounce.position);
+  bounce.position.set(...lightFrom(L.bounce, 0));
   scene.add(bounce);
 
   // A ground plane so the figures are not floating in a void — they are read
@@ -64,7 +70,8 @@ async function main() {
   // judging something the player never sees.
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(40, 40),
-    new THREE.MeshStandardMaterial({ color: new THREE.Color(tokens.body.plinth), roughness: 0.95 }));
+    // The road's own colour, written raw as the diorama writes it.
+    new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(...hexRgb(tokens.terrain.tiles["1"])) }));
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
 
@@ -73,11 +80,12 @@ async function main() {
   // model units a standing figure now overlaps the row behind it at the old
   // 2.4, and a gallery where the art collides with itself cannot be reviewed.
   const COLS = 7, SPACING = 1.9, ROW_DEPTH = 3.1;
-  ROLES.forEach((role, i) => {
+  STAGE.forEach(([role, drawn], i) => {
     try {
       const resolved = resolveVisual(manifest, role);
       if (resolved.kind !== "procedural") throw new Error(`unresolved: ${resolved.kind}`);
       const group = buildProcedural(resolved.key);
+      setHeld(group, drawn);
       const tint = tintFor(tokens, resolved.entry, detectionMark(0));
       if (tint) applyTint(group, tint);
       const col = i % COLS, row = Math.floor(i / COLS);
@@ -85,7 +93,7 @@ async function main() {
       scene.add(group);
 
       const li = document.createElement("li");
-      li.textContent = `${role} · ${countTriangles(group)} tris`;
+      li.textContent = `${role}${drawn ? `, drawn ${drawn}` : ""} · ${countTriangles(group)} tris`;
       labels.appendChild(li);
     } catch (err) {
       fail(`role ${role}`, err);
@@ -105,7 +113,7 @@ async function main() {
   // gallery" is the whole art-review procedure here, so a gallery that quietly
   // omits visuals is worse than no gallery. Derived from the layout, so adding
   // a role reframes the page instead of pushing one off the bottom.
-  const rows = Math.ceil(ROLES.length / COLS);
+  const rows = Math.ceil(STAGE.length / COLS);
   const zNear = -0.5 * ROW_DEPTH - 1.0, zFar = (rows - 1.5) * ROW_DEPTH + 1.0;
   const centreZ = (zNear + zFar) / 2;
   const needX = (COLS * SPACING) / 2 + 0.4;

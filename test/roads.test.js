@@ -4,7 +4,8 @@
 //   - road features are deterministic per seed;
 //   - paint lands only on road tiles, and intersections stay unpainted;
 //   - a transit avenue carries MORE paint than a street (4-lane vs 2-lane —
-//     the visible difference is the feature);
+//     the visible difference is the feature; D75 restored it);
+//   - every arm of a junction has a crossing, and no line runs through it;
 //   - lamps keep the kerb: perpendicular offset outside the clearance ring,
 //     so a post can never cover an agent standing at a cell centre;
 //   - lamp states partition sanely and every state actually occurs — a city
@@ -17,7 +18,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   setTerrainTokens, roadFeatures, buildRoads,
-  STREET_TILE, TRANSIT_TILE, LAMP_KERB, CLUTTER_CLEARANCE,
+  STREET_TILE, TRANSIT_TILE, LAMP_KERB, CLUTTER_CLEARANCE, SIDEWALK_W,
 } from "../client/js/terrain3d.js";
 
 const root = new URL("../", import.meta.url);
@@ -60,9 +61,10 @@ test("paint stays on road tiles and intersections stay clean", () => {
   }
 });
 
-test("streets are 4-lane, avenues wider still, and sidewalks hug the kerbs (playtest 6)", () => {
+test("streets have 2 lanes, avenues 4, and sidewalks hug the kerbs (D75, revising playtest 6)", () => {
   const { tiles, size } = roadMap();
-  const { markings, sidewalks } = roadFeatures(tiles, size, 4711, tokens.terrain.road);
+  const features = roadFeatures(tiles, size, 4711, tokens.terrain.road);
+  const { sidewalks } = features, markings = features.markings.filter((k) => !k.crossing);
   const perCell = new Map();
   for (const k of markings) {
     const key = `${k.x},${k.y}`;
@@ -76,14 +78,19 @@ test("streets are 4-lane, avenues wider still, and sidewalks hug the kerbs (play
     assert.ok(cells.length > 0, `no painted cells of tile ${tile}`);
     return cells.reduce((a, [, n]) => a + n, 0) / cells.length;
   };
-  // A street cell is a full 4-lane carriageway: double centre + lane dashes.
-  assert.ok(count(STREET_TILE) >= 4,
-    "a street carries fewer than 4 markings per cell — the 4-lane read never happened");
+  // Lanes are what lies between the lines. A street: one broken centre line, so
+  // two lanes, each a person and a half wide. An avenue: four.
+  const lines = (tile) => new Set(markings.filter((k) => tiles[k.y * size + k.x] === tile
+    && Math.abs(k.lane) < 0.3).map((k) => Math.sign(k.lane) * Math.round(Math.abs(k.lane) * 10)));
+  assert.deepEqual([...lines(STREET_TILE)], [0], "a street has more than its centre line");
+  assert.deepEqual([...lines(TRANSIT_TILE)].map((v) => v + 0).sort((a, b) => a - b), [-2, 0, 2], "an avenue needs its lane lines");
+  const figure = 1.455 * tokens.scale.figure;
+  assert.ok((0.5 - SIDEWALK_W) / figure >= 1.5, "a street lane is narrower than a car");
   // An avenue reads wider on top of that: solid edge lines.
   assert.ok(count(TRANSIT_TILE) > count(STREET_TILE),
     "the avenue carries no more paint than a street");
-  assert.ok(markings.some((k) => k.solid && tiles[k.y * size + k.x] === STREET_TILE),
-    "streets lost their solid centre lines");
+  assert.ok(markings.some((k) => k.solid && tiles[k.y * size + k.x] === TRANSIT_TILE),
+    "avenues lost their solid centre lines");
 
   // Sidewalks: on road cells only, only on edges that face OFF the road, and
   // hugging the kerb — never in the travel lanes or over a cell centre.
@@ -98,6 +105,50 @@ test("streets are 4-lane, avenues wider still, and sidewalks hug the kerbs (play
       `sidewalk at ${s.x},${s.y} faces another road cell — a kerb in the middle of the street`);
     assert.ok(Math.abs(s.dx) + Math.abs(s.dy) === 1, "a sidewalk must face exactly one edge");
   }
+});
+
+test("every junction arm has a crossing, and no line runs through it", () => {
+  const { tiles, size } = roadMap();
+  const { markings, corners } = roadFeatures(tiles, size, 4711, tokens.terrain.road);
+  const road = (x, y) => x >= 0 && y >= 0 && x < size && y < size
+    && (tiles[y * size + x] === STREET_TILE || tiles[y * size + x] === TRANSIT_TILE);
+  const junction = (x, y) => road(x, y) && (road(x - 1, y) || road(x + 1, y)) && (road(x, y - 1) || road(x, y + 1));
+  let arms = 0;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      if (!road(x, y) || junction(x, y)) continue;
+      const here = markings.filter((k) => k.x === x && k.y === y);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        if (!junction(x + dx, y + dy)) continue;
+        arms++;
+        const end = dx + dy;
+        const stripes = here.filter((k) => k.crossing && Math.sign(k.along) === end);
+        assert.ok(stripes.length >= 4, `no crossing from ${x},${y} toward ${dx},${dy}`);
+        const deep = Math.min(...stripes.map((k) => Math.abs(k.along) - k.len / 2));
+        for (const k of here.filter((m) => !m.crossing)) {
+          assert.ok(k.along * end + k.len / 2 <= deep, `a line runs over the crossing at ${x},${y}`);
+        }
+      }
+    }
+  }
+  assert.ok(arms > 20, `only ${arms} arms`);
+  assert.ok(corners.length > 0, "the pavement does not turn the corner");
+  for (const c of corners) assert.ok(junction(c.x, c.y) && !road(c.x + c.dx, c.y + c.dy));
+});
+
+test("the strip in front of the walls is paved, in a tone of its own", () => {
+  setTerrainTokens(tokens.terrain);
+  const { tiles, size } = roadMap();
+  for (let i = 0; i < tiles.length; i++) if (!tiles[i]) tiles[i] = 4;
+  const front = buildRoads(tiles, size, 4711).children.find((m) => m.userData.role === "frontage");
+  assert.ok(front, "no frontage: the ground beside the kerb is bare");
+  const { position } = front.geometry.attributes;
+  for (let i = 0; i < position.count; i += 4) {
+    const cx = (position.getX(i) + position.getX(i + 2)) / 2, cz = (position.getZ(i) + position.getZ(i + 2)) / 2;
+    assert.equal(tiles[Math.floor(cz) * size + Math.floor(cx)], 4, "frontage lies on ground people can walk");
+  }
+  const { frontage, sidewalk } = tokens.terrain.road;
+  assert.notEqual(frontage, sidewalk, "nobody can tell the strip from the pavement");
 });
 
 test("lamps keep the kerb and every state actually occurs", () => {

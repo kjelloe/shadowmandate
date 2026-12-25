@@ -385,3 +385,63 @@ arg with an EMPTY STRING — so a dropped interpolation leaves a hole, not a
 visible `{0}`. `cityRow` forwards args, and the `ui` gate reads the standing row
 and asserts it keeps its numbers. A unit test that formats rows with its own
 helper stayed green under mutation, because it was not reading the renderer.
+
+## See yourself walk, open the street (CF-0, CF-1, CF-2, 2026-12-25; D75)
+
+Built from `specs/10_reference_city_feel_plan.md`. Client only.
+
+- **One way to draw a person.** Everybody on foot goes through `drawPerson` in
+  `scene.js`: eased to the reported place, turned the way they go, stepping with
+  the DISTANCE covered (`motion.js`), standing on `surfaceHeightAt`
+  (`terrain3d.js`), which answers for relief, kerbs, corners, paint and lawns. A
+  figure at a fixed height is a figure with its boots in the ground. Indoor
+  guards keep the engine's own facing, because their back is what a takedown
+  needs. `prefers-reduced-motion` stops legs and bob.
+- **The cut-away** (`cutaway.js`) drops building fragments between the operative
+  and the camera while a building hides him. It cannot reveal what fog hides:
+  the shader sees only its own fragment and his position, and whatever stands
+  behind the wall is drawn from the view or not at all.
+- **Outlines** are a manifest flag. Only the operative and the people whose ring
+  already shows through walls have one; a passer-by has neither.
+- **Drawing offsets stay inside the cell.** Patrols and passers-by keep to one
+  pavement (`pavementOffset`); anyone on a door cell is drawn at its street side
+  (`doorFront`).
+- **The pixel look** (`pixelpass.js`) is a setting in City Info, off by default,
+  kept per browser in `sm_pixel_look`.
+- **The instrument** is `debugging/dbg_feel.mjs`. It draws real views with the
+  real `createScene()` and counts pixels; `CLIENT_DIR` points it at another copy
+  of the client for a before and after. Use it on every slice of the plan.
+
+## The weapon in the hand (WH-1 client, 2026-12-25; S04, S08, S11, D75, D76)
+
+`client/js/hand.js` holds the decisions (pure), `client/js/handlayer.js` the drawing.
+**The engine answers, the client says it**: who can be hit and why not is `aim[]`,
+what was allowed is `rejected`. The client works out no range, line or protection.
+
+| Seen | From |
+|---|---|
+| A button for each item that is drawn (`#hand`): name, *holstered*, *ready* or *busy 0.8 s*, a bar running down. Press to draw, press again to holster, press the other to swap | `welcome.content.items`, `agents[].drawn`, `itemReadyIn` |
+| A white line to whoever can be hit, with FIRE or STUN; a grey broken line to whoever cannot, with the reason. Somebody out of reach is marked within 5 cells, six marks at most | `aim[]` |
+| **Tap a marked target to fire.** Sent for a blocked one too: the view may be a tick old, a refusal costs nothing | `useItem` |
+| Line 80 ms, flash and light on the street 100 ms, spark 500 ms, whoever is hit leans back 300 ms, and a word: HIT, MISS, STUNNED, HIT: CONDITION n, THEY MISSED | `shotFired`, `agentHurt` |
+| PROTECTED n S, and a green ring round yourself or a protected rival | `protectedTicks`, `rivals[].protected` |
+| WITHDRAWING | `withdrawing` |
+| Whether this world allows street attacks: splash, City Info, season change | `standing.streetAttacks` |
+
+- **Under protection the first hostile press only warns** (draw, ENGAGE, a shot at a
+  rival); the same press within five seconds does it (**Q94**).
+- **Marks stay in reach.** Two cells is about as far as a street picture goes, so a
+  mark past the edge waits at the edge, and beside the buttons, never under one
+  (**Q93**).
+- **Refusals are sentences.** `reject.<reason>` in both catalogues, for every reason
+  in the engine's and the server's code; the test reads the code. Anything unknown
+  gets `reject.other`. No raw reason reaches the screen.
+- With a weapon drawn a double tap walks and does not ask for HURRY.
+- **Reduced motion**: no flash, no light, no leaning; the line stands for 600 ms.
+- The buttons and the words over the picture are kept and only their text changes.
+- `npm run ui` draws, is refused, holsters; then a second Firm joins over its own
+  socket, walks up under protection, draws, and is hit. `debugging/dbg_hand.mjs`
+  photographs a staged street with the shipped page and the real engine.
+
+**Not built:** a control for the suppressor (**Q92**); sound (CF-5); a flash before the
+server has answered.

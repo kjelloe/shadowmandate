@@ -13,20 +13,28 @@
 //     entire point of the pass — while the skyline keeps real towers;
 //   - courtyard blocks are hollow and podium towers rise above their slab.
 //
+// Since D75 (specs/10, "open the street") the walls stand back from a kerb by at
+// most SETBACK, heights are whole storeys of human size, and no tower faces a
+// road. The honesty rule keeps that one exception and no other.
+//
 // Also here: viewHalfSpans, the camera-rotation clamp maths for the 45-degree
 // Syndicate-style view — pure, so it is tested where it can fail.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import * as THREE from "three";
+import { makeWorld } from "./helpers.js";
 import {
   setTerrainTokens, blockRegions, blockMassing, buildBlocks, buildWindowData,
-  BLOCK_TILE, MASSING_MAX_H, MASSING_JOIN_W, PARCEL_MAX, WIN_TEX,
+  BLOCK_TILE, MASSING_MAX_H, MASSING_JOIN, SETBACK, SHEET_SLOTS, PARCEL_MAX, WIN_TEX,
 } from "../client/js/terrain3d.js";
 import { clampMargin, clampCamera } from "../client/js/scene.js";
 
 const root = new URL("../", import.meta.url);
 const tokens = JSON.parse(readFileSync(new URL("client/assets/metadata/style_tokens.json", root)));
+setTerrainTokens(tokens.terrain);
+const { storey, parapet } = tokens.terrain.facade;
 
 function rectMap(size, rects) {
   const tiles = new Uint8Array(size * size);
@@ -103,27 +111,133 @@ test("heights and footprints stay inside the caps", () => {
   const { tiles, size } = varietyMap();
   const { instances } = blockMassing(tiles, size, 4711);
   for (const inst of instances) {
-    assert.ok(inst.h > 0.25 && inst.h <= MASSING_MAX_H,
-      `height ${inst.h} at ${inst.x},${inst.y} escapes (0.25, ${MASSING_MAX_H}]`);
-    assert.ok(inst.w > 0 && inst.w <= MASSING_JOIN_W,
-      `footprint ${inst.w} at ${inst.x},${inst.y} escapes (0, ${MASSING_JOIN_W}]`);
+    assert.ok(inst.h >= storey && (inst.lift ?? 0) + inst.h <= MASSING_MAX_H,
+      `height ${inst.h} at ${inst.x},${inst.y} escapes [one storey, ${MASSING_MAX_H}]`);
+    for (const [lo, hi, cell] of [[inst.x0, inst.x1, inst.x], [inst.z0, inst.z1, inst.y]]) {
+      assert.ok(hi > lo && lo >= cell - MASSING_JOIN - 1e-9 && hi <= cell + 1 + MASSING_JOIN + 1e-9,
+        `the box at ${inst.x},${inst.y} leaves its cell (${lo}..${hi})`);
+    }
     assert.ok(inst.tone >= 0 && inst.tone <= 1, "tone must stay a 0..1 ramp position");
   }
 });
 
-test("multi-cell blocks join into one continuous building", () => {
+test("no seam INSIDE a block, and a wall stands back only from a kerb (D75)", () => {
   const { tiles, size } = varietyMap();
+  for (let x = 0; x < size; x++) tiles[5 * size + x] = 1;    // a street along some of the blocks
   const { regions, instances } = blockMassing(tiles, size, 4711);
-  for (const inst of instances.filter((i) => !i.sub)) {
-    const region = regionOf(regions, inst.x, inst.y);
-    if (region.cells.length > 1) {
-      assert.equal(inst.w, MASSING_JOIN_W,
-        `cell ${inst.x},${inst.y} of a ${region.cells.length}-cell block leaves a seam — ` +
-        "the block splits back into the tower row this pass exists to kill");
-    } else {
-      assert.ok(inst.w < 1, "an isolated building should keep its street gap");
+  const tileAt = (x, y) => (x < 0 || y < 0 || x >= size || y >= size ? -1 : tiles[y * size + x]);
+  let seams = 0, kerbs = 0, flush = 0;
+  for (const b of instances.filter((i) => !i.sub)) {
+    const alone = regionOf(regions, b.x, b.y).cells.length === 1;
+    // How far each wall stands inside its own cell line; negative overlaps.
+    const sides = [[1, 0, b.x + 1 - b.x1], [-1, 0, b.x0 - b.x], [0, 1, b.y + 1 - b.z1], [0, -1, b.z0 - b.y]];
+    for (const [dx, dy, gap] of sides) {
+      const next = tileAt(b.x + dx, b.y + dy);
+      if (next === BLOCK_TILE) {
+        assert.ok(gap < 0, `a seam between ${b.x},${b.y} and its neighbour — the tower row is back`); seams++;
+      } else if (next === 1) {
+        assert.ok(Math.abs(gap - SETBACK) < 1e-9, `the wall at ${b.x},${b.y} is ${gap} from the kerb line`); kerbs++;
+      } else if (alone) {
+        assert.ok(gap > 0 && gap < SETBACK, "an isolated building should keep its street gap");
+      } else {
+        assert.equal(gap, 0, `the wall at ${b.x},${b.y} left the block line where there is no kerb`); flush++;
+      }
     }
   }
+  assert.ok(seams && kerbs && flush, `seams ${seams}, kerbs ${kerbs}, flush ${flush}: a case never came up`);
+  assert.ok(SETBACK <= 0.2, "D75 allows 0.2 cell and no more");
+});
+
+test("every wall is a whole number of storeys, and what faces a road stays low", () => {
+  for (const seed of [4711, 90210]) {
+    const city = makeWorld({ seed }), { size } = city, tiles = Array.from(city.map.cells);
+    const districts = { owner: Array.from(city.districtOwner), traits: city.districts.map((d) => d.trait) };
+    const { instances } = blockMassing(tiles, size, seed, districts);
+    const front = (b) => [[1, 0], [-1, 0], [0, 1], [0, -1]]
+      .some(([dx, dy]) => [1, 6].includes(tiles[(b.y + dy) * size + b.x + dx]));
+    const heights = [];
+    let tallest = 0;
+    for (const b of instances.filter((i) => i.storeys && !i.sub)) {
+      const over = b.h - b.storeys * storey;
+      assert.ok(over >= parapet - 1e-9 && over <= parapet * 2 + 1e-9, `${b.h} is not ${b.storeys} storeys and a parapet`);
+      tallest = Math.max(tallest, b.h);
+      if (front(b)) heights.push(b.storeys);
+    }
+    heights.sort((a, b) => a - b);
+    assert.ok(heights.at(-1) <= 5, `a street front of ${heights.at(-1)} storeys`);
+    const middle = heights[heights.length >> 1];
+    assert.ok(middle >= 3 && middle <= 4, `the middle street front has ${middle} storeys`);
+    assert.ok(tallest >= 1.7, "no towers left behind the fronts — the skyline went flat");
+    for (const s of instances.filter((i) => i.sub && i.storeys)) {
+      assert.ok(!front(s), `a tower at ${s.x},${s.y} stands on the street front`);
+    }
+  }
+});
+
+test("a wall shows one row of windows per storey, whatever its height or width", () => {
+  // Read from the mesh the GPU gets: each lit stretch of wall maps height to
+  // rows of the sheet, and a row must be one storey high.
+  const city = makeWorld(), { size } = city, tiles = Array.from(city.map.cells);
+  const districts = { owner: Array.from(city.districtOwner), traits: city.districts.map((d) => d.trait) };
+  let walls = 0;
+  for (const mesh of buildBlocks(tiles, size, 4711, districts).children.filter((m) => m.userData.role === "mass")) {
+    const { position, uv } = mesh.geometry.attributes;
+    const pitches = new Set();
+    for (let i = 0; i < position.count; i += 4) {
+      const rows = (uv.getY(i + 3) - uv.getY(i)) * SHEET_SLOTS;
+      if (rows < 1e-6) continue;                         // plinth, ledge, parapet, roof
+      const high = position.getY(i + 3) - position.getY(i);
+      assert.ok(Math.abs(high / rows - storey) < 1e-4, `a window row ${high / rows} high, a storey is ${storey}`);
+      const wide = Math.hypot(position.getX(i + 1) - position.getX(i), position.getZ(i + 1) - position.getZ(i));
+      const bays = (uv.getX(i + 1) - uv.getX(i)) * SHEET_SLOTS;
+      assert.ok(Math.abs(bays - Math.round(bays)) < 1e-4, "a window is cut in half at a corner");
+      pitches.add((wide / bays).toFixed(2));
+      walls++;
+    }
+    assert.ok([...pitches].every((p) => p >= 0.09 && p <= 0.29), `bays of ${[...pitches]} cells`);
+  }
+  assert.ok(walls > 1000, `only ${walls} walls had windows`);
+});
+
+test("no wall is missing: every open side of a building is drawn to its roof", () => {
+  // Hidden walls are left out of the mesh. A ray from outside must still hit
+  // the building at every height it stands above its neighbour.
+  const { tiles, size } = varietyMap(20);
+  const { instances } = blockMassing(tiles, size, 4711);
+  const masses = buildBlocks(tiles, size, 4711).children.filter((m) => m.userData.role === "mass");
+  masses.forEach((m) => m.updateMatrixWorld(true));
+  const ray = new THREE.Raycaster();
+  const base = new Map(instances.filter((b) => !b.sub).map((b) => [`${b.x},${b.y}`, b]));
+  let checked = 0;
+  for (const b of base.values()) {
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const beside = base.get(`${b.x + dx},${b.y + dy}`)?.h ?? 0;
+      for (let y = beside + 0.013; y < b.h; y += 0.05) {
+        ray.set(new THREE.Vector3(b.x + 0.5 + dx * 0.55, y, b.y + 0.5 + dy * 0.55), new THREE.Vector3(-dx, 0, -dy));
+        const hit = ray.intersectObjects(masses, false)[0];
+        assert.ok(hit && hit.distance < 0.25, `a hole in the wall of ${b.x},${b.y} at ${y.toFixed(2)}`);
+        checked++;
+      }
+    }
+  }
+  assert.ok(checked > 500);
+});
+
+test("every building with a street front has one door on it, and a shut one", () => {
+  const city = makeWorld(), { size } = city, tiles = Array.from(city.map.cells);
+  const { regions, decor } = blockMassing(tiles, size, 4711);
+  const doors = decor.filter((d) => d.kind === "door");
+  const road = (x, y) => [1, 6].includes(tiles[y * size + x]);
+  const fronts = regions.flatMap((r) => r.parcels)
+    .filter((p) => p.cells.some(([x, y]) => road(x + 1, y) || road(x - 1, y) || road(x, y + 1) || road(x, y - 1)));
+  assert.equal(doors.length, fronts.length);
+  for (const d of doors) {
+    assert.ok(road(d.x + d.dirX, d.y + d.dirZ), `the door at ${d.x},${d.y} opens on no street`);
+    assert.ok(Math.abs(d.wall - (0.5 - SETBACK)) < 1e-9, "a door hangs in the air or in the wall");
+  }
+  // D75/Q71 and D59: a door nobody can use must not look like one you can.
+  const leaf = parseInt(tokens.terrain.facade.doorLeaf.slice(1), 16);
+  assert.ok(Math.max(leaf >> 16, (leaf >> 8) & 255, leaf & 255) < 40, "the shut door glows");
 });
 
 test("the template set varies: low-rise blocks exist, and so do towers", () => {
@@ -138,7 +252,7 @@ test("the template set varies: low-rise blocks exist, and so do towers", () => {
     .some((r) => Math.max(...baseHeights(r)) <= 1.6);
   assert.ok(lowRise,
     "no large block reads low-rise — every city block is still a highriser, the exact complaint");
-  assert.ok(instances.some((i) => i.h >= 2.5), "no towers left at all — the skyline went flat");
+  assert.ok(instances.some((i) => i.h >= 1.7), "no towers left at all — the skyline went flat");
 });
 
 test("courtyard blocks are hollow", () => {
@@ -172,8 +286,8 @@ test("podium towers rise above their slab", () => {
     const baseMax = Math.max(...instances
       .filter((i) => !i.sub && cellKeys.has(`${i.x},${i.y}`)).map((i) => i.h));
     for (const s of subs) {
-      assert.ok(s.w < 0.7, "a podium tower must be slimmer than its slab");
-      assert.ok(s.h > baseMax, "a podium tower must rise above the slab");
+      assert.ok(s.x1 - s.x0 < 0.7, "a podium tower must be slimmer than its slab");
+      assert.ok((s.lift ?? 0) + s.h > baseMax, "a podium tower must rise above the slab");
     }
   }
 });
@@ -200,13 +314,12 @@ test("large blocks carve into parcels with different characters", () => {
     "parcels must partition the block — every cell in exactly one parcel");
 });
 
-test("buildBlocks draws one box per massing instance, windows intact", () => {
-  setTerrainTokens(tokens.terrain);
+test("buildBlocks draws every massing box, windows intact", () => {
   const { tiles, size } = varietyMap();
   const { instances } = blockMassing(tiles, size, 4711);
   const group = buildBlocks(tiles, size, 4711);
   const massMeshes = group.children.filter((c) => c.userData?.role === "mass");
-  const drawn = massMeshes.reduce((a, c) => a + c.count, 0);
+  const drawn = massMeshes.reduce((a, c) => a + c.userData.boxes, 0);
   assert.equal(drawn, instances.length,
     "the meshes and the massing disagree about how many boxes the city has");
   for (const mesh of massMeshes) {
@@ -291,7 +404,7 @@ test("district styles bend the massing: industrial stays low, commercial keeps i
     return hs.reduce((a, b) => a + b, 0) / hs.length;
   };
   assert.ok(mean("industrial") < mean("commercial") * 0.8,
-    "the industrial half is not visibly lower — heightScale never applied");
+    "the industrial half is not visibly lower — its storey range never applied");
   assert.ok(regions.every((r) => r.style === "industrial" || r.style === "commercial"),
     "a region escaped both districts");
   function a4(list) { return list.map((i) => `${i.x},${i.y},${i.h.toFixed(4)}`); }
@@ -333,7 +446,7 @@ test("roof furniture exists and stays on the roofs it claims", () => {
   // Setback tops sit ON their building, never inside it.
   for (const s of instances.filter((i) => i.lift)) {
     assert.equal(s.lift, baseAt.get(`${s.x},${s.y}`), "a setback is not seated on its own roof");
-    assert.ok(s.w < 1, "a setback must be slimmer than its building");
+    assert.ok(s.x1 - s.x0 < 1, "a setback must be slimmer than its building");
   }
 });
 
@@ -353,8 +466,8 @@ test("bigger factory windows: scale actually widens the lit panes", () => {
     }
     return best;
   };
-  assert.ok(maxRun(one) <= 2, "scale-1 panes should be 2 texels wide");
-  assert.ok(maxRun(two) >= 4, "scale-2 panes never got wider — factory glazing silently did nothing");
+  assert.ok(maxRun(one) <= 4, "scale-1 panes should be half a bay wide");
+  assert.ok(maxRun(two) >= 6, "scale-2 panes never got wider — factory glazing silently did nothing");
 });
 
 test("buildBlocks with districts yields one window sheet per style present", () => {

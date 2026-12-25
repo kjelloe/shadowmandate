@@ -130,7 +130,12 @@ export function createMinimap(canvas) {
         ctx.arc(respray.cellX * s, respray.cellY * s, pulse, 0, Math.PI * 2);
         ctx.stroke();
       }
-      for (const r of view.rivals) dot(r.x / CELL, r.y / CELL, mark("rival"), 2);
+      for (const r of view.rivals) {
+        dot(r.x / CELL, r.y / CELL, mark("rival"), 2);
+        if (!r.protected) continue;
+        ctx.strokeStyle = mark("protected"); ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.arc((r.x / CELL) * s, (r.y / CELL) * s, 4, 0, Math.PI * 2); ctx.stroke();
+      }
       // The HQ as an EMBLEM, not a dot (playtest 3): the dot vanished into the
       // dark ground and a player who drifted two streets away had no idea
       // where home was. Ring + core reads at radar size on every tile colour.

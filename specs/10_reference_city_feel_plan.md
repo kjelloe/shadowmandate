@@ -1,6 +1,9 @@
 # 10 — Plan: a street worth walking down
 
-*Change plan, 2026-12-25. **Not a ruling. Nothing here is decided or built.** Follows
+*Change plan, 2026-12-25. **Not a ruling itself; Q56–Q91 answer its questions in D75 and D76** (Q87–Q91 are
+still open). **Built:** CF-0 to CF-3, WH-0, WH-1 (engine and client) and the street guard (Q86). **Not
+built:** CF-4 to CF-7, CE-1 to CE-3, WH-2 to WH-4. Where a ruling and this text differ, the ruling holds;
+what was built, with its numbers, is in S12, S15 and S04. **Next: the playtest of section 8.3.** Follows
 `09_reference_squad_city_lessons.md`, which compared the whole game; this one covers the feel of the
 map, walking, scale, look and weapons handling. Measured against `sm-era-4`, commit `9c57c32`, after
 the wall fix `a9e7443`.*

@@ -1,7 +1,7 @@
 // client/js/main.js — the thin DOM layer. All logic lives in models.js and the
 // engine; this file only wires elements to a session (S12).
 
-import { loadLocale, t, applyStatic } from "./i18n.js";
+import { loadLocale, t, known, applyStatic } from "./i18n.js";
 import { loadArt, terrain, mark, art } from "./assets.js";
 import { drawPortrait, portraitLayers } from "./portraits.js";
 import { createRemoteSession } from "./session.js";
@@ -21,6 +21,9 @@ import {
   HEAT_CLASS as HEAT_CLASSES,
 } from "./models.js";
 
+import {
+  handSlots, targetUnder, aimLabelKey, fireCommand, hostileStep, secondsOf, shotWord, rejectionKey,
+} from "./hand.js";
 import { createAttract } from "./attract.js";
 
 const $ = (sel) => document.querySelector(sel);
@@ -132,10 +135,10 @@ session.onChange((s, events) => {
           until: Date.now() + 5000,
         };
       } else {
-        addToast(`${e.command}: ${e.reason}`, true);
+        addToast(t(rejectionKey(e.reason, known)), true);
       }
     }
-    if (e.type === "serverError") addToast(e.reason, true);
+    if (e.type === "serverError") addToast(t(rejectionKey(e.reason, known)), true);
   }
   if ($("#splash").hidden === false) {
     $("#splash-terminal").textContent = splashText(s.briefing);
@@ -158,6 +161,11 @@ session.onChange((s, events) => {
   }
   if (!deployed) flightSeen = false;
   paint(s, events ?? []);
+  for (const e of events ?? []) {
+    if (e.type === "shotFired") renderer.shot(e, s.view);
+    const word = shotWord(e, s.view);
+    if (word) renderer.word(word, e);
+  }
   // Test-only observation surface. The browser gates (tools/client_smoke.mjs,
   // tools/ui_acceptance.mjs) need to assert on what the client actually
   // received, not merely on what it painted — "the tick advanced" and "the
@@ -196,6 +204,8 @@ session.onChange((s, events) => {
   // Camera state for the browser gate: "the view rotated" and "the camera
   // stopped following" are both invisible in the DOM and unreadable from a
   // SwiftShader screenshot.
+  // WH-1: what is marked on the picture and where it is NOW, so the gate can tap it.
+  window.__smAims = () => overlayNow().aims.map(({ kind, id, blocked, sx, sy }) => ({ kind, id, blocked, sx, sy }));
   window.__smCamera = () => ({
     quarter: renderer?.quarter() ?? 0,
     panned: renderer?.isPanned() ?? false,
@@ -234,6 +244,7 @@ function frame() {
     // snapshot-driven drawing makes the two counts equal.
     window.__smFrames = (window.__smFrames | 0) + 1;
     renderer.draw(lastView, pinned);
+    writeOverView();
     // The dropship rides on top of the drawn frame. A null flight hides it,
     // so an interrupted or finished sequence needs no extra bookkeeping.
     const flight = flightStartedAt === null
@@ -252,7 +263,10 @@ requestAnimationFrame(frame);
 
 function paint(s, events) {
   const view = s.view;
-  if (!renderer) renderer = createScene($("#view"));
+  if (!renderer) {
+    renderer = createScene($("#view"));
+    renderer.setPixelLook(pixelLook());
+  }
   if (!minimap) minimap = createMinimap($("#minimap"));
   // Terrain arrives once, with the welcome (and again with the drop-zone
   // reply). Build the mesh the first time it turns up.
@@ -294,6 +308,7 @@ function paint(s, events) {
   $("#phase").className = view.night ? "pill night" : "pill";
 
   renderStances();
+  renderHand(view);
   renderBoard(view);
   renderBanner(view, events);
   renderCityInfo();
@@ -326,6 +341,93 @@ function renderStances() {
     }
   }
   [...host.children].forEach((b, i) => b.setAttribute("aria-pressed", String(i === lastStance)));
+}
+
+// ── The hand (WH-1) ───────────────────────────────────────────────────────
+// Buttons are built once and only their text changes: a button that is replaced
+// between mousedown and mouseup never gets its click (playtest 5).
+const handButtons = new Map();
+function renderHand(view) {
+  const host = $("#hand"), rows = handSlots(view, session.content?.items);
+  host.hidden = !rows.length;
+  for (const row of rows) {
+    if (!handButtons.has(row.slot)) {
+      const b = document.createElement("button");
+      const [name, state, bar] = ["name", "state", "busy"].map((cls) => {
+        const el = document.createElement("span");
+        el.className = cls;
+        b.appendChild(el);
+        return el;
+      });
+      name.textContent = t(row.nameKey);
+      b.dataset.item = String(row.slot);
+      b.addEventListener("click", () => pressHand(row.slot));
+      host.appendChild(b);
+      handButtons.set(row.slot, { b, state, bar });
+    }
+    const { b, state, bar } = handButtons.get(row.slot);
+    const text = t(row.stateKey, row.seconds);
+    if (state.textContent !== text) state.textContent = text;
+    b.setAttribute("aria-pressed", String(row.drawn));
+    bar.style.width = `${Math.round(row.busy * 100)}%`;
+  }
+  const own = ownAgent(view), shield = $("#protection");
+  shield.hidden = !(own?.protectedTicks > 0);
+  if (!shield.hidden) shield.textContent = t("hand.protected", secondsOf(own.protectedTicks));
+  $("#withdrawing").hidden = !own?.withdrawing;
+}
+
+// Anything that would end his protection asks once first.
+let armedAct = null;
+function meansIt(act, warnKey) {
+  const ticks = ownAgent(session.view)?.protectedTicks ?? 0;
+  const step = hostileStep(armedAct, act, ticks, Date.now());
+  armedAct = step.armed;
+  if (!step.go) addToast(t(warnKey, secondsOf(ticks)), true);
+  return step.go;
+}
+function pressHand(slot) {
+  const row = handSlots(session.view, session.content?.items).find((r) => r.slot === slot);
+  if (row && (row.drawn || meansIt(`draw${slot}`, "hand.warn"))) session.send(row.command);
+}
+function fireAt(target) {
+  const command = fireCommand(session.view, target);
+  if (command && (target.kind !== "agent" || meansIt("fire", "hand.warnFire"))) session.send(command);
+}
+
+// The words over the picture follow it every frame. They are kept and reused; a
+// new element each frame would be thousands a minute.
+const overView = [];
+let hudButtons = [], hudReadAt = 0;
+function overlayNow() {
+  // Where the buttons are changes rarely, and asking costs a layout.
+  if (ownAgent(lastView)?.drawn && Date.now() - hudReadAt > 300) {
+    hudReadAt = Date.now();
+    const view = $("#view").getBoundingClientRect();
+    hudButtons = [...document.querySelectorAll("#hud button")].filter((b) => b.offsetParent).map((b) => {
+      const r = b.getBoundingClientRect();
+      return { left: r.left - view.left, right: r.right - view.left, top: r.top - view.top, bottom: r.bottom - view.top };
+    });
+  }
+  return renderer.overlay(hudButtons);
+}
+function writeOverView() {
+  const { aims, words } = overlayNow();
+  const rows = [
+    ...aims.map((a) => ({ text: t(aimLabelKey(a)), cls: a.blocked ? "aim blocked" : "aim", sx: a.sx, sy: a.sy + 26 })),
+    ...words.map((w) => ({ text: t(w.key, ...(w.args ?? [])), cls: `word${w.good ? " good" : w.bad ? " bad" : ""}`, sx: w.sx, sy: w.sy })),
+  ];
+  while (overView.length < rows.length) {
+    overView.push($("#over-view").appendChild(document.createElement("span")));
+  }
+  overView.forEach((el, i) => {
+    const row = rows[i];
+    el.hidden = !row;
+    if (!row) return;
+    if (el.textContent !== row.text) el.textContent = row.text;
+    if (el.className !== row.cls) el.className = row.cls;
+    el.style.transform = `translate(${row.sx.toFixed(1)}px, ${row.sy.toFixed(1)}px) translate(-50%, -50%)`;
+  });
 }
 
 // THE 10Hz REBUILD BUG (playtest 5): this used to wipe and rebuild the list on
@@ -1045,12 +1147,16 @@ $("#view").addEventListener("pointerdown", (ev) => {
   if (pinch.size >= 1 && ev.pointerType === "touch") { pinch.set(ev.pointerId, ev); return; }
   if (ev.pointerType === "touch") pinch.set(ev.pointerId, ev);
   const rect = ev.target.getBoundingClientRect();
+  // A marked target is under the finger: that is a shot, not a walk.
+  const target = targetUnder(overlayNow().aims, ev.clientX - rect.left, ev.clientY - rect.top);
+  if (target) { fireAt(target); return; }
   const cell = renderer.screenToCell(ev.clientX - rect.left, ev.clientY - rect.top);
   if (!cell) return;
   const now = Date.now();
   const isDouble = now - lastTap < 300;
   lastTap = now;
-  if (isDouble) session.send({ type: 21, agentId: agent.id, stance: 2 });
+  // With a weapon drawn nobody hurries; the engine would only refuse it.
+  if (isDouble && !agent.drawn) session.send({ type: 21, agentId: agent.id, stance: 2 });
   // S17: indoors the tap is an AREA cell — same command, compound
   // coordinates, and no kerb-lane hint (a compound has no kerbs).
   if (areaView(session.view)) {
@@ -1101,6 +1207,18 @@ $("#view").addEventListener("pointermove", (ev) => {
 for (const type of ["pointerup", "pointercancel", "pointerleave"]) {
   $("#view").addEventListener(type, (ev) => { if (ev.button === 2 || panning) panning = null; });
 }
+// The pixel look (D75): off until asked for, remembered on this browser.
+const pixelLook = () => localStorage.getItem("sm_pixel_look") === "1";
+function labelPixelLook() {
+  $("#pixel-look").textContent = t(pixelLook() ? "settings.pixelOn" : "settings.pixelOff");
+  $("#pixel-look").setAttribute("aria-pressed", String(pixelLook()));
+}
+labelPixelLook();
+$("#pixel-look").addEventListener("click", () => {
+  localStorage.setItem("sm_pixel_look", pixelLook() ? "0" : "1");
+  renderer?.setPixelLook(pixelLook());
+  labelPixelLook();
+});
 $("#rot-left").addEventListener("click", () => renderer?.rotateBy(-1));
 $("#rot-right").addEventListener("click", () => renderer?.rotateBy(1));
 $("#recentre").addEventListener("click", () => {
@@ -1288,8 +1406,8 @@ $("#intro-dismiss").addEventListener("click", () => {
 });
 for (const b of document.querySelectorAll("#standoff [data-choice]")) {
   b.addEventListener("click", () => {
-    const a = ownAgent(session.view);
-    if (a && session.view.standoff) {
+    const a = ownAgent(session.view), engage = b.dataset.choice === "0";
+    if (a && session.view.standoff && (!engage || meansIt("engage", "hand.warnEngage"))) {
       session.send({ type: 50, agentId: a.id, standoffId: session.view.standoff.id,
         choice: Number(b.dataset.choice) });
     }

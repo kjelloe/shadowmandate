@@ -1,0 +1,320 @@
+<!doctype html><html><body>
+<canvas id="view" style="width:640px;height:360px;display:block"></canvas>
+<script type="importmap">{ "imports": { "three": "/vendor/three/build/three.module.js" } }</script>
+<script type="module">
+// The browser half of debugging/dbg_feel.mjs. It drives the client's own
+// createScene().draw() with real views and reads the picture back. Every
+// surface keeps its material while it is counted (clones, with the output
+// replaced by a class code), so whatever the client's shaders discard is
+// missing from the count too.
+import * as THREE from "three";
+import { loadArt } from "/js/assets.js";
+const GROUND = ["road", "pavement", "openground", "alley", "plaza", "entrance", "yard", "rough", "park"];
+
+let clock = 1000;
+const wallClock = performance.now.bind(performance);
+performance.now = () => clock;
+// One sample per pixel: a blended edge between two class codes would read as a third class.
+const getContext = HTMLCanvasElement.prototype.getContext;
+HTMLCanvasElement.prototype.getContext = function (kind, options) {
+  return getContext.call(this, kind, { ...options, antialias: false, preserveDrawingBuffer: true });
+};
+
+const { createScene } = await import("/js/scene.js");
+await loadArt();
+const canvas = document.getElementById("view");
+canvas.addEventListener("webglcontextlost", () => console.error("context lost"));
+const W = 640, H = 360, buf = new Uint8Array(W * H * 4);
+let CLASSES = [], client = null, seam = null, realRender = null;
+const code = (name) => (CLASSES.indexOf(name) * 10 + 5) / 255;
+
+window.setup = ({ tiles, size, seed, districts, classes, tileClass }) => {
+  CLASSES = classes;
+  client ??= createScene(canvas);
+  seam ??= client.inspect();
+  realRender ??= seam.renderer.render.bind(seam.renderer);
+  client.setTerrain(tiles, size, seed, districts);
+  const bytes = Uint8Array.from(tiles.flatMap((t) => [Math.round(code(tileClass[t]) * 255), 0, 0, 255]));
+  tileMap.value = new THREE.DataTexture(bytes, size, size);
+  tileMap.value.needsUpdate = true;
+  mapSize.value = size;
+};
+
+const tileMap = { value: null }, mapSize = { value: 64 };
+const PEOPLE = new Set(["rival", "patrol", "patrolAlert", "civilian", "guard", "guardAlert", "guardDown"]);
+
+function classOf(mesh) {
+  for (let o = mesh; o; o = o.parent) {
+    const role = o.userData.role;
+    if (!role) continue;
+    if (role === "mass" || role === "ground") return role;
+    if (role === "hud") return null;
+    if (role === "paint") return "road";
+    if (role === "frontage") return "pavement";
+    if (role === "agent") return "operative";
+    if (role === "hoverCar") return "vehicle";
+    if (PEOPLE.has(role)) return "person";
+    return CLASSES.includes(role) ? role : "structure";
+  }
+  if (mesh.material.transparent) return null;
+  return mesh.material.isMeshBasicMaterial ? "sign" : "fitting";
+}
+
+function codedMaterial(original, cls, whole) {
+  const m = original.clone();
+  m.onBeforeCompile = (shader, renderer) => {
+    if (!whole) original.onBeforeCompile.call(original, shader, renderer);
+    shader.uniforms.feelTiles = tileMap;
+    shader.uniforms.feelSize = mapSize;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying float vFeelUp; varying vec3 vFeelAt;")
+      .replace("#include <project_vertex>", `#include <project_vertex>
+        vFeelUp = normal.y;
+        vec4 feelAt = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          feelAt = instanceMatrix * feelAt;
+        #endif
+        vFeelAt = (modelMatrix * feelAt).xyz;`);
+    const out = cls === "mass"
+      ? `float feelCode = ${code("wall").toFixed(6)};
+         if (vFeelUp > 0.5) feelCode = ${code("roof").toFixed(6)};
+         else { vec4 pane = texture2D(emissiveMap, vEmissiveMapUv);
+           if (pane.r + pane.g > 0.3) feelCode = ${code("window").toFixed(6)}; }`
+      : cls === "ground" ? "float feelCode = texture2D(feelTiles, vFeelAt.xz / feelSize).r;"
+        : `float feelCode = ${code(cls).toFixed(6)};`;
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>",
+        "#include <common>\nvarying float vFeelUp; varying vec3 vFeelAt; uniform sampler2D feelTiles; uniform float feelSize;")
+      .replace("#include <dithering_fragment>",
+        `#include <dithering_fragment>\n${out}\ngl_FragColor = vec4(feelCode, 0.0, 0.0, 1.0);`);
+  };
+  m.customProgramCacheKey = () => `feel-${cls}-${whole}-${original.customProgramCacheKey()}`;
+  return m;
+}
+
+function eachMesh(fn) { seam.scene.traverse((o) => { if (o.isMesh) fn(o); }); }
+
+// `whole` counts buildings as if the client cut nothing away.
+function setCoded(on, whole = false) {
+  eachMesh((o) => {
+    if (on) {
+      const cls = classOf(o);
+      o.userData.feelKeep = { material: o.material, visible: o.visible };
+      if (!cls) { o.visible = false; return; }
+      const store = whole ? "feelWhole" : "feelCoded";
+      o.userData[store] ??= new Map();
+      const cache = o.userData[store];
+      if (!cache.has(o.material)) cache.set(o.material, codedMaterial(o.material, cls, whole));
+      o.material = cache.get(o.material);
+    } else {
+      o.material = o.userData.feelKeep.material;
+      o.visible = o.userData.feelKeep.visible;
+    }
+  });
+}
+
+function hideHud() { eachMesh((o) => { if (classOf(o) === null && o.material.depthTest === false) o.visible = false; }); }
+
+function grab() {
+  realRender(seam.scene, seam.camera);
+  const gl = seam.renderer.getContext();
+  gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+  return buf;
+}
+
+function countClasses(into = null) {
+  const pixels = grab(), counts = Array(CLASSES.length).fill(0);
+  for (let i = 0; i < W * H; i++) {
+    const c = Math.round((pixels[i * 4] - 5) / 10);
+    counts[c]++;
+    if (into) into[i] = c;
+  }
+  return counts;
+}
+
+const drawnGroups = () => {
+  const out = [];
+  seam.scene.traverse((o) => { if (o.isGroup && o.visible && o.userData.role) out.push(o); });
+  return out;
+};
+
+// Draw a view until everything eased has arrived, without paying for the frames.
+function pose(view, quarter, frames = 8) {
+  client.rotateBy(quarter - client.quarter());
+  seam.renderer.render = () => {};
+  for (let i = 0; i < frames; i++) { clock += 250; client.draw(view); }
+  seam.renderer.render = realRender;
+}
+// Real milliseconds for one whole frame, scene update and drawing, at the size of
+// a small desktop window. Reading a pixel back waits for the GPU to finish.
+window.frameTimes = ({ views, frames, pixelLook }) => {
+  if (pixelLook && !client.setPixelLook) return null;
+  client.setPixelLook?.(pixelLook);
+  canvas.style.width = "1280px"; canvas.style.height = "720px";
+  const gl = seam.renderer.getContext(), one = new Uint8Array(4), out = [];
+  for (const view of views) {
+    pose(view, 0);
+    for (let i = 0; i < frames; i++) {
+      const start = wallClock();
+      clock += 16;
+      client.draw(view);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one);
+      if (i >= 5) out.push(wallClock() - start);
+    }
+  }
+  canvas.style.width = `${W}px`; canvas.style.height = `${H}px`;
+  client.resize();                 // or the next read-back sees a corner of the old size
+  client.setPixelLook?.(false);
+  return out;
+};
+// The operative beside the ground round him: mean brightness of his own pixels,
+// of his coat and legs alone (the darkest two thirds), and of the ground within 14 pixels.
+function againstGround(pixels, classes) {
+  const operative = CLASSES.indexOf("operative"), ground = new Set(GROUND.map((c) => CLASSES.indexOf(c)));
+  const own = [];
+  let x0 = W, x1 = 0, y0 = H, y1 = 0;
+  const light = (i) => 0.299 * pixels[i * 4] + 0.587 * pixels[i * 4 + 1] + 0.114 * pixels[i * 4 + 2];
+  for (let i = 0; i < W * H; i++) {
+    if (classes[i] !== operative) continue;
+    own.push(light(i));
+    const x = i % W, y = Math.floor(i / W);
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+  }
+  if (own.length < 40) return null;
+  let sum = 0, n = 0;
+  for (let y = Math.max(0, y0 - 14); y <= Math.min(H - 1, y1 + 14); y++) {
+    for (let x = Math.max(0, x0 - 14); x <= Math.min(W - 1, x1 + 14); x++) {
+      if (ground.has(classes[y * W + x])) { sum += light(y * W + x); n++; }
+    }
+  }
+  if (n < 40) return null;
+  const mean = (a) => a.reduce((p, q) => p + q, 0) / a.length;
+  own.sort((a, b) => a - b);
+  return { whole: mean(own), coat: mean(own.slice(0, Math.ceil(own.length * 0.67))), ground: sum / n };
+}
+window.settleLight = (view) => pose(view, 0, 60);
+
+window.shot = ({ view, quarter, picture = false, png = false }) => {
+  pose(view, quarter);
+  const out = {};
+  if (png) { realRender(seam.scene, seam.camera); out.png = canvas.toDataURL(); }
+  const keep = seam.renderer.getClearColor(new THREE.Color());
+  seam.renderer.setClearColor(new THREE.Color().setRGB(code("void"), 0, 0, THREE.LinearSRGBColorSpace));
+  setCoded(true);
+  const own = drawnGroups().find((g) => g.userData.role === "agent");
+  const operative = CLASSES.indexOf("operative"), outline = CLASSES.indexOf("outline");
+  const others = [];
+  eachMesh((o) => {
+    if (o.visible && classOf(o) !== "operative") { others.push(o); o.visible = false; }
+  });
+  const alone = countClasses()[operative];
+  for (const o of others) o.visible = true;
+  const classes = new Uint8Array(W * H);
+  out.counts = countClasses(classes);
+  out.alone = alone;
+  out.visible = alone ? out.counts[operative] / alone : 0;
+  out.withOutline = alone ? Math.min(1, (out.counts[operative] + out.counts[outline]) / alone) : 0;
+  setCoded(false);
+  setCoded(true, true);
+  out.visibleWhole = alone ? countClasses()[operative] / alone : 0;
+  setCoded(false);
+  seam.renderer.setClearColor(keep);
+  if (picture) {
+    hideHud();
+    const pixels = grab(), lum = Array(CLASSES.length).fill(0);
+    let black = 0, dark = 0, bright = 0, strong = 0;
+    for (let i = 0; i < W * H; i++) {
+      const r = pixels[i * 4], g = pixels[i * 4 + 1], b = pixels[i * 4 + 2];
+      const l = 0.299 * r + 0.587 * g + 0.114 * b;
+      lum[classes[i]] += l;
+      if (r + g + b === 0) black++;
+      if (l < 32) dark++;
+      if (l >= 192) bright++;
+      if (Math.max(r, g, b) - Math.min(r, g, b) > 110) strong++;
+    }
+    out.lum = lum;
+    out.figure = againstGround(pixels, classes);
+    out.tones = { black, dark, bright, strong };
+    out.calls = seam.renderer.info.render.calls;
+    out.triangles = seam.renderer.info.render.triangles;
+  }
+  if (own) {
+    const box = new THREE.Box3().setFromObject(own);
+    out.figureHeight = box.max.y - box.min.y;
+  }
+  return out;
+};
+
+// Who the client drew inside the frame.
+window.census = ({ view, quarter }) => {
+  pose(view, quarter, 4);
+  seam.camera.updateMatrixWorld();
+  const seen = { civilian: 0, patrol: 0, vehicle: 0 };
+  for (const g of drawnGroups()) {
+    const p = g.position.clone().project(seam.camera);
+    if (Math.abs(p.x) > 1 || Math.abs(p.y) > 1) continue;
+    if (g.userData.role === "civilian") seen.civilian++;
+    else if (g.userData.role.startsWith("patrol")) seen.patrol++;
+    else if (g.userData.role === "hoverCar") seen.vehicle++;
+  }
+  return seen;
+};
+
+// Every building box the client placed.
+window.masses = () => {
+  let listed = null;
+  seam.scene.traverse((o) => { if (o.userData.boxes?.[0]?.x0 !== undefined) listed = o.userData.boxes; });
+  if (listed) {
+    return { boxes: listed.map((b) => ({ ...b, y0: b.lift ?? 0, y1: (b.lift ?? 0) + b.h })) };
+  }
+  // A client from before CF-2: one instanced box each.
+  const boxes = [], m = new THREE.Matrix4();
+  eachMesh((o) => {
+    if (o.userData.role !== "mass") return;
+    for (let i = 0; i < o.count; i++) {
+      o.getMatrixAt(i, m);
+      const b = new THREE.Box3(new THREE.Vector3(-0.5, -0.5, -0.5), new THREE.Vector3(0.5, 0.5, 0.5)).applyMatrix4(m);
+      boxes.push({ x0: b.min.x, x1: b.max.x, z0: b.min.z, z1: b.max.z, y0: b.min.y, y1: b.max.y });
+    }
+  });
+  return { boxes };
+};
+// Height of one storey on a wall as DRAWN: every window lit and white, the
+// camera square on to it, and the distance between window rows in the picture.
+window.storeyOf = async ({ x, y, z, nx, nz, high }) => {
+  const { buildWindowData } = await import("/js/terrain3d.js");
+  const { art } = await import("/js/assets.js");
+  const lit = { ...art().tokens.terrain.windows, density: 1 };
+  const kept = [];
+  eachMesh((o) => {
+    kept.push([o, o.visible, o.material]);
+    if (o.userData.role !== "mass") { o.visible = false; return; }
+    if (!o.userData.feelLit) {
+      const m = o.material.clone(), { width, height } = o.material.emissiveMap.image;
+      m.emissiveMap = new THREE.DataTexture(buildWindowData(1, lit, 1).map((v, i, all) => all[i | 3]), width, height);
+      m.emissiveMap.wrapS = THREE.RepeatWrapping; m.emissiveMap.wrapT = THREE.RepeatWrapping;
+      m.emissiveMap.needsUpdate = true;
+      o.userData.feelLit = m;
+    }
+    o.material = o.userData.feelLit;
+  });
+  const cam = new THREE.OrthographicCamera(-high / 2 * W / H, high / 2 * W / H, high / 2, -high / 2, 0, 0.05);
+  cam.position.set(x + nx * 0.02, y + high / 2, z + nz * 0.02);
+  cam.lookAt(x, y + high / 2, z);
+  realRender(seam.scene, cam);
+  const gl = seam.renderer.getContext();
+  gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+  for (const [o, visible, material] of kept) { o.visible = visible; o.material = material; }
+  const starts = [];
+  let inside = false;
+  for (let row = 0; row < H; row++) {
+    let bright = 0;
+    for (let col = W / 2 - 40; col < W / 2 + 40; col++) if (buf[(row * W + col) * 4] > 120) bright++;
+    const now = bright > 4;
+    if (now && !inside) starts.push(row);
+    inside = now;
+  }
+  return starts.length > 1 ? ((starts.at(-1) - starts[0]) / (starts.length - 1)) * (high / H) : null;
+};
+window.ready = true;
+</script></body></html>
