@@ -87,7 +87,7 @@ export function applyDormancy(state, elapsedMs, detCfg, contractCfg) {
 // The return-visit briefing: what changed since this Firm last extracted.
 // Composed from the ledger's last-seen tick plus the world's own state — it is
 // a report, not a simulation, so it costs nothing to produce.
-export function worldNews(state, sinceTick, detCfg, limit = 5) {
+export function worldNews(state, sinceTick, detCfg, firmId = -1, limit = 5) {
   const news = [];
   for (const d of state.districts) {
     if (d.heat >= detCfg.heat.checkpointsActiveAt) {
@@ -96,7 +96,8 @@ export function worldNews(state, sinceTick, detCfg, limit = 5) {
       news.push({ kind: "tense", districtId: d.id, heat: d.heat });
     }
   }
-  const deployed = state.firms.filter((f) => f.state !== 0 && f.isAi).length;
+  // Every other Firm. Counting AI Firms told how many were not (D68).
+  const deployed = state.firms.filter((f) => f.state !== 0 && f.id !== firmId).length;
   if (deployed > 0) news.push({ kind: "rivalsActive", count: deployed });
   const fresh = state.contractPool.filter((c) => c.acceptedBy < 0).length;
   news.push({ kind: "contractsAvailable", count: fresh });

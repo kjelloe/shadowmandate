@@ -98,8 +98,8 @@ in the world**, because D50 permits a full upgrade tree only on the condition
 that its parity cost is bounded (by the season) and *disclosed*. Meeting
 stronger agents is unfair only when it was unforeseeable.
 
-- `World.standing()` — season, day, days, daysRemaining, tier low/high, seats,
-  size. Tier range **includes AI Firms**: reporting only human tiers would
+- `World.standing()` — season, day, days, daysRemaining, tier low/high, a
+  population band (S11, D78), size. Tier range **includes AI Firms**: reporting only human tiers would
   describe a world that is mostly AI as empty of strong opponents, which is the
   precise misinformation this exists to prevent.
 - `GET /worlds` — public and unauthenticated on purpose; you must be able to

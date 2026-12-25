@@ -23,6 +23,7 @@ import { worldNews } from "../engine/dormancy.js";
 import { isSeasonOver, seasonStanding } from "../engine/season.js";
 import { worldToCellFloor } from "../shared/fixedmath.js";
 import { streetAttacksSetting } from "./ruleset.js";
+import { PopulationBand } from "./population.js";
 
 // 10 Hz. Overridable for OPS ONLY — the browser gates run slower because
 // headless software rendering cannot keep up with a 10Hz diorama and every
@@ -57,7 +58,8 @@ export class World {
     this.buildWorld();
 
     this.queue = [];
-    this.seats = new Map();               // firmId -> { send, lastSeen }
+    this.seats = new Map();               // firmId -> { send, close, lastSeen }
+    this.population = new PopulationBand(rules.season.population, now);
     this.commandLog = [];
     this.archives = [];                   // season standings dumps (S10)
     this.sleepingSince = this.now();      // empty at birth
@@ -83,17 +85,39 @@ export class World {
   // What a player is shown BEFORE joining (D50): how far into the season this
   // world is, and the tier range of the Firms competing in it. A newcomer
   // meeting stronger agents is only unfair if it was unforeseeable.
-  standing() {
+  // `inside` is for somebody who is in the world, and knows it is not empty.
+  standing({ inside = false } = {}) {
+    const population = this.populationBand();
     return {
       id: this.id,
       season: this.seasonNumber,
-      seats: this.seats?.size ?? 0,
+      population: inside && population === "empty" ? "few" : population,
       size: this.state.map.width,
       streetAttacks: this.state.streetAttacks,
       tick: this.state.tick,
       sleeping: this.sleepingSince !== null,
       ...seasonStanding(this.state, this.rules.season),
     };
+  }
+
+  // What a probe may know: that it lives, and nothing about who is in it.
+  pulse() {
+    return {
+      id: this.id,
+      tick: this.state.tick,
+      population: this.populationBand(),
+      sleeping: this.sleepingSince !== null,
+    };
+  }
+
+  populationBand() {
+    if (this.sleepingSince !== null) return "empty";
+    return this.population.read(this.state.firms.filter((f) => !f.isAi).length, !!this.freeFirm());
+  }
+
+  // The Firm a newcomer gets. AI Firms hold the low ids, so scan past them.
+  freeFirm() {
+    return this.state.firms.find((f) => !f.isAi && f.state === 0 && !this.seats.has(f.id));
   }
 
   // What the client needs to explain a refused attack, once with the welcome.
@@ -114,7 +138,7 @@ export class World {
   }
 
   rotateSeason() {
-    const closing = this.standing();
+    const closing = this.standing({ inside: true });
     const standings = this.state.firms.map((f) => ({
       firmId: f.id, isAi: !!f.isAi,
       tierUnlocked: f.tierUnlocked | 0,
@@ -149,7 +173,7 @@ export class World {
     // Everyone seated is now standing in a world that no longer exists. Tell
     // them explicitly: a client whose agent and HQ silently vanished would look
     // exactly like a server crash.
-    const opening = this.standing();
+    const opening = this.standing({ inside: true });
     for (const [firmId, seat] of this.seats) {
       try {
         // The archive stays on the server. It carries `isAi` and every Firm's
@@ -296,13 +320,18 @@ export class World {
 
   // ── Seats ───────────────────────────────────────────────────────────────
   // One connection per Firm, known by its `send`. The newest has the seat. The
-  // one before it is told and left open: today's client reconnects whenever it
-  // is closed, so closing it would make two tabs throw each other out for ever.
-  seat(firmId, send) {
+  // one before it is told why, then closed (Q100); its client waits to be asked.
+  seat(firmId, send, close = () => {}) {
+    const slept = this.sleepingSince !== null;
     this.wake();
     const before = this.seats.get(firmId);
-    this.seats.set(firmId, { send, lastSeen: this.now() });
-    if (before && before.send !== send) before.send({ type: "error", reason: "seat_taken" });
+    this.seats.set(firmId, { send, close, lastSeen: this.now() });
+    if (slept) this.population.restart(this.seats.size);
+    else this.population.observe(this.seats.size);
+    if (before && before.send !== send) {
+      before.send({ type: "error", reason: "seat_taken" });
+      before.close();
+    }
     this.start();
     // At once, because the welcome view is built next; a departure the pump has
     // not seen yet must then not follow it.
@@ -318,6 +347,7 @@ export class World {
   unseat(firmId, send) {
     if (!this.holdsSeat(firmId, send)) return;
     this.seats.delete(firmId);
+    this.population.observe(this.seats.size);
     // D31: 120s of grace before the world treats them as gone. The world does
     // NOT pause. Queued like any command, so a shot that arrived before he left
     // is played before he left (Q89).
@@ -459,13 +489,13 @@ export class World {
       worldId: this.id,
       tick: this.state.tick,
       ledger: led,
-      news: worldNews(this.state, led?.lastExtractTick ?? 0, this.rules.detection),
+      news: worldNews(this.state, led?.lastExtractTick ?? 0, this.rules.detection, firmId),
       activeFirms: this.state.firms.filter((f) => f.state !== 0).length,
       contracts: this.state.contractPool.filter((c) => c.acceptedBy < 0).length,
       // D50: the briefing is read on the splash screen BEFORE dropping in,
       // which makes it the right carrier for the disclosure. A player deciding
       // whether to join should not have to go and find a server list.
-      standing: this.standing(),
+      standing: this.standing({ inside: true }),
     };
   }
 

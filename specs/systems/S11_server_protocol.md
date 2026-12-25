@@ -64,16 +64,41 @@ nothing at all when it disconnects in a fight.
 
 **One connection has the seat: the newest (WH-1c).** A second `hello` for the same
 Firm, from another tab or a new connection, takes the seat. The one before it
-gets `{type: "error", reason: "seat_taken"}` once, no more views, and the same
-answer to every `command` and `dropZones` it sends. Its token still works: a new
-`hello` takes the seat back. Only the connection in the seat can leave
+gets `{type: "error", reason: "seat_taken"}` once and is then closed by the server
+(D78/Q100). Whatever it sends while it is being closed is dropped, a `hello` too.
+Its token still works: a `hello` on a new connection takes the seat back. Only the connection in the seat can leave
 (`unseat(firmId, send)`), so closing the older one, however late, stops no views
 and starts no grace.
 
-The older one is NOT closed by the server. `client/js/session.js` reconnects
-whenever it is closed and would take the seat back, so two open tabs would throw
-each other out every half second. Closing it needs a client that knows
-`seat_taken` as final (**Q100**).
+Closing it is safe because the client treats `seat_taken` as final and comes back
+only when the player asks (S12). A client that reconnects after every close would
+make two tabs throw each other out for ever.
+
+**How many people are connected is a band, never a number (D78/Q99, D68).**
+`population` is `empty`, `few`, `busy` or `full`, in `/worlds`, `/health`,
+`/healthz`, `briefing.standing`, and both halves of `seasonRotated`.
+`server/population.js`, numbers in `data/season.json`:
+
+| Band | When |
+|---|---|
+| `empty` | nobody connected |
+| `few` | below `busyPct` (50) percent of the Firms people can have: 1 to 6 of 13 (16 less 3 AI) |
+| `busy` | from there up: 7 or more of 13 |
+| `full` | `World.freeFirm()` finds none, so a newcomer would get `world_full`. The same function answers both. A Firm left in the city keeps its place |
+
+- **It moves only every `updateSeconds` (600), to the most people there were at once
+  in the period before.** Somebody who leaves is counted for another 10 to 20
+  minutes, and an absence shorter than ten never shows. His protection is on screen
+  for 120 seconds, so the two cannot be matched.
+- `full` is said at once, and unsaid at the next update. A deployed player who
+  disconnects does not free a place, so this names nobody on the street.
+- A world that wakes says the true band at once: that it woke is visible anyway.
+- Whoever is in the world is told at least `few`.
+- `sleeping` and the tick stay public. A world sleeps when nobody is connected and no
+  person's Firm is in the city; the deploy guard needs both (**Q104**).
+- `news.rivalsActive` counts every other deployed Firm. It counted AI Firms, and
+  `activeFirms` less that was the number of people's Firms.
+- There is no operator-only surface, so the exact number is published nowhere.
 
 **Events are ROUTED, not broadcast.** A message reaches a seat only if it
 concerns that Firm; world-scale events (heat, dormancy) go to everyone. A rival

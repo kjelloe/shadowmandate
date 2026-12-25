@@ -122,7 +122,8 @@ async function main() {
     browser = await launchBrowser(chromium, { headless: !HEADED });
     // Keep frames cheap: headless SwiftShader runs rAF unthrottled and a busy
     // scene starves the click queue. Harness artefact, not a client bug.
-    const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
+    const context = await browser.newContext({ viewport: { width: 640, height: 360 } });
+    const page = await context.newPage();
     page.on("pageerror", (e) => failures.push(`pageerror: ${e.message}`));
     page.setDefaultTimeout(8000);
 
@@ -471,6 +472,46 @@ async function main() {
         (x) => x.some((s) => SUPPRESSED.test(s)), 40);
       check("the suppressor works, or says why not", answer.some((s) => SUPPRESSED.test(s)), JSON.stringify(answer));
     } finally { rival.leave(); }
+
+    // --- the same Firm in a second tab (Q100) -------------------------------
+    // The new tab plays, the old one says so and stays away until it is asked.
+    // The new tab's connection runs through the gate, so that it can be cut.
+    const wires = [];
+    const second = await context.newPage();
+    second.on("pageerror", (e) => failures.push(`pageerror in the second tab: ${e.message}`));
+    await second.routeWebSocket(/\/ws$/, (ws) => { ws.connectToServer(); wires.push(ws); });
+    const shown = (tab) => tab.evaluate(() => ({
+      screen: [...document.querySelectorAll(".screen")].filter((s) => !s.hidden).map((s) => s.id).join(),
+      firm: window.__smDebug?.firmId ?? null, tick: window.__smDebug?.tick ?? 0,
+      text: document.getElementById("elsewhere").innerText, waits: document.getElementById("take-over").disabled,
+    }));
+    const ticksOn = async (tab) => {
+      const { tick } = await shown(tab);
+      return (await until(() => shown(tab), (x) => x.tick > tick + 3, 100)).tick > tick + 3;
+    };
+    const firm = (await shown(page)).firm;
+    await second.goto(url);
+    const playing = await until(() => shown(second), (x) => x.screen === "world", 200);
+    check("a second tab plays the same Firm, where it is", playing.screen === "world" && playing.firm === firm, JSON.stringify(playing));
+    const parked = await until(() => shown(page), (x) => x.screen === "elsewhere", 100);
+    check("the first tab says it is played in another tab, and shows nothing else",
+      parked.screen === "elsewhere" && /another tab/i.test(parked.text) && /play here instead/i.test(parked.text), JSON.stringify(parked));
+
+    wires[0].close();
+    const backAgain = await until(async () => ({ ...await shown(second), wires: wires.length }), (x) => x.wires === 2, 100);
+    check("a tab whose connection drops comes back by itself", backAgain.wires === 2 && await ticksOn(second), JSON.stringify(backAgain));
+    await sleep(3000);
+    check("the first tab has not gone back for the seat by itself",
+      (await shown(page)).screen === "elsewhere" && (await shown(second)).screen === "world" && await ticksOn(second));
+
+    const takeHit = await hitTest("take-over");
+    check("the take-over button is clickable", takeHit.ok, takeHit.why);
+    await page.click("#take-over");
+    const again = await until(() => shown(page), (x) => x.screen === "world", 100);
+    check("pressing it brings the city back", again.screen === "world" && again.firm === firm && await ticksOn(page), JSON.stringify(again));
+    const away = await until(() => shown(second), (x) => x.screen === "elsewhere", 100);
+    check("and now the second tab is the one that waits, with a button that works", away.screen === "elsewhere" && !away.waits, JSON.stringify(away));
+    await second.close();
 
     // --- no silent failures ------------------------------------------------
     // fatal() must put errors ON THE PAGE. An error bar that only exists in the

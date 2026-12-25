@@ -94,12 +94,7 @@ const http = createServer((req, res) => {
       ok: true,
       uptimeSec: Math.trunc(process.uptime()),
       ruleset: rules.version,
-      worlds: [...worlds.values()].map((w) => ({
-        id: w.id,
-        tick: w.state?.tick ?? 0,
-        seats: w.seats?.size ?? 0,
-        sleeping: w.sleepingSince !== null,
-      })),
+      worlds: [...worlds.values()].map((w) => w.pulse()),
     }));
     return;
   }
@@ -131,6 +126,8 @@ wss.on("connection", (socket) => {
   };
 
   socket.on("message", (raw) => {
+    // What arrives while it is being closed gets no answer, and no seat.
+    if (socket.readyState !== socket.OPEN) return;
     let frame;
     try { frame = JSON.parse(raw.toString()); } catch { return send({ type: "error", reason: "bad_json" }); }
     if (!frame || typeof frame !== "object") return send({ type: "error", reason: "bad_frame" });
@@ -141,15 +138,13 @@ wss.on("connection", (socket) => {
         let id = resolveToken(ledger, frame.token);
         let issued = null;
         if (id === null) {
-          // A free human seat: AI Firms hold the low ids, so scan past them.
-          const free = world.state.firms.find((f) => !f.isAi && f.state === 0
-            && ![...world.seats.keys()].includes(f.id));
+          const free = world.freeFirm();
           if (!free) return send({ type: "error", reason: "world_full" });
           issued = issueIdentity(ledger, free.id);
           id = free.id;
         }
         firmId = id;
-        world.seat(firmId, send);
+        world.seat(firmId, send, () => socket.close());
         send({
           type: "welcome",
           firmId,

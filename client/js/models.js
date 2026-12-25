@@ -468,6 +468,7 @@ export function standingRows(standing) {
   rows.push(standing.endless
     ? ["splash.day", "splash.dayEndless", displayDay(standing.day)]
     : ["splash.day", `${displayDay(standing.day)} / ${standing.days | 0}`]);
+  if (standing.population) rows.push(["splash.population", `population.${standing.population}`]);
   // A world with no Firms in it yet has no tier range, and printing "0–0"
   // would read as a claim about the opposition rather than as its absence.
   if (standing.streetAttacks !== undefined) {

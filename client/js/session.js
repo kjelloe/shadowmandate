@@ -12,12 +12,14 @@ export function createRemoteSession({ url, token }) {
   const listeners = new Set();
   let socket = null;
   let backoff = 500;
+  let parked = false;    // another tab has the seat, and nobody asked for it back
 
   const session = {
     view: null,
     firmId: null,
     briefing: null,
     connected: false,
+    elsewhere: false,    // from losing the seat until the welcome that gives it back
     recoveryCode: null,
     debrief: null,
     content: null,
@@ -45,22 +47,34 @@ export function createRemoteSession({ url, token }) {
         socket.send(JSON.stringify({ type: "claim", code }));
       }
     },
+
+    // The only way back for a tab that has lost its seat (Q100). By itself it
+    // would take the seat from the tab in use.
+    takeOver() {
+      if (!parked) return;
+      parked = false;
+      backoff = 500;
+      socket.close();
+      connect();
+    },
   };
 
   const emit = (events = []) => { for (const fn of listeners) fn(session, events); };
 
   function connect() {
-    socket = new WebSocket(url);
-    socket.addEventListener("open", () => {
+    const mine = socket = new WebSocket(url);
+    mine.addEventListener("open", () => {
       backoff = 500;
       session.connected = true;
-      socket.send(JSON.stringify({ type: "hello", token: localStorage.getItem("sm.token") }));
+      mine.send(JSON.stringify({ type: "hello", token: localStorage.getItem("sm.token") }));
     });
-    socket.addEventListener("message", (ev) => {
+    mine.addEventListener("message", (ev) => {
+      if (mine !== socket) return;
       let msg;
       try { msg = JSON.parse(ev.data); } catch { return; }
       switch (msg.type) {
         case "welcome":
+          session.elsewhere = false;
           session.firmId = msg.firmId;
           session.briefing = msg.briefing;
           session.view = msg.view;
@@ -108,13 +122,20 @@ export function createRemoteSession({ url, token }) {
           location.reload();
           break;
         case "error":
+          if (msg.reason === "seat_taken") {
+            parked = session.elsewhere = true;
+            emit([{ type: "seatTaken" }]);
+            break;
+          }
           emit([{ type: "serverError", reason: msg.reason }]);
           break;
         default: break;
       }
     });
-    socket.addEventListener("close", () => {
+    mine.addEventListener("close", () => {
+      if (mine !== socket) return;
       session.connected = false;
+      if (parked) return;
       emit([{ type: "disconnected" }]);
       // Reconnect with backoff: D31 gives 120s of grace, so a blip must not
       // cost the deployment. The world keeps running either way.

@@ -205,6 +205,33 @@ async function main() {
           }, TAP_MIN);
           check(`board rows >= ${TAP_MIN}px tall`, rowsSmall.length === 0, rowsSmall.join(", "));
         }
+
+        // The other-tab screen (Q100), over the board that was open, by tap.
+        const second = await ctx.newPage();
+        await second.goto(url);
+        const pane = () => page.evaluate(() => {
+          const box = (el) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); };
+          const button = document.getElementById("take-over"), [l, t, r, b] = box(button);
+          return {
+            shown: !document.getElementById("elsewhere").hidden, board: !document.getElementById("cityinfo").hidden,
+            boxes: [...document.querySelectorAll("#elsewhere > *")].map(box), button: [r - l, b - t],
+            onTop: document.elementFromPoint((l + r) / 2, (t + b) / 2) === button,
+            scrollW: document.documentElement.scrollWidth, vw: window.innerWidth, vh: window.innerHeight,
+          };
+        });
+        let away = await pane();
+        for (let i = 0; i < 60 && !away.shown; i++) { await sleep(250); away = await pane(); }
+        check("the other-tab screen fits, with a thumb-sized button nothing covers",
+          away.shown && !away.board && away.onTop && away.button.every((n) => n >= TAP_MIN) && away.scrollW <= away.vw + 1
+            && away.boxes.every(([l, t, r, b]) => l >= 0 && t >= 0 && r <= away.vw && b <= away.vh), JSON.stringify(away));
+        await page.tap("#take-over");
+        let back = false;
+        for (let i = 0; i < 60 && !back; i++) {
+          await sleep(250);
+          back = await page.evaluate(() => !document.getElementById("world").hidden);
+        }
+        check("a tap takes the seat back", back);
+        await second.close();
       }
       await ctx.close();
     }

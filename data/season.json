@@ -15,6 +15,11 @@
     "reputation",
     "upgrades"
   ],
+  "population": {
+    "busyPct": 50,
+    "updateSeconds": 600
+  },
+  "note_population": "D78/Q99. What the server says about the number of connected people: empty (none), few, busy (from busyPct of the Firms people can have) or full (a newcomer would be turned away). Updated every updateSeconds of real time with the most people there were at once in the period before; full is said at once. Must stay longer than reconnectGraceTicks, which is on screen while somebody is gone.",
   "reconnectGraceTicks": 1200,
   "fightWindowTicks": 100,
   "note_fightWindow": "D77/Q89. A Firm in a fight with another Firm within this many ticks gets no reconnect grace when its player disconnects. What counts as a fight is in S04.",

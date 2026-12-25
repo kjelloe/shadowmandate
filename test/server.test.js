@@ -250,9 +250,10 @@ function twoTabs() {
   world.start = () => {};
   const got = { older: [], newer: [] };
   const older = (m) => got.older.push(m), newer = (m) => got.newer.push(m);
-  world.seat(0, older);
-  world.seat(0, newer);
-  return { world, got, older, newer };
+  const closed = [];
+  world.seat(0, older, () => closed.push(`older, told ${got.older.length}`));
+  world.seat(0, newer, () => closed.push(`newer, told ${got.newer.length}`));
+  return { world, got, older, newer, closed };
 }
 const left = (world) => world.commandLog.filter((c) => c.type === CMD_DISCONNECT).length;
 
@@ -261,6 +262,16 @@ test("the newer connection has the seat, and the older one is told once, by name
   world.tick(); world.tick();
   assert.deepEqual(got.older, [{ type: "error", reason: "seat_taken" }]);
   assert.deepEqual(got.newer.map((m) => m.type), ["view", "view"]);
+});
+
+test("the older connection is closed, after it has been told, and only that one", () => {
+  const { world, older, newer, closed } = twoTabs();
+  assert.deepEqual(closed, ["older, told 1"]);
+  world.seat(0, newer, () => closed.push("the live one"));
+  assert.equal(closed.length, 1, "a second hello on one connection closed it");
+  world.unseat(0, older);
+  world.unseat(0, newer);
+  assert.equal(closed.length, 1, "a connection that left by itself was closed again");
 });
 
 test("closing the older connection takes nothing from the live one", () => {

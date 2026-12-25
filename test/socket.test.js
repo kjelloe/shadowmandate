@@ -40,7 +40,7 @@ async function connect(port, token = null) {
   return { socket, got, send, next, welcome: await next("welcome") };
 }
 
-test("two tabs of one player: the newer one plays, and closing the older one changes nothing", async (t) => {
+async function hostedServer(t) {
   const dir = mkdtempSync(join(tmpdir(), "sm-socket-"));
   const port = await freePort();
   const server = spawn(process.execPath, ["server/index.js"], {
@@ -48,8 +48,15 @@ test("two tabs of one player: the newer one plays, and closing the older one cha
     env: { ...process.env, PORT: String(port), LEDGER_PATH: join(dir, "ledger.json"), TICK_MS: "20" },
   });
   t.after(() => { server.kill(); rmSync(dir, { recursive: true, force: true }); });
-  const health = () => fetch(`http://127.0.0.1:${port}/health`).then((r) => r.json(), () => null);
-  await until("the server", health);
+  const get = (path) => fetch(`http://127.0.0.1:${port}${path}`).then((r) => r.json(), () => null);
+  await until("the server", () => get("/health"));
+  return { port, get };
+}
+
+const closing = (tab) => until("the server's close", () => tab.socket.readyState === WebSocket.CLOSED);
+
+test("two tabs of one player: the newer one plays, the older one is told, closed, and may come back", async (t) => {
+  const { port } = await hostedServer(t);
 
   const older = await connect(port);
   const { firmId, token } = older.welcome;
@@ -57,33 +64,67 @@ test("two tabs of one player: the newer one plays, and closing the older one cha
   const { auto } = await older.next("dropZones");
   older.send({ type: "command", command: { type: CMD_DROP_IN, firmId, cellX: auto.cellX, cellY: auto.cellY } });
   const agent = (await until("the landing", () => older.got.find((m) => m.view?.agents?.length))).view.agents[0];
+  const order = (stance) => ({ type: "command", command: { type: CMD_SET_STANCE, agentId: agent.id, stance } });
+  const stance = (tab) => tab.got.filter((m) => m.type === "view").at(-1)?.view.agents[0].stance;
+  const noGrace = (views) => assert.ok(
+    views.every((m) => m.view.agents[0].protectedTicks <= RULES.hq.landingProtectionTicks),
+    "a disconnect grace began for a player who is still there");
+  const tenViews = (tab) => {
+    const from = tab.got.length;
+    return until("ten more views", () => {
+      const more = tab.got.slice(from).filter((m) => m.type === "view");
+      return more.length >= 10 && more;
+    });
+  };
 
+  older.socket.pause();     // it has not heard yet that it is being closed
   const newer = await connect(port, token);
   assert.equal(newer.welcome.firmId, firmId);
-  assert.equal((await older.next("error")).reason, "seat_taken");
+  // What it sends while it is being closed is nobody's order, and no hello either.
+  older.send(order(0));
+  older.send({ type: "hello", token });
+  await tenViews(newer);
+  older.socket.resume();
+  await closing(older);
+  assert.deepEqual(older.got.at(-1), { type: "error", reason: "seat_taken" }, "told, and nothing after that");
+  noGrace(await tenViews(newer));
+  assert.notEqual(stance(newer), 0);
+  newer.send(order(2));
+  await until("the live tab's own order", () => stance(newer) === 2);
 
-  const stances = () => newer.got.filter((m) => m.type === "view").at(-1)?.view.agents[0].stance;
-  for (const frame of [
-    { type: "command", command: { type: CMD_SET_STANCE, agentId: agent.id, stance: 0 } },
-    { type: "dropZones" },
-  ]) {
-    const from = older.got.length;
-    older.send(frame);
-    assert.equal((await older.next("error", from)).reason, "seat_taken");
-  }
-  newer.send({ type: "command", command: { type: CMD_SET_STANCE, agentId: agent.id, stance: 2 } });
-  await until("the live tab's own order", () => stances() === 2);
+  const back = await connect(port, token);
+  assert.equal(back.welcome.firmId, firmId);
+  await closing(newer);
+  assert.equal(newer.got.at(-1).reason, "seat_taken");
+  back.send(order(1));
+  await until("an order after the take-over", () => stance(back) === 1);
+  noGrace(await tenViews(back));
 
-  older.socket.close();
-  await new Promise((resolve) => older.socket.on("close", resolve));
-  const from = newer.got.length;
-  const views = await until("ten more views", () => {
-    const more = newer.got.slice(from).filter((m) => m.type === "view");
-    return more.length >= 10 && more;
-  });
-  assert.ok(views.every((m) => m.view.agents[0].protectedTicks <= RULES.hq.landingProtectionTicks),
-    "a disconnect grace began for a player who is still there");
-  assert.equal((await health()).worlds[0].seats, 1);
-  newer.socket.close();
-  await until("the seat to empty", async () => (await health()).worlds[0].seats === 0);
+});
+
+test("a connection that closes leaves its seat", async (t) => {
+  const { port, get } = await hostedServer(t);
+  const only = await connect(port);
+  assert.equal((await get("/health")).worlds[0].sleeping, false);
+  only.socket.close();
+  await until("the world to sleep", async () => (await get("/health")).worlds[0].sleeping);
+});
+
+test("Q99: what the public routes and the welcome say does not change with one person more or less", async (t) => {
+  const { port, get } = await hostedServer(t);
+  const first = await connect(port);
+  const outside = async () => {
+    const said = [await get("/worlds"), await get("/health"), await get("/healthz"), await get("/version")];
+    return JSON.stringify(said, (key, value) => (["tick", "uptimeSec"].includes(key) ? null : value));
+  };
+  const alone = await outside();
+  assert.ok(alone.includes('"population":"few"'), alone);
+  const others = [await connect(port), await connect(port), await connect(port)];
+  assert.equal(await outside(), alone);
+  assert.equal(others[2].welcome.briefing.standing.population, "few");
+  const standing = (tab) => ({ ...tab.welcome.briefing.standing, tick: 0 });
+  assert.deepEqual(standing(others[2]), standing(first));
+  others[0].socket.close();
+  await closing(others[0]);
+  assert.equal(await outside(), alone);
 });

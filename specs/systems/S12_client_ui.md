@@ -463,3 +463,22 @@ what was allowed is `rejected`. The client works out no range, line or protectio
   photographs a staged street with the shipped page and the real engine.
 
 **Not built:** sound (CF-5).
+
+## Playing in another tab (2026-12-25; D78/Q100, Q99)
+
+- `#elsewhere` is a screen like the splash: shown and hidden, never rebuilt. It comes
+  up when the server says `seat_taken`, puts the city, the zone picker with its
+  countdown, and City Info away, and has one button. No animation, so nothing to
+  reduce.
+- **A tab that lost its seat does not come back by itself**, however its connection
+  ends. `session.takeOver()`, called by the button only, opens a new connection. Until
+  the welcome the button reads TAKING OVER; if the server is away it keeps trying.
+- `session.elsewhere` is true from `seat_taken` to that welcome. Then the city if the
+  Firm is in the field, else the splash: the other tab may have dropped in or left.
+- Every other lost connection comes back by itself as before (500 ms, doubling to 8 s).
+- An event from a connection that is no longer the current one is ignored.
+- The splash and the season change say how many people are here, in words
+  (`splash.population`, `population.<band>`). No screen ever showed the number.
+- `npm run ui` opens a second tab, cuts its connection, and takes over with the first;
+  `npm run mobile` does the screen and the tap at both phone widths.
+

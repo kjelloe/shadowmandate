@@ -104,7 +104,31 @@ function splashText(b) {
   ].join("\n");
 }
 
+// Q100: another tab has this Firm. Everything here is out of date, so everything
+// is put away, and nothing happens until he asks for it back.
+let wasElsewhere = false;
+function showElsewhere(asked) {
+  if (!wasElsewhere) {
+    wasElsewhere = true;
+    clearInterval(zoneTimer);
+    $("#cityinfo").hidden = true;
+    show("elsewhere");
+  }
+  $("#take-over").disabled = asked;
+  $("#take-over").textContent = t(asked ? "elsewhere.wait" : "elsewhere.takeOver");
+}
+$("#take-over").addEventListener("click", () => {
+  showElsewhere(true);
+  session.takeOver();
+});
+
 session.onChange((s, events) => {
+  if (s.elsewhere) {
+    if ((events ?? []).some((e) => e.type === "seatTaken")) showElsewhere(false);
+    return;
+  }
+  // The other tab may have dropped in or pulled out since.
+  if (wasElsewhere) { wasElsewhere = false; show("splash"); }
   // BEFORE the no-view guard, and that ordering is the whole point: a rotation
   // deliberately clears the view, so handling it after `if (!s.view) return`
   // would drop the one message that explains why everything vanished.
@@ -176,7 +200,7 @@ session.onChange((s, events) => {
     tick: s.view.tick,
     firmId: session.firmId ?? null,
     agent: ownAgent(s.view) ?? null,
-    screen: ["splash", "dropzone", "debrief", "world"].find((id) => !$(`#${id}`).hidden) ?? null,
+    screen: ["splash", "dropzone", "elsewhere", "debrief", "world"].find((id) => !$(`#${id}`).hidden) ?? null,
     openOverlays: ["cityinfo", "standoff", "building", "evac"].filter((id) => !$(`#${id}`).hidden),
     boardCount: (s.view.board?.contracts ?? []).length,
     activeCount: (s.view.active ?? []).length,
