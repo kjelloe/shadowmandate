@@ -14,6 +14,7 @@ import {
 } from "./state.js";
 import { agentCell, districtAt } from "./detection.js";
 import { clearCredentials } from "./access.js";
+import { noteFight } from "./protection.js";
 import { recoveryContractFor } from "./contracts.js";
 import { cellToWorld, worldToCellFloor } from "../shared/fixedmath.js";
 import { isPassable } from "./terrain.js";
@@ -359,7 +360,11 @@ function stepPerimeter(state, hq, cfg) {
     const cell = agentCell(agent);
     if (!withinPerimeter(hq, cell.x, cell.y, cfg)) continue;
     if (agent.firmId === hq.firmId) ownerPresent = true;
-    else if (agent.state === AGENT_ACTIVE) intruder = agent;
+    else if (agent.state === AGENT_ACTIVE) {
+      intruder = agent;
+      // For as long as he stands there: the alarm event is only for his arrival.
+      noteFight(state, [hq.firmId, agent.firmId]);
+    }
   }
 
   if (intruder) {

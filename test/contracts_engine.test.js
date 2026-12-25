@@ -85,6 +85,8 @@ test("apply is pure for every command in the vocabulary", () => {
     { type: CMD.CMD_ENTER_BUILDING, agentId: 0 },
     { type: CMD.CMD_STANDOFF_CHOICE, agentId: 0, standoffId: 0, choice: 1 },
     { type: CMD.CMD_DORMANCY_TICK, elapsedMs: 60000 },
+    { type: CMD.CMD_DISCONNECT, firmId: 0 },
+    { type: CMD.CMD_RECONNECT, firmId: 0 },
   ];
   for (const command of commands) {
     assert.ok(validate(command), `test command is malformed: ${JSON.stringify(command)}`);
@@ -137,6 +139,8 @@ test("every command in the vocabulary is implemented", () => {
     [CMD.CMD_CANCEL_EVAC]: { firmId: 0 },
     [CMD.CMD_EXTRACT]: { firmId: 0 },
     [CMD.CMD_REDROP]: { firmId: 0 },
+    [CMD.CMD_DISCONNECT]: { firmId: 0 },
+    [CMD.CMD_RECONNECT]: { firmId: 0 },
     [CMD.CMD_MOVE]: { agentId: 0, cellX: 5, cellY: 5 },
     [CMD.CMD_SET_STANCE]: { agentId: 0, stance: 1 },
     [CMD.CMD_ENTER_VEHICLE]: { agentId: 0 },

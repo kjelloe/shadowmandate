@@ -48,9 +48,20 @@ M0: layout exists with firepower-derived seed values where reused; ruleset
 manifest hash test; i18n parity test; D8 grep test. Every later slice adds
 its keys here first.
 
-## Era 7 (2026-12-25) — the current ruleset
+## Era 8 (2026-12-25) — the current ruleset
 
-`data/ruleset.json` is **`sm-era-7`** (WH-1b, street guard; D75/Q63, D76/Q86).
+`data/ruleset.json` is **`sm-era-8`** (WH-1c, no grace out of a fight; D77/Q89).
+Rules in S04. New hashed state: `firm.fightUntil`.
+
+| File | Key | Change |
+|---|---|---|
+| `season.json` | `fightWindowTicks` 100 | new |
+
+Era-7 baselines are void. None had been measured.
+
+## Era 7 (2026-12-25)
+
+`data/ruleset.json` was **`sm-era-7`** (WH-1b, street guard; D75/Q63, D76/Q86).
 Rules in S04 and S05. New hashed state: `state.streetAttacks`,
 `firm.protectedUntil`.
 

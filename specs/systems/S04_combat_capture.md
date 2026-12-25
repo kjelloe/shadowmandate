@@ -224,12 +224,40 @@ the reducer, the AI and the aim line get one answer. Two more refusals of
   redrop, for the whole Firm, wherever its agents are (**Q87**).
 - **D31 grace** shields the same way for its 1200 ticks. It is not told apart
   from landing protection: only a human can lose a connection, and D68 rules
-  that the human/AI split is never disclosed (**Q89**).
+  that the human/AI split is never disclosed. No grace out of a fight: below.
 - **The Firm's own first hostile act ends both** (**Q88**): drawing, using an
   item on a rival, a shot, ENGAGE, capturing a rival, a takedown on a rival,
   entering a rival's HQ perimeter, looting. Event `protectionEnded {firmId}`.
   Walking, WITHDRAW, holstering and entering a compound do not.
 - The flat 55 of ENGAGE is not an item and is not stopped by protection (**Q90**).
+
+### No grace out of a fight (WH-1c, 2026-12-25, era `sm-era-8`; D77/Q89)
+
+`firm.fightUntil` (hashed, not positional) is set to `tick +
+season.fightWindowTicks` (100) for BOTH Firms by:
+
+| Act | Read from |
+|---|---|
+| A shot with the sidearm. One that hits nobody counts for the shooter only | `shotFired` |
+| The suppressor on somebody, whether it works or fails | `agentSubdued`, `subdueFailed` |
+| ENGAGE in a standoff, by button or by drawing, from the moment it is chosen; again when it ends in blows or the other withdraws from it | `standoffChoice`, `standoffCombat`, `standoffWithdrawn` |
+| Taking a downed rival | `agentCaptured` with a Firm |
+| A takedown on a rival in a compound | `agentDumped` |
+| A rival on his feet inside the HQ perimeter, every tick he is there (looting included) | `stepPerimeter` |
+
+These are the acts between two Firms that took effect. They do not count:
+
+- a **refused** act. Trying to shoot a protected Firm would otherwise take its
+  grace away for nothing;
+- **drawing** outside a standoff: a drawn weapon does not say at whom (**Q97**);
+- anything with the **Authority** (patrols, arrests, guards, the disruptor): the
+  grace is a shield against Firms, so a quarrel with the police says nothing;
+- a standoff nobody ENGAGEs in, and a raid that is announced but not there yet.
+
+A disconnect with `tick < fightUntil` gives **no grace**, and none starts later by
+itself (**Q96**): the agents stay in the world, as open to attack and raids as any
+connected Firm's, until the player comes back and leaves in peace. `fightUntil`
+does not touch landing protection and is in no view.
 
 **What a loud act costs** (tested): every shot, hit or miss, burns the shooter
 and raises his district by `standoffCombat`, plus `burn` the first time. The

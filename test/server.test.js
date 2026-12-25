@@ -19,7 +19,7 @@ import {
   generateRecoveryCode, CODE_WORDS,
 } from "../server/identity.js";
 import { buildView, FORBIDDEN_IN_VIEW } from "../engine/view.js";
-import { CMD_DROP_IN, CMD_EXTRACT } from "../engine/commands.js";
+import { CMD_DISCONNECT, CMD_DROP_IN, CMD_EXTRACT } from "../engine/commands.js";
 import { AGENT_ACTIVE, AGENT_HELD } from "../engine/state.js";
 import { findDropZones } from "../engine/citygen.js";
 import { RULES, centralDropZone } from "./helpers.js";
@@ -221,25 +221,96 @@ test("an agent inside a building is not reported to rivals at all", () => {
 
 test("a world ticks, seats a player, and unseats them", () => {
   const { world } = hostedWorld();
-  const sent = [];
-  world.seat(0, (msg) => sent.push(msg));
+  const sent = [], send = (msg) => sent.push(msg);
+  world.seat(0, send);
   world.tick();
   assert.ok(sent.length > 0, "a seated player received nothing");
   assert.equal(sent[0].type, "view");
   assert.ok(sent[0].view, "the broadcast carried no view");
-  world.unseat(0);
+  world.unseat(0, send);
   assert.equal(world.seats.size, 0);
   world.stop();
 });
 
 test("D31: unseating sets the reconnect grace rather than pausing the world", () => {
   const { world } = hostedWorld();
-  world.seat(0, () => {});
+  const send = () => {};
+  world.seat(0, send);
   const tickBefore = world.state.tick;
-  world.unseat(0);
+  world.unseat(0, send);
+  world.drain();
   assert.equal(world.state.firms[0].graceTicks, RULES.season.reconnectGraceTicks);
   world.start(); world.tick(); world.stop();
   assert.ok(world.state.tick > tickBefore, "the world paused when a player left");
+});
+
+// One Firm, two connections: a second tab, or a dead socket noticed late.
+function twoTabs() {
+  const { world } = hostedWorld({ ai: 0 });
+  world.start = () => {};
+  const got = { older: [], newer: [] };
+  const older = (m) => got.older.push(m), newer = (m) => got.newer.push(m);
+  world.seat(0, older);
+  world.seat(0, newer);
+  return { world, got, older, newer };
+}
+const left = (world) => world.commandLog.filter((c) => c.type === CMD_DISCONNECT).length;
+
+test("the newer connection has the seat, and the older one is told once, by name", () => {
+  const { world, got } = twoTabs();
+  world.tick(); world.tick();
+  assert.deepEqual(got.older, [{ type: "error", reason: "seat_taken" }]);
+  assert.deepEqual(got.newer.map((m) => m.type), ["view", "view"]);
+});
+
+test("closing the older connection takes nothing from the live one", () => {
+  const { world, got, older, newer } = twoTabs();
+  world.unseat(0, older);
+  world.tick();
+  assert.equal(got.newer.length, 1, "the live connection stopped getting views");
+  assert.equal(world.state.firms[0].graceTicks, 0, "a grace began while the player is there");
+  assert.equal(left(world), 0);
+  assert.equal(world.sleepingSince, null);
+
+  world.unseat(0, newer);
+  world.tick();
+  assert.equal(left(world), 1, "the live one closing is a disconnect");
+  const grace = world.state.firms[0].graceTicks;
+  assert.ok(grace > 0);
+});
+
+test("the older connection closing LAST does not start a grace of its own", () => {
+  const { world, older, newer } = twoTabs();
+  world.state.firms[0].state = 1;      // deployed, so the world stays awake
+  world.state.firms[0].fightUntil = 3;
+  world.unseat(0, newer);
+  for (let i = 0; i < 5; i++) world.tick();
+  assert.equal(world.state.firms[0].graceTicks, 0, "he left in a fight");
+  world.unseat(0, older);
+  world.tick();
+  assert.equal(left(world), 1);
+  assert.equal(world.state.firms[0].graceTicks, 0, "a spare tab bought the grace the fight had cost");
+});
+
+test("the older connection can take the seat back", () => {
+  const { world, got, older, newer } = twoTabs();
+  world.seat(0, older);
+  world.unseat(0, newer);
+  world.tick();
+  assert.deepEqual(got.newer, [{ type: "error", reason: "seat_taken" }]);
+  assert.equal(got.older.at(-1).type, "view");
+});
+
+test("a seat whose connection fails while sending has left like any other", () => {
+  const { world } = hostedWorld({ ai: 0 });
+  world.start = () => {};
+  const broken = () => { throw new Error("gone"); };
+  world.seat(0, broken);
+  world.tick();
+  world.unseat(0, broken);             // its close arrives afterwards
+  world.drain();
+  assert.equal(left(world), 1);
+  assert.equal(world.state.firms[0].graceTicks, RULES.season.reconnectGraceTicks);
 });
 
 test("a world sleeps when the last player leaves, and wakes with one dormancy command", () => {
@@ -250,9 +321,10 @@ test("a world sleeps when the last player leaves, and wakes with one dormancy co
   // so sleepIfEmpty reports the TRANSITION, not the state. Seat a player to
   // wake it, then leave, which is the lifecycle that actually happens.
   assert.ok(world.sleepingSince !== null, "a fresh world should start asleep");
-  world.seat(0, () => {});
+  const send = () => {};
+  world.seat(0, send);
   assert.equal(world.sleepingSince, null, "seating did not wake the world");
-  world.unseat(0);
+  world.unseat(0, send);
   assert.ok(world.sleepingSince !== null, "the world stayed awake with nobody in it");
 
   advance(3 * 60 * 60 * 1000);   // three hours

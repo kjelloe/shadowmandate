@@ -54,6 +54,27 @@ Implemented: the world pump (queue → apply → AI step → broadcast), per-sea
 fog-filtered views, seat/unseat with D31 grace, sleep-and-wake driven by real
 seats with an injectable clock, and the return-visit briefing.
 
+**Leaving and coming back are commands (WH-1c, 2026-12-25, D77/Q89).** `unseat`
+queues `disconnect`, so a shot that arrived first is played first. `seat` runs
+`reconnect` at once, because the welcome view is built next, and drops a
+`disconnect` of the same Firm still in the queue. Both are in `SERVER_ONLY`: a
+seat that could send its own would buy the grace. Neither emits an event. A rival
+in sight sees `protected` turn 1 when a Firm disconnects in peace, as before, and
+nothing at all when it disconnects in a fight.
+
+**One connection has the seat: the newest (WH-1c).** A second `hello` for the same
+Firm, from another tab or a new connection, takes the seat. The one before it
+gets `{type: "error", reason: "seat_taken"}` once, no more views, and the same
+answer to every `command` and `dropZones` it sends. Its token still works: a new
+`hello` takes the seat back. Only the connection in the seat can leave
+(`unseat(firmId, send)`), so closing the older one, however late, stops no views
+and starts no grace.
+
+The older one is NOT closed by the server. `client/js/session.js` reconnects
+whenever it is closed and would take the seat back, so two open tabs would throw
+each other out every half second. Closing it needs a client that knows
+`seat_taken` as final (**Q100**).
+
 **Events are ROUTED, not broadcast.** A message reaches a seat only if it
 concerns that Firm; world-scale events (heat, dormancy) go to everyone. A rival
 is not told about someone else's deployment — asserted.

@@ -6,7 +6,9 @@
 // fog-filtered VIEWS. It never sends state.
 
 import { apply } from "../engine/reducer.js";
-import { CMD_ADVANCE_TICK, CMD_DORMANCY_TICK, CMD_EXTRACT, validate } from "../engine/commands.js";
+import {
+  CMD_ADVANCE_TICK, CMD_DISCONNECT, CMD_DORMANCY_TICK, CMD_EXTRACT, CMD_RECONNECT, validate,
+} from "../engine/commands.js";
 import { createInitialState } from "../engine/state.js";
 import { generateCity, findDropZones, autoSelectDropZone } from "../engine/citygen.js";
 import { buildView, sightOf } from "../engine/view.js";
@@ -154,7 +156,7 @@ export class World {
         // ledger, and D68 rules that the human/AI split is never disclosed and
         // standing is "yours, not theirs" — the client only reads closed/opened.
         seat.send({ type: "seasonRotated", closed: closing, opened: opening });
-      } catch { this.seats.delete(firmId); }
+      } catch { this.unseat(firmId, seat.send); }
     }
     return archive;
   }
@@ -197,13 +199,14 @@ export class World {
 
   drain() {
     const events = [];
-    while (this.queue.length) {
-      const command = this.queue.shift();
-      this.commandLog.push(command);
-      this.state = apply(this.state, command);
-      for (const e of this.state.events) events.push(e);
-    }
+    while (this.queue.length) events.push(...this.run(this.queue.shift()));
     return events;
+  }
+
+  run(command) {
+    this.commandLog.push(command);
+    this.state = apply(this.state, command);
+    return this.state.events;
   }
 
   tick() {
@@ -292,20 +295,33 @@ export class World {
   }
 
   // ── Seats ───────────────────────────────────────────────────────────────
+  // One connection per Firm, known by its `send`. The newest has the seat. The
+  // one before it is told and left open: today's client reconnects whenever it
+  // is closed, so closing it would make two tabs throw each other out for ever.
   seat(firmId, send) {
     this.wake();
+    const before = this.seats.get(firmId);
     this.seats.set(firmId, { send, lastSeen: this.now() });
+    if (before && before.send !== send) before.send({ type: "error", reason: "seat_taken" });
     this.start();
-    const firm = this.state.firms[firmId];
-    if (firm) firm.graceTicks = 0;
+    // At once, because the welcome view is built next; a departure the pump has
+    // not seen yet must then not follow it.
+    this.queue = this.queue.filter((c) => c.type !== CMD_DISCONNECT || c.firmId !== firmId);
+    this.run({ type: CMD_RECONNECT, firmId });
   }
 
-  unseat(firmId) {
+  holdsSeat(firmId, send) {
+    return this.seats.get(firmId)?.send === send;
+  }
+
+  // A connection has gone. Only the one in the seat takes the player with it.
+  unseat(firmId, send) {
+    if (!this.holdsSeat(firmId, send)) return;
     this.seats.delete(firmId);
     // D31: 120s of grace before the world treats them as gone. The world does
-    // NOT pause — it just stops AI Firms opening a raid on an absent player.
-    const firm = this.state.firms[firmId];
-    if (firm) firm.graceTicks = this.rules.season.reconnectGraceTicks | 0;
+    // NOT pause. Queued like any command, so a shot that arrived before he left
+    // is played before he left (Q89).
+    this.submit({ type: CMD_DISCONNECT, firmId });
     this.sleepIfEmpty();
   }
 
@@ -408,7 +424,7 @@ export class World {
     const led = this.ledger ? this.ledger.applyDebrief(this.id, debrief, this.state.tick) : null;
     try {
       seat.send({ type: "debrief", debrief, ledger: led });
-    } catch { this.seats.delete(firmId); }
+    } catch { this.unseat(firmId, seat.send); }
   }
 
   broadcast(events) {
@@ -421,7 +437,7 @@ export class World {
       try {
         seat.send({ type: "view", view: this.viewFor(firmId), events: mine });
       } catch {
-        this.seats.delete(firmId);      // a dead socket is not an error here
+        this.unseat(firmId, seat.send);      // a dead socket is not an error here
       }
     }
   }

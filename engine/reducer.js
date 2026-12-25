@@ -16,7 +16,7 @@ import {
   CMD_EXTRACT, CMD_ACCEPT_CONTRACT, CMD_ABANDON_CONTRACT, CMD_SITE_ACTION,
   CMD_CUT_JUNCTION, CMD_LIFT_CREDENTIAL,
   CMD_ENTER_BUILDING, CMD_EXIT_BUILDING, CMD_BUY_ITEM, CMD_STANDOFF_CHOICE,
-  CMD_PAY_BAIL, CMD_DIALOGUE_CHOICE, CMD_DORMANCY_TICK,
+  CMD_PAY_BAIL, CMD_DIALOGUE_CHOICE, CMD_DORMANCY_TICK, CMD_DISCONNECT, CMD_RECONNECT,
   CMD_ENTER_VEHICLE, CMD_EXIT_VEHICLE,
   CMD_ENTER_AREA, CMD_EXIT_AREA, CMD_TAKEDOWN, CMD_HACK_TERMINAL,
 } from "./commands.js";
@@ -42,7 +42,7 @@ import {
 import {
   stepStandoffs, submitChoice, engageByHand, endStandoffByShot, CHOICE_ENGAGE,
 } from "./standoff.js";
-import { endProtection } from "./protection.js";
+import { endGrace, endProtection, noteFight, startGrace } from "./protection.js";
 import { stepAlarms, cutJunction, alarmStageOf } from "./security.js";
 import { stepCivilians } from "./civilians.js";
 import { lightPhase } from "./season.js";
@@ -446,6 +446,14 @@ function applyDormancyTick(next, command) {
   return next;
 }
 
+// D31/Q89.
+function applyConnection(next, command, change) {
+  if (!next.rules) return reject(next, command, "no_ruleset");
+  if (!next.firms[command.firmId]) return reject(next, command, "no_such_firm");
+  change(next, command.firmId);
+  return next;
+}
+
 function applyStandoffChoice(next, command) {
   const agent = next.agents[command.agentId];
   if (!agent) return reject(next, command, "no_such_agent");
@@ -601,9 +609,35 @@ function aggressorOf(state, e) {
   }
 }
 
+// Q89: the Firms this puts in a fight. Acts between Firms that took effect: a
+// refused one emits nothing, and the Authority is no Firm (-1). Looting is not
+// listed: stepPerimeter in hq.js counts every tick a rival is inside.
+function fightersIn(state, e) {
+  const firmOf = (agentId) => state.agents[agentId]?.firmId ?? -1;
+  switch (e.type) {
+    case "shotFired":         // the disruptor works on patrols only
+      return e.slot === ITEM_SIDEARM ? [firmOf(e.agentId), firmOf(e.targetAgentId)] : [];
+    case "subdueFailed": return [firmOf(e.agentId), firmOf(e.targetAgentId)];
+    case "agentSubdued": return [firmOf(e.byAgentId), firmOf(e.agentId)];
+    case "standoffChoice": {
+      if (e.choice !== CHOICE_ENGAGE) return [];
+      const { agentA, agentB } = state.standoffs.find((s) => s.id === e.standoffId);
+      return [firmOf(agentA), firmOf(agentB)];
+    }
+    case "standoffCombat":
+    case "standoffWithdrawn": return [e.firmA, e.firmB];
+    case "agentCaptured": return e.byFirmId < 0 ? [] : [e.firmId, e.byFirmId];
+    case "agentDumped": return [e.firmId, e.byFirmId];
+    default: return [];
+  }
+}
+
 export function apply(state, command) {
   const next = dispatch(copyState(state), command);
-  for (const e of [...next.events]) endProtection(next, aggressorOf(next, e));
+  for (const e of [...next.events]) {
+    endProtection(next, aggressorOf(next, e));
+    noteFight(next, fightersIn(next, e));
+  }
   return next;
 }
 
@@ -677,6 +711,10 @@ function dispatch(next, command) {
       return applyDialogueChoice(next, command);
     case CMD_DORMANCY_TICK:
       return applyDormancyTick(next, command);
+    case CMD_DISCONNECT:
+      return applyConnection(next, command, startGrace);
+    case CMD_RECONNECT:
+      return applyConnection(next, command, endGrace);
     case CMD_ENTER_VEHICLE:
       return applyEnterVehicle(next, command);
     case CMD_EXIT_VEHICLE:

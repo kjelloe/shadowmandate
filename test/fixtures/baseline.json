@@ -1,6 +1,6 @@
 {
   "era": "sm-era-0",
-  "reason": "era sm-era-7 (WH-1b, D76/Q86): state.streetAttacks is new hashed world state and writes one byte in every world, so every hash moves; no event moved",
+  "reason": "sm-era-8 (WH-1c, D77/Q89): new hashed firm field fightUntil. The script deploys nobody, so no hash moved; the re-pin records the era.",
   "seed": 20260804,
   "size": 64,
   "steps": [

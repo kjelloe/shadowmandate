@@ -1,6 +1,6 @@
 {
- "version": "sm-era-7",
- "note": "Era 7 (2026-12-25, slice WH-1b, street guard; D75 Q63, D76 Q86). New data: season.streetAttacks (on), hq.landingProtectionTicks (600). Rules changed: (1) street attacks between Firms are a world setting; off refuses every item used on another Firm's agent. (2) A Firm that has just landed or redropped cannot be attacked in the street for 600 ticks; its own first hostile act ends that. (3) The D31 disconnect grace shields the same way, and it now runs out after 1200 ticks: nothing had ever counted it down, so a disconnected Firm could not be raided until it came back. (4) A failed suppressor costs heat also when its user is burned already, and a loud act starts the burn cooldown again. New hashed state: state.streetAttacks and firm.protectedUntil, in both twins. AI Firms never draw first, never disconnect and rarely meet, so an AI-only world is not expected to change. Era-6 baselines are void.",
+ "version": "sm-era-8",
+ "note": "Era 8 (2026-12-25, slice WH-1c, no grace out of a fight; D77 Q89). New data: season.fightWindowTicks (100). Rule changed: a Firm that was in a fight with another Firm within the last 100 ticks gets no D31 disconnect grace, so its agents can be attacked and its HQ raided like anybody's. The grace is now started and ended by two logged server commands (disconnect, reconnect); the server used to write it into the state, and a replay missed it. New hashed state: firm.fightUntil, in both twins. AI Firms never disconnect, so an AI-only world plays exactly as in era 7 and only its hashes move. Era-7 baselines are void.",
  "files": [
   "terrain.json",
   "agents.json",

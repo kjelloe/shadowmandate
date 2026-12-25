@@ -58,6 +58,10 @@ export const CMD_STANDOFF_CHOICE = 50;
 
 // World lifecycle (S10)
 export const CMD_DORMANCY_TICK = 60;
+// D31. The server says that a Firm's player lost his connection or came back.
+// Commands, because they decide who can be attacked and a replay must know.
+export const CMD_DISCONNECT = 61;
+export const CMD_RECONNECT = 62;
 
 const INT = (v) => Number.isInteger(v);
 
@@ -76,6 +80,8 @@ export function validate(command) {
     case CMD_CANCEL_EVAC:
     case CMD_EXTRACT:
     case CMD_REDROP:
+    case CMD_DISCONNECT:
+    case CMD_RECONNECT:
       return INT(command.firmId);
     case CMD_MOVE:
       return INT(command.agentId) && INT(command.cellX) && INT(command.cellY);
@@ -160,4 +166,6 @@ export const COMMAND_NAMES = Object.freeze({
   [CMD_SITE_ACTION]: "siteAction",
   [CMD_STANDOFF_CHOICE]: "standoffChoice",
   [CMD_DORMANCY_TICK]: "dormancyTick",
+  [CMD_DISCONNECT]: "disconnect",
+  [CMD_RECONNECT]: "reconnect",
 });

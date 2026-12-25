@@ -199,3 +199,7 @@ Patrols, cameras and arrests are not affected.
 Nothing had done so: a disconnected Firm stayed out of reach of raids until it
 came back, where D31 says 120 seconds.
 
+Since WH-1c (era `sm-era-8`, D77/Q89) a Firm in a fight within the last
+`season.fightWindowTicks` (100) gets no grace at all. What counts is in S04; a
+rival inside the HQ perimeter does, for both Firms, for as long as he is there.
+

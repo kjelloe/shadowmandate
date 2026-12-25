@@ -181,6 +181,7 @@ wss.on("connection", (socket) => {
       }
       case "command": {
         if (firmId === null || !world) return send({ type: "error", reason: "not_seated" });
+        if (!world.holdsSeat(firmId, send)) return send({ type: "error", reason: "seat_taken" });
         // Admission is its own step (server/admit.js): well-formed is not
         // the same as allowed, and the bank and ledger come from OUR store.
         const admitted = admitCommand(frame.command, firmId, world, ledger);
@@ -190,6 +191,7 @@ wss.on("connection", (socket) => {
       }
       case "dropZones": {
         if (!world || firmId === null) return send({ type: "error", reason: "not_seated" });
+        if (!world.holdsSeat(firmId, send)) return send({ type: "error", reason: "seat_taken" });
         // Cap what crosses the wire: a 64-world has hundreds of valid zones and
         // the client only needs enough to choose between.
         const zones = world.dropZones().slice(0, 400);
@@ -213,7 +215,7 @@ wss.on("connection", (socket) => {
   });
 
   socket.on("close", () => {
-    if (world && firmId !== null) world.unseat(firmId);
+    if (world && firmId !== null) world.unseat(firmId, send);
   });
 });
 

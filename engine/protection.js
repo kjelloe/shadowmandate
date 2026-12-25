@@ -22,3 +22,22 @@ export function endProtection(state, firmId) {
   state.firms[firmId].graceTicks = 0;
   state.events.push({ type: "protectionEnded", firmId });
 }
+
+// Q89: pulling the plug does not end a fight. What counts is listed where it is
+// called: `fightersIn` in reducer.js, and the perimeter in hq.js.
+export function noteFight(state, firmIds) {
+  for (const id of firmIds) {
+    if (id >= 0) state.firms[id].fightUntil = (state.tick + state.rules.season.fightWindowTicks) | 0;
+  }
+}
+
+// D31. No event either way: whoever read it would learn that this Firm has a
+// person behind it (D68).
+export function startGrace(state, firmId) {
+  const firm = state.firms[firmId];
+  if (state.tick >= firm.fightUntil) firm.graceTicks = state.rules.season.reconnectGraceTicks;
+}
+
+export function endGrace(state, firmId) {
+  state.firms[firmId].graceTicks = 0;
+}

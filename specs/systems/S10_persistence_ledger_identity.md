@@ -25,6 +25,13 @@ point). The reducer applies deterministically:
 - **nothing else** — no rival progress, no simulated history.
 Replay-exact: the command with its elapsedMs is in the log like any other.
 
+**Connections are in the log too (WH-1c, 2026-12-25).** `disconnect` (61) and
+`reconnect` (62), `{type, firmId}`, issued by the server only. The server used to
+write `graceTicks` into the state directly, so a replay did not know who could not
+be attacked. Those two writes were the only ones outside the reducer. AI commands
+are still not in the log: a replay runs `stepAiFirms` before each `advanceTick`,
+as the pump does.
+
 ## World ledger (D7)
 
 Store keyed `(worldId, firmId)`:

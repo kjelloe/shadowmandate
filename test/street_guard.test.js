@@ -19,13 +19,13 @@ import { createInitialState } from "../engine/state.js";
 import { spawnAiFirms, stepAiFirms } from "../engine/ai_firms.js";
 import {
   CMD_ADVANCE_TICK, CMD_USE_ITEM, CMD_DRAW, CMD_HOLSTER, CMD_DROP_IN, CMD_STANDOFF_CHOICE,
-  CMD_CAPTURE, CMD_TAKEDOWN,
+  CMD_CAPTURE, CMD_TAKEDOWN, CMD_DISCONNECT, CMD_RECONNECT,
 } from "../engine/commands.js";
 import {
   AGENT_ACTIVE, AGENT_DOWNED, AGENT_HELD, DET_BURNED, DET_NOTICED, FIRM_DEPLOYED,
 } from "../engine/state.js";
 import { ITEM_SUPPRESSOR, ITEM_DISRUPTOR, ITEM_SIDEARM } from "../engine/combat.js";
-import { CHOICE_ENGAGE, CHOICE_WITHDRAW } from "../engine/standoff.js";
+import { CHOICE_ENGAGE, CHOICE_NEGOTIATE, CHOICE_WITHDRAW } from "../engine/standoff.js";
 import { World } from "../server/world.js";
 import { LedgerStore } from "../server/ledger.js";
 import { streetAttacksSetting } from "../server/ruleset.js";
@@ -273,6 +273,133 @@ test("D31: raids open again too, once 120 seconds are over", () => {
   assert.equal(raidable(runTicks(w, apply, 2)), true);
 });
 
+// ── Q89: pulling the plug does not end a fight ─────────────────────────────
+
+const WINDOW = RULES.season.fightWindowTicks;
+const GRACE = RULES.season.reconnectGraceTicks;
+const disconnect = (s, firmId) => apply(s, { type: CMD_DISCONNECT, firmId });
+const fighting = (s) => s.firms.filter((f) => f.fightUntil > s.tick).map((f) => f.id);
+const openStandoff = (s) => {
+  for (const id of [0, 1]) s.agents[id].detection = DET_NOTICED;
+  return apply(s, { type: CMD_ADVANCE_TICK });
+};
+const choose = (s, agentId, choice) =>
+  apply(s, { type: CMD_STANDOFF_CHOICE, agentId, standoffId: s.standoffs[0].id, choice });
+const rivalHq = (at) => ({ id: 9, firmId: 1, cellX: at.x, cellY: at.y, buildingId: -1, condition: 100,
+  cacheResources: 0, evacActive: 0, evacTicks: 0, evacPaused: 0, alarmTicks: 0, lootTicks: 0, lootedBy: -1 });
+
+test("a disconnect gives the whole grace to a Firm at peace, and coming back ends it", () => {
+  const { s } = pair();
+  const gone = disconnect(s, 1);
+  assert.equal(GRACE, 1200);
+  assert.equal(gone.firms[1].graceTicks, GRACE);
+  assert.equal(gone.firms[0].graceTicks, 0);
+  assert.deepEqual(gone.events, [], "somebody could be told about it");
+  assert.equal(apply(gone, { type: CMD_RECONNECT, firmId: 1 }).firms[1].graceTicks, 0);
+  assert.equal(refusal(disconnect(s, 99)), "no_such_firm");
+});
+
+test("the window: 100 ticks from the last act, and nothing starts by itself afterwards", () => {
+  assert.equal(WINDOW, 100);
+  const { s, to } = pair();
+  const shot = use(s, ITEM_SIDEARM, to);
+  for (const firmId of [0, 1]) {
+    const last = disconnect(runTicks(shot, apply, WINDOW - 1), firmId);
+    assert.equal(last.firms[firmId].graceTicks, 0);
+    assert.equal(runTicks(last, apply, WINDOW).firms[firmId].graceTicks, 0);
+    assert.equal(disconnect(runTicks(shot, apply, WINDOW), firmId).firms[firmId].graceTicks, GRACE);
+  }
+});
+
+const FIGHTS = {
+  "a shot that hits": (s, to) => use(s, ITEM_SIDEARM, to),
+  "the suppressor": (s, to) => use(s, ITEM_SUPPRESSOR, to),
+  "a suppressor that fails": (s, to) => {
+    s.agents[0].detection = DET_BURNED;
+    return use(s, ITEM_SUPPRESSOR, to);
+  },
+  "ENGAGE, before the other has answered": (s) => choose(openStandoff(s), 0, CHOICE_ENGAGE),
+  "drawing in a standoff": (s) => armedAct(ITEM_SIDEARM)(openStandoff(s)),
+  "taking a downed rival": HOSTILE["taking a downed rival"],
+  "a takedown on a rival in a compound": HOSTILE["a takedown on a rival in a compound"],
+  "standing in a rival's HQ perimeter": (s, to) => {
+    s.hqs.push(rivalHq(to));
+    return runTicks(s, apply, 2 * WINDOW);
+  },
+};
+for (const [name, act] of Object.entries(FIGHTS)) {
+  test(`both sides are in a fight: ${name}`, () => {
+    const { s, to } = pair();
+    const w = act(s, to);
+    assert.equal(refusal(w), null);
+    assert.deepEqual(fighting(w), [0, 1]);
+    assert.deepEqual([0, 1].map((id) => w.firms[id].fightUntil), [w.tick + WINDOW, w.tick + WINDOW]);
+  });
+}
+
+test("both sides are in a fight when a standoff ends in blows or in flight from ENGAGE", () => {
+  for (const answer of [CHOICE_ENGAGE, CHOICE_NEGOTIATE, CHOICE_WITHDRAW]) {
+    const open = choose(openStandoff(pair().s), 0, CHOICE_ENGAGE);
+    const late = runTicks(open, apply, 50);
+    const w = apply(choose(late, 1, answer), { type: CMD_ADVANCE_TICK });
+    assert.equal(w.standoffs.length, 0);
+    assert.deepEqual([0, 1].map((id) => w.firms[id].fightUntil), [w.tick + WINDOW, w.tick + WINDOW]);
+  }
+});
+
+test("emptying a cache with the alarm already ringing is a fight", () => {
+  const { s, to } = pair();
+  assert.deepEqual(fighting(HOSTILE["emptying a rival's cache, the alarm already ringing"](s, to)), [0, 1]);
+});
+
+test("a shot at nobody is the shooter's fight only", () => {
+  const { s, from } = pair();
+  assert.deepEqual(fighting(use(s, ITEM_SIDEARM, from)), [0]);
+});
+
+test("no fight: refused acts, drawing, the police, a disruptor, a standoff nobody engages in", () => {
+  const { s, to } = pair();
+  protect(s, 1);
+  assert.deepEqual(fighting(use(s, ITEM_SIDEARM, to)), [], "a refused shot would deny him the grace for free");
+  assert.deepEqual(fighting(armedAct(ITEM_SIDEARM)(s)), []);
+  assert.deepEqual(fighting(use(s, ITEM_DISRUPTOR, to)), []);
+
+  const talk = openStandoff(pair().s);
+  assert.equal(talk.standoffs.length, 1);
+  assert.deepEqual(fighting(talk), []);
+  const left = apply(choose(choose(talk, 0, CHOICE_WITHDRAW), 1, CHOICE_NEGOTIATE), { type: CMD_ADVANCE_TICK });
+  assert.equal(left.standoffs.length, 0);
+  assert.deepEqual(fighting(left), []);
+
+  const arrest = pair();
+  arrest.s.agents[1].state = AGENT_DOWNED;
+  arrest.s.patrols = [{ id: 0, districtId: 0, x: arrest.to.x, y: arrest.to.y, route: [], routeIdx: 0,
+    alertTicks: 0, targetX: -1, targetY: -1, stunnedUntil: 0 }];
+  const taken = apply(arrest.s, { type: CMD_ADVANCE_TICK });
+  assert.equal(taken.agents[1].state, AGENT_HELD);
+  assert.deepEqual(fighting(taken), []);
+});
+
+test("a rival out of the perimeter again: the fight ends ten seconds later", () => {
+  const { s, to } = pair();
+  s.hqs.push(rivalHq(to));
+  const w = runTicks(s, apply, 5);
+  w.hqs = [];
+  assert.deepEqual(fighting(runTicks(w, apply, WINDOW - 1)), [0, 1]);
+  assert.deepEqual(fighting(runTicks(w, apply, WINDOW)), []);
+});
+
+test("the four places: fightUntil is copied, hashed by both twins, mirrored", () => {
+  const { s } = pair();
+  s.firms[0].reputation = 1;
+  const other = copyState(s);
+  other.firms[0].fightUntil = 7;
+  assert.equal(s.firms[0].fightUntil, 0);
+  assert.notEqual(hashState(other), hashState(s));
+  assert.equal(hashState(other), hashStateLocal(other));
+  assert.equal(mirrorState(other).firms[0].fightUntil, 7);
+});
+
 // ── Heat for every loud act ────────────────────────────────────────────────
 
 test("every shot burns the shooter and heats his district, hit or miss", () => {
@@ -327,7 +454,7 @@ test("you see your own seconds; about a rival only that he is protected, and onl
   placeAgent(s, { agentId: 1, firmId: 1, cellX: far % s.size, cellY: (far / s.size) | 0 });
   const blind = JSON.stringify(buildView(s, 0, RULES.detection));
   assert.ok(!blind.includes("\"protected\""), "a rival out of sight was reported");
-  assert.ok(!blind.includes("protectedUntil") && !blind.includes("graceTicks"));
+  for (const hidden of ["protectedUntil", "graceTicks", "fightUntil"]) assert.ok(!blind.includes(hidden));
 });
 
 test("the aim line gives the engine's own reason", () => {
@@ -375,7 +502,8 @@ function twoSeats(streetAttacks) {
     aiCount: 0, now: () => 1_000_000, streetAttacks });
   world.start = () => {};
   const got = { 0: [], 1: [] };
-  for (const f of [0, 1]) world.seat(f, (m) => got[f].push(...(m.events ?? [])));
+  const link = [0, 1].map((f) => (m) => got[f].push(...(m.events ?? [])));
+  for (const f of [0, 1]) world.seat(f, link[f]);
   const send = (firmId, raw) => {
     const { command, error } = admitCommand(raw, firmId, world, ledger);
     assert.equal(error, undefined, "admission stays generic: the ENGINE refuses");
@@ -402,7 +530,9 @@ function twoSeats(streetAttacks) {
     return { shots: mine.filter((e) => e.type === "shotFired").length,
       reasons: new Set(mine.filter((e) => e.type === "rejected").map((e) => e.reason)) };
   };
-  return { world, got, shootFor, victim: () => world.state.agents[1],
+  const leave = (firmId) => world.unseat(firmId, link[firmId]);
+  const back = (firmId) => world.seat(firmId, link[firmId]);
+  return { world, got, send, to, leave, back, shootFor, victim: () => world.state.agents[1],
     done: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
@@ -442,13 +572,94 @@ test("two seats: a protected Firm that draws has given its protection up", () =>
 });
 
 test("D31 through the server: leaving starts the grace, coming back ends it", () => {
-  const { world, shootFor, victim, done } = twoSeats("on");
+  const { world, leave, back, shootFor, victim, done } = twoSeats("on");
   world.state.tick += PROTECT;
-  world.unseat(1);
+  leave(1);
   assert.equal(shootFor(30).shots, 0);
-  world.seat(1, () => {});
+  back(1);
   shootFor(1);
   assert.equal(victim().condition, FULL - SIDEARM.damage);
+  done();
+});
+
+// Q89, with the sleeps written out: the landing protection has to run off first.
+function duel() {
+  const seats = twoSeats("on");
+  const { world } = seats;
+  const ticks = (n) => { for (let i = 0; i < n; i++) world.tick(); };
+  ticks(PROTECT);
+  const start = copyState(world.state), logFrom = world.commandLog.length;
+  assert.equal(seats.shootFor(RULES.combat.hand.drawTicks + 1).shots, 1);
+  assert.equal(seats.victim().condition, FULL - SIDEARM.damage);
+  const replayed = () => world.commandLog.slice(logFrom).reduce(apply, start);
+  return { ...seats, ticks, replayed };
+}
+
+test("two seats: whoever pulls the plug in a fight can still be shot", () => {
+  const { world, leave, shootFor, victim, ticks, replayed, done } = duel();
+  ticks(WINDOW - 2);
+  leave(1);
+  assert.equal(shootFor(1).shots, 1);
+  assert.equal(victim().condition, FULL - 2 * SIDEARM.damage);
+  assert.equal(world.viewFor(0).rivals[0].protected, 0);
+  assert.equal(hashState(replayed()), world.stateHash());
+  done();
+});
+
+test("two seats: after ten quiet seconds he is protected, for 120 seconds and no longer", () => {
+  const { world, got, leave, shootFor, victim, ticks, replayed, done } = duel();
+  ticks(WINDOW);
+  const seen = got[0].length;
+  leave(1);
+  const { shots, reasons } = shootFor(GRACE - 1);
+  assert.equal(shots, 0);
+  assert.deepEqual([...reasons], ["target_protected"]);
+  assert.equal(world.viewFor(0).rivals[0].protected, 1);
+  assert.ok(got[0].slice(seen).every((e) => e.type === "rejected" || e.type === "heatChanged"
+    || e.agentId === 0), "the other seat was told that he left");
+  assert.equal(shootFor(2).shots, 1);
+  assert.equal(victim().condition, FULL - 2 * SIDEARM.damage);
+  assert.equal(hashState(replayed()), world.stateHash(), "the command log does not reproduce the disconnect");
+  done();
+});
+
+test("a shot that was sent before he left counts, though the pump had not run it yet", () => {
+  const { world, send, leave, done, to } = duel();
+  world.state = runTicks(world.state, apply, WINDOW);
+  send(0, { type: CMD_USE_ITEM, agentId: 0, slot: ITEM_SIDEARM, cellX: to.x, cellY: to.y });
+  leave(1);
+  world.tick();
+  assert.equal(world.state.firms[1].graceTicks, 0);
+  done();
+});
+
+test("back before the pump noticed: no grace is left behind, and the welcome says so", () => {
+  const { world, leave, back, ticks, done } = duel();
+  ticks(WINDOW);
+  leave(1);
+  back(1);
+  world.tick();
+  assert.equal(world.state.firms[1].graceTicks, 0);
+  leave(1);
+  world.tick();
+  assert.ok(world.state.firms[1].graceTicks > 0);
+  back(1);
+  assert.equal(world.viewFor(1).agents[0].protectedTicks, 0, "the welcome view shows a grace that is over");
+  done();
+});
+
+test("a spare tab opened and closed in a fight changes nothing, and the log still replays", () => {
+  const { world, shootFor, victim, ticks, replayed, done } = duel();
+  const spare = () => {}, views = [];
+  world.seat(1, spare);
+  world.seat(1, (m) => views.push(m));
+  ticks(WINDOW);
+  world.unseat(1, spare);
+  ticks(1);
+  assert.equal(views.length, WINDOW + 1);
+  assert.equal(shootFor(1).shots, 1, "closing the spare tab protected him");
+  assert.equal(victim().condition, FULL - 2 * SIDEARM.damage);
+  assert.equal(hashState(replayed()), world.stateHash());
   done();
 });
 
