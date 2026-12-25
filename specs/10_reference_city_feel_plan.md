@@ -1,0 +1,956 @@
+# 10 — Plan: a street worth walking down
+
+*Change plan, 2026-12-25. **Not a ruling. Nothing here is decided or built.** Follows
+`09_reference_squad_city_lessons.md`, which compared the whole game; this one covers the feel of the
+map, walking, scale, look and weapons handling. Measured against `sm-era-4`, commit `9c57c32`, after
+the wall fix `a9e7443`.*
+
+**The request (owner), verbatim:** "write up a plan to change shadowmandate to a look and feel, and
+gfx scale close to syndicate, and similar weapons handling, but the important aspect is the feel of
+the map and walking around in a cyberpunk universe".
+
+**How it is read here.** As in `09`: own name, world, Firms and art. What is taken from the 1993 game
+is proportions, densities, timings, rendering methods and handling rules. No map, name, sprite,
+palette, sound or interface art is copied or imported. D8 bans the title from shipped artifacts;
+below it is "the reference".
+
+**Sources.** `[R15]` = document 15 of the analysis in `gameanalyzer/syndicate/`. `[M]` = measured for
+this plan (section 10 says how). Other facts name a file or token. Reference timings are calculated
+from its code; nobody ran it.
+
+**Units.** A person is the ruler: 0.182 cell here (1.455 units x `scale.figure` 0.125), 0.79 tile
+there (31 of 39.2 pixels `[R15]`). So **1 cell = 4.36 reference tiles = 5.5 people**. This replaces
+the 4.07 in `09`, which used an older figure height.
+
+**Where this replaces `09`:** its zoom (2.8), storey (0.30), left HUD rail, crowd sent over the wire,
+and slices LK-1 to LK-5, PL-1b, PL-1c and PL-2. The rest of `09` stands: squad, bars, following,
+territory, M9.
+
+---
+
+## 1. The target in one page
+
+### What you should see and feel, walking one block
+
+You leave the door of your safehouse and stand on the pavement. **You can see yourself.** Your
+operative turns the way you send him, his coat moves, and you hear his steps.
+
+The corner is seven cells off. That is **15 seconds** at MOVE, 36 at SNEAK, 10 at HURRY. The street is
+wide enough to see both kerbs. The paving is the lightest thing in the picture, people are dark shapes
+on it, and the roofs drop back into the dark.
+
+- **People.** On a shopping street about six are in view at any moment, and 15 to 20 pass before the
+  corner. On an ordinary street it is three, and six to nine. They walk along the walls at a third of
+  your speed. Some stand at a window or talk. They step round you.
+- **Traffic.** A car goes by about every ten seconds, low over its lane, lamps first. Once a minute a
+  train crosses the avenue overhead, and you hear it before you see it.
+- **Light.** Three or four signs, each blinking in its own time. A lamp every one and a half cells
+  with a pool under it. Every few seconds one window somewhere goes on or off.
+- **The street reacts.** Take out a weapon and one person turns, then another. In five seconds there
+  is a ring of empty paving round you. Put it away and in a minute the street has filled again.
+- **Places differ.** Two streets on, the signs stop, pipes begin, there are fewer people, and it hums.
+
+### Where we are
+
+**Today you mostly watch rooftops.** On a random street spot buildings fill 73–78% of the picture and
+ground 17–23%. Your operative is under one-fifth visible on 52–61% of the way `[M]`. In all three
+photographs from one live walk he cannot be seen at all, only his ring lying on a roof. When he is
+visible he never turns, his legs never move and his boots are inside the pavement. On 30–43% of the
+blocks walked, nobody came into view.
+
+### The short list
+
+| # | Change | Kind | What it buys |
+|---|---|---|---|
+| 1 | Show the operative: turn, step, stand on the ground, dithered cut-away, outline | client | You are in the city instead of above it |
+| 2 | Open the street: walls 0.2 cell back from the kerb, heights x 0.7 | client | Ground 17–23% → **39–43%**; hidden 59–67% → **23–33%** `[M]` |
+| 3 | Storeys and doors at human size; paving lightest, roofs darkest | client | The buildings become buildings |
+| 4 | Traffic on every street, sound | client | The street moves and can be heard |
+| 5 | Walkers at walking pace, then about 960 of them, computed and not sent | engine | People |
+| 6 | Widen every second street, end the endless straights | engine | Ground **51–55%**, the reference's 51 `[M]` |
+| 7 | Weapon in hand as a public act, with a range you can see | engine | The street answers you |
+
+Items 1 to 4 touch no rule, no fixture and no battery.
+
+---
+
+## 2. Side by side
+
+Shadow Mandate: seeds 4711 and 90210, size 64, 1280x720 or its 16:9 equivalent, zoom 3.5. "a / **b**
+/ c" is lower quarter, middle, upper quarter. Two numbers with a dash are the two seeds.
+
+### 2.1 Scale and streets
+
+| Quantity | Reference `[R15]` | Shadow Mandate | Gap |
+|---|---|---|---|
+| Person on screen, share of view height | 1/13 (31 of 400 px) | 1/15 (47 of 720 px) | Small |
+| Ground area the frame spans | 200 tiles | 9.75 cells² = **185 tiles** | **None** |
+| Along a street, corner to corner | 16 tiles | 3.94 cells = 17 tiles | None |
+| Storey, in people | 1.03 | **0.54** (12 window rows on any wall, `buildWindowData`) | Half |
+| Door, in people | 1.03 | 1.87 (kiosk, `asset_factory.js`); **facades have none** | Wrong both ways |
+| Doors per 100 tiles of front | 2.3 | 0.7 (42 doors, about 6,250 tiles; seed 4711) | A third |
+| Building height, in people | 3.6 (7 levels) | 6.5 on street fronts (1.18 cells), highest 19 | Twice |
+| Road | 3 tiles, 2 lanes | 0.6 cell = 2.6 tiles, painted with 4 lanes | Lanes half as wide |
+| Lane, in people | 1.26 | 0.8 | Too narrow for a car |
+| Pavement, each side | 1 / **2** / 4 tiles | 0.2 cell = **0.87 tile** (`SIDEWALK_W`) | Less than half |
+| Wall to wall | 6 / **8** / 12 tiles | 1 cell = **4.4 tiles** | About half |
+| Height to width of a street | 0.44 : 1 | **1.18 : 1** | A slot, not a street |
+| Street with walls on both sides | 16% | 63–67% | Four times as closed |
+| Between roads | 24 x 15 tiles | 6 x 6–7 cells = 26 x 26–31 tiles | Square and deep |
+| To the nearest junction | 10 / **14** / 20 tiles | 6 cells = 26 tiles | Twice |
+| Three-way junctions | 86% | **0%**; all 64 are four-way | A chessboard |
+| Longest straight view | 18 / **28** / 41 tiles | 64 cells = 279 tiles: every street crosses the map | No street ends |
+| Car length, in people | 1.9 | 1.5; height 0.4 | Small and flat |
+
+### 2.2 What fills the picture
+
+| Share of the picture | Reference `[R15]` | Shadow Mandate `[M]` |
+|---|---|---|
+| Road | 12% | 10–11% |
+| Pavement | 26% | **5.5%** |
+| Other ground | 13% | 4% |
+| Wall | 13% | **33–34%** |
+| Lit window | 2.2% | 1.7–2.1% |
+| Roof | 16% | **40–43%** |
+| Masts, fences, signs, decks | 13% | 2–5% |
+| Water, void | 4% | under 0.4% |
+
+| Brightness, 0–255 | Reference, five palettes `[R15]` | Night | Day |
+|---|---|---|---|
+| Whole view | 60–86 | 51–52 | 63–64 |
+| Paving | 84–108 | 75 | 91 |
+| Road | 63–83 | 64 | 78 |
+| Wall | 59–73 | **29–30** | 41–42 |
+| Roof | 45–61 | **53** | 65 |
+| Person | 30–37 | about 30 | about 39 |
+| Exact black | 12–20% (`09`) | **0.0%** (67–85% before `a9e7443`) | 0.0% |
+| Below 32 | 19% | 16–18% | 14–17% |
+| 192 and up | 1.2% | 1.5–2.7% | 1.6–2.8% |
+| Strong pure colour | 0.5% | 0.05–0.15% | same |
+
+**The order is upside down.** There: paving, road, wall, roof, person. Here the roofs are brighter
+than the walls and cover more of the picture, so the eye goes to the roofs.
+
+### 2.3 Movement, people, traffic
+
+| Quantity | Reference `[R15, R17]` | Shadow Mandate | Gap |
+|---|---|---|---|
+| Own agent, tiles/s | 0.64 plain, 1.6 full, 2.6 best | SNEAK 0.85, **MOVE 2.0**, HURRY 3.2 (0.20, 0.47, 0.74 cells/s) | None. Keep |
+| MOVE, live check | — | 5.81 cells in 128 ticks = 0.45 cells/s `[M]` | |
+| Seconds, along the visible street | 25 plain, 10 full | 20, **8.4**, 5.3 | None |
+| Seconds, junction to junction | 22 plain, 9 full | 36, **15**, 10 (7 cells) | None |
+| Civilian, tiles/s | 0.64 | **10.9** (a cell every 4 ticks) | 17 times |
+| Patrol, tiles/s | 0.76–1.1 | **14.5**, alerted 21.8 (`agents.js`) | About 15 times |
+| Agent against civilian | 2.5 times as fast | 0.19 times | Reversed |
+| Civilians on a street screen, mean | 2.2 | **0.07–0.09** | 25 times |
+| Screens without a civilian | at least a quarter | 91–93% | |
+| Busiest tenth of screens | 6 civilians | 0 | |
+| Police or patrols, mean | 0.6 | 0.04–0.05 | 13 times |
+| Civilians seen in one block at MOVE | 25 in 14 s in a busy city | **0.8–1.2** in 17 s | |
+| Moving cars per 100 lane tiles | 0.5 | 0.07–0.10 (6–8 cars, one avenue) | 5–7 times |
+| Where walkers walk | On pavement; road is a wall to them | Cell centres: **on the centre line of the road** | |
+| Own agent, under a fifth visible | 20% | **52–61%** | Three times |
+| Own agent, cut or gone | 40% | 57–69% | |
+| Length of a hidden stretch | 2 s middle | 4.8 s middle, 18–19 s at the worst tenth | |
+
+### 2.4 Street objects
+
+A street cell holds 13 of the reference's road tiles (4.36 long, 3 wide). Its densities are converted
+that way.
+
+| Per 100 street cells | Reference | Shadow Mandate | |
+|---|---|---|---|
+| Lamp masts | 24 | 22–25 (12–15 lit, 4–6 blinking, 5–6 dead) | Right |
+| Light pools | 72 | one under each working lamp, 18 | |
+| Signs | 18 | 19–20 neon, plus 13–54 lit shop strips | Right; uneven, see 5 |
+| Big animated screens | 4 | **0** | Missing |
+| Doors | 20 | 4–6 | |
+| Bins, post boxes, phones | 9 | **0** on streets; crates and drums on side ground 20–39 | Missing |
+| Trees | 20 | 0–18, in parks only | |
+| Fence pieces | 730 | **0** | Missing |
+| Dishes, tanks, masts on roofs | 100 | 21–22 | |
+
+**What moves today:** blinking lamps, smoke on 20–24 stacks, 6–8 cars, the crowd. No sign, screen,
+window or door ever changes. **What sounds today:** nothing; `client/js` has no audio code.
+
+### 2.5 Camera and HUD
+
+| | Reference `[R14, R15]` | Shadow Mandate |
+|---|---|---|
+| Pitch, azimuth | 30 degrees, one | 45 degrees, four quarter turns (D54, D66) |
+| Zoom | Fixed | 1.5–70 cells, default 3.5 |
+| Follows the agent | No | Yes, with drag to look (D66) |
+| HUD share | 20%, one column, nothing over the world | **9.7%** at 1280x720, laid over the world `[M]` |
+
+---
+
+## 3. The walk
+
+Each item gives the reference, today, a starting value, the files, engine or client, and the test.
+"Client" means no era bump and no fixture change.
+
+### 3.1 Being able to see yourself
+
+Everything else depends on this. Today `scene.js` turns cameras, cars and civilians but **never the
+operative, a rival or a patrol**. `a.facing` arrives in the view and is not used. All figures stand at
+height 0, while the pavement surface is at 0.042 cell and the figure is 0.182 tall. The ground alone
+hides about 15% of him, lamp posts included `[M]`.
+
+| Item | Start value | Where | Test |
+|---|---|---|---|
+| Turn to the direction of movement | 100 ms to turn, shortest way | `scene.js` `draw`, `drawAreaMode` | Pure function: eight directions, like `octantToRadians` |
+| Facing of patrols | Derived from their eased motion; the view does not send it | `scene.js` | Same |
+| Stand on the surface | y = the drawn height there: 0.042 on pavement, road paint, relief | `terrain3d.js` exports `surfaceHeightAt` | Feet within 0.003 of the drawn ground, over all tile kinds |
+| Step | Two legs swing. Step length 0.07 cell SNEAK, 0.13 MOVE, 0.18 HURRY = 2.8, 3.6, 4.1 steps/s | `asset_factory.js` `personCore` (name the legs), `scene.js` | Phase advances with distance, not time: no sliding feet |
+| Bob and lean | 0.004 cell; lean 6 degrees at HURRY, 10 forward and lower at SNEAK | `scene.js` | Eye |
+| Leave the HQ door | On an entrance cell stand at its street side (0.42), not inside the kiosk | `models.js` `walkOffset` | The landing picture shows the operative |
+
+MOVE is 2.6 body heights a second. That is a jog, so animate a jog. The reference has the same pace at
+full dose and also shows a run.
+
+**Behind a building.** The reference hides people and draws only a number `[R15]`. Do better, in this
+order:
+
+1. **Dithered cut-away.** Building fragments nearer to the camera than the operative, within 0.45 cell
+   of him on the screen, are dropped in a 2 x 2 checkerboard; within 0.25 cell, dropped fully. One
+   small addition to the materials of `buildBlocks` through `onBeforeCompile` with one uniform. No
+   sorting, no transparency. The dither suits the look.
+2. **Outline.** A flat silhouette of your own operative, in his detection colour, where depth still
+   hides him.
+3. **Others** get an outline only if the view already sends them. This adds no information: their rings
+   already ignore depth.
+
+It applies only to the camera, never to sight. The honesty rule (S15) holds. Accept when, on 200
+random street spots in all four views, at least 60% of his pixels show on **95%** of them.
+
+### 3.2 Pace
+
+**Do not change the agent's speed.** It is already right (2.3), and MOVE carries every balance reading
+since M6. Change everybody else. Pace is Q62; the numbers below refine it.
+
+| Mover | Reference | Now | Start value | In units a tick |
+|---|---|---|---|---|
+| Stroller | 0.64 tiles/s | 2.5 cells/s | **0.18 cells/s** ±15%, fixed per person | 4 or 5 |
+| Civilian running | 1.6 | 5.0 | 0.45 | 11–12 |
+| Patrol on its round | 0.76–1.1 | 3.3 | 0.25 | 6 |
+| Patrol alerted | 1.1 | 5.0 | 0.55 | 14 |
+| Hover car | 4.0, half in turns | 1.2 (jumps ten times a second) | 1.0, half in turns, eased | client |
+
+- MOVE is then 2.6 times a stroller, as in the reference. **SNEAK is a stroller's pace**, so a sneaking
+  operative walks with the crowd. That is a cyberpunk idea for free.
+- An alerted patrol beats MOVE and loses to HURRY.
+- **Files:** `engine/agents.js` `stepPatrol` (the 2 and 3 are literals; move them to data),
+  `engine/civilians.js`, `data/civilians.json`, `data/detection.json`. Walk in 256ths of a cell.
+- Patrol routes have gaps: 18–21% of steps jump 2–9 cells (`09`). Close them in the same slice, or slow
+  patrols will visibly teleport.
+- **Engine, era bump, own battery.** Slower patrols are a real balance change.
+- Test: no mover ever moves more than its speed in one tick, over 20 seeds.
+
+### 3.3 The street itself
+
+| Item | Reference | Now | Start value | Kind |
+|---|---|---|---|---|
+| Wall set back from the kerb | — | 0 (boxes overlap: `MASSING_JOIN_W` 1.02) | **0.2 cell**, on every side that faces a road | client, Q67 |
+| Pavement | 2 tiles | 0.87 | 0.2 + 0.2 = 0.4 cell = **1.7 tiles** | client |
+| Wall to wall | 8 | 4.4 | 1.4 cells = **6.1** | client |
+| Widened streets | — | none | One row of paving along **every second** street: 2 cells and more | engine, Q69 |
+| Lanes | 2 | 4 | **2**, each 0.27 cell = 1.2 tiles; avenue keeps 4 | client, Q70 |
+| Crossings | On junction arms, 1 tile deep | None; junctions are bare | Stripes on all arms, 0.2 cell deep | client |
+| Paving pattern | A run of equal tiles is 4 long | One flat colour | Slab lines every 0.23 cell, one of three tones per slab, dashed kerb edge | client |
+| Junctions | 86% three-way | 0% | About half: remove one road segment at every second junction | engine, Q69 |
+| Longest straight | 28 tiles | 279 | At most 20 cells = 87 tiles | engine, Q69 |
+| Alleys, share of the map | 3% | 2.5–3.0% | Leave. A strength of the cover rules | — |
+
+What the client can do alone, and what needs the engine. 200 random street spots per seed, decorations
+left out `[M]`:
+
+| Variant | Building tiles | Ground in view | Agent under a fifth visible |
+|---|---|---|---|
+| Today | 57–58% | 17–23% | 59–67% |
+| Setback 0.2, heights x 0.7 | same | **39–43%** | **23–33%** |
+| ... and heights x 0.55 | same | 45–48% | 16–28% |
+| ... x 0.7, street fronts capped at 1.1 | same | 42–46% | 20–32% |
+| Every second street widened, nothing else | 49–50% | 32–37% | 45–48% |
+| **Every second street widened, setback, x 0.7** | 49–50% | **51–55%** | **20–23%** |
+| Every street widened, setback, x 0.7 | 42% | 62–65% | 14% |
+| Reference | 17% structure | 51% | 20% |
+
+So the client gets two-thirds of the way, and one engine change gets the rest. Widening every street
+overshoots, and cuts the ground buildings stand on.
+
+**The setback and honesty.** The strip is drawn as pavement but its cell is a building and cannot be
+walked. D55 says the drawn footprint is exactly the block tiles. In play the strip is 1.1 people wide,
+a tap on it already snaps to the nearest walkable cell (`snapMoveTarget`), and the operative is drawn
+up to 0.42 from his cell centre. I recommend it, with doors, shopfronts, signs and bins on the strip so
+that it reads as shop frontage. It needs a ruling: **Q67**.
+
+Changes to named code: `blockMassing` gives each base box four insets instead of one `w`; `buildBlocks`
+writes position and scale from them; `roadFeatures` widens the kerb strip; the `0.53`–`0.56` offsets of
+shopfronts, neon, pipes and balconies follow the wall. `test/massing.test.js` ("multi-cell blocks join
+into one continuous building") must then ask for no seam **inside** a block only.
+
+### 3.4 The crowd
+
+**Density**, in walkers per street cell (a street screen holds 3.4 of them `[M]`):
+
+| Kind of street | Share of streets | Per street cell | On screen | Per 100 pavement tiles |
+|---|---|---|---|---|
+| Busy: commercial, widened streets, round markets | 25% | 1.8 | 6 | 12 |
+| Ordinary | 50% | 0.9 | 3 | 6 |
+| Edge, industrial, port | 25% | 0.4 | 1–2 | 3 |
+| **City** | 960 cells | 1.0 | | **about 960 walkers** |
+| Reference, middle and busiest city | | | 1–2, 7–8 | 2.6 and 6.4 `[R17]` |
+
+This is thicker than the reference on purpose. Its streets are nearly empty, and we show less pavement.
+
+**How to have 960 people without sending them (Q68).** A calm walker is a function, not an entity:
+
+```
+position = crowdAt(walker, tick)     loop, start, pace, side, stops; whole numbers only
+```
+
+- Every walker owns a **closed loop on the pavement round one block**: about 28 cells, two and a half
+  minutes. He never needs the road, so no walker ever meets a car. In the reference walkers spend 77%
+  of their time along a wall or kerb `[R17]`; this looks the same.
+- The table of walkers is built from the seed and sent **once** with the terrain: about 1,000 rows of
+  six small numbers. After that calm walkers cost nothing on the wire.
+- Client and engine compute the same place at the same tick. A guard test compares both copies on
+  10,000 samples, like the `TRAIT_STYLES` mirror. This keeps the honesty rule of S17: every client,
+  every AI Firm and the engine agree who is standing where.
+- The engine stores only **disturbed** walkers: who, since when, from where, running from whom. That
+  list is empty in a calm city, so it adds no bytes to the hash and none to the view.
+- Computing 2,000 loop positions takes about 0.01 ms `[M]`, against a tick of 100.
+
+**Behaviour:**
+
+| Behaviour | Reference | Start value |
+|---|---|---|
+| Walking | 96%, straight | 70%, on two lines per pavement, so that people pass each other |
+| Standing | none | 30%: shop window, sign, bench, two talking. 2–4 stops a loop, 4–24 s each |
+| Pairs | none | 1 in 6 walks beside somebody |
+| Making room for you | none; people pass through each other | Within 0.12 cell the drawn figure steps aside 0.05. Client only: a drawing offset |
+| A HURRY through the crowd | nothing | Heads turn within 0.6 cell. Client only |
+| Running from trouble | See 6.3 | |
+| After running | Strolls, forgets | Goes to the nearest door and is gone. Back on his loop after 60–90 s, when no operative is within 3 cells |
+| Bodies (looks) | 4 | 12: three body shapes x four coat tones. **No long coat**; that is the operatives' mark |
+
+- **Fog:** a client may compute walkers it cannot see. They tell it nothing, because calm walkers react
+  to nobody. Draw them only within the sight radius, and never draw a "calm" walker where the view
+  reports a disturbed one.
+- **Files:** new `engine/crowd.js` in place of the wander half of `civilians.js`; `view.js` sends
+  `disturbed` instead of `civilians`; `client/js/models.js` gets `crowdAt`; an instanced figure in
+  `asset_factory.js`.
+- **Engine, era bump** (the hashed `civilians` list goes). No outcome may change: A/B on outcomes, same
+  seeds.
+
+### 3.5 Traffic
+
+| Item | Reference | Now | Start value |
+|---|---|---|---|
+| Cars per 100 lane tiles | 0.5; its analysis suggests 1.5–2 | 0.07–0.10 | 1.2 = **100 cars** in the city |
+| Seconds between cars at one spot | 30, or never | Never, but on one avenue | **10** |
+| Route | Closed rounds of 94 tiles | One straight line, both ways | Rounds of 16–40 cells on the right-hand lane |
+| At a corner | Half speed, from 6 tiles before | — | Half speed from 1.4 cells |
+| Size | 1.9 people long | 1.5 long, 0.4 high | 1.9 long (0.35 cell), 0.65 high; three shapes |
+| Height | On the ground | At kerb height | 0.05 cell over the lane; **climbs over a person** in its way, 0.25 cell |
+| Lamps | White pixels | One pale cone | White front, red rear, a short pool on the road |
+| Train | One each 42–48 s, 6.4 tiles/s | None | **One a minute on a rail over each avenue**, 1.5 cells/s, five cars, deck 0.75 cell up |
+
+- **Stays client theatre**, as D64 allows for cars. Same function for all: `hoverCarsAt(tick, lanes)`
+  becomes `trafficAt(tick, loops)` in `models.js`. Ease between ticks; today cars jump at 10 Hz.
+- Climbing over people solves three things: no braking logic, no harm (D6), and it looks like the
+  future.
+- The avenue convoy of S17 is replaced by the train. It gives the city a pulse.
+- Test: no two cars nearer than 0.4 cell on a lane over 10,000 ticks; the count per spot matches.
+- Cars that drivers can use (`09` 5.6) stay a later engine matter.
+
+### 3.6 Doors, thresholds, interiors
+
+| Item | Reference `[R15]` | Now | Start value |
+|---|---|---|---|
+| Doors on facades | 2.3 per 100 tiles; half the buildings have none | None | One on every building that has a street front, at the plinth |
+| Opening | Anyone within 0.6 tile; one turn | — | Your real doors: opens at 0.3 cell, 0.3 s, warm light falls out |
+| Rooms | 77% lead to a room that is never shown | Areas (S17); services as a panel | Keep both |
+
+- **A door you can use must look different from one you cannot** (D59: scenery that looks clickable is
+  an ambush). Usable: lit, coloured by service, ring as today. Not usable: dark, shut, no glow.
+  See **Q71**.
+- The service kiosks are 1.87 people at the door and fill a whole cell. Scale them to **0.6** in
+  `asset_manifest.json` and set them into the building behind, so they read as an entrance.
+- Walkers who run or finish vanish at dark doors, never in the open street.
+- **Going inside** should be seen: door opens, figure steps in, wall in front goes to dither, then the
+  panel. 0.6 s. Client only; the engine has already placed the agent.
+
+### 3.7 Height
+
+- **The engine is flat, and stays flat here.** 6% of the reference's reachable ground is above the
+  street `[R15]`. Copying that means height in paths, sight, detection and the hash. It is a milestone
+  of its own and not needed for this goal.
+- **Overhead things that nobody could take for a path** give most of the look: the rail, cable trays,
+  pipes across alleys, a sign gantry. Rules: at least 0.55 cell up (3 people), narrower than 0.12 cell
+  or carrying a train, no stairs, no railing, no deck to stand on. Allowed by **Q71**.
+- Density: at most one crossing per 4 cells of street, none within 1 cell of a junction. They must not
+  take back the visibility won in 3.3: the hidden share may rise by 2 points at most.
+- **Low steps** (0.03 cell) at plazas and plinths: paint and relief only.
+
+### 3.8 Things that happen
+
+Small events, each from the shared tick so that all clients see the same. All client, all without
+meaning in play:
+
+| Event | Rate in view |
+|---|---|
+| A window goes on (flickers 1 s) or off | One each 4–5 s. Reference: each window once in 72 s |
+| A figure at a window | 3 s, one in every three changes |
+| A steam vent breathes | 2 s out, 6 s rest; one per 25 street cells |
+| A sign fails | Out for 5 s, each 40 s |
+| A drone passes above the roofs | One each 45 s |
+| A shop shutter goes down at night, up at dawn | Once |
+
+Events that **mean** something (a patrol stops a passer-by, a guard changes shift) belong to the
+engine. Leave them for after the crowd.
+
+### 3.9 Two districts
+
+A walk through two districts must differ in more than the wall colour. Extend `districtStyles`:
+
+| | Commercial | Residential | Industrial | Port | Government | Research |
+|---|---|---|---|---|---|---|
+| Crowd, day / night | 1.0 / 1.3 | 1.0 / 0.6 | 0.6 / 0.3 | 0.6 / 0.4 | 0.9 / 0.2 | 0.6 / 0.4 |
+| Cars | 1.3 | 0.8 | 1.0, vans | 1.0, vans | 0.8 | 0.7 |
+| Signs in view | 3–4 | 1 | 0–1 | 1 | 0 | 1, all one colour |
+| Paving | Large pale slabs | Brick, warm | Plate and hatching | Wet concrete | Wide, plain | Small white grid |
+| Light | Many colours | Warm windows, few lamps | Sodium, wide apart | Sodium and red | Cold white, even | Cyan, low |
+| Street things | Stalls, screens, bins | Trees, benches, bikes | Drums, pipes, fences | Crates, nets, fences | Bollards, flags | Planters, dishes |
+| Sound | Voices, sign hum | A radio, a dog | Low machines | Water, a horn | Almost silent | High hum |
+| Height of fronts | 1.1 | 0.8 | 0.55 | 0.55 | 1.0 | 0.9 |
+
+A sound test: stop on any street, hide the HUD, and name the district. Five of six should be right.
+
+### 3.10 Day, night, weather
+
+- Keep DN-1 (18 minutes day, 12 night). The reference has neither day nor weather `[R15]`.
+- Fade the crowd over the last 90 s of a phase, by walkers entering doors.
+- **Night is the main look.** By day the signs go to 40%, half the windows go dark, and paving rises
+  to 105. The day must not pass a mean of 100.
+- **Rain: yes, and rare.** It is the cheapest cyberpunk signal: 4 minutes in every 20, from the tick.
+  Thin streaks on at most 3% of the pixels, the road darker by 10 steps, and signs mirrored in it at 15%.
+  Never fog over the street. No effect in play: a rain that dampened noise would need the engine and a
+  ruling. A setting, off by default on phones. **Q74.**
+- Haze only at the map edge and between the roofs, at most 10%.
+
+### 3.11 Sound
+
+The reference has **no** footsteps, no crowd, no cars and no ambience `[R14]`. Its silence makes each
+shot and door count. Keep that headroom, but give the street a voice.
+
+| Layer | Start value | Driven by |
+|---|---|---|
+| Footsteps | On each step of 3.1; four surfaces; SNEAK almost silent, HURRY loud | Own agent |
+| Others' steps | Within 1 cell, half as loud | Drawn figures |
+| Murmur | Rises with the number of people in view, 0 to 12 | Drawn figures |
+| Car | Pass-by with a slight fall in pitch | Traffic function |
+| Train | Heard from 8 cells, 4 s before it comes | Traffic function |
+| Sign hum | Within 0.7 cell, the two nearest only | Decoration list |
+| District bed | One low tone per district, crossfade 3 s | District under you |
+| Doors, weapons, alarms | Always on top | Events of the view |
+
+- **Made in code**, like the art (D46): WebAudio oscillators, noise and filters, values in a new
+  `audio` block of the style tokens. No files, nothing to license. New file `client/js/audio.js`.
+- 16 voices, chosen once per step by priority; the same request twice in a step counts once. Both
+  rules are the reference's.
+- Footstep loudness should match `noiseRadius` (0, 2, 5). **The player then hears how loud he is to a
+  patrol.** Today that number is invisible.
+- Only what the view holds may sound. An unseen rival's shot is silent unless the engine sends an event.
+- Starts with the first click, as browsers require. A mute button and a volume. **Q74.**
+- Test: the mixer is a pure function from "what is near" to "which voices", tested without a browser.
+
+---
+
+## 4. Scale
+
+### 4.1 Proportion rules
+
+Put them in the tokens as one block, so that no builder guesses.
+
+| Thing | In people | In cells | Now |
+|---|---|---|---|
+| Figure | 1 | 0.182 | 0.182 |
+| Door | 1.1 | 0.20 | 0.34, or none |
+| **Storey** | 1.2 | **0.22** | 0.10 (a wall of 1.18 with 12 rows) |
+| Window | 0.45 high | 0.08 | 0.06 |
+| Window pitch along the wall | 0.6 | 0.115 | 0.06 |
+| Shop sign, lower edge | 1.4 up | 0.25 | 0.08 |
+| Lamp | 2.7 | 0.50 | 0.56 |
+| Lane | 1.5 | 0.27 | 0.15 |
+| Pavement | 2.2 | 0.40 | 0.20 |
+| Car | 1.9 long, 0.65 high | 0.35, 0.12 | 0.28, 0.07 |
+| Street front | 3.6–6 | **0.66–1.1** | 0.77–1.6 (middle half) |
+
+The reference's storey is one person high (1.03), and its analysis notes that this makes buildings look
+slightly small. 1.2 keeps the count of floors readable and leaves room for a lintel. `09` proposed 0.30
+before the storey had been measured.
+
+### 4.2 Named changes
+
+| Function or token | Change |
+|---|---|
+| `blockMassing` | Heights in whole storeys: `h = 0.22 x n`. Fronts 3–5 storeys, middle 3.5 as in the reference |
+| `MASSING_MAX_H` 3.8 | 2.4, only on cells with no road beside them. Towers stand one cell back |
+| `districtStyles.*.heightScale` | Replaced by a storey range per district (3.9) |
+| `buildWindowData` | A facade sheet of one storey; UV repeat = storeys x bays, written per box. No stretched windows |
+| Facade kit | From below: plinth with door, shopfront or blank; storeys; a ledge every third; parapet. Neighbouring rows alike in at most one of four |
+| `roadFeatures` | Two lanes on streets, crossings, slabs |
+| `buildHoverCar`, manifest scale | 0.25 → 0.31, taller body |
+| Kiosk scale | 1.0 → 0.6 |
+| `LAMP_H` | 0.50, with a bracket reaching over the kerb |
+
+`scale.figure` stays 0.125. Making figures bigger would narrow every street again.
+
+### 4.3 Camera
+
+- **Keep the zoom at 3.5.** It already shows the reference's amount of city: 185 against 200 tiles.
+  `09` proposed 2.8 to match the figure's share of the screen; that would show 118 tiles.
+- **Keep the pitch at 45, and close Q57.** Lower is worse here, and this is now measured:
+
+| Pitch | Under a fifth visible, today | With setback and x 0.7 |
+|---|---|---|
+| 45 | 52–61% | 27–28% |
+| 40 | — | 31% |
+| 35 | 62–76% | 37–43% |
+
+- Lead the view: look 0.4 cell ahead in the walking direction, eased over 0.8 s. You see more of where
+  you go.
+- Zoom in steps (2.5, 3.5, 5, 8, 14), so that lines keep a constant thickness.
+- The four azimuths stay. The key light must turn with them (5.2).
+
+---
+
+## 5. Look and atmosphere
+
+### 5.1 Brightness order
+
+| Surface | Reference | Night now | **Target, night** | How |
+|---|---|---|---|---|
+| Paving | 84–108 | 75 | **95** | `road.sidewalk` up; warmer than the road |
+| Road | 63–83 | 64 | 65 | Leave |
+| Wall | 59–73 | 29 | **60** | `blockLo`, `blockHi`; key from the side |
+| Roof | 45–61 | 53 | **42** | x 0.7 on top faces |
+| Person | 30–37 | 30 | 33, dark rim | Leave the coat |
+| Whole view | 60–86 | 52 | 60–70 | |
+
+- **People at least 40 steps darker than paving.** The reference has 39 to 66. A test computes it from
+  the tokens for every district, day and night.
+- Roof darkest is the change with the largest effect: roofs are 40% of today's picture.
+
+### 5.2 Light and shadow
+
+1. The key light comes from the camera's side and **turns with the camera**, or three of the four views
+   reverse the order.
+2. Two visible walls at 1.0 and 0.83 (104 to 86 in the reference, `09`). Top 0.7.
+3. No cast shadows. A soft dark patch under each figure and car (0.1 cell), and a dark foot on walls.
+4. Light pools on the ground: one under each lamp (exists), one before each usable door, one under each
+   screen. About 40 per 100 street cells; the reference has 72.
+5. Real light only for events: 0.1 s for a shot, 0.5 s for a flash charge. At most four at once.
+6. Lamps 1.4 cells apart on alternating sides, by rule and not by dice. Dead lamps from 20% to 10%.
+
+### 5.3 Colour
+
+- **Surfaces change per district, signals never do.** The reference keeps black, slate, blue, yellow
+  and the reds in all five palettes and swaps the rest `[R15]`. Here `marks` are the fixed part.
+- Per district: a wall hue in three steps, a paving hue in two, one accent. Wall and paving must differ
+  in hue. Today both are blue-grey.
+- Strong pure colour: 0.05–0.15% today, 0.5% in the reference, **target 1–1.5% at night in commercial,
+  0.5% elsewhere, never above 2%**. Lit windows stay near 2%.
+- **No sign may use a `marks` colour** (alarm red, notice amber, objective violet). The present neon
+  `#FFB13F` is close to amber `#D9A441`: change it. A test compares hue distance.
+
+### 5.4 The cyberpunk layer
+
+The reference has two-step neon, flat screens and no more. This is where we go further, inside limits:
+
+| Element | Amount | Limit |
+|---|---|---|
+| Vertical signs, invented glyphs and Firm names from `data/firms.json` | 18 per 100 street cells in the city, 30 in commercial | Lower edge above head height |
+| Animated screens on facades | 4 per 100 | 1.6 people high, one per block, 8–11 pictures in 3–4 s |
+| Shop strips | Every second front in commercial | 0.5 of white; today they are the brightest large areas |
+| Hologram over a market or square | One per market | At most 0.6 cell high, 35% opaque, never over a road |
+| Steam, rain | 3.8, 3.10 | |
+| Cables, rail, gantries | 3.7 | |
+| Glow | Only above window brightness, radius 6 px | Off on phones |
+
+Flicker rhythm from the reference, each sign with its own start: 0.4 s bright and 0.25 dim, 0.7 and
+0.25, or 0.3 and 0.3. **Dim to half, never off.** No full-screen flash; offer "reduce flicker".
+
+### 5.5 Dressing
+
+Per 100 street cells, placed by three distances: to the kerb, to the wall, to the next of its kind.
+
+| Thing | Start value | Place |
+|---|---|---|
+| Lamp | 24 | Kerb, 1.4 cells apart |
+| Bin, vending machine | 10 | Against the wall |
+| Phone or data booth | 3 | Against the wall |
+| Bollard, post, hydrant | 12 | Kerb |
+| Fence run | 40 cells in industrial and port | Along yards, not across a path |
+| Stall | 6, commercial only | In the setback strip |
+| Bench, planter, tree | 10, residential and government | Setback strip or plaza |
+| Dish, vent, tank, mast | 60 per 100 roof cells | Roof |
+
+The 0.2 clearance ring of S15 stays. Everything stands in the setback strip or on the kerb line. Low
+things only, so nothing reads as an obstacle.
+
+### 5.6 HUD
+
+- **Keep an overlay; no left rail.** We use 9.7% of the screen, the reference 20%. A rail pays off when
+  there are four agents to show (Q59), not before.
+- On the small 640x360 view the HUD covers far more. Below 720 lines collapse the pills into one row.
+- Swap the rounded pills for square panels in one hue. Red only for "yours and in use, or danger".
+- Add a **weapon slot** beside the stances (section 6): holstered, drawn, cooling down.
+- Rings: with 3.1 in place your own ring can shrink by a third. The HQ and shop rings should fade when
+  the operative stands inside them; on the landing picture they cover him.
+
+---
+
+## 6. Weapons handling
+
+### 6.1 What exists, and two defects to fix first
+
+There are three items (`data/combat.json`): suppressor (1 cell), disruptor (3), sidearm (4, damage 45).
+No client control sends them (`09`, 1.4). The engine and the socket accept them, so the following is
+already open to a modified client:
+
+| Defect | Evidence `[M]` |
+|---|---|
+| **The sidearm shoots through buildings and has no cooldown.** `useItem` checks distance only; `ticks: 10` has no reader | Two agents 3 cells apart, no line of sight: three commands in the same tick took condition 100 → 55 → 10 → 0 and downed him. `admitCommand` let the command through |
+| **Withdrawing from a standoff can put an agent inside a building.** `disengage` moves 3 cells without a check | 289 of 1,196 positions tried ended in a building or in water |
+
+Also: `rescueTicks`, `captureTicks`, `npcWakeTicks`, `disableTicks` and all `tools` have no reader, so
+rescue and capture are instant. A dropped package raises an event and is gone.
+
+### 6.2 The reference's handling, and what we take
+
+| Rule | Reference `[R16]` | Here |
+|---|---|---|
+| The weapon in hand is the hostile act | Everybody reacts to it, not to the shot | **Take.** The most important rule |
+| Drawing | 0 turns | 2 ticks, with a visible movement; holster 1 |
+| Turning, aiming | No time | Take. Drawn turn 100 ms |
+| Stop to fire | Yes, 4 turns, then he walks on | Take: 3 ticks standing, then the route goes on |
+| Hit | Same turn; victim reacts one turn later | Take that beat. It also hides network delay |
+| Reload | None | None. A charge bar that refills instead of ammunition |
+| Push | 0.9 tile a hit; an automatic pushes its target out of its own range | 0.1 cell (0.4 tile) |
+| Loss of control | 0.9 s, endless under fire | **0.3 s, then 1 s immune.** Endless stun between players is not playable |
+| Range | 5, 7, 11, 24 tiles | 6.4 |
+| Spread | Up to 9.8 degrees, hits by geometry | Take: no hit roll |
+| Cover | Things are in the way, no cover value | Take, plus half cover on cover tiles |
+| Shot is visible | No, only flash and spark | A line for 80 ms, or nobody knows who fired |
+
+### 6.3 Drawn and holstered
+
+New agent field `drawn` (0 or the slot), sent in the view of everybody who can see the agent.
+
+| | Holstered | Drawn |
+|---|---|---|
+| Passers-by | Walk on | Those within **2 cells in line of sight**, or 1 cell round a corner, run. Each after his own 2–15 ticks |
+| Shape of it | | Half run after 1 s; ring of 1.1 cells empty after 5 s; a third left in view after 10 s |
+| Patrol that sees you | The usual ladder (S03) | At once Noticed. A warning of **25 ticks**, shown as a filling ring and heard. Then Burned |
+| Holster in time | — | The warning ends and the usual ladder goes on |
+| Compound guard | Attacks on sight, as now | The same |
+| Camera | As now | Counts double |
+| SNEAK | Allowed | Allowed, but the crowd still sees you |
+| HURRY | Allowed | No. Drawing sets MOVE |
+| Entering a building | Yes | No |
+| Refill of the street | | 60–90 s, starts when no weapon is drawn within 3 cells |
+
+Patrols and guards do **not** scare walkers in this version. In the reference they do, and it empties
+streets the player never touched.
+
+### 6.4 Weapons
+
+Ranges in cells; the street is visible for about 2 cells each way from the operative at the default
+zoom. **The present sidearm reaches 4: it can down somebody who is off the screen.** One tick is 0.1 s.
+
+| | Suppressor | Sidearm | Disruptor | Scatter stunner | Rapid stunner | Marksman |
+|---|---|---|---|---|---|---|
+| Reference kin | — | Pistol, 5 tiles | — | Shotgun, 4 | Uzi, 7 | Rifle, 24 |
+| Exists | yes | yes | yes | new | new, tier 2 | new, tier 3 |
+| Range | 1 | **2** (now 4) | 2 (now 3) | 1 | 2 | 5 |
+| Ticks between shots | 15 | 8 | 20 | 10 | 2 | 20 |
+| Condition lost a hit | down, if unseen | **25** (now 45) | stuns guards, cuts devices | 50 at 1 cell | 7 | 40 |
+| Shots to down | 1 | 4 | — | 2 | 15 | 3 |
+| Time to down, all hits, drawing included | at once | **2.6 s** | — | 1.2 s | 3.0 s | 4.2 s |
+| Spread, units per cell | — | 22 | — | 40, five pellets | 22 | 6 |
+| Fire while walking | — | no | no | no | half speed, spread x 2 | no |
+| Noise radius | 0 | 6 | 1 | 6 | 5 | 8 |
+| Charge, shots / refill | — | 12 / 30 s | 3 / 60 s | 6 / 30 s | 45 / 30 s | 4 / 60 s |
+
+- **Hits by geometry, in whole numbers.** The shot goes to the target's place plus a sideways error of
+  up to ± spread x distance. It hits the first body within 22 units (0.09 cell) of the line. For the
+  sidearm that is certain at 1 cell and about even at 2. The reference has 0.5 and 0.26 there without a
+  dose, 0.87 and 0.5 with half a dose. The error comes from a stream of its own, seeded from world,
+  tick and agent, as civilians do.
+- First wave: suppressor, sidearm, disruptor. The three new ones wait for a playtest.
+- One heavy weapon at a time. No hidden order of automatic choice.
+- Values go to `data/combat.json`; the rate is in the table, never in an animation length.
+
+### 6.5 Line of fire and cover
+
+| Tile | Stops walking | Stops shots |
+|---|---|---|
+| Building | yes | yes |
+| Water | yes | **no** |
+| Yard, alley, crates (cover tier 2) | no | half: spread x 2 against someone standing there |
+| Entrance, rough (tier 1) | no | spread x 1.5 |
+| Street, plaza, open | no | no |
+
+- Two flags per tile in `terrain.json`, read by one function. Today `hasLineOfSight` treats water like
+  a wall, also for patrols. That looks like an oversight; it matters in port districts.
+- Bodies stop shots, passers-by too. **A passer-by who is hit falls, lies for 3 s and leaves.** No
+  damage value, no removal (D6). It costs the shooter 1 heat and recognition (D39).
+- Fences along yards become real cover positions once the plan has them (3.3).
+
+### 6.6 What you see and hear
+
+| Beat | Tick | Picture | Sound |
+|---|---|---|---|
+| Draw | 0–2 | Arm comes up; the walkers nearest turn their heads | Click |
+| Fire | 0 | Flash, light on the ground 0.1 s, line 80 ms | By weapon |
+| Impact | 0 | Spark on wall or body, 0.5 s | Dull or hard |
+| Flinch | +1 | Arms up, slide 0.1 cell away from the shooter, stops at walls | Short |
+| Free | +4 | Turns to the shooter; pale rim for 1 s while immune | |
+| Down | | Falls in 0.6 s, stays down, crawls | |
+
+- Show before you fire: a thin line from the operative to the target, grey if out of reach or blocked,
+  white if clear, with the name of **whoever is first in the way**. The spread as a thin cone. The
+  reference's pointer tells you this before the click, and it works.
+- Your client plays flash, line and sound at once. The flinch and the bar wait for the server.
+
+### 6.7 Bodies and kit
+
+- A downed operative stays where he fell: visible, crawling, to be rescued or captured (D6, S04).
+  **Give rescue and capture their 30 and 25 ticks**, standing still, broken by a hit.
+- A disabled patrol lies down. Today only compound guards do.
+- **Dropped packages must lie on the ground**: one hashed list, a glint every 0.4 s, 60 s before they
+  return to the site. Anybody may take one. Weapons do not drop, so nobody is farmed for kit.
+
+### 6.8 Several players
+
+| Problem | Answer |
+|---|---|
+| A crowd scared on purpose, to unmask or block another player | Fear moves passers-by only, never contract people. A street cannot be scared again for 20 s after it refilled |
+| Walking about with a weapon drawn to spoil the street | It costs the bearer: patrols warn, the warning burns, the burn heats the district |
+| Shooting at newcomers | Nothing works on or from an agent within an HQ perimeter for 60 s after landing (`09` 6.2) |
+| Endless stun | 1 s immune, per victim, whoever shoots |
+| Two shooters on one | Damage adds up, stun does not. 2.6 s alone becomes 1.0 |
+| Hits decided by the client | Never. The client sends agent, slot and **target id**; the server decides reach, line, rate and error |
+| Rewinding time for the shooter | No. A target at MOVE travels 0.05–0.07 cell in 100–150 ms, less than a body's hit zone |
+| Reading other players' state | Send `drawn` and `down`. Never charge, cooldown or condition |
+
+**Against rulings:** D22 sends meetings between rivals into a ten-second choice. A drawn weapon on the
+street does not fit into it: **Q72**. Who may attack whom is Q63 in the queue. Push and stun take
+control from another player, which no ruling covers: **Q73**.
+
+---
+
+## 7. Engine or client, speed, wire
+
+### 7.1 The split
+
+| Client only | Engine |
+|---|---|
+| Facing, steps, cut-away, outline, camera lead | Pace of patrols and walkers |
+| Setback, storeys, facades, lanes, paving | Widened streets, ends of streets |
+| Light, colour, signs, screens, rain, steam | Which walkers are disturbed, and the walker table |
+| Cars, train, drones, sound | `drawn`, shots, push, stun, cover flags, dropped packages |
+| Stepping aside, turning heads | |
+
+Rule: if two players could argue about it, it is in the engine.
+
+### 7.2 Measured cost
+
+Seed 4711, three AI Firms, 3,500 ticks, this machine `[M]`. Civilians as entities, as today:
+
+| Civilians | Tick, middle | 99th percentile | View, bytes | In view, middle / most |
+|---|---|---|---|---|
+| 24, today | 0.02 ms | 1.1 ms | 7,545 | 1 / 3 |
+| 120 | 0.03 | 0.4 | 7,684 | 6 / 9 |
+| 300 | 0.03 | 0.4 | 7,916 | 12 / 18 |
+| 600 | 0.05 | 0.4 | 8,345 | 20 / 34 |
+| 1,200 | 0.08 | 1.4 | 9,025 | 36 / 60 |
+
+- **The engine can carry the crowd either way.** The wire is why walkers should be computed: about 1.5
+  KB more per message, ten times a second, per seat, for people who do nothing.
+- A path search takes 0.04 ms, 0.9 at the 99th percentile, 1.9 at most (300 random routes).
+- **Drawing is the open cost.** The city is 54–60 draw calls and 130–155 thousand triangles. But one
+  figure is 14–16 separate meshes: 30 people would be 420 more calls.
+
+### 7.3 Budgets
+
+| Item | Limit |
+|---|---|
+| Tick, 99th percentile, 16 seats, 960 walkers, 64 agents | 10 ms |
+| Walkers looked at when a weapon is drawn | Only loops within 2 cells |
+| View message | 4 KB on average: static data once (`09`, PL-1a), no calm walkers |
+| Welcome message, walker table | 25 KB, once |
+| Figures drawn | 40 on desktop, 20 on phones, nearest first |
+| Draw calls for all figures | 12: instanced body parts, one colour per instance |
+| Triangles, crowd figure | 150 |
+| Draw calls, whole view | 120 |
+| Frame | 60 a second on the owner's machine (7f), 30 on a middle phone |
+
+---
+
+## 8. Slices
+
+Rules as in `CLAUDE.md`: tests first, suite green twice, the gate, a dev-log entry. **CF** = client
+only. **CE** = engine, city. **WH** = weapons. All need the usual photograph before and after.
+
+First of all, keep the measuring tool: **CF-0** turns the throwaway probe of this plan into
+`debugging/dbg_street_measure.mjs`, printing shares, brightness, hidden share and counts for a seed.
+Every slice below records its numbers with it.
+
+### 8.1 Client slices
+
+| Slice | What changes | Gate | Record | Needs |
+|---|---|---|---|---|
+| **CF-0** Measure | The probe, checked in | Reproduces section 2.2 within 2 points | — | — |
+| **CF-1** See yourself walk | 3.1 whole: turn, step, ground height, HQ door, cut-away, outline. Rivals and patrols turn too. Civilians and patrols drawn on the pavement side | 95% of 200 spots show 60% of him; feet test; `npm run ui` | Hidden share | CF-0 |
+| **CF-2** Open the street | Setback, heights in storeys, fronts capped, towers back, facade sheet, doors, kiosk scale, two lanes, crossings, slabs | Ground at least 38%, hidden without cut-away at most 33%; rows = storeys; massing and road tests rewritten on purpose | Shares, height list | CF-0, Q56, Q67, Q70 |
+| **CF-3** Light and colour | 5.1–5.3: order, key turns with the camera, district ramps | Order holds in all four views, day and night; people 40 darker; no sign near a mark colour | Brightness table | CF-2 |
+| **CF-4** Traffic | Rounds on all streets, new car, train | A car each 8–12 s at 20 random spots; none overlap; hidden share up by at most 2 | Draw calls | CF-0, Q71 for the rail |
+| **CF-5** Sound | `audio.js`, all of 3.11 | Mixer tests; silence before the first click; mute works; owner's ear | Voices used | Q74 |
+| **CF-6** The street wall | Signs, screens, windows that live, dressing, steam, overhead things | Strong colour 0.5–1.5%; dressing within 20% of 5.5 | Shares, draw calls | CF-2, CF-3, Q71 |
+| **CF-7** Rain and hours | 3.10 | Mean brightness within limits in rain; off on phones | Frame time | CF-3, Q74 |
+
+### 8.2 Engine slices
+
+| Slice | What changes | Gate | Record | Needs | Era |
+|---|---|---|---|---|---|
+| **WH-0** Honest weapons | Line of fire, cooldown, safe retreat from a standoff, ticks for rescue and capture | The two defects of 6.1 as failing tests first | AI rejections stay 0 | — | bump, re-pin if the scripts meet it |
+| **CE-1** Street pace | 3.2: cadences to data, 256ths, route gaps closed | No jump over 20 seeds; battery n=300 on completions, burns, tier-3 arrival | Outcomes against era 4 | Q62, Q66 | **bump, re-pin, battery** |
+| **CE-2** The crowd | 3.4: walker table, loops, disturbed list, instanced figures, 12 looks, static data once | 5–7 on a busy screen, 2–4 on an ordinary one; both copies equal on 10,000 samples; **outcomes identical** | View bytes, tick, draw calls | CE-1, Q68 | **bump, re-pin** |
+| **CE-3** Street plan | 3.3: every second street wider, half the junctions three-way, no straight over 20 cells, avenue on both axes, fences | Ground at least 50%; `worldprobes` green on the corpus; every site by two routes; battery | Shares, distances, outcomes | CE-1 read, Q69 | **bump, re-pin, battery** |
+| **WH-1** In the hand | `drawn`, slot button, aim line, sidearm and disruptor at new ranges, feedback | `npm run ui`: draw, fire, holster. A seat cannot fire faster or further. AI uses the same commands | Time to down | WH-0, Q63, Q72 | bump |
+| **WH-2** The street reacts | 6.3: fear, refill, warning | Half run in 1 s, ring empty at 5 s, back in 90 s; 10 of 10 warnings end when holstered | The curve over 30 s | CE-2, WH-1 | bump, battery |
+| **WH-3** Push and cover | Push, stun, immunity, spread, half cover, bodies stop shots, packages on the ground | Same seed, same fight; never more than 3 of 13 ticks without control; no push into a wall | Hit share by distance | WH-1, Q73 | bump |
+| **WH-4** Three more weapons | Table 6.4, vendor, AI | Each used in a world-day; none above D19's reading | Use by kind | WH-3 playtested | bump, battery |
+
+### 8.3 Order
+
+```
+now, no rule touched    CF-0 → CF-1 ┐
+                               CF-2 ┼→ CF-3 → CF-6 → CF-7
+                               CF-4 ┤
+                               CF-5 ┘
+engine                  WH-0 → WH-1 ────────────→ WH-2 → WH-3 → WH-4
+                        CE-1 → CE-2 ──────────────↑
+                             └→ CE-3
+```
+
+- **In parallel:** CF-1 (`scene.js`, `asset_factory.js` people), CF-2 (`terrain3d.js`), CF-4 (`models.js`,
+  car builder) and CF-5 (new file) touch different code. CF-1 and CF-2 both change where a figure
+  stands, so CF-1 should land `surfaceHeightAt` first.
+- WH-0 can go at any time and should be soon: it is a hole, not a feature.
+- **The walk gets better in CF-1**, the first slice after the probe.
+- **One cause per battery.** CE-1 and CE-3 both change balance. Do not merge them into one era, however
+  tempting the single re-pin. The open 36% question (D74) would become unanswerable.
+- CE-1 may bear on that question. That is a hypothesis; the battery decides, on outcomes.
+- **Stop and playtest after CF-3** with one question: is it pleasant to walk for two minutes without a
+  contract? If not, more signs will not help.
+
+---
+
+## 9. Risks, and what not to do
+
+### Do not copy
+
+| The reference | Why not | Instead |
+|---|---|---|
+| 2 people on a random screen; 19 of 50 missions open on nobody | Works for 40 seconds, not for a city you live in | 3 to 6 |
+| 40% of the way cut or gone, no hint but a number | Its weakest point | Cut-away and outline |
+| No light at run time | A limit of 1993 | Pools, brief flashes, a turning key |
+| No sound in the street | A limit too | 3.11, quiet |
+| Everybody walks, nobody stops | Reads as machinery after a minute | 30% stand |
+| The street never refills | One player would empty it for all | 60–90 s |
+| Reaction speed depends on the size of the crowd | An accident of its scan | Own delay per person |
+| Endless stun; a weapon that pushes its target out of range | Unplayable between people | 0.3 s, 1 s immune, small push |
+| Bullets nobody sees | You cannot tell who fired | An 80 ms line |
+| Four kinds of civilian | The first thing one notices | 12 |
+| Traffic lights nobody obeys | | None, or working ones |
+
+### Risks
+
+| Risk | Sign | Answer |
+|---|---|---|
+| Neon drowns people and marks | Contrast test red; strong colour over 2% | Limits in 5.3 are tests, not advice |
+| The setback reads as walkable | Playtester taps the strip and is puzzled | Fill it with stalls, bins, doors; else drop to 0.12 |
+| The cut-away flickers while walking | Edges crawl | Fixed screen pattern, 150 ms ease in and out |
+| A crowd hides patrols, and the player feels cheated | Burns blamed on "I did not see him" | Patrol ring stays above the crowd; walkers dim within 0.3 cell of a patrol |
+| The computed crowd and the engine drift apart | Guard test red | One table, whole numbers, 10,000 samples |
+| Slower patrols make the city safe | Battery: burns fall by more than a quarter | More patrols or wider hearing, in the same era; never faster feet |
+| Wider streets lengthen sight lines | More Noticed in CE-3's battery | That is what crowd and cover are for; tune sight, not the street |
+| Phones | Under 30 frames | Fewer figures first, then glow, then cars |
+| The fixed look of D48 | Every picture changes | Q56; pin again after CF-3 and after CF-6 |
+
+### Not in this plan
+
+Walkable upper levels, a finer engine grid, limited palette and dither for the whole picture (`09`
+LK-5; look again after CF-6), squads, drivable cars, interiors for shops, trains you can board.
+
+---
+
+## 10. How this was checked
+
+**Measured for this plan**, with scripts in a scratch folder that wrote nothing to the repository:
+
+| What | How |
+|---|---|
+| Shares, brightness, hidden share, draw calls | The client's own `terrain3d.js`, `asset_factory.js` and camera functions in headless Chromium (software renderer), 640x360, zoom 3.5. Each frame drawn twice: once normally, once with a flat code colour per surface. 60 kerb-side spots per seed, all four views, day and night |
+| Hidden share on a walk | 16 routes of the game's own path finder per seed, a frame each 0.75 cell (1.6 s), 407 and 410 frames. The figure stood on the pavement for this, so ground height is not counted. Decorations in place for "now", removed for the variants |
+| Variants in 3.3 | Same tool, 200 spots per seed. Setback and height by changing the boxes; widened streets by changing the tile list in memory. **No game code was changed and no variant was played** |
+| Streets, blocks, heights, objects | Counted from `generateCity`, `blockMassing`, `roadFeatures`, `clutterPlacements`, `parkPlacements` |
+| People on a screen | World with three AI Firms, 6,000 ticks, 30 random street spots each second. People in a block: 120 walks of 170 ticks per seed |
+| Pace | One live walk in the browser, 1280x720, with pictures |
+| HUD share | Boxes of the visible controls in that session; overlaps counted twice |
+| Ticks, view sizes, path searches | In process, one machine, one run |
+| Sidearm and standoff defects | Run against the engine, results in 6.1 |
+
+**Looked at:** fresh pictures from `dbg_look.mjs`, `npm run gallery`, and copies of `dbg_district_look`
+and `dbg_street_life` that write elsewhere (the originals write into tracked files in `debugging/`).
+The street-life copy ended with its operative captured, so it shows no crowd. About a dozen images of
+the reference.
+
+**Two notes on method.** Hidden share differs with the sample: 50–63% for 60 spots, 59–67% for 200, 52–61%
+on routes. Use the same method before and after. "Strong colour" here means a spread of more than 110
+between the largest and smallest channel; the reference counts palette entries, so that row is only
+roughly comparable.
+
+**Read once:** the rules of the reference, from its analysis. **Conversion:** all cells-to-tiles figures
+rest on the height of a person.
+
+**Estimates, not measurements:** every start value for crowd, traffic, light, sound, weapons and events;
+the look of the new facades; the cost of drawing 40 instanced figures; frame rates on real hardware
+(7f is open); how the setback feels under a finger; the effect of slower patrols on balance.
+
+**Not measured:** phones, zooms other than 3.5, the compounds, seeds beyond two, size 128, several human
+seats, a crowd in the browser.
+
+---
+
+## 11. Questions
+
+New, in `dev-questions.md` (private by rule): **Q67** setback, **Q68** computed crowd, **Q69** street plan,
+**Q70** lanes, **Q71** doors and overhead scenery, **Q72** drawn weapon and standoff, **Q73** push and stun,
+**Q74** sound and rain. Already there and needed: Q56, Q62, Q63, Q66. **Q57** can be closed with the
+measurement in 4.3. **Q69 asks Q58 again**, because the numbers in 3.3 change the case.
+
+| Ruling | Where this plan meets it |
+|---|---|
+| D6 | Holds everywhere. Shots down, never remove; passers-by fall and leave; cars harm nobody |
+| D22 | Drawn weapon against the standoff: Q72 |
+| D48 | The pinned look changes: Q56 |
+| D54, D66 | Camera kept |
+| D55, D58 | Setback (Q67), lanes (Q70), wider streets (Q69) |
+| D59 | Doors that do not open: Q71 |
+| D64, S17 | Crowd from entities to a computed table: Q68. Cars stay theatre |
+| D1, D23 | Not touched. One agent, no doses |
