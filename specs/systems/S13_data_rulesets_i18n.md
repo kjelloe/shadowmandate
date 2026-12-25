@@ -48,9 +48,15 @@ M0: layout exists with firepower-derived seed values where reused; ruleset
 manifest hash test; i18n parity test; D8 grep test. Every later slice adds
 its keys here first.
 
-## Era 4 (2026-08-31) — the current ruleset
+## Era 5 (2026-12-25) — the current ruleset
 
-`data/ruleset.json` is **`sm-era-4`** (D74). **No `data/` value changed** — the
+`data/ruleset.json` is **`sm-era-5`** (WH-0, honest weapons). **No `data/` value
+changed**: `items.*.ticks` got its reader, shots need a line, withdrawals land on
+the street, and `agent.itemReadyTick` is new hashed state. See S04 and S08.
+
+## Era 4 (2026-08-31)
+
+`data/ruleset.json` was **`sm-era-4`** (D74). **No `data/` value changed** — the
 bump is for an ENGINE behaviour change plus new hashed state, which is exactly
 what the era version exists to separate between hosts.
 

@@ -144,6 +144,9 @@ export function buildView(state, firmId, detCfg) {
       // S09: the client must SHOW that a wait is in progress — a chosen
       // option with no visible state reads as a dead button.
       waitUntilDark: a.waitUntilDark | 0,
+      // S04: ticks until this agent may use an item again. OWN agents only: a
+      // rival's cooldown would tell you exactly when it is safe to step out.
+      itemReadyIn: Math.max(0, (a.itemReadyTick | 0) - state.tick),
       contractIds: a.contractIds.slice(),
     })),
 

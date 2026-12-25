@@ -78,6 +78,24 @@ condition, because a disposition is not a death wish.
 Movement is not frozen during the standoff (the `❑ pin` below); in practice the
 10s window resolves before an agent walks out of contact.
 
+## AS BUILT — where a withdrawal lands (WH-0, 2026-12-25, era `sm-era-5`)
+
+`disengageCells` was applied without looking at the ground. Over every walkable
+cell of cities 4711 and 90210, times the five ways two agents can be in contact,
+**5,625 of 9,331** mutual withdrawals left somebody in a building or in water.
+Now 0.
+
+- The intended landing is computed as before. If it is a street cell, it is used.
+- Otherwise the agent lands on the **nearest cell to it** that is passable,
+  reachable from the main street network, and more than 1 cell from the rival
+  (closer would only start the same standoff again). Ties: lowest y, then lowest
+  x, the same search that snaps a tapped destination (`nearestStandableCell`).
+- His destination is reset to where he stands. The stale one kept a standing
+  agent audible to patrols.
+
+The retreat is still a jump, not a walk, and for rivals above and below each
+other it goes diagonally, 3 cells on both axes: **Q79**.
+
 ## To pin
 
 `❑` movement freeze vs slow-walk during standoff · `❑` Engage-vs-Negotiate

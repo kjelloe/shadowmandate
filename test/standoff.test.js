@@ -11,10 +11,11 @@ import { CMD_ADVANCE_TICK, CMD_STANDOFF_CHOICE } from "../engine/commands.js";
 import { AGENT_ACTIVE, AGENT_DOWNED, DET_UNSEEN, DET_NOTICED } from "../engine/state.js";
 import {
   CHOICE_ENGAGE, CHOICE_WITHDRAW, CHOICE_NEGOTIATE, CHOICE_NONE,
-  pactBetween, inStandoff, aiStandoffChoice,
+  pactBetween, inStandoff, aiStandoffChoice, resolveStandoff,
 } from "../engine/standoff.js";
-import { makeWorld, placeAgent, quietCell, tickCollecting, RULES } from "./helpers.js";
-import { worldToCellFloor } from "../shared/fixedmath.js";
+import { makeWorld, placeAgent, quietCell, tickCollecting, RULES, REFERENCE_SEEDS } from "./helpers.js";
+import { isPassable } from "../engine/terrain.js";
+import { cellToWorld, worldToCellFloor } from "../shared/fixedmath.js";
 
 // Two rivals standing next to each other, both visible to one another.
 function facingOff({ detection = DET_NOTICED } = {}) {
@@ -25,6 +26,14 @@ function facingOff({ detection = DET_NOTICED } = {}) {
   a.detection = detection;
   b.detection = detection;
   return s;
+}
+
+// A light copy: the sweeps below resolve thousands of standoffs, and a full
+// world each time would make them minutes long.
+function makeStandoffPair(world, a, b) {
+  const at = (id, cell) => ({ ...world.agents[id], firmId: id, state: AGENT_ACTIVE,
+    x: cellToWorld(cell.x), y: cellToWorld(cell.y), targetX: 0, targetY: 0 });
+  return { ...world, events: [], agents: [at(0, a), at(1, b)] };
 }
 
 function startStandoff(s) {
@@ -149,6 +158,58 @@ test("D22: AI policies differ, and aggression still knows when to back off", () 
   hurt.agents[0].condition = 5;
   assert.equal(aiStandoffChoice(hurt, standoff, 0, aggressive, RULES.agents), CHOICE_WITHDRAW,
     "an aggressive Firm charged in at 5% condition");
+});
+
+// WH-0. Every walkable cell of two cities, times the five ways two agents can
+// be in contact (same cell, and a rival on each side): the whole input space of
+// the rule rather than a sample.
+test("a withdrawal always ends on a street cell, out of contact", () => {
+  let tried = 0;
+  const bad = { illegal: 0, sealed: 0, contact: 0, drifting: 0 };
+  for (const seed of REFERENCE_SEEDS) {
+    const w = makeWorld({ seed });
+    const n = w.size;
+    const legal = (x, y) => x >= 0 && y >= 0 && x < n && y < n && isPassable(w.map.cells[y * n + x]);
+    for (let y = 1; y < n - 1; y++) {
+      for (let x = 1; x < n - 1; x++) {
+        for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          if (!legal(x, y) || !legal(x + dx, y + dy)) continue;
+          const s = makeStandoffPair(w, { x, y }, { x: x + dx, y: y + dy });
+          resolveStandoff(s, { id: 0, agentA: 0, agentB: 1,
+            choiceA: CHOICE_WITHDRAW, choiceB: CHOICE_WITHDRAW },
+          RULES.standoff, RULES.detection, RULES.agents);
+          const [a, b] = s.agents.map((g) => ({ x: worldToCellFloor(g.x), y: worldToCellFloor(g.y) }));
+          tried += 1;
+          if (!legal(a.x, a.y) || !legal(b.x, b.y)) bad.illegal += 1;
+          if (!w.reachable[a.y * n + a.x] || !w.reachable[b.y * n + b.x]) bad.sealed += 1;
+          if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) <= 1) bad.contact += 1;
+          if (s.agents.some((g) => g.targetX !== g.x || g.targetY !== g.y)) bad.drifting += 1;
+        }
+      }
+    }
+  }
+  assert.ok(tried >= 1196, `only ${tried} positions tried`);
+  assert.deepEqual(bad, { illegal: 0, sealed: 0, contact: 0, drifting: 0 }, `of ${tried} tried`);
+});
+
+test("a withdrawal onto open ground is still exactly the ruled distance", () => {
+  const w = makeWorld();
+  const n = w.size;
+  let checked = 0;
+  for (let y = 4; y < n - 4; y++) {
+    for (let x = 4; x < n - 5; x++) {
+      const landing = x + 1 + RULES.standoff.disengageCells;
+      if (!w.reachable[y * n + landing]) continue;
+      const s = makeStandoffPair(w, { x, y }, { x: x + 1, y });
+      resolveStandoff(s, { id: 0, agentA: 0, agentB: 1,
+        choiceA: CHOICE_ENGAGE, choiceB: CHOICE_WITHDRAW },
+      RULES.standoff, RULES.detection, RULES.agents);
+      assert.equal(worldToCellFloor(s.agents[1].x), landing);
+      assert.equal(worldToCellFloor(s.agents[1].y), y);
+      checked += 1;
+    }
+  }
+  assert.ok(checked > 100, `only ${checked} open landings found`);
 });
 
 test("standoffs stay deterministic under replay", () => {

@@ -188,6 +188,7 @@ export function dropIn(state, firmId, cellX, cellY, cfg, agentsCfg, ledger = nul
     agent.condition = agentsCfg.conditionMax;
     agent.route = [];
     agent.routeIdx = 0;
+    agent.itemReadyTick = 0;
   }
   // D51: anyone this Firm left in custody becomes a job waiting on arrival.
   offerRecoveries(state, firmId, state.rules?.contracts);
@@ -249,6 +250,7 @@ export function redropAgent(state, firmId, hqCfg, combatCfg, agentsCfg) {
   // inheriting the last operative's heat would make the option worthless.
   slot.detection = 0;
   slot.detectTimer = 0;
+  slot.itemReadyTick = 0;
   slot.stance = 1;
 
   offerRecoveries(state, firmId, state.rules?.contracts);

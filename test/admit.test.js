@@ -14,8 +14,10 @@ import { LedgerStore } from "../server/ledger.js";
 import { admitCommand, CLIENT_FIELDS, SERVER_ONLY } from "../server/admit.js";
 import {
   validate, CMD_ADVANCE_TICK, CMD_DORMANCY_TICK, CMD_DROP_IN, CMD_MOVE, CMD_BUY_ITEM, CMD_EXTRACT,
+  CMD_USE_ITEM,
 } from "../engine/commands.js";
-import { RULES } from "./helpers.js";
+import { hasLineOfSight } from "../engine/detection.js";
+import { RULES, placeAgent, quietCell } from "./helpers.js";
 
 function hosted() {
   const dir = mkdtempSync(join(tmpdir(), "sm-admit-"));
@@ -73,6 +75,38 @@ test("the bank comes from the store, and unknown fields do not survive", () => {
   for (const key of Object.keys(command)) {
     assert.ok(CLIENT_FIELDS.includes(key) || key === "bank", `unexpected field ${key}`);
   }
+  done();
+});
+
+test("a seat spamming well-formed shots gets one effect per cadence window", () => {
+  const { world, store, seat, done } = hosted();
+  const other = world.state.firms.find((f) => f.id !== seat && !f.isAi).id;
+  const s = world.state;
+  const from = quietCell(s);
+  const to = [[2, 0], [0, 2], [-2, 0], [0, -2]].map(([dx, dy]) => ({ x: from.x + dx, y: from.y + dy }))
+    .find((c) => s.reachable[c.y * s.size + c.x] && hasLineOfSight(s.map, from.x, from.y, c.x, c.y));
+  assert.ok(to, "no clear shot from the quiet cell");
+  const [shooter, target] = s.agents.filter((a) => a.state === 0).slice(-2);
+  placeAgent(s, { agentId: shooter.id, firmId: seat, cellX: from.x, cellY: from.y });
+  placeAgent(s, { agentId: target.id, firmId: other, cellX: to.x, cellY: to.y });
+
+  const raw = { type: CMD_USE_ITEM, agentId: shooter.id, slot: 2, cellX: to.x, cellY: to.y };
+  const window = RULES.combat.items.sidearm.ticks;
+  const events = [];
+  for (let i = 0; i < window * 2; i++) {
+    for (let n = 0; n < 5; n++) {
+      const { command, error } = admitCommand(raw, seat, world, store);
+      assert.equal(error, undefined, "admission must stay generic — the ENGINE refuses");
+      world.submit(command);
+    }
+    events.push(...world.tick());
+  }
+  const shots = events.filter((e) => e.type === "shotFired" && e.agentId === shooter.id);
+  const refused = events.filter((e) => e.type === "rejected" && e.reason === "item_not_ready");
+  assert.equal(shots.length, 2, `${window * 2 * 5} commands over two windows`);
+  assert.equal(refused.length, window * 2 * 5 - 2);
+  assert.equal(world.state.agents[target.id].condition,
+    RULES.agents.conditionMax - 2 * RULES.combat.items.sidearm.damage);
   done();
 });
 

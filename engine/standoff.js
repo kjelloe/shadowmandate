@@ -12,12 +12,15 @@
 import { AGENT_ACTIVE, DET_UNSEEN } from "./state.js";
 import { agentCell, districtAt, raiseHeat } from "./detection.js";
 import { damageAgent } from "./combat.js";
+import { nearestStandableCell } from "./agents.js";
 import { worldToCellFloor, cellToWorld } from "../shared/fixedmath.js";
 
 export const CHOICE_NONE = -1;
 export const CHOICE_ENGAGE = 0;
 export const CHOICE_WITHDRAW = 1;
 export const CHOICE_NEGOTIATE = 2;
+
+const CONTACT_CELLS = 1;
 
 export const CHOICE_NAMES = ["engage", "withdraw", "negotiate"];
 
@@ -35,7 +38,7 @@ export function inStandoff(state, agentId) {
 function mutuallyAware(state, a, b, cfg) {
   const ca = agentCell(a), cb = agentCell(b);
   const distance = Math.abs(ca.x - cb.x) + Math.abs(ca.y - cb.y);
-  if (distance > 1) return false;
+  if (distance > CONTACT_CELLS) return false;
   if (!cfg.triggerRequiresMutualAwareness) return true;
   return a.detection !== DET_UNSEEN && b.detection !== DET_UNSEEN;
 }
@@ -111,13 +114,22 @@ export function resolveStandoff(state, standoff, cfg, detCfg, agentsCfg) {
   const choiceB = settled(standoff.choiceB);
 
   const disengage = (agent, from) => {
-    // Step back along the axis of separation, as far as the ruleset says.
+    // Step back along the axis of separation, as far as the ruleset says — or
+    // to the nearest street cell from there, because "three cells back" is
+    // often inside a building or in water. Never beside the rival: that would
+    // only start the same standoff again.
     const here = agentCell(agent), there = agentCell(from);
     const dx = Math.sign(here.x - there.x) || 1;
     const dy = Math.sign(here.y - there.y);
     const nx = Math.max(1, Math.min(state.size - 2, here.x + dx * cfg.disengageCells));
     const ny = Math.max(1, Math.min(state.size - 2, here.y + dy * cfg.disengageCells));
-    agent.x = cellToWorld(nx); agent.y = cellToWorld(ny);
+    const landing = nearestStandableCell(state, nx, ny, {
+      accept: (x, y) => Math.abs(x - there.x) + Math.abs(y - there.y) > CONTACT_CELLS,
+    }) ?? here;
+    agent.x = cellToWorld(landing.x); agent.y = cellToWorld(landing.y);
+    // The old destination went with the route; a stale one keeps a standing
+    // agent audible (noiseRadiusFor) and pins the client's marker to it.
+    agent.targetX = agent.x; agent.targetY = agent.y;
     agent.route = []; agent.routeIdx = 0;
   };
 

@@ -61,7 +61,12 @@ export function crawlSpeed(cfg) {
 // pathfind still validating the snapped target afterwards.
 export const MOVE_SNAP_RADIUS = 3;
 export function snapMoveTarget(state, cellX, cellY) {
-  for (let r = 1; r <= MOVE_SNAP_RADIUS; r++) {
+  return nearestStandableCell(state, cellX, cellY, { from: 1, to: MOVE_SNAP_RADIUS });
+}
+
+export function nearestStandableCell(state, cellX, cellY,
+  { from = 0, to = 2 * state.size, accept = () => true } = {}) {
+  for (let r = from; r <= to; r++) {
     for (let dy = -r; dy <= r; dy++) {
       for (let dx = -r; dx <= r; dx++) {
         if (Math.abs(dx) + Math.abs(dy) !== r) continue;
@@ -70,6 +75,7 @@ export function snapMoveTarget(state, cellX, cellY) {
         const t = tileAt(state.map, x, y);
         if (t < 0 || !isPassable(t)) continue;
         if (state.reachable && !state.reachable[y * state.size + x]) continue;
+        if (!accept(x, y)) continue;
         return { x, y };
       }
     }

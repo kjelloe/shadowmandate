@@ -64,6 +64,7 @@ export function createAgent(id) {
     areaCol: 0, areaRow: 0, areaCool: 0,
     waitUntilDark: 0,         // S09/Q45: parked inside until nightfall
     disguiseId: 0,            // D38 cover-shop appearance
+    itemReadyTick: 0,         // S04: first tick an item may be used again
     downTicks: 0,
     holdingSiteId: -1,
     vehicleId: -1,

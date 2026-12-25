@@ -6,15 +6,18 @@
 // event can be introduced.
 
 import {
-  AGENT_ACTIVE, AGENT_DOWNED, AGENT_HELD, DET_BURNED, DET_UNSEEN,
+  AGENT_ACTIVE, AGENT_DOWNED, AGENT_HELD, DET_BURNED, DET_UNSEEN, tileAt,
 } from "./state.js";
-import { agentCell, burnAgent, districtAt, raiseHeat } from "./detection.js";
+import { agentCell, burnAgent, districtAt, hasLineOfSight, raiseHeat } from "./detection.js";
+import { isPassable } from "./terrain.js";
 import { clearCredentials } from "./access.js";
 import { worldToCellFloor, cellToWorld } from "../shared/fixedmath.js";
 
 export const ITEM_SUPPRESSOR = 0;
 export const ITEM_DISRUPTOR = 1;
 export const ITEM_SIDEARM = 2;
+
+const ITEM_KEYS = ["suppressor", "disruptor", "sidearm"];
 
 function manhattanCells(a, b) {
   return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
@@ -98,19 +101,42 @@ export function releaseAgent(state, agent, cfg, atCellX, atCellY) {
   return null;
 }
 
+// Why this agent may not use this item on this cell right now, or null. One
+// function because the AI must ask the same question the reducer answers.
+//
+// Shots follow the rule for SIGHT (hasLineOfSight, shooter first), so whoever
+// can be shot at could also have been seen. The target cell itself must be open
+// as well: sight never looks AT a wall, but an area effect aimed into one would
+// come out on the other side.
+export function itemRefusal(state, actor, slot, targetCellX, targetCellY, combatCfg) {
+  const spec = combatCfg.items[ITEM_KEYS[slot]];
+  if (!spec) return "unknown_item";
+  if (actor.insideAreaId >= 0) return "agent_inside_area";
+  if (state.tick < (actor.itemReadyTick | 0)) return "item_not_ready";
+  const here = agentCell(actor);
+  if (manhattanCells(here, { x: targetCellX, y: targetCellY }) > spec.range) return "out_of_range";
+  if (!isPassable(tileAt(state.map, targetCellX, targetCellY))
+    || !hasLineOfSight(state.map, here.x, here.y, targetCellX, targetCellY)) {
+    return "no_line_of_fire";
+  }
+  return null;
+}
+
 // Using a primary. The suppressor is the stealth tool — silent, but it fails
 // loudly if the target can see it coming (D6/S04).
 export function useItem(state, actor, slot, targetCellX, targetCellY, combatCfg, detCfg, agentsCfg) {
+  const refusal = itemRefusal(state, actor, slot, targetCellX, targetCellY, combatCfg);
+  if (refusal) return refusal;
+  const spec = combatCfg.items[ITEM_KEYS[slot]];
   const here = agentCell(actor);
-  const target = { x: targetCellX, y: targetCellY };
-  const dist = manhattanCells(here, target);
   const districtId = districtAt(state, here.x, here.y);
+  // Shared by every item: hands are busy, whichever tool they held (Q76).
+  const startCadence = () => { actor.itemReadyTick = (state.tick + (spec.ticks | 0)) | 0; };
 
   if (slot === ITEM_SUPPRESSOR) {
-    const spec = combatCfg.items.suppressor;
-    if (dist > spec.range) return "out_of_range";
     const victim = agentAtCell(state, targetCellX, targetCellY, actor.id);
     if (!victim) return "no_target";
+    startCadence();
     if (spec.requiresUnobserved && actor.detection === DET_BURNED) {
       // Seen coming: the attempt fails and gives you away completely.
       burnAgent(state, actor, detCfg, districtId);
@@ -123,8 +149,7 @@ export function useItem(state, actor, slot, targetCellX, targetCellY, combatCfg,
   }
 
   if (slot === ITEM_DISRUPTOR) {
-    const spec = combatCfg.items.disruptor;
-    if (dist > spec.range) return "out_of_range";
+    startCadence();
     // Disables patrol perception locally: the patrol loses its alert and
     // stands down for a while. Cheap, quiet, and buys a window.
     for (const p of state.patrols) {
@@ -143,27 +168,26 @@ export function useItem(state, actor, slot, targetCellX, targetCellY, combatCfg,
     return null;
   }
 
-  if (slot === ITEM_SIDEARM) {
-    const spec = combatCfg.items.sidearm;
-    if (dist > spec.range) return "out_of_range";
-    const victim = agentAtCell(state, targetCellX, targetCellY, actor.id);
-    // Loud, always: firing is the loudest thing an agent can do.
-    burnAgent(state, actor, detCfg, districtId);
-    if (districtId >= 0) raiseHeat(state, districtId, detCfg.heat.sources.standoffCombat, detCfg);
-    if (!victim) {
-      state.events.push({ type: "shotFired", agentId: actor.id, hit: 0 });
-      return null;
-    }
-    state.events.push({ type: "shotFired", agentId: actor.id, hit: 1 });
-    damageAgent(state, victim, spec.damage, agentsCfg, detCfg);
+  startCadence();
+  const victim = agentAtCell(state, targetCellX, targetCellY, actor.id);
+  // Loud, always: firing is the loudest thing an agent can do.
+  burnAgent(state, actor, detCfg, districtId);
+  if (districtId >= 0) raiseHeat(state, districtId, detCfg.heat.sources.standoffCombat, detCfg);
+  if (!victim) {
+    state.events.push({ type: "shotFired", agentId: actor.id, hit: 0 });
     return null;
   }
-  return "unknown_item";
+  state.events.push({ type: "shotFired", agentId: actor.id, hit: 1 });
+  damageAgent(state, victim, spec.damage, agentsCfg, detCfg);
+  return null;
 }
 
+// Who is ON THE STREET at this cell. An agent in a compound keeps the site's
+// street cell as its x/y, and is not standing there (S17).
 export function agentAtCell(state, cellX, cellY, exceptId = -1) {
   for (const a of state.agents) {
     if (a.id === exceptId) continue;
+    if (a.insideAreaId >= 0) continue;
     if (a.state !== AGENT_ACTIVE && a.state !== AGENT_DOWNED) continue;
     if (worldToCellFloor(a.x) === cellX && worldToCellFloor(a.y) === cellY) return a;
   }

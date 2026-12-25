@@ -120,6 +120,44 @@ Every one was found by measurement, not by reasoning, and none broke a test:
 Measured after: **0 of 8 seeds stuck** (was 3–4), deployments back to a normal
 3–8 per world-day, zero AI rejections, and recoveries completing in live worlds.
 
+## AS BUILT — honest weapons (WH-0, 2026-12-25, era `sm-era-5`)
+
+Items were checked for range and nothing else, and `items.*.ticks` had no
+reader. Three well-formed `useItem` commands in one tick took an operative three
+cells away, behind a building, from 100 to 55 to 10 to 0. `itemRefusal` in
+`engine/combat.js` is now the single gate; the reducer and the AI both call it.
+
+| Refusal (in this order) | When |
+|---|---|
+| `unknown_item` | No such slot |
+| `agent_inside_area` | The user is in a compound: indoors is off the street, and takedown is the verb there (S17) |
+| `item_not_ready` | The agent is still busy with the last item |
+| `out_of_range` | Manhattan distance above the item's `range` |
+| `no_line_of_fire` | The line is blocked, or the target cell is itself a building or water |
+
+- **Line of fire is the sight rule**, `hasLineOfSight`, from the user to the
+  target cell. Buildings and water block it; cover and fences do not. One rule
+  means that whoever is shot at stood where the shooter could look. Whether
+  water should stop a shot is **Q75**; that the line is not always mutual is
+  **Q78**.
+- The target cell must be open as well. Sight never looks AT a wall, but the
+  disruptor acts one cell around its target, so aimed into a wall it would have
+  reached the guard behind it.
+- **Cadence.** Using an item sets `agent.itemReadyTick = tick + ticks`; until
+  then every item is refused. The busy time is **shared** by all items (**Q76**).
+  A miss and a failed subdue count as use. A refused command costs nothing: no
+  time, no burn, no heat.
+- An agent inside a compound cannot be hit from the street, though his stored
+  street position is the site's cell.
+- `itemReadyTick` is hashed (both twins), copied and mirrored with the agent,
+  and cleared on drop-in and redrop. The view sends the OWNER `itemReadyIn`, the
+  ticks left; a rival's is never sent.
+
+**Still without a reader:** `downed.rescueTicks`, `downed.captureTicks`,
+`npcWakeTicks` (**Q77**), `disruptor.disableTicks` (the code uses `stunTicks`),
+`downed.crawlSpeed` (the code uses the one in `agents.json`), `bleedoutTicks`
+and the whole `tools` block. Rescue and capture are still instant.
+
 ## To pin
 
 `❑` suppressor failure rule detail · `⚙ tune` bail % and rep hit.

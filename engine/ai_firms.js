@@ -23,6 +23,7 @@ import { hqOf, dropIn, activateEvac, extract } from "./hq.js";
 import { acceptContract, KIND_NAMES, requiresCredential, objectiveCellOf,
   STAGE_DONE, STAGE_FAILED } from "./contracts.js";
 import { hasCredential, isDisrupted } from "./access.js";
+import { itemRefusal, ITEM_DISRUPTOR } from "./combat.js";
 import { raidBy, RAID_INBOUND } from "./raids.js";
 import { abandonedAgents } from "./hq.js";
 import { findDropZones, autoSelectDropZone } from "./citygen.js";
@@ -631,9 +632,10 @@ export function aiDecide(state, firmId, rules) {
       return (site?.securityTier | 0) > 0;
     });
   if (wantsPass) {
-    const itemCfg = rules.combat.items.disruptor;
     const here = agentCell(agent);
     const near = (p, r) => Math.abs(p.x - here.x) + Math.abs(p.y - here.y) <= r;
+    const canDisrupt = (p) => !isDisrupted(p, state.tick)
+      && itemRefusal(state, agent, ITEM_DISRUPTOR, p.x, p.y, rules.combat) === null;
 
     // Already down and within reach? Take the badge.
     const downed = state.patrols.find((p) => isDisrupted(p, state.tick) && near(p, 1));
@@ -679,7 +681,8 @@ export function aiDecide(state, firmId, rules) {
         const d = Math.abs(p.x - here.x) + Math.abs(p.y - here.y);
         if (d < bestD && reachable(state, here, { x: p.x, y: p.y })) { best = p; bestD = d; }
       }
-      if (best && bestD > itemCfg.range) {
+      // In range with a wall between is not there yet: keep walking.
+      if (best && bestD > 0 && !state.patrols.some(canDisrupt)) {
         debug("seeking_guard", { patrolId: best.id, distance: bestD });
         return {
           command: { type: 20, agentId: agent.id, cellX: best.x, cellY: best.y },
@@ -698,12 +701,11 @@ export function aiDecide(state, firmId, rules) {
     // the PRICE of the badge; the disruptor clears the guard's alert anyway,
     // and the existing abort-when-hot rule pulls the Firm out if the district
     // turns dangerous.
-    const target = state.patrols.find((p) =>
-      !isDisrupted(p, state.tick) && near(p, itemCfg.range));
+    const target = state.patrols.find(canDisrupt);
     if (target && (agent.contractIds ?? []).length === 0) {
       debug("disrupting_guard", { patrolId: target.id });
       return {
-        command: { type: 30, agentId: agent.id, slot: 1, cellX: target.x, cellY: target.y },
+        command: { type: 30, agentId: agent.id, slot: ITEM_DISRUPTOR, cellX: target.x, cellY: target.y },
         telemetry,
       };
     }
