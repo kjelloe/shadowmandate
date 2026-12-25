@@ -12,8 +12,7 @@ import { loadRuleset } from "./ruleset.js";
 import { LedgerStore } from "./ledger.js";
 import { issueIdentity, claimWithCode, resolveToken } from "./identity.js";
 import { World } from "./world.js";
-import { CMD_PAY_BAIL, CMD_DIALOGUE_CHOICE, CMD_BUY_ITEM } from "../engine/commands.js";
-import { validate } from "../engine/commands.js";
+import { admitCommand } from "./admit.js";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 const CLIENT = join(ROOT, "client");
@@ -179,28 +178,11 @@ wss.on("connection", (socket) => {
       }
       case "command": {
         if (firmId === null || !world) return send({ type: "error", reason: "not_seated" });
-        const command = frame.command;
-        if (!validate(command)) return send({ type: "error", reason: "invalid_command" });
-        // A seat may only act as ITSELF. Without this, any client could drive
-        // a rival's Firm by editing one number.
-        if (command.firmId !== undefined && command.firmId !== firmId) {
-          return send({ type: "error", reason: "not_your_firm" });
-        }
-        if (command.agentId !== undefined) {
-          const agent = world.state.agents[command.agentId];
-          if (!agent || agent.firmId !== firmId) {
-            return send({ type: "error", reason: "not_your_agent" });
-          }
-        }
-        // The bank is authoritative here, never taken from the client — and
-        // it is attached by command TYPE, not by field presence. The first
-        // version injected only `if (command.bank !== undefined)`, and the
-        // client (correctly) never sends a bank field at all — so every buy
-        // was cannot_afford while the HUD honestly said 200 (playtest 6).
-        if ([CMD_PAY_BAIL, CMD_DIALOGUE_CHOICE, CMD_BUY_ITEM].includes(command.type)) {
-          command.bank = ledger.get(world.id, firmId).bank | 0;
-        }
-        world.submit(command);
+        // Admission is its own step (server/admit.js): well-formed is not
+        // the same as allowed, and the bank and ledger come from OUR store.
+        const admitted = admitCommand(frame.command, firmId, world, ledger);
+        if (admitted.error) return send({ type: "error", reason: admitted.error });
+        world.submit(admitted.command);
         return;
       }
       case "dropZones": {

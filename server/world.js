@@ -135,7 +135,10 @@ export class World {
     const opening = this.standing();
     for (const [firmId, seat] of this.seats) {
       try {
-        seat.send({ type: "seasonRotated", closed: closing, opened: opening, archive });
+        // The archive stays on the server. It carries `isAi` and every Firm's
+        // ledger, and D68 rules that the human/AI split is never disclosed and
+        // standing is "yours, not theirs" — the client only reads closed/opened.
+        seat.send({ type: "seasonRotated", closed: closing, opened: opening });
       } catch { this.seats.delete(firmId); }
     }
     return archive;
