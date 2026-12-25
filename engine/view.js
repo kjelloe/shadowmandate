@@ -13,6 +13,7 @@
 import { AGENT_ACTIVE, AGENT_DOWNED, AGENT_INSIDE, AGENT_HELD } from "./state.js";
 import { heatBandFor, agentCell } from "./detection.js";
 import { reachRefusal, ITEM_SIDEARM } from "./combat.js";
+import { protectionTicksLeft } from "./protection.js";
 import { hasHeatIntel } from "./buildings.js";
 import { stageTargetTicks } from "./contracts.js";
 import { alarmStageOf } from "./security.js";
@@ -177,6 +178,8 @@ export function buildView(state, firmId, detCfg) {
       aim: aimOf(state, a, visible),
       // Q79: walking away from a standoff, and not to be stopped again yet.
       withdrawing: state.tick < a.retreatUntil ? 1 : 0,
+      // Q63: ticks until he can be attacked in the street.
+      protectedTicks: protectionTicksLeft(state, a.firmId),
       contractIds: a.contractIds.slice(),
     })),
 
@@ -193,6 +196,8 @@ export function buildView(state, firmId, detCfg) {
         // A weapon in the hand is there for everybody to see. Never his
         // cooldown, his aim or his condition.
         drawn: a.drawn,
+        // Yes or no: never how long, and never why (engine/protection.js).
+        protected: protectionTicksLeft(state, a.firmId) > 0 ? 1 : 0,
       })),
 
     hq: hq ? {

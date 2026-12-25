@@ -76,6 +76,7 @@ function populatedWorld() {
   // WH-1: the hand. Three different values, so a twin that swapped two of them
   // would still be caught.
   insider.drawn = 3; insider.standUntil = 997; insider.retreatUntil = 998;
+  s.firms[0].graceTicks = 77;
   const areaErr = enterArea(s, insider, RULES.areas);
   if (areaErr) throw new Error(`fixture enterArea failed: ${areaErr}`);
   return s;
@@ -108,6 +109,8 @@ test("the populated world actually populates — otherwise this file proves noth
     "no agent is between item uses — the cadence field goes uncompared at its default");
   assert.ok(s.agents.some((a) => a.drawn > 0 && a.standUntil > 0 && a.retreatUntil > 0),
     "nobody has a weapon in the hand — the WH-1 fields go uncompared at their defaults");
+  assert.ok(s.streetAttacks > 0 && s.firms.some((f) => f.protectedUntil > 0 && f.graceTicks > 0),
+    "no Firm is shielded — protectedUntil and graceTicks go uncompared at their defaults");
   assert.ok(s.agents.some((a) => a.insideAreaId >= 0),
     "no agent inside an area — the area coordinate fields go uncompared at their defaults");
   // D74, and the FOURTH time this exact hole has opened: a beam's occupant list

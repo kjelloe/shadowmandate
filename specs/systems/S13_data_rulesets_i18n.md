@@ -48,9 +48,22 @@ M0: layout exists with firepower-derived seed values where reused; ruleset
 manifest hash test; i18n parity test; D8 grep test. Every later slice adds
 its keys here first.
 
-## Era 6 (2026-12-25) — the current ruleset
+## Era 7 (2026-12-25) — the current ruleset
 
-`data/ruleset.json` is **`sm-era-6`** (WH-1, in the hand; D75). Rules in S04 and
+`data/ruleset.json` is **`sm-era-7`** (WH-1b, street guard; D75/Q63, D76/Q86).
+Rules in S04 and S05. New hashed state: `state.streetAttacks`,
+`firm.protectedUntil`.
+
+| File | Key | Change |
+|---|---|---|
+| `season.json` | `streetAttacks` `"on"` | new; a server overrides it with `STREET_ATTACKS` |
+| `hq.json` | `landingProtectionTicks` 600 | new |
+
+Era-6 baselines are void. None had been measured.
+
+## Era 6 (2026-12-25)
+
+`data/ruleset.json` was **`sm-era-6`** (WH-1, in the hand; D75). Rules in S04 and
 S08. New hashed state: `agent.drawn`, `standUntil`, `retreatUntil`. All values
 are the starting values of `specs/10` section 6 and wait for a playtest.
 

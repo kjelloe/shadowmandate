@@ -3,6 +3,8 @@
   "days": 28,
   "slots": 16,
   "worldSize": 64,
+  "streetAttacks": "on",
+  "note_streetAttacks": "D75/Q63. World setting: on = Firms may use items on each other's agents in the street, with landing protection, D31 grace and heat; off = only the standoff. A server overrides it with STREET_ATTACKS.",
   "carriesAcrossSeasons": [
     "recognition"
   ],

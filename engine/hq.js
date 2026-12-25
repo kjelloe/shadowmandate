@@ -139,6 +139,11 @@ export function withinPerimeter(hq, cellX, cellY, cfg) {
   return Math.abs(hq.cellX - cellX) + Math.abs(hq.cellY - cellY) <= cfg.perimeterRadius;
 }
 
+// S05/Q63: whoever has just landed cannot be attacked in the street for a while.
+function protectLanding(state, firm, cfg) {
+  firm.protectedUntil = (state.tick + (cfg.landingProtectionTicks | 0)) | 0;
+}
+
 // Drop-in: place the HQ and the Firm's lead agent. The dropship animation is
 // presentation only — the engine registers the placement and moves on.
 // The requested cell is validated as the player's INTENT (a garbage request
@@ -166,6 +171,7 @@ export function dropIn(state, firmId, cellX, cellY, cfg, agentsCfg, ledger = nul
   firm.hqId = hq.id;
   firm.state = FIRM_DEPLOYED;
   firm.cacheResources = 0;
+  protectLanding(state, firm, cfg);
 
   // The ledger (D3/D7) is the only thing that survived the last extraction.
   if (ledger) {
@@ -254,6 +260,7 @@ export function redropAgent(state, firmId, hqCfg, combatCfg, agentsCfg) {
   slot.itemReadyTick = 0;
   resetHands(slot);
   slot.stance = 1;
+  protectLanding(state, firm, hqCfg);
 
   offerRecoveries(state, firmId, state.rules?.contracts);
   state.events.push({

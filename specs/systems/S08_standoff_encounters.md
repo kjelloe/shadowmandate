@@ -121,6 +121,9 @@ out of contact.
 Both sides are told of every standoff event (S11) except `standoffChoice`, which
 stays with whoever chose. `standoffEnded` has a `reason`: `withdrawn`, `left`, `shot`.
 
+**Street attacks off (WH-1b, S04)** leaves the standoff as it is: drawing still
+counts as ENGAGE, the matrix still runs, only the items are refused.
+
 ## To pin
 
 `❑` movement freeze vs slow-walk during standoff · `❑` Engage-vs-Negotiate

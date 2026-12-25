@@ -12,6 +12,7 @@ import {
 import { agentCell, burnAgent, districtAt, hasLineOfSight, raiseHeat } from "./detection.js";
 import { isPassable } from "./terrain.js";
 import { clearCredentials } from "./access.js";
+import { streetAttackRefusal } from "./protection.js";
 import { worldToCellFloor, cellToWorld } from "../shared/fixedmath.js";
 
 export const ITEM_SUPPRESSOR = 0;
@@ -128,8 +129,9 @@ function handRefusal(actor, slot, spec) {
   return actor.drawn === slot + 1 ? null : "other_item_drawn";
 }
 
-// Distance and line only: what the aim line shows, and what the AI asks before
-// it decides to draw at all.
+// Everything but the hand: distance, line, and whether whoever stands there may
+// be attacked at all (Q63). What the aim line shows, and what the AI asks before
+// it decides to draw.
 export function reachRefusal(state, actor, slot, targetCellX, targetCellY, combatCfg) {
   const spec = combatCfg.items[ITEM_KEYS[slot]];
   const here = agentCell(actor);
@@ -138,7 +140,9 @@ export function reachRefusal(state, actor, slot, targetCellX, targetCellY, comba
     || !hasLineOfSight(state.map, here.x, here.y, targetCellX, targetCellY)) {
     return "no_line_of_fire";
   }
-  return null;
+  // The disruptor works on patrols; a rival standing beside one is not its target.
+  if (slot === ITEM_DISRUPTOR) return null;
+  return streetAttackRefusal(state, actor, agentAtCell(state, targetCellX, targetCellY, actor.id));
 }
 
 // WH-1. Drawing is visible at once and usable after `drawTicks`; swapping costs
@@ -216,7 +220,11 @@ export function useItem(state, actor, slot, targetCellX, targetCellY, combatCfg,
       || (s.agentB === actor.id && s.agentA === victim.id));
     if (spec.requiresUnobserved && (watched || actor.detection === DET_BURNED)) {
       // Seen coming: the attempt fails and gives you away completely.
-      burnAgent(state, actor, detCfg, districtId);
+      // Being burned already does not make it free.
+      if (actor.detection === DET_BURNED && districtId >= 0) {
+        raiseHeat(state, districtId, detCfg.heat.sources.burn, detCfg);
+      }
+      giveAway(state, actor, detCfg, districtId);
       state.events.push({ type: "subdueFailed", agentId: actor.id, targetAgentId: victim.id });
       return null;
     }
@@ -252,12 +260,18 @@ export function useItem(state, actor, slot, targetCellX, targetCellY, combatCfg,
   startCadence();
   const victim = agentAtCell(state, targetCellX, targetCellY, actor.id);
   // Loud, always: firing is the loudest thing an agent can do.
-  burnAgent(state, actor, detCfg, districtId);
+  giveAway(state, actor, detCfg, districtId);
   if (districtId >= 0) raiseHeat(state, districtId, detCfg.heat.sources.standoffCombat, detCfg);
   shotFired(victim ? 1 : 0, victim ? victim.id : -1);
   if (!victim) return null;
   damageAgent(state, victim, spec.damage, agentsCfg, detCfg);
   return null;
+}
+
+// Loud: he is burned by THIS act, so the cooldown of an earlier burn starts over.
+function giveAway(state, actor, detCfg, districtId) {
+  burnAgent(state, actor, detCfg, districtId);
+  actor.detectTimer = 0;
 }
 
 // Who is ON THE STREET at this cell. An agent in a compound keeps the site's

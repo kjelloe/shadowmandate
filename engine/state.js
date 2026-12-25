@@ -100,6 +100,7 @@ export function createFirm(id) {
     knownRivalHqs: [],
     upgrades: [],
     graceTicks: 0,            // D31 disconnect grace
+    protectedUntil: 0,        // S05/Q63: no street attack on this Firm before this tick
   };
 }
 
@@ -140,6 +141,9 @@ export function createInitialState(options = {}) {
     worldSeed,
     size,
     slots,
+    // S04/Q63: may Firms attack each other in the street? Set per world, like
+    // its size, and hashed: two worlds that differ here play differently.
+    streetAttacks: (options.streetAttacks ?? options.rules?.season?.streetAttacks) === "on" ? 1 : 0,
     // The ruleset is constant for a world's lifetime and shared by reference:
     // it is configuration, not state. Only its version participates in the
     // hash — a world that ran under different numbers is a different era.

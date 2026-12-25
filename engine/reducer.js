@@ -39,7 +39,10 @@ import {
 import {
   enterBuilding, exitBuilding, buyCover, payloadFor, applyEffect,
 } from "./buildings.js";
-import { stepStandoffs, submitChoice, engageByHand, endStandoffByShot } from "./standoff.js";
+import {
+  stepStandoffs, submitChoice, engageByHand, endStandoffByShot, CHOICE_ENGAGE,
+} from "./standoff.js";
+import { endProtection } from "./protection.js";
 import { stepAlarms, cutJunction, alarmStageOf } from "./security.js";
 import { stepCivilians } from "./civilians.js";
 import { lightPhase } from "./season.js";
@@ -62,6 +65,7 @@ export function copyState(state) {
     worldSeed: state.worldSeed,
     size: state.size,
     slots: state.slots,
+    streetAttacks: state.streetAttacks,
     rng: { a: state.rng.a, b: state.rng.b, c: state.rng.c, d: state.rng.d },
     // The map and district ownership are immutable after generation (the
     // static world reconstructs from the seed); shared by reference
@@ -487,6 +491,9 @@ function applyAdvanceTick(next) {
   const r = next.rules;
   if (!r) return next;   // era-0 blank world: nothing to step
 
+  // D31 is 120 seconds, not until he comes back.
+  for (const firm of next.firms) if (firm.graceTicks > 0) firm.graceTicks -= 1;
+
   for (const agent of next.agents) {
     if (agent.state === AGENT_ACTIVE || agent.state === AGENT_DOWNED) {
       stepAgent(next, r.agents, agent);
@@ -576,8 +583,31 @@ function applyLiftCredential(next, command) {
   return next;
 }
 
+// Q63: a shield is for somebody who leaves the others alone. Which Firm, if any,
+// did something hostile to another; read from the events, so no subsystem has
+// to know about protection.
+function aggressorOf(state, e) {
+  switch (e.type) {
+    case "weaponDrawn":
+    case "shotFired":
+    case "subdueFailed": return state.agents[e.agentId].firmId;
+    case "agentSubdued": return state.agents[e.byAgentId].firmId;
+    case "standoffChoice": return e.choice === CHOICE_ENGAGE ? state.agents[e.agentId].firmId : -1;
+    case "agentCaptured":     // -1 when the Authority took him
+    case "agentDumped":
+    case "perimeterAlarm":
+    case "cacheLooted": return e.byFirmId;
+    default: return -1;
+  }
+}
+
 export function apply(state, command) {
-  const next = copyState(state);
+  const next = dispatch(copyState(state), command);
+  for (const e of [...next.events]) endProtection(next, aggressorOf(next, e));
+  return next;
+}
+
+function dispatch(next, command) {
   if (!validate(command)) return reject(next, command ?? { type: -1 }, "invalid_command");
 
   switch (command.type) {

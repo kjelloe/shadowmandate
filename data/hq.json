@@ -16,6 +16,8 @@
  },
  "dropZoneEdgeMargin": 6,
  "startingBank": 200,
+ "landingProtectionTicks": 600,
+ "note_landingProtection": "D75/Q63, specs/10 section 6.8. 60 seconds after a drop-in or a redrop in which no other Firm's item works on this Firm's agents. Any hostile act of its own ends it.",
  "landingSearchRadius": 9999,
  "note_landing": "Q50 (ruled 2026-08-28): hqLandingFor is constrained to the district of the requested cell, which makes 'you land where you chose' true by construction rather than statistically - no distance bound got the wrong-district rate below ~4%, because a drop near a border legitimately has a nearer safehouse across the line. landingSearchRadius survives as a SECONDARY comfort bound on how far you walk within your own district; it ships permissive (9999) because tightening it only reintroduces tent fallbacks and buys no honesty the district rule has not already bought. The test exercises it at 6 so the lever cannot rot."
 }

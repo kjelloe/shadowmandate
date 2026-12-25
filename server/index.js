@@ -8,7 +8,7 @@ import { createServer } from "node:http";
 import { readFileSync, existsSync, statSync } from "node:fs";
 import { join, extname, normalize } from "node:path";
 import { WebSocketServer } from "ws";
-import { loadRuleset } from "./ruleset.js";
+import { loadRuleset, streetAttacksSetting } from "./ruleset.js";
 import { LedgerStore } from "./ledger.js";
 import { issueIdentity, claimWithCode, resolveToken } from "./identity.js";
 import { World } from "./world.js";
@@ -35,11 +35,13 @@ const rules = loadRuleset();
 // would debit the same persisted firm until the gate went red from poverty.
 const ledger = new LedgerStore(process.env.LEDGER_PATH ?? join(ROOT, "reports", "ledger.json"),
   { startingBank: rules.hq.startingBank ?? 0 });
+const STREET_ATTACKS = streetAttacksSetting(rules, process.env.STREET_ATTACKS);
 const worlds = new Map();
 
 function getWorld(id) {
   if (!worlds.has(id)) {
-    worlds.set(id, new World({ id, seed: SEED, size: SIZE, rules, ledger }));
+    worlds.set(id, new World({ id, seed: SEED, size: SIZE, rules, ledger,
+      streetAttacks: STREET_ATTACKS }));
   }
   return worlds.get(id);
 }
@@ -167,7 +169,7 @@ wss.on("connection", (socket) => {
           // 2026-08-28 ruling (a Firm operating in a city is not a secret);
           // everything locating or specific stays gated in the view.
           content: { payloads: rules.payloads, disguises: rules.disguises,
-            firms: rules.firms, items: itemCatalog(rules.combat) },
+            firms: rules.firms, items: itemCatalog(rules.combat), street: world.streetRules() },
           ruleset: rules.version,
         });
         return;

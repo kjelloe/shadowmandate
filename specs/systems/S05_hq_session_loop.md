@@ -187,3 +187,15 @@ custody and absence, not a bad tick.
 - Refusals are ordered so the client can explain them — `evac_running` is
   checked before the generic `not_deployed`, because a refusal a player cannot
   understand is the dead-click defect in slow motion.
+
+## Landing protection (WH-1b, 2026-12-25, era `sm-era-7`; D75/Q63)
+
+A drop-in and a redrop each set `firm.protectedUntil = tick +
+landingProtectionTicks` (600). Until then no other Firm's item works on this
+Firm's agents in the street; its own first hostile act ends it. Rules in S04.
+Patrols, cameras and arrests are not affected.
+
+`firm.graceTicks` (D31) is counted down by the world tick since this slice.
+Nothing had done so: a disconnected Firm stayed out of reach of raids until it
+came back, where D31 says 120 seconds.
+

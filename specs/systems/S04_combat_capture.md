@@ -194,14 +194,49 @@ reason or null, so an aim line cannot disagree with the shot. Rivals and
 compound occupants: `drawn` only.
 
 **Not built:** charge and refill, noise radius of a shot, spread, bodies
-stopping shots, aiming by target id (**Q86**); landing protection and the street
-PvP world setting (D75/Q63, **Q86**); what the street does about a drawn weapon
-(WH-2); push, stun, cover (WH-3).
+stopping shots, aiming by target id (**Q86**, WH-3); what the street does about a
+drawn weapon (WH-2); push, stun, cover (WH-3).
 
 **Still without a reader:** `downed.rescueTicks`, `downed.captureTicks`,
 `npcWakeTicks` (**Q77**), `disruptor.disableTicks` (the code uses `stunTicks`),
 `downed.crawlSpeed` (the code uses the one in `agents.json`), `bleedoutTicks`
 and the whole `tools` block. Rescue and capture are still instant.
+
+## AS BUILT — who may be attacked in the street (WH-1b, 2026-12-25, era `sm-era-7`; D75/Q63, D76/Q86)
+
+`streetAttackRefusal` in `engine/protection.js`, asked last by `reachRefusal`, so
+the reducer, the AI and the aim line get one answer. Two more refusals of
+`useItem`, after `no_line_of_fire`:
+
+| Refusal | When |
+|---|---|
+| `street_attacks_off` | The world setting is off and the target is another Firm's agent |
+| `target_protected` | The target's Firm has just landed, or its player's connection is down (D31) |
+
+- A refusal costs nothing: no busy time, no burn, no heat.
+- **The setting** is per world: `state.streetAttacks` (1 or 0, hashed), from
+  `season.streetAttacks` (`"on"`) or the server's `STREET_ATTACKS`. Off covers
+  the sidearm and the suppressor against another Firm's agent. Patrols, the
+  standoff with its matrix (S08), rescue, capture and takedowns inside
+  compounds (D64) are untouched. The same rule holds for people and AI (**Q91**).
+- The disruptor works on patrols only, so a rival beside one never blocks it.
+- **Landing protection**: `hq.landingProtectionTicks` (600) from a drop-in or a
+  redrop, for the whole Firm, wherever its agents are (**Q87**).
+- **D31 grace** shields the same way for its 1200 ticks. It is not told apart
+  from landing protection: only a human can lose a connection, and D68 rules
+  that the human/AI split is never disclosed (**Q89**).
+- **The Firm's own first hostile act ends both** (**Q88**): drawing, using an
+  item on a rival, a shot, ENGAGE, capturing a rival, a takedown on a rival,
+  entering a rival's HQ perimeter, looting. Event `protectionEnded {firmId}`.
+  Walking, WITHDRAW, holstering and entering a compound do not.
+- The flat 55 of ENGAGE is not an item and is not stopped by protection (**Q90**).
+
+**What a loud act costs** (tested): every shot, hit or miss, burns the shooter
+and raises his district by `standoffCombat`, plus `burn` the first time. The
+victim gives nothing away. A suppressor that works is silent; one that fails
+costs `burn`, now also when its user was burned already, which used to be free.
+A loud act starts the burn cooldown again, or somebody could cool off while
+shooting. The `noise` values of the items still have no reader (WH-3).
 
 ## To pin
 

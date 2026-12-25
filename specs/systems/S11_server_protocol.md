@@ -74,6 +74,14 @@ told everybody who had been allied with whom, `sitesSeeded` announced a rival's
 landing with his HQ id, and `heatChanged` gave the exact heat away. And standoff
 and pact events, which name no single Firm, reached nobody at all.
 
+**Street rules (WH-1b, D76/Q86).** `standing()` carries `streetAttacks` (0 or 1),
+so `/worlds`, the briefing and `seasonRotated.opened` say it before anybody
+joins (D50). `welcome.content.street` is `{streetAttacks,
+landingProtectionTicks}`. Own agents carry `protectedTicks`; a rival in sight
+carries `protected` (0 or 1), never how long and never why. `protectionEnded`
+goes to its own Firm only. Server variable `STREET_ATTACKS=on|off`; anything
+else stops the server at start. A new season keeps the setting.
+
 `welcome.content.items` lists the items (slot, key, range, ticks, needsDrawn),
 derived from `data/combat.json`.
 

@@ -20,6 +20,7 @@ import { spawnAiFirms, stepAiFirms } from "../engine/ai_firms.js";
 import { worldNews } from "../engine/dormancy.js";
 import { isSeasonOver, seasonStanding } from "../engine/season.js";
 import { worldToCellFloor } from "../shared/fixedmath.js";
+import { streetAttacksSetting } from "./ruleset.js";
 
 // 10 Hz. Overridable for OPS ONLY — the browser gates run slower because
 // headless software rendering cannot keep up with a 10Hz diorama and every
@@ -37,7 +38,8 @@ export function nextSeasonSeed(seed, seasonNumber) {
 }
 
 export class World {
-  constructor({ id, seed, size, rules, ledger, aiCount = 3, now = () => Date.now() }) {
+  constructor({ id, seed, size, rules, ledger, aiCount = 3, now = () => Date.now(),
+    streetAttacks = null }) {
     this.id = id;
     this.rules = rules;
     this.ledger = ledger;
@@ -45,6 +47,7 @@ export class World {
     this.seed = seed;
     this.size = size;
     this.aiCount = aiCount;
+    this.streetAttacks = streetAttacksSetting(rules, streetAttacks);
     // Which season this world is on. Lives in the ledger rather than in engine
     // state: rotation resets the tick to zero, so "which season is this" is a
     // fact about the SERVER's history of this world, not about the simulation.
@@ -65,7 +68,7 @@ export class World {
   // the first rotation on the live host.
   buildWorld() {
     this.state = createInitialState({
-      seed: this.seed, size: this.size, rules: this.rules,
+      seed: this.seed, size: this.size, rules: this.rules, streetAttacks: this.streetAttacks,
       city: generateCity(this.seed, this.size, this.rules.citygen),
     });
     spawnAiFirms(this.state, this.rules, this.aiCount, {});
@@ -84,9 +87,18 @@ export class World {
       season: this.seasonNumber,
       seats: this.seats?.size ?? 0,
       size: this.state.map.width,
+      streetAttacks: this.state.streetAttacks,
       tick: this.state.tick,
       sleeping: this.sleepingSince !== null,
       ...seasonStanding(this.state, this.rules.season),
+    };
+  }
+
+  // What the client needs to explain a refused attack, once with the welcome.
+  streetRules() {
+    return {
+      streetAttacks: this.state.streetAttacks,
+      landingProtectionTicks: this.rules.hq.landingProtectionTicks | 0,
     };
   }
 

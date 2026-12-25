@@ -15,6 +15,7 @@ export function hashState(state) {
   w.writeU32LE(state.tick);
   w.writeU32LE(state.worldSeed);
   w.writeU32LE(state.size);
+  w.writeU8(state.streetAttacks);
   // The ERA. The rules object itself is never hashed (config, shared by
   // reference) — but its VERSION must be, or two hosts running different
   // eras hash identically and a battery cannot tell which game it measured.
@@ -33,6 +34,7 @@ export function hashState(state) {
     w.writeI32LE(f.cacheResources);
     w.writeI32LE(f.isAi); w.writeI32LE(f.aiPersonality);
     w.writeI32LE(f.aiNextDeployTick ?? 0); w.writeI32LE(f.graceTicks);
+    w.writeI32LE(f.protectedUntil);
     for (const h of (f.heatIntel ?? [])) { w.writeI32LE(h.districtId); w.writeI32LE(h.expiresTick); }
     for (const id of (f.knownRivalHqs ?? [])) w.writeI32LE(id);
     w.writeI32LE((f.upgrades ?? []).length);

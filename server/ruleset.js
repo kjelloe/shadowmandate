@@ -24,6 +24,16 @@ export function loadRuleset() {
   return rules;
 }
 
+// The world setting of Q63: "on" or "off", from the data unless this server says
+// otherwise. A misspelt override stops the server instead of picking one.
+export function streetAttacksSetting(rules, override = null) {
+  const value = override || rules.season.streetAttacks;
+  if (value !== "on" && value !== "off") {
+    throw new Error(`STREET_ATTACKS must be "on" or "off", not "${value}"`);
+  }
+  return value;
+}
+
 export function loadBuildingPayloads() {
   // Missing content is a real error, not a silent empty world: a shop with no
   // catalogue looks identical to a shop nobody can buy from.
