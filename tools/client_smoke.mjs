@@ -14,6 +14,7 @@
 
 import { spawn } from "node:child_process";
 import { launchBrowser } from "./browser.mjs";
+import { claimPort } from "./port.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -68,6 +69,7 @@ async function main() {
     process.exit(2);
   }
 
+  await claimPort(PORT, "SMOKE_PORT");
   const { proc, log } = startServer();
   const failures = [];
   let browser;

@@ -12,6 +12,7 @@ export function createRemoteSession({ url, token }) {
   const listeners = new Set();
   let socket = null;
   let backoff = 500;
+  let claiming = false;  // a recovery code is out, and has no answer yet
   let parked = false;    // another tab has the seat, and nobody asked for it back
 
   const session = {
@@ -42,10 +43,12 @@ export function createRemoteSession({ url, token }) {
       }
     },
 
+    // Every code gets one answer: the Firm (the page loads again), or "claimRefused".
+    // It needs no seat, so somebody who was turned away can use it too.
     claim(code) {
-      if (socket?.readyState === WebSocket.OPEN) {
-        socket.send(JSON.stringify({ type: "claim", code }));
-      }
+      claiming = true;
+      if (socket?.readyState !== WebSocket.OPEN) return claimRefused("offline");
+      socket.send(JSON.stringify({ type: "claim", code }));
     },
 
     // The only way back for a tab that has lost its seat (Q100). By itself it
@@ -60,6 +63,13 @@ export function createRemoteSession({ url, token }) {
   };
 
   const emit = (events = []) => { for (const fn of listeners) fn(session, events); };
+
+  function claimRefused(reason) {
+    if (!claiming) return false;
+    claiming = false;
+    emit([{ type: "claimRefused", reason }]);
+    return true;
+  }
 
   function connect() {
     const mine = socket = new WebSocket(url);
@@ -127,7 +137,7 @@ export function createRemoteSession({ url, token }) {
             emit([{ type: "seatTaken" }]);
             break;
           }
-          emit([{ type: "serverError", reason: msg.reason }]);
+          if (!claimRefused(msg.reason)) emit([{ type: "serverError", reason: msg.reason }]);
           break;
         default: break;
       }
@@ -135,6 +145,7 @@ export function createRemoteSession({ url, token }) {
     mine.addEventListener("close", () => {
       if (mine !== socket) return;
       session.connected = false;
+      claimRefused("offline");
       if (parked) return;
       emit([{ type: "disconnected" }]);
       // Reconnect with backoff: D31 gives 120s of grace, so a blip must not

@@ -47,6 +47,7 @@ export function boardRows(view) {
   const rows = view.board.contracts.map((c) => ({
     id: c.id, kindKey: CONTRACT_KEYS[c.kind] ?? "contract.courier",
     tier: c.tier, reward: c.reward, accepted: !!c.acceptedByMe, locked: false,
+    contested: !!c.contested, rivals: c.rivals | 0,
   }));
   if (view.board.teaser) {
     rows.push({
@@ -68,6 +69,7 @@ export function activeRows(view) {
     id: c.id,
     kindKey: CONTRACT_KEYS[c.kind] ?? "contract.courier",
     tier: c.tier, reward: c.reward,
+    contested: !!c.contested, rivals: c.rivals | 0,
     stageKey: STAGE_KEYS[c.stage] ?? "stage.travel",
     atRisk: (c.graceTicks ?? 0) > 0,
     // Work-stage progress, 0..1. Every contract type now has time-on-site, so
@@ -323,14 +325,6 @@ export function disguiseFor(content, disguiseId) {
   return content?.disguises?.disguises?.find((d) => d.id === (disguiseId | 0)) ?? null;
 }
 
-// A Firm's curated name. Falls back to its id rather than to an empty string: a
-// nameless row in the FIRMS panel reads as a rendering fault, and "FIRM 3" is at
-// least true.
-export function firmName(content, nameId) {
-  const list = content?.firms?.firms ?? [];
-  return list.find((f) => f.id === (nameId | 0))?.name ?? `FIRM ${nameId | 0}`;
-}
-
 // Events worth interrupting the player for. Everything else is noise.
 const TOASTS = {
   perimeterAlarm: { key: "alarm.perimeter", alarm: true },
@@ -370,11 +364,21 @@ const TOASTS = {
   // S08: a standoff that simply vanishes from the screen explains nothing.
   standoffBetrayed: { key: "toast.standoffBetrayed", alarm: true },
   pactAgreed: { key: "toast.pactAgreed" },
+  agentRescued: { key: "toast.agentRescued" },
+  evacCancelled: { key: "toast.evacCancelled" },
+  contractAbandoned: { key: "toast.contractAbandoned" },
 };
 const STANDOFF_ENDS = ["withdrawn", "left", "shot"];
 
-export function toastsFor(events) {
+// The same event reaches the Firm that lost the man and the one that has him.
+const tookPrisoner = (e, firmId) => e.type === "agentCaptured" && firmId !== undefined
+  && e.byFirmId === firmId && e.firmId !== firmId;
+
+export function toastsFor(events, firmId) {
   return events.map((e) => {
+    if (tookPrisoner(e, firmId)) return { key: "toast.tookPrisoner", event: e };
+    // Q72: his weapon answered for him. A button he pressed himself needs no telling.
+    if (e.type === "standoffChoice" && e.byHand) return { key: "toast.choseByHand", alarm: true, event: e };
     if (e.type === "standoffEnded" && STANDOFF_ENDS.includes(e.reason)) {
       return { key: `toast.standoffEnded.${e.reason}`, event: e };
     }
@@ -675,6 +679,10 @@ export function walkOffset(view, tiles, size, hint = null) {
   return ew ? { dx: 0, dz: snapped } : { dx: snapped, dz: 0 };
 }
 
+// The pixel look is off until somebody asks for it (Q56, D75). `stored`: what this
+// browser remembers, or null.
+export const pixelLookOn = (stored) => stored === "1";
+
 // EVAC is offered only where the server would accept it (playtest 12): a
 // button that offers what the reducer refuses is worse than no button. The
 // D51 exception stands — with no operative in the field, folding is allowed
@@ -682,7 +690,7 @@ export function walkOffset(view, tiles, size, hint = null) {
 export function evacAvailable(view) {
   const hq = view?.hq;
   if (!hq) return false;
-  if (hq.evacActive) return true;                 // cancel/status stays visible
+  if (hq.evacActive) return false;                // the beacon's own panel calls it off
   const a = ownAgent(view);
   if (!a) return true;                            // D51: fold with nobody left
   const r = hq.perimeterRadius ?? 4;
@@ -720,7 +728,8 @@ export const SPOKEN_LINES = {
   "dialog.cubby.hide": "dialog.respond.cubbyHide",
 };
 
-export function journalLine(e) {
+export function journalLine(e, firmId) {
+  if (tookPrisoner(e, firmId)) return { key: "journal.tookPrisoner", args: [] };
   const kind = (k) => CONTRACT_KEYS[k] ?? "contract.courier";
   switch (e.type) {
     case "firmDeployed": return { key: "journal.deployed", args: [] };
@@ -749,6 +758,8 @@ export function journalLine(e) {
     // seconds — the one thing a log is for.
     case "credentialGained": return { key: "journal.credential", args: [e.tier ?? 0] };
     case "protectionEnded": return { key: "journal.protectionEnded", args: [] };
+    case "agentRescued": return { key: "journal.agentRescued", args: [] };
+    case "contractAbandoned": return { key: "journal.contractAbandoned", args: [] };
     case "agentReleased": return { key: "journal.released", args: [] };
     case "coverBought": return { key: "journal.coverBought", args: [e.cost ?? 0] };
     case "itemBought": return { key: "journal.itemBought", args: [e.itemKey ?? "", e.cost ?? 0] };

@@ -497,3 +497,32 @@ what was allowed is `rejected`. The client works out no range, line or protectio
 - `npm run ui` opens a second tab, cuts its connection, and takes over with the first;
   `npm run mobile` does the screen and the tap at both phone widths.
 
+## Controls connected, notices shown (PL-0b, 2026-12-25; D75/Q66)
+
+`client/js/controls.js` decides from the view which control is there and what its press
+sends; the engine refuses, `reject.*` says why. The hostile presses are functions of
+`hand.js` too (`handPress`, `standoffPress`, ...), so Q94 is unit-tested.
+
+| Control | There when | Sends |
+|---|---|---|
+| CALL OFF EVAC, in the beacon's panel. EVAC itself hides while the beacon is up | the beacon is up, not in an emergency | `cancelEvac` |
+| HELP HIM UP | one of your own is down, at most a cell away | `rescue` |
+| TAKE PRISONER; under protection the first press warns | a rival is down, at most a cell away | `capture` |
+| GIVE UP on a running contract, asks once ("SURE?") | not contested, no recovery, no goods in hand (**Q115**) | `abandonContract` |
+| I HAVE A RECOVERY CODE on the splash: a screen of its own, shown and hidden | always, also for somebody turned away at the door | `claim`; a reload on success |
+
+- `session.claim` gets one answer for each code: the Firm, or `claimRefused` with the
+  server's reason or `offline`.
+- **Shown now:** CONTESTED and the number of rivals, on the board and on a running job (the
+  view's `active` rows carry both, because a job leaves the board when it is taken); the raid
+  countdown; a pact, with whom and how long, also in FIRMS; the worst alarm in sight, or of
+  the site he works, or of the compound he is in; your standoff answer, and that reaching for
+  a weapon gave it. The three answer buttons go off after an answer.
+- **`briefing.news` is not shown as such.** It is written once, at the welcome, and is old
+  after a sortie; its two counts are on the splash already. The splash names the hot
+  districts from the live view instead, by band, from the second visit on. The news carried
+  each district's exact heat to everybody (D20); it does not now.
+- **Firms** are called by the name the view gives, else "FIRM n" in the player's language.
+- **A phone held sideways, or any low window**, gets the splash in two columns, so that the
+  code shown once is inside the screen; there the lines at the left of the HUD stand side by
+  side. The rest of the city has not been laid out for a sideways phone.

@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { World } from "../server/world.js";
 import { PopulationBand } from "../server/population.js";
 import { standingRows } from "../client/js/models.js";
-import { RULES } from "./helpers.js";
+import { RULES, SEATS } from "./helpers.js";
 
 const CFG = RULES.season.population;
 const PERIOD = CFG.updateSeconds * 1000;
@@ -26,7 +26,7 @@ function band({ capacity = 13 } = {}) {
 function hosted({ ai = 3 } = {}) {
   let clock = START;
   const world = new World({ id: "pop", seed: 4711, size: 48, rules: RULES, ledger: null,
-    aiCount: ai, now: () => clock });
+    ...SEATS(ai), now: () => clock });
   world.start = () => {};
   world.pick = () => 0;
   const seated = new Map();

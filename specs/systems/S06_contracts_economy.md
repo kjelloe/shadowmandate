@@ -88,9 +88,13 @@ min. Waiting for the window is meant to be the decision that fills the time.
 
 **NOT implemented:** `siteAction` is only wired for the courier pickup path;
 the other kinds progress from the per-tick stepper. `payBail` shipped (5h) and the
-recovery contract for a held agent with D51 (S04). `abandonContract` and
-`siteAction` have no button in the client (slice PL-0b, `specs/10` 12.2), and the
-board does not show that a contract is contested, though the view says so (8g).
+recovery contract for a held agent with D51 (S04). `siteAction` has no button
+in the client and needs none: the stepper does the same on arrival. GIVE UP is
+`abandonContract` (PL-0b, S12). Board and running list say CONTESTED and how many rivals.
+
+**`abandonContract` leaves three things behind** (**Q115**), so the client does not offer it
+there: a contested job stops for the rival still on it, a recovery may be offered to
+another Firm, and goods in hand stay in hand. AI Firms do abandon.
 
 ## To pin
 

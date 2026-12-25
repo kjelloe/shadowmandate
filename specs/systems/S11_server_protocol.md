@@ -40,7 +40,10 @@ districtMap, content, ruleset}`, `view {view, events}` (the whole fog-filtered v
 
 Single VM, systemd unit, caddy TLS, rsync-allowlist deploy (runtime files
 only); official public sample world at a known URL; save rotation (S10, not built). `/version`
-names the ruleset and the world, not yet the commit.
+names the ruleset, the world and the commit (`server/version.js`): `COMMIT` when the deploy
+sets it, which it must because it copies no `.git`; else what git says, with `-dirty` for
+code that is in no commit; else `null`. The repository is public, so this tells nobody
+anything new.
 
 ## Gates & fixtures
 
@@ -88,6 +91,7 @@ it (Q89), and never closes the connection.
   saved in the ledger (S10), so a restart does not give it away.
 - The choice is made outside the simulation. The commands carry the Firm's number, so a
   replay needs nothing more.
+- In a new season nobody has a Firm until he is given one again.
 - `world_full` when there is none. A full world whose season ended while it slept is
   woken by the next newcomer; otherwise nobody could.
 
@@ -108,8 +112,31 @@ it (Q89), and never closes the connection.
   written down, and a restart forgets them.
 - Codes: a right one counts like a wrong one and is refused like one during a wait. Text
   that is no code at all costs nothing. After the first hour an address has 24 tries a
-  day, so all 6.25 million codes take one address about 700 years, and a thousand
-  addresses 260 days (**Q111**: is four words enough?).
+  day. What that means for a code is in S10 (six words since D80/Q111).
+
+**Who is who (D68, D80/Q106), `server/seating.js`.** Nothing a seat receives says which
+Firms are an AI's.
+
+- At the start of a season the server draws a name for each of the 16 Firms and which
+  three are an AI's, with which temperament. The draw is an HMAC stream over a **secret of
+  the server**, the world and the season. The seed of the city plays no part: every
+  player is sent that.
+- `SEAT_SECRET`, at least 16 characters, makes the draw repeatable, for a gate or a test
+  server; a shorter one stops the server. Without it, the default everywhere, each start
+  makes a random one. On a public server leave it out, or keep it like a password.
+- **The engine is told in one command**, `seatFirms` (63): names, AI Firms, the tick each
+  of them first lands and the tick of the cadence it decides on. It is the first entry of
+  every season's log, so a replay needs the unseated city (`World.unseated`) and the log,
+  and never the secret. Only the server can send it, only at tick 0, only once.
+- **A restart** keeps names and AI Firms: they are in the ledger, because the Firms kept
+  for people are. Landing ticks are drawn again, so that no Firm lands twice at the same
+  one. An older save has no draw; the first start makes one and leaves out the Firms that
+  are kept for somebody.
+- **A new season** seats everybody again, whoever is connected too. He gets
+  `seasonRotated`, then a `welcome` with his new number, without a token.
+- A raid says that it comes, not from whom: only AI Firms raid.
+- What still differs is how somebody plays (D68 accepts that), and two things that wait
+  for a ruling: **Q113**, **Q114**.
 
 **Nothing that arrives may stop the server.** A request that cannot be read is answered
 400. A websocket frame that cannot be read ends its connection. A frame whose handling
@@ -156,6 +183,8 @@ is not told about someone else's deployment — asserted.
 | `byFirmId` | that Firm, and `againstFirmId` |
 | only agents | the Firms of `agentId`, `byAgentId` and `targetAgentId` |
 | `shotFired` | those, and every Firm that can see the shooter's cell |
+| `agentCaptured` | the Firm that lost him, and `byFirmId`, which has him (PL-0b) |
+| `contractContested` | every Firm racing for the job, without `firmIds`: that there is a rival, never which. It reached nobody before PL-0b |
 | `heatChanged` | everyone, with `heatBand`; exact `heat` and `delta` only with intel (D20) |
 
 Before this, four things leaked: every rejection went to every seat, `pactExpired`

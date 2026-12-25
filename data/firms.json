@@ -1,5 +1,5 @@
 {
-  "note": "Curated Firm names and palettes (design of record). Doctrines are V3 (D14-era); listed here so the data shape is stable.",
+  "note": "Curated Firm names and palettes (design of record). Doctrines are V3 (D14-era); listed here so the data shape is stable. One name for every Firm of a world, 16; the id is the place in the list (D80/Q106).",
   "firms": [
     { "id": 0, "name": "The Directorate", "class": "corporate", "shared_lore": true },
     { "id": 1, "name": "Iron Veil", "class": "corporate" },
@@ -15,7 +15,8 @@
     { "id": 11, "name": "The Compact", "class": "mercenary" },
     { "id": 12, "name": "Dusk Operators", "class": "mercenary" },
     { "id": 13, "name": "Frontier Associates", "class": "mercenary" },
-    { "id": 14, "name": "The Arrangement", "class": "mercenary" }
+    { "id": 14, "name": "The Arrangement", "class": "mercenary" },
+    { "id": 15, "name": "The Quiet Office", "class": "corporate" }
   ],
   "palettes": {
     "corporate": { "primary": "#5A6472", "secondary": "#2E5C8A", "accent": "#F2F2F0" },

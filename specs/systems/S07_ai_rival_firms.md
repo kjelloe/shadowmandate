@@ -38,6 +38,15 @@ with gameplay-grade rigor).
    condition advantage else Withdraw `⚙`.
 6. **Evac**: banks when cache ≥ target or board exhausted; holds the 30s.
 
+### Which Firms (D80/Q106, `sm-era-9`)
+
+On a server the AI Firms have random numbers and names, handed in by the server
+(`seatFirms`, S11); so are the tick of the first landing and `firm.aiOffset`, the tick of
+the ten-tick cadence it decides on. Batteries, probes and most tests use `spawnAiFirms`:
+the lowest numbers, the first names, landing ticks from the seed, offset = number.
+The number itself changes nothing: over 40 seeds and 12000 ticks, low against random
+numbers gave 129 and 131 completed contracts, 274 and 272 captures.
+
 ### Telemetry (instrument-first doctrine)
 
 `aiDebug` per Firm: decisions with scores, aborts with reasons, raid attempts

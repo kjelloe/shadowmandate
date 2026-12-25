@@ -40,19 +40,23 @@ async function connect(port, token = null, { headers = {}, expect = "welcome" } 
   return { socket, got, send, next, [expect]: await next(expect) };
 }
 
+// With this one no AI Firm lands in the first seven minutes of a season, so nobody
+// stands where a test wants to land.
+const QUIET = "a gate or a test, 2105";
+
 async function hostedServer(t, more = {}) {
   const dir = mkdtempSync(join(tmpdir(), "sm-socket-"));
   const port = await freePort();
   const server = spawn(process.execPath, ["server/index.js"], {
     cwd: new URL("..", import.meta.url).pathname, stdio: ["ignore", "ignore", "pipe"],
-    env: { ...process.env, PORT: String(port), LEDGER_PATH: join(dir, "ledger.json"), TICK_MS: "20", ...more },
+    env: { ...process.env, PORT: String(port), LEDGER_PATH: join(dir, "ledger.json"), TICK_MS: "20", SEAT_SECRET: QUIET, ...more },
   });
   let said = "";
   server.stderr.on("data", (d) => { said += d; });
   t.after(() => { server.kill(); rmSync(dir, { recursive: true, force: true }); });
   const get = (path) => fetch(`http://127.0.0.1:${port}${path}`).then((r) => r.json(), () => null);
   await until("the server", () => get("/health"));
-  return { port, get, said: () => said };
+  return { port, get, said: () => said, server };
 }
 
 const closing = (tab) => until("the server's close", () => tab.socket.readyState === WebSocket.CLOSED);
@@ -295,6 +299,46 @@ test("Q103: he drops in, folds and leaves; the next ones get other Firms, and he
   const late = await connect(port, null, { expect: "error" });
   assert.equal(late.error.reason, "world_full");
   assert.equal((await connect(port, token)).welcome.firmId, firmId);
+});
+
+// Moves the server's clock on by the days in SKIP, when it is told to.
+const CLOCK = `--import=data:text/javascript,${encodeURIComponent(`let on = 0; const now = Date.now;
+  Date.now = () => now() + on; process.on("SIGUSR2", () => { on += process.env.SKIP * 864e5; });`)}`;
+
+test("Q106, Q112: a new season while he plays: another Firm, the same career, and a stranger has none of it", async (t) => {
+  // To shortly before the end, so that it comes while he is connected.
+  const { port, get, server } = await hostedServer(t, { NODE_OPTIONS: CLOCK, SKIP: String(RULES.season.days - 70 / 86400), TICK_MS: "10" });
+  const land = async (tab) => {
+    const { firmId } = tab.got.findLast((m) => m.type === "welcome"), from = tab.got.length;
+    tab.send({ type: "dropZones" });
+    const { auto } = await tab.next("dropZones", from);
+    tab.send({ type: "command", command: { type: CMD_DROP_IN, firmId, cellX: auto.cellX, cellY: auto.cellY } });
+    await until("the landing", () => tab.got.slice(from).find((m) => m.type === "view" && m.view.agents.length));
+    return firmId;
+  };
+  const first = await connect(port), token = first.welcome.token;
+  const firmId = await land(first);
+  first.send({ type: "command", command: { type: CMD_ACTIVATE_EVAC, firmId } });
+  assert.equal((await first.next("debrief")).ledger.sorties, 1);
+  first.socket.close();
+  await until("the world to sleep", async () => (await get("/health")).worlds[0].sleeping);
+
+  server.kill("SIGUSR2");
+  const he = await connect(port, token);
+  assert.equal(he.welcome.briefing.standing.season, 1);
+  assert.equal(he.welcome.firmId, firmId);
+  he.send({ type: "command", command: { type: CMD_ACTIVATE_EVAC, firmId } });     // an order for the Firm he has still
+  const at = he.got.indexOf(await he.next("seasonRotated"));
+  const anew = await he.next("welcome", at);
+  assert.equal(anew.briefing.standing.season, 2);
+  const { sorties, seasonsPlayed, reputation, tierUnlocked, bank } = anew.briefing.ledger;
+  assert.deepEqual({ sorties, seasonsPlayed, reputation, tierUnlocked, bank },
+    { sorties: 1, seasonsPlayed: 1, reputation: 0, tierUnlocked: 1, bank: RULES.hq.startingBank });
+  assert.equal(await land(he), anew.firmId, "the server takes his orders for the Firm he has now");
+
+  const stranger = await connect(port);
+  assert.equal(stranger.welcome.briefing.ledger.sorties, 0);
+  assert.equal(stranger.welcome.briefing.ledger.seasonsPlayed, 0);
 });
 
 test("Q105: over the limit an address is refused by name; whoever is known still gets in", async (t) => {

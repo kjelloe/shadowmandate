@@ -13,16 +13,16 @@ import { World } from "../server/world.js";
 import { LedgerStore } from "../server/ledger.js";
 import { admitCommand, CLIENT_FIELDS, SERVER_ONLY } from "../server/admit.js";
 import {
-  validate, CMD_ADVANCE_TICK, CMD_DORMANCY_TICK, CMD_DISCONNECT, CMD_RECONNECT, CMD_DROP_IN, CMD_MOVE, CMD_BUY_ITEM, CMD_EXTRACT,
+  validate, CMD_ADVANCE_TICK, CMD_DORMANCY_TICK, CMD_DISCONNECT, CMD_RECONNECT, CMD_SEAT_FIRMS, CMD_DROP_IN, CMD_MOVE, CMD_BUY_ITEM, CMD_EXTRACT,
   CMD_USE_ITEM, CMD_DRAW, CMD_HOLSTER,
 } from "../engine/commands.js";
 import { hasLineOfSight } from "../engine/detection.js";
-import { RULES, placeAgent, quietCell } from "./helpers.js";
+import { RULES, SEATS, placeAgent, quietCell } from "./helpers.js";
 
 function hosted() {
   const dir = mkdtempSync(join(tmpdir(), "sm-admit-"));
   const store = new LedgerStore(join(dir, "ledger.json"), { startingBank: 200 });
-  const world = new World({ id: "admit", seed: 4711, size: 64, rules: RULES, ledger: store, aiCount: 2 });
+  const world = new World({ id: "admit", seed: 4711, size: 64, rules: RULES, ledger: store, ...SEATS(2) });
   const seat = world.state.firms.find((f) => !f.isAi).id;
   return { world, store, seat, done: () => rmSync(dir, { recursive: true, force: true }) };
 }
@@ -31,11 +31,13 @@ test("the pump's own commands are refused from a seat", () => {
   const { world, store, seat, done } = hosted();
   // A seat that could send its own disconnect would buy 120 seconds of grace.
   for (const raw of [{ type: CMD_ADVANCE_TICK }, { type: CMD_DORMANCY_TICK, elapsedMs: 259_200_000 },
-    { type: CMD_DISCONNECT, firmId: seat }, { type: CMD_RECONNECT, firmId: seat }]) {
+    { type: CMD_DISCONNECT, firmId: seat }, { type: CMD_RECONNECT, firmId: seat },
+    { type: CMD_SEAT_FIRMS, names: [0], ai: [] }]) {
     assert.ok(validate(raw), "the forged frame must be WELL-FORMED, or this tests nothing");
     assert.deepEqual(admitCommand(raw, seat, world, store), { error: "server_only" });
   }
-  assert.deepEqual([...SERVER_ONLY].sort(), [CMD_ADVANCE_TICK, CMD_DORMANCY_TICK, CMD_DISCONNECT, CMD_RECONNECT].sort());
+  assert.deepEqual([...SERVER_ONLY].sort(), [CMD_ADVANCE_TICK, CMD_DORMANCY_TICK, CMD_DISCONNECT, CMD_RECONNECT,
+    CMD_SEAT_FIRMS].sort());
   done();
 });
 
@@ -178,6 +180,7 @@ test("D68: the season message to a seat carries no archive", () => {
   assert.ok(msg, "the seat was never told the season rotated");
   const wire = JSON.stringify(msg);
   assert.ok(!wire.includes("isAi"), "the human/AI split crossed the wire");
+  assert.deepEqual(Object.keys(msg), ["type", "closed", "opened"]);
   assert.ok(!wire.includes("standings"), "every Firm's ledger crossed the wire");
   done();
 });

@@ -1,0 +1,277 @@
+// test/controls.test.js — the controls of PL-0b: which one is there, what its press
+// sends, and what the engine then says (S12). The views come from the real engine. The
+// clicks are `npm run ui`.
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  rescueCommand, captureCommand, capturePress, cancelEvacCommand, abandonCommand, raidLine, pactRows,
+  alarmLine, standoffAnswer, hotDistricts, contestedLine, firmLabel,
+} from "../client/js/controls.js";
+import { toastsFor, journalLine, boardRows, activeRows, evacAvailable } from "../client/js/models.js";
+import { apply } from "../engine/reducer.js";
+import { buildView } from "../engine/view.js";
+import { validate, CMD_ADVANCE_TICK, CMD_ACCEPT_CONTRACT, CMD_DRAW, CMD_STANDOFF_CHOICE } from "../engine/commands.js";
+import { refillPool, rebuildOffers } from "../engine/contracts.js";
+import { createHq } from "../engine/hq.js";
+import { scheduleRaid, stepRaids } from "../engine/raids.js";
+import { raiseAlarm } from "../engine/security.js";
+import { worldNews } from "../engine/dormancy.js";
+import { World, relevantTo } from "../server/world.js";
+import { RULES, makeWorld, placeAgent } from "./helpers.js";
+import { json } from "./feel_scene.js";
+
+const EN = json("client/i18n/en.json"), NO = json("client/i18n/no.json");
+const both = (key) => { assert.ok(EN[key], `en has no ${key}`); assert.ok(NO[key], `no has no ${key}`); };
+const viewOf = (state, firmId = 0) => buildView(state, firmId, RULES.detection);
+const DOWN = 2, HELD = 3, ACTIVE = 1;
+
+// Two people in one street with nothing between them, and no police.
+function street(gap = 1) {
+  const state = makeWorld(), { size } = state;
+  state.patrols = [];
+  for (let y = 4; y < size - 4; y++) for (let x = 4; x < size - 10; x++) {
+    if (![0, 1, 2, 3].every((d) => state.map.cells[y * size + x + d] === 1)) continue;
+    placeAgent(state, { cellX: x, cellY: y });
+    placeAgent(state, { agentId: 1, firmId: 1, cellX: x + gap, cellY: y });
+    return state;
+  }
+  throw new Error("no straight street");
+}
+function played(state, command) {
+  assert.ok(validate(command), JSON.stringify(command));
+  const after = apply(state, command);
+  assert.ok(!after.events.some((e) => e.type === "rejected"), JSON.stringify(after.events));
+  return after;
+}
+const lying = (gap, firmId) => {
+  const state = street(gap);
+  Object.assign(state.agents[1], { firmId, state: DOWN });
+  return state;
+};
+
+test("TAKE PRISONER is there beside a rival who is down, and takes him", () => {
+  const state = lying(1, 1);
+  const after = played(state, captureCommand(viewOf(state)));
+  assert.equal(after.agents[1].state, HELD);
+  assert.equal(captureCommand(viewOf(lying(2, 1))), null, "two cells is not beside him");
+  assert.equal(captureCommand(viewOf(street(1))), null, "he is on his feet");
+  assert.equal(captureCommand(viewOf(lying(1, 0))), null, "your own is not a prisoner");
+  assert.equal(captureCommand(null), null);
+  for (const mine of [{ insideAreaId: 0 }, { insideBuildingId: 2 }, { state: DOWN }]) {
+    const view = viewOf(state);
+    Object.assign(view.agents[0], mine);
+    assert.equal(captureCommand(view), null, JSON.stringify(mine));
+  }
+});
+
+test("taking a prisoner is hostile: under protection the first press only says so", () => {
+  const state = lying(1, 1);
+  state.firms[0].protectedUntil = state.tick + 300;
+  const first = capturePress(viewOf(state), null, 1000);
+  assert.equal(first.command, null);
+  assert.deepEqual(first.warn, { key: "hand.warnFire", seconds: 30 });
+  const second = capturePress(viewOf(state), first.armed, 1500);
+  assert.ok(second.command && !second.warn);
+  assert.equal(capturePress(viewOf(played(state, second.command)), null, 1600).command, null);
+});
+
+test("HELP HIM UP is there beside your own man who is down, and gets him up", () => {
+  const state = lying(1, 0);
+  const after = played(state, rescueCommand(viewOf(state)));
+  assert.equal(after.agents[1].state, ACTIVE);
+  assert.equal(rescueCommand(viewOf(lying(2, 0))), null);
+  assert.equal(rescueCommand(viewOf(lying(1, 1))), null, "a rival is not helped up");
+  assert.equal(rescueCommand(viewOf(street(1))), null);
+  assert.equal(rescueCommand(null), null);
+});
+
+test("both ends of it are said in words, and each to the right Firm", () => {
+  const taken = { type: "agentCaptured", agentId: 1, firmId: 1, byFirmId: 0 };
+  assert.equal(toastsFor([taken], 1)[0].key, "alarm.captured");
+  assert.equal(toastsFor([taken], 0)[0].key, "toast.tookPrisoner");
+  assert.equal(journalLine(taken, 1).key, "journal.captured");
+  assert.equal(journalLine(taken, 0).key, "journal.tookPrisoner");
+  for (const type of ["agentRescued", "evacCancelled", "contractAbandoned"]) {
+    both(toastsFor([{ type }], 0)[0].key);
+    both(journalLine({ type }, 0).key);
+  }
+  for (const key of ["toast.tookPrisoner", "journal.tookPrisoner", "street.rescue", "street.capture"]) both(key);
+  const ownerOf = (id) => id;
+  assert.ok(relevantTo(taken, 0, ownerOf), "the captor hears nothing");
+  assert.ok(relevantTo(taken, 1, ownerOf));
+  assert.ok(!relevantTo(taken, 2, ownerOf));
+  const alarm = { type: "perimeterAlarm", firmId: 1, byFirmId: 0 };
+  assert.ok(!relevantTo(alarm, 0, ownerOf), "the intruder is not told of the alarm he set off");
+});
+
+test("the beacon can be called off while it runs, not in an emergency, and EVAC is not offered twice", () => {
+  const state = street(3), a = state.agents[0];
+  state.hqs.push(createHq(0, 0, a.x >> 8, a.y >> 8, -1));
+  assert.equal(cancelEvacCommand(viewOf(state), 0), null);
+  assert.ok(evacAvailable(viewOf(state)));
+  const up = played(state, { type: 11, firmId: 0 });
+  assert.ok(!evacAvailable(viewOf(up)), "it can only be refused");
+  const off = played(up, cancelEvacCommand(viewOf(up), 0));
+  assert.equal(off.hqs[0].evacActive, 0);
+  up.hqs[0].evacActive = 2;
+  assert.equal(cancelEvacCommand(viewOf(up), 0), null);
+  for (const key of ["evac.raise", "evac.callOff"]) both(key);
+});
+
+// ── Contracts ──────────────────────────────────────────────────────────────
+
+function working(pick) {
+  const state = street(3);
+  for (const id of [0, 1]) {
+    state.firms[id].tierUnlocked = 3;
+    state.hqs.push(createHq(id, id, state.agents[id].x >> 8, state.agents[id].y >> 8, -1));
+  }
+  refillPool(state, RULES.contracts, RULES.detection);
+  rebuildOffers(state, RULES.contracts, RULES.detection);
+  const job = state.contractPool.find((c) => c.stage === 0 && pick(c));
+  if (job.contested) job.contestedBy = [0, 1]; else job.reservedBy = 0;
+  return { id: job.id, state: played(state, { type: CMD_ACCEPT_CONTRACT, agentId: 0, contractId: job.id }) };
+}
+
+test("a running contract can be given up, and is gone from the list", () => {
+  const { id, state } = working((c) => !c.contested);
+  const after = played(state, abandonCommand(viewOf(state), id));
+  assert.deepEqual(viewOf(after).active, []);
+  assert.ok(after.events.some((e) => e.type === "contractAbandoned" && e.firmId === 0));
+  assert.equal(abandonCommand(viewOf(after), id), null);
+  assert.equal(abandonCommand(null, id), null);
+  for (const key of ["board.abandon", "board.abandonSure"]) both(key);
+});
+
+test("not offered: a job a rival races for, a recovery, and goods already in hand", () => {
+  const race = working((c) => c.contested);
+  assert.equal(abandonCommand(viewOf(race.state), race.id), null);
+  const { id, state } = working((c) => !c.contested);
+  const job = state.contractPool.find((c) => c.id === id);
+  job.recoverAgentId = 5;
+  assert.equal(abandonCommand(viewOf(state), id), null);
+  job.recoverAgentId = -1;
+  assert.ok(abandonCommand(viewOf(state), id));
+  job.stage = 3;
+  state.agents[0].carryKind = 1;
+  assert.equal(abandonCommand(viewOf(state), id), null);
+  job.stage = 1;
+  assert.ok(abandonCommand(viewOf(state), id), "goods of another job are no reason");
+});
+
+test("a contested job says so on the board and while it runs, with how many rivals and never who", () => {
+  const { id, state } = working((c) => c.contested);
+  let row = activeRows(viewOf(state)).find((r) => r.id === id);
+  assert.deepEqual(contestedLine(row), { key: "board.contested", args: [] });
+  assert.equal(boardRows(viewOf(state, 1)).filter((r) => r.contested).length,
+    viewOf(state, 1).board.contracts.filter((c) => c.contested).length);
+  const both2 = played(state, { type: CMD_ACCEPT_CONTRACT, agentId: 1, contractId: id });
+  row = activeRows(viewOf(both2)).find((r) => r.id === id);
+  assert.deepEqual(contestedLine(row), { key: "board.contestedBy", args: [1] });
+  assert.ok(!JSON.stringify(viewOf(both2).active).includes("contenders"));
+  const rows = boardRows({ board: { contracts: [{ id: 1, kind: 0, contested: 1, rivals: 1 }, { id: 2, kind: 0, contested: 0, rivals: 0 }] } });
+  assert.deepEqual(rows.map(contestedLine), [{ key: "board.contestedBy", args: [1] }, null]);
+  for (const key of ["board.contested", "board.contestedBy"]) both(key);
+});
+
+test("whoever already has the job is told that a rival took it too, and not which", () => {
+  const { id, state } = working((c) => c.contested);
+  const after = played(state, { type: CMD_ACCEPT_CONTRACT, agentId: 1, contractId: id });
+  const event = after.events.find((e) => e.type === "contractContested");
+  for (const firm of [0, 1]) assert.ok(relevantTo(event, firm), `Firm ${firm} hears nothing`);
+  assert.ok(!relevantTo(event, 2));
+  assert.ok(!("firmIds" in World.prototype.eventFor.call({}, event, 0)), "it names the Firms");
+});
+
+// ── What the engine said and nobody was shown ──────────────────────────────
+
+test("a raid counts down to its start, then to its end", () => {
+  const state = street(3), cfg = RULES.security.raids;
+  assert.equal(raidLine(viewOf(state)), null);
+  scheduleRaid(state, 0, 1, cfg);
+  assert.deepEqual(raidLine(viewOf(state)), { key: "raid.warning", args: ["0:40"] });
+  assert.equal(raidLine(viewOf(state, 1)), null, "the raider is not told that he is a raid");
+  state.tick += cfg.warningTicks;
+  stepRaids(state, cfg, () => 100);
+  assert.deepEqual(raidLine(viewOf(state)), { key: "raid.inbound", args: ["4:00"] });
+  for (const key of ["raid.warning", "raid.inbound"]) both(key);
+});
+
+test("a pact is shown with whom and how long, the longest first", () => {
+  const state = street(3);
+  state.pacts.push({ firmA: 0, firmB: 2, expiresTick: state.tick + 605 }, { firmA: 1, firmB: 0, expiresTick: state.tick + 3000 });
+  assert.deepEqual(pactRows(viewOf(state)).map((p) => [p.firmId, p.left]), [[1, "5:00"], [2, "1:01"]]);
+  assert.deepEqual(pactRows(viewOf(state, 3)), []);
+  both("hud.pact"); both("city.firms.pact");
+});
+
+test("an alarm in sight is said by its stage: the compound he is in, his own site, the worst", () => {
+  const state = street(3), a = state.agents[0];
+  const at = (id, dx) => Object.assign(state.sites[id], { cellX: (a.x >> 8) + dx, cellY: a.y >> 8 });
+  at(0, 2); at(1, -3); at(2, 40);
+  assert.equal(alarmLine(viewOf(state)), null);
+  raiseAlarm(state, state.sites[2], RULES.security.alarm, 3);
+  assert.equal(alarmLine(viewOf(state)), null, "out of sight");
+  raiseAlarm(state, state.sites[0], RULES.security.alarm, 1);
+  assert.equal(alarmLine(viewOf(state)).key, "alarm.site1");
+  raiseAlarm(state, state.sites[1], RULES.security.alarm, 2);
+  const view = viewOf(state);
+  assert.equal(alarmLine(view).key, "alarm.site2");
+  assert.equal(alarmLine({ ...view, active: [{ siteId: 0, siteIdB: -1 }] }).key, "alarm.site1", "his own job first");
+  const inside = (alarmStage) => ({ ...view, agents: [{ ...view.agents[0], insideAreaId: 4 }], areas: [{ id: 4, alarmStage }] });
+  assert.equal(alarmLine(inside(2)).key, "alarm.compound2");
+  assert.equal(alarmLine(inside(0)), null, "the street is not his worry in there");
+  for (let i = 1; i <= RULES.security.alarm.maxStage; i++) both(`alarm.site${i}`);
+  for (let i = 1; i <= RULES.areas.alarmMaxStage; i++) both(`alarm.compound${i}`);
+});
+
+test("a standoff says what you answered, and that drawing answered for you", () => {
+  const start = () => {
+    const state = street(1);
+    for (const a of state.agents.slice(0, 2)) a.detection = 1;
+    return apply(state, { type: CMD_ADVANCE_TICK });
+  };
+  const state = start(), { id } = viewOf(state).standoff;
+  assert.equal(standoffAnswer(viewOf(state), -1), null);
+  const said = played(state, { type: CMD_STANDOFF_CHOICE, agentId: 0, standoffId: id, choice: 2 });
+  assert.deepEqual(standoffAnswer(viewOf(said), -1), { choice: 2, key: "standoff.answered", args: ["standoff.negotiate"] });
+  const drawn = played(start(), { type: CMD_DRAW, agentId: 0, slot: 2 });
+  const event = drawn.events.find((e) => e.type === "standoffChoice");
+  assert.equal(event.byHand, 1);
+  assert.equal(standoffAnswer(viewOf(drawn), id).key, "standoff.byHand");
+  assert.equal(toastsFor([event], 0)[0].key, "toast.choseByHand");
+  assert.deepEqual(toastsFor([{ ...event, byHand: undefined }], 0), [], "a button needs no telling");
+  assert.equal(standoffAnswer(viewOf(drawn), id + 1).key, "standoff.answered", "an earlier standoff");
+  for (const key of ["standoff.answered", "standoff.byHand", "toast.choseByHand"]) both(key);
+});
+
+test("the splash names the hot districts, worst first, by the band and never the number", () => {
+  const state = makeWorld();
+  assert.deepEqual(hotDistricts(viewOf(state)), []);
+  state.districts[0].heat = 2; state.districts[1].heat = 5;
+  const rows = hotDistricts(viewOf(state));
+  assert.deepEqual(rows.map(([, heat]) => heat), ["hud.heat.lockdown", "hud.heat.tense"]);
+  for (const key of [...rows.flat(), "splash.hot"]) both(key);
+  const many = Array.from({ length: 9 }, (_, id) => ({ id, trait: 0, heatBand: 2 }));
+  assert.equal(hotDistricts({ districts: many }).length, 5, "a big city would push the button off a phone");
+  assert.deepEqual(hotDistricts(null), []);
+});
+
+test("D20: the news in the briefing does not carry a district's exact heat", () => {
+  const state = makeWorld();
+  state.districts[0].heat = 3; state.districts[1].heat = 5;
+  const hot = worldNews(state, 0, RULES.detection, 0).filter((n) => "districtId" in n);
+  assert.equal(hot.length, 2);
+  for (const n of hot) assert.ok(!("heat" in n), JSON.stringify(n));
+});
+
+test("a Firm is called by its name, or by its number in the player's language", () => {
+  const t = (texts) => (key, n) => texts[key].replace("{0}", n);
+  const content = { firms: { firms: [{ id: 3, name: "The Directorate" }] } };
+  const view = { firms: [{ id: 1, nameId: 3 }, { id: 4, nameId: -1 }] };
+  assert.equal(firmLabel(content, view, 1, t(EN)), "The Directorate");
+  assert.equal(firmLabel(content, view, 4, t(NO)), "FIRMA 4");
+  assert.equal(firmLabel(content, view, 7, t(EN)), "FIRM 7", "gone from the city already");
+  assert.equal(firmLabel(null, null, 7, t(EN)), "FIRM 7");
+});

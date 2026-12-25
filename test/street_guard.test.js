@@ -30,7 +30,7 @@ import { World } from "../server/world.js";
 import { LedgerStore } from "../server/ledger.js";
 import { streetAttacksSetting } from "../server/ruleset.js";
 import { admitCommand } from "../server/admit.js";
-import { makeWorld, placeAgent, centralDropZone, runTicks, tickCollecting, RULES } from "./helpers.js";
+import { makeWorld, placeAgent, centralDropZone, runTicks, tickCollecting, RULES, SEATS } from "./helpers.js";
 
 const PROTECT = RULES.hq.landingProtectionTicks;
 const SIDEARM = RULES.combat.items.sidearm;
@@ -499,7 +499,7 @@ function twoSeats(streetAttacks) {
   const dir = mkdtempSync(join(tmpdir(), "sm-street-"));
   const ledger = new LedgerStore(join(dir, "ledger.json"), { startingBank: 200 });
   const world = new World({ id: "street", seed: 4711, size: 64, rules: RULES, ledger,
-    aiCount: 0, now: () => 1_000_000, streetAttacks });
+    ...SEATS(0), now: () => 1_000_000, streetAttacks });
   world.start = () => {};
   const got = { 0: [], 1: [] };
   const link = [0, 1].map((f) => (m) => got[f].push(...(m.events ?? [])));

@@ -13,6 +13,8 @@
 
 import { spawn } from "node:child_process";
 import { launchBrowser } from "./browser.mjs";
+import { claimPort } from "./port.mjs";
+import { askFor, QUIET } from "./stage.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -29,15 +31,18 @@ const VIEWPORTS = [
   { name: "phone-390x844", width: 390, height: 844 },
   { name: "small-360x640", width: 360, height: 640 },
 ];
+// The small one held sideways: the splash only. The city has not been laid out for it.
+const SIDEWAYS = { name: "sideways-640x360", width: 640, height: 360, splashOnly: true };
+const PEOPLE = VIEWPORTS.length + 1;
 
 function startServer() {
-  const proc = spawn(process.execPath, ["server/index.js"], {
-    env: { ...process.env, PORT: String(PORT), SEED: "4711", SIZE: "64",
+  const proc = spawn(process.execPath, ["--import", "./tools/stage.mjs", "server/index.js"], {
+    env: { ...process.env, PORT: String(PORT), SEED: "4711", SIZE: "64", SEAT_SECRET: QUIET,
       LEDGER_PATH: joinPath(mkdtempSync(joinPath(tmpdir(), "sm-mobile-")), "ledger.json"),
       // One new player for each viewport, so that the one after them is turned away.
-      IDENTITIES_PER_ADDRESS: String(VIEWPORTS.length),
+      IDENTITIES_PER_ADDRESS: String(PEOPLE),
       TICK_MS: process.env.TICK_MS ?? "250" },
-    stdio: ["ignore", "pipe", "pipe"],
+    stdio: ["ignore", "pipe", "pipe", "ipc"],
   });
   const log = [];
   proc.stdout.on("data", (d) => log.push(String(d)));
@@ -59,6 +64,7 @@ async function main() {
   try { ({ chromium } = await import("playwright")); }
   catch { console.error("playwright not installed: npm i -D playwright"); process.exit(2); }
 
+  await claimPort(PORT, "MOBILE_PORT");
   const { proc, log } = startServer();
   const failures = [];
   let browser;
@@ -68,7 +74,7 @@ async function main() {
     const url = `http://127.0.0.1:${PORT}`;
     browser = await launchBrowser(chromium, { headless: !HEADED });
 
-    for (const vp of VIEWPORTS) {
+    for (const vp of [...VIEWPORTS, SIDEWAYS]) {
       console.log(`\n--- ${vp.name} ---`);
       const check = (name, ok, detail = "") => {
         if (!ok) failures.push(`[${vp.name}] ${name}${detail ? ` — ${detail}` : ""}`);
@@ -96,18 +102,22 @@ async function main() {
       // which is shown once. The code's words differ in length, so the longest are
       // put in, or this would pass on one run and fail on the next.
       await page.waitForFunction(() => !document.getElementById("recovery").hidden);
-      const first = await page.evaluate(() => {
+      // Whether these are all there and inside the screen, and what is not.
+      const outside = (ids) => page.evaluate((names) => names.map((id) => {
+        const e = document.getElementById(id), r = e.getBoundingClientRect();
+        return { id, box: [r.left, r.top, r.right, r.bottom].map(Math.round), cut: e.scrollWidth > e.clientWidth + 1,
+          ok: r.height > 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight };
+      }).filter((p) => !p.ok || p.cut), ids);
+      // The title gives way on a screen this low (style.css).
+      const SPLASH = [...(vp.height > 480 ? ["wordmark"] : []), "splash-terminal", "drop-in", "splash-city", "claim-open"];
+      const longest = await page.evaluate(() => {
         const el = document.getElementById("recovery");
-        el.textContent = el.textContent.replace(/[a-z]+(-[a-z]+){3}/, Array(4).fill("obsidian").join("-"));
-        const inside = (id) => {
-          const e = document.getElementById(id), r = e.getBoundingClientRect();
-          return { id, box: [r.left, r.top, r.right, r.bottom].map(Math.round), cut: e.scrollWidth > e.clientWidth + 1,
-            ok: r.height > 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight };
-        };
-        return { longest: el.textContent.includes("obsidian"), parts: ["wordmark", "splash-terminal", "drop-in", "splash-city", "recovery"].map(inside) };
+        el.textContent = el.textContent.replace(/[a-z]+(-[a-z]+){3,}/, (code) => code.replace(/[a-z]+/g, "obsidian"));
+        return el.textContent.includes("obsidian");
       });
+      const missing = await outside([...SPLASH, "recovery"]);
       check("first visit: title, numbers, buttons and recovery code are all inside the screen",
-        first.longest && first.parts.every((p) => p.ok && !p.cut), JSON.stringify(first.parts.filter((p) => !p.ok || p.cut)));
+        longest && missing.length === 0, JSON.stringify(missing));
 
       // Every visible control must be thumb-sized BEFORE we go anywhere.
       const smallOnSplash = await page.evaluate((min) => {
@@ -123,6 +133,39 @@ async function main() {
         return out;
       }, TAP_MIN);
       check(`splash tap targets >= ${TAP_MIN}px`, smallOnSplash.length === 0, smallOnSplash.join(", "));
+
+      // The way back with a code: by tap, with a refusal on the screen, and back again.
+      await page.tap("#claim-open");
+      await page.fill("#claim-code", "what was it again");
+      await page.tap("#claim-send");
+      await page.waitForFunction(() => !document.getElementById("claim-error").hidden);
+      const claim = await page.evaluate(() => ({
+        said: document.getElementById("claim-error").textContent, field: parseFloat(getComputedStyle(document.getElementById("claim-code")).fontSize),
+        low: ["claim-code", "claim-send", "claim-back"].filter((id) => document.getElementById(id).getBoundingClientRect().height < 44),
+        scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      }));
+      const lost = await outside(["claim-code", "claim-error", "claim-send", "claim-back"]);
+      check("the recovery code can be typed in, and a refusal is inside the screen", /not a recovery code/i.test(claim.said)
+        && lost.length === 0 && claim.low.length === 0 && claim.scroll <= 1 && claim.field >= 16, JSON.stringify({ claim, lost }));
+      await page.tap("#claim-back");
+      check("BACK goes back to the splash", await page.evaluate(() => !document.getElementById("splash").hidden && document.getElementById("claim").hidden));
+
+      if (vp.splashOnly) {
+        // Another visit has no code to show; with every district hot it says so, on all
+        // three screens.
+        await askFor(proc, "hot");
+        await page.reload({ waitUntil: "networkidle" });
+        await page.waitForFunction(() => /HOT DISTRICTS/.test(document.getElementById("splash-terminal").textContent)).catch(() => {});
+        for (const { name, width, height } of [...VIEWPORTS, vp]) {
+          await page.setViewportSize({ width, height });
+          const said = await page.evaluate(() => /HOT DISTRICTS/.test(document.getElementById("splash-terminal").textContent)
+            && document.getElementById("recovery").hidden);
+          const out = await outside(height > 480 ? ["wordmark", ...SPLASH] : SPLASH);
+          check(`a later visit with hot districts fits ${name}`, said && out.length === 0, JSON.stringify({ said, out }));
+        }
+        await ctx.close();
+        continue;
+      }
 
       // Drop in and check the world HUD, which is the screen that actually has
       // to survive a small viewport.
@@ -284,7 +327,7 @@ async function main() {
     for (const f of failures) console.error("  - " + f);
     process.exit(1);
   }
-  console.log("\nmobile check OK: both viewports fit, tap targets are thumb-sized, overlays reachable");
+  console.log("\nmobile check OK: the viewports fit, tap targets are thumb-sized, overlays reachable");
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

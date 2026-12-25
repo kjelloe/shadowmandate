@@ -1,6 +1,6 @@
 {
   "era": "sm-era-0",
-  "reason": "sm-era-8 (WH-1c, D77/Q89): new hashed firm field fightUntil. The script deploys nobody, so no hash moved; the re-pin records the era.",
+  "reason": "sm-era-9 (SV-1, D80/Q106): new hashed firm field aiOffset, and a named Firm is hashed before anybody plays it. The script names and deploys nobody, so no hash moved; the re-pin records the era.",
   "seed": 20260804,
   "size": 64,
   "steps": [

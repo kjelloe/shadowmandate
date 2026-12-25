@@ -62,8 +62,12 @@ export const CMD_DORMANCY_TICK = 60;
 // Commands, because they decide who can be attacked and a replay must know.
 export const CMD_DISCONNECT = 61;
 export const CMD_RECONNECT = 62;
+// D80/Q106. The server says which Firms are an AI's and what each is called: it drew
+// that from a secret, so it is an input like any other and a replay must have it.
+export const CMD_SEAT_FIRMS = 63;
 
 const INT = (v) => Number.isInteger(v);
+const isAiSeat = (a) => INT(a?.firmId) && INT(a.personality) && INT(a.deployTick) && INT(a.offset);
 
 // Validation is an allowlist: an unknown type or a malformed field is rejected
 // before the reducer sees it. Server-side frames are validated again at the
@@ -125,6 +129,9 @@ export function validate(command) {
     case CMD_STANDOFF_CHOICE:
       return INT(command.agentId) && INT(command.standoffId)
         && INT(command.choice) && command.choice >= 0 && command.choice <= 2;
+    case CMD_SEAT_FIRMS:
+      return Array.isArray(command.names) && command.names.every(INT)
+        && Array.isArray(command.ai) && command.ai.every(isAiSeat);
     case CMD_DORMANCY_TICK:
       // Note the bound: a 28-day season is ~2.4e9 ms, past i32. Validate as a
       // safe integer, never by narrowing.
@@ -168,4 +175,5 @@ export const COMMAND_NAMES = Object.freeze({
   [CMD_DORMANCY_TICK]: "dormancyTick",
   [CMD_DISCONNECT]: "disconnect",
   [CMD_RECONNECT]: "reconnect",
+  [CMD_SEAT_FIRMS]: "seatFirms",
 });

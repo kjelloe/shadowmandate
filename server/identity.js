@@ -22,7 +22,9 @@ const WORDS = [
   "sterling", "tundra", "turbine", "velvet", "verdict", "walnut", "zephyr",
 ];
 
-export const CODE_WORDS = 4;
+// 50^6 is 15.6 billion. Codes from before D80/Q111 have four words and go on working.
+export const CODE_WORDS = 6;
+const CODE_LENGTHS = [4, CODE_WORDS];
 
 export function generateToken() {
   return randomBytes(16).toString("hex");
@@ -54,7 +56,7 @@ export function normaliseCode(code) {
 
 export function looksLikeCode(code) {
   const parts = normaliseCode(code).split("-");
-  return parts.length === CODE_WORDS && parts.every((w) => WORDS.includes(w));
+  return CODE_LENGTHS.includes(parts.length) && parts.every((w) => WORDS.includes(w));
 }
 
 // Issue a brand-new identity. The caller must show `recoveryCode` to the

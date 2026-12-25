@@ -11,7 +11,6 @@
   "scripts": {
     "start": "node server/index.js",
     "test": "node --test --test-concurrency=4 test/*.test.js",
-    "gate": "bash debugging/sim_campaign.sh",
     "sweep": "node tools/sm_worldday.mjs",
     "smoke": "node tools/client_smoke.mjs",
     "ui": "node tools/ui_acceptance.mjs",

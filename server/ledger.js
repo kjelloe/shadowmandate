@@ -1,67 +1,64 @@
 // server/ledger.js — the world ledger (D3, D7, D32, D33).
 //
-// What survives an extraction: reputation, tier unlocks, banked resources and
-// lifetime recognition, keyed per (world, Firm). This is I/O, so it lives in
-// server/ — the reducer receives a ledger as drop-in input and never reads
-// storage itself.
+// What survives an extraction, in two records. The FIRM's, per (world, Firm), is for one
+// season: reputation, tier, bank (D33). The PERSON's is for life, and per server:
+// recognition and career (D80/Q112), so they stay with whoever earned them when the
+// Firm goes to somebody else. This is I/O, so it lives in server/ — the reducer
+// receives both as one drop-in input and never reads storage itself.
 //
 // Identity is per-SERVER (D32): one token and one recovery code cover all of a
 // player's Firms across that server's worlds.
 
-import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync } from "node:fs";
+import { copyFileSync, readFileSync, writeFileSync, existsSync, mkdirSync, renameSync } from "node:fs";
 import { dirname } from "node:path";
 
-export function emptyLedger(worldId, firmId, startingBank = 0) {
-  return {
-    worldId, firmId,
-    reputation: 0,
-    recognition: 0,        // lifetime honor — carries across seasons (D33)
-    tierUnlocked: 1,
-    // D69. Progress TOWARD the next tier, not just the tier reached. Without
-    // it, a Firm that completed 4 of the 5 contracts tier 3 asks for lost all
-    // four by extracting — and extracting is the core loop, so the game was
-    // quietly punishing the thing it is built around. Invisible to the
-    // batteries, too: a world-day never extracts and re-enters, so the
-    // measured "deploys to tier 3" was the optimistic number.
-    completedThisTier: 0,
-    // Playtest 5: a fresh identity with bank 0 could afford NO action at all —
-    // the cheapest informant option costs 30. Seeded from rules.hq.startingBank.
-    bank: startingBank | 0,
-    contractsCompleted: 0,
-    heldAgentIds: [],
-    lastExtractTick: 0,
-    seasonsPlayed: 0,
-    // CI-4 career history (owner-ruled 2026-08-30). `bank` is a BALANCE and
-    // says nothing about what a Firm has earned across its life — a player who
-    // banked 4000 and spent 3900 looks identical to one who never worked.
-    sorties: 0,
-    bankedTotal: 0,
-    completedByKind: [0, 0, 0, 0, 0, 0],
-  };
-}
+const VERSION = 3;
 
-// Fill in fields a record predates. `get()` only substitutes a whole missing
-// RECORD, so an existing ledger from before CI-4 would come back without the
-// career fields and every read site would have to defend itself — which is how
-// `?? 0` spreads until nobody knows which fields are real. Defaulted on read,
-// so no version bump and no rewrite of anybody's file.
-export function normaliseLedger(led, startingBank = 0) {
-  const blank = emptyLedger(led.worldId, led.firmId, startingBank);
-  for (const [k, v] of Object.entries(blank)) {
-    if (led[k] === undefined) led[k] = Array.isArray(v) ? v.slice() : v;
-  }
-  // A kind was added to the contract vocabulary after this record was written.
-  if (led.completedByKind.length < blank.completedByKind.length) {
-    while (led.completedByKind.length < blank.completedByKind.length) led.completedByKind.push(0);
-  }
-  return led;
+const emptyFirm = (startingBank) => ({
+  reputation: 0,
+  tierUnlocked: 1,
+  // D69. Progress TOWARD the next tier, not just the tier reached. Without
+  // it, a Firm that completed 4 of the 5 contracts tier 3 asks for lost all
+  // four by extracting — and extracting is the core loop, so the game was
+  // quietly punishing the thing it is built around. Invisible to the
+  // batteries, too: a world-day never extracts and re-enters, so the
+  // measured "deploys to tier 3" was the optimistic number.
+  completedThisTier: 0,
+  // Playtest 5: a fresh identity with bank 0 could afford NO action at all —
+  // the cheapest informant option costs 30. Seeded from rules.hq.startingBank.
+  bank: startingBank | 0,
+  heldAgentIds: [],
+  lastExtractTick: 0,
+});
+
+const emptyCareer = () => ({
+  recognition: 0,        // lifetime honor — carries across seasons (D33)
+  contractsCompleted: 0,
+  seasonsPlayed: 0,
+  // CI-4 career history (owner-ruled 2026-08-30). `bank` is a BALANCE and
+  // says nothing about what somebody has earned across his life — a player who
+  // banked 4000 and spent 3900 looks identical to one who never worked.
+  sorties: 0,
+  bankedTotal: 0,
+  completedByKind: [0, 0, 0, 0, 0, 0],
+});
+
+// Fill in fields a record predates, so that no read site has to defend itself —
+// which is how `?? 0` spreads until nobody knows which fields are real. Defaulted
+// on read: no version bump and no rewrite of anybody's file.
+function filled(blank, record = {}) {
+  const out = {};
+  for (const [key, value] of Object.entries(blank)) out[key] = record[key] ?? value;
+  // A kind may have been added to the contract vocabulary after this was written.
+  if (blank.completedByKind) out.completedByKind = blank.completedByKind.map((n, i) => out.completedByKind[i] ?? n);
+  return out;
 }
 
 export class LedgerStore {
   constructor(path, opts = {}) {
     this.path = path;
     this.startingBank = opts.startingBank | 0;
-    this.data = { firms: {}, tokens: {}, worlds: {} };
+    this.data = { firms: {}, people: {}, tokens: {}, worlds: {} };
     this.load();
   }
 
@@ -91,9 +88,41 @@ export class LedgerStore {
       }
       if (floored) { this.data.version = 2; this.save(); }
     }
+    if (!this.data.people) this.splitCareers();
     // Every save from here on carries the version, so a fresh file can never
     // be mistaken for a pre-floor legacy one and re-floored after spending.
-    this.data.version = 2;
+    this.data.version = VERSION;
+  }
+
+  // Before version 3 the career lay with the Firm (D80/Q112). It goes to the person the
+  // Firm is kept for, else to the first it was given to, and whole: where two people
+  // shared a Firm the file does not say who earned what, and nothing may count twice.
+  // A record nobody can be found for stays as it is.
+  splitCareers() {
+    this.data.people = {};
+    const records = Object.entries(this.data.firms);
+    if (!records.length) return;
+    copyFileSync(this.path, `${this.path}.v2`);
+    const people = Object.values(this.data.tokens);
+    for (const [key, led] of records) {
+      const at = key.lastIndexOf(":"), worldId = key.slice(0, at), firmId = Number(key.slice(at + 1));
+      const { firmOf = {} } = this.data.worlds[worldId] ?? {};
+      const person = this.keptIn(worldId)[firmId] ?? people.find((p) => p.firmId === firmId)?.recoveryHash
+        ?? Object.keys(firmOf).find((p) => firmOf[p] === firmId);
+      if (!person) continue;
+      const had = this.careerOf(person), more = filled(emptyCareer(), led);
+      this.data.people[person] = {
+        recognition: Math.max(had.recognition, more.recognition),
+        contractsCompleted: had.contractsCompleted + more.contractsCompleted,
+        seasonsPlayed: Math.max(had.seasonsPlayed, more.seasonsPlayed),
+        sorties: had.sorties + more.sorties,
+        bankedTotal: had.bankedTotal + more.bankedTotal,
+        completedByKind: had.completedByKind.map((n, i) => n + more.completedByKind[i]),
+      };
+      this.data.firms[key] = filled(emptyFirm(this.startingBank), led);
+    }
+    this.data.version = VERSION;
+    this.save();
   }
 
   save() {
@@ -106,44 +135,51 @@ export class LedgerStore {
 
   key(worldId, firmId) { return `${worldId}:${firmId}`; }
 
-  get(worldId, firmId) {
-    const led = this.data.firms[this.key(worldId, firmId)];
-    return led
-      ? normaliseLedger(led, this.startingBank)
-      : emptyLedger(worldId, firmId, this.startingBank);
+  firmRecord(worldId, firmId) {
+    return filled(emptyFirm(this.startingBank), this.data.firms[this.key(worldId, firmId)]);
+  }
+
+  careerOf(person) {
+    return filled(emptyCareer(), person ? this.data.people[person] : undefined);
+  }
+
+  // Both records as one, which is what the engine and the client are given.
+  get(worldId, firmId, person = null) {
+    return { worldId, firmId, ...this.firmRecord(worldId, firmId), ...this.careerOf(person) };
   }
 
   // Written only on extraction and bail (S10). The debrief is the engine's
-  // account of what happened; the ledger is what we keep of it.
-  applyDebrief(worldId, debrief, tick) {
-    const led = this.get(worldId, debrief.firmId);
+  // account of what happened; the ledger is what we keep of it. `person` is whoever
+  // played the sortie; without one it adds to nobody's career.
+  applyDebrief(worldId, debrief, tick, person = null) {
+    const led = this.firmRecord(worldId, debrief.firmId), career = this.careerOf(person);
     led.bank += debrief.banked | 0;
     led.reputation += debrief.reputationDelta | 0;
-    led.recognition = Math.max(led.recognition, debrief.recognition | 0);
     led.tierUnlocked = Math.max(led.tierUnlocked, debrief.tierUnlocked | 0);
-    // NOT Math.max, unlike every other field here. `completedThisTier` is the
+    // NOT Math.max, unlike the tier. `completedThisTier` is the
     // one counter that legitimately goes DOWN: crossing a tier resets it to 0.
     // Maxing it would pin a Firm at its pre-unlock count forever and hand it
     // the next tier for free.
     led.completedThisTier = debrief.completedThisTier | 0;
-    led.contractsCompleted += debrief.contractsCompleted | 0;
+    led.lastExtractTick = tick | 0;
+    this.data.firms[this.key(worldId, debrief.firmId)] = led;
+
+    career.recognition = Math.max(career.recognition, debrief.recognition | 0);
+    career.contractsCompleted += debrief.contractsCompleted | 0;
     // CI-4: the career record. `sorties` counts deployments that ENDED here —
     // an extraction or a fold — which is the only place a sortie is known to be
     // over. `bankedTotal` is lifetime earned, never spent down.
-    led.sorties = (led.sorties | 0) + 1;
-    led.bankedTotal = (led.bankedTotal | 0) + (debrief.banked | 0);
+    career.sorties += 1;
+    career.bankedTotal += debrief.banked | 0;
     const byKind = debrief.completedByKind ?? [];
-    for (let i = 0; i < led.completedByKind.length; i++) {
-      led.completedByKind[i] += byKind[i] | 0;
-    }
-    led.lastExtractTick = tick | 0;
-    this.data.firms[this.key(worldId, debrief.firmId)] = led;
+    career.completedByKind = career.completedByKind.map((n, i) => n + (byKind[i] | 0));
+    if (person) this.data.people[person] = career;
     this.save();
-    return led;
+    return this.get(worldId, debrief.firmId, person);
   }
 
   spendBank(worldId, firmId, amount) {
-    const led = this.get(worldId, firmId);
+    const led = this.firmRecord(worldId, firmId);
     if (led.bank < amount) return false;
     led.bank -= amount;
     this.data.firms[this.key(worldId, firmId)] = led;
@@ -160,8 +196,21 @@ export class LedgerStore {
 
   setSeason(worldId, season) {
     if (!this.data.worlds) this.data.worlds = {};
-    // Every Firm may be given out again (D79/Q103).
-    this.data.worlds[worldId] = { ...this.data.worlds[worldId], season: season | 0, kept: {} };
+    // Every Firm may be given out again (D79/Q103), and nobody has one until he is given
+    // one: who had which last season would tell who is a person in this (D80/Q106).
+    this.data.worlds[worldId] = { season: season | 0, kept: {}, firmOf: {}, givenAnew: true };
+    this.save();
+  }
+
+  // ── Who is who this season (D80/Q106) ───────────────────────────────────
+  // `starts` counts how often this city was begun with it.
+
+  seatingOf(worldId) {
+    return this.data.worlds[worldId]?.seating ?? null;
+  }
+
+  recordSeating(worldId, seating) {
+    this.data.worlds[worldId] = { ...this.data.worlds[worldId], kept: this.keptIn(worldId), seating };
     this.save();
   }
 
@@ -189,7 +238,7 @@ export class LedgerStore {
     this.save();
   }
 
-  // Another Firm for somebody whose own went to someone else.
+  // Whose Firm is another than the one on his token.
   bind(worldId, person, firmId) {
     const world = this.data.worlds[worldId] ?? {};
     this.data.worlds[worldId] = { ...world, kept: this.keptIn(worldId), firmOf: { ...world.firmOf, [person]: firmId } };
@@ -200,23 +249,22 @@ export class LedgerStore {
     const known = typeof token === "string" && Object.hasOwn(this.data.tokens, token) ? this.data.tokens[token] : null;
     if (!known) return null;
     const person = known.recoveryHash;
-    return { person, firmId: this.data.worlds[worldId]?.firmOf?.[person] ?? known.firmId };
+    const world = this.data.worlds[worldId];
+    // The number on the token is from the season it was issued in.
+    return { person, firmId: world?.firmOf?.[person] ?? (world?.givenAnew ? null : known.firmId) };
   }
 
-  // Season rotation (D33): the world's numbers reset; lifetime honor carries.
+  // Season rotation (D33): the world's numbers go, and with them the Firms' records; the
+  // people's stay. A Firm without a record has the STARTING bank, not zero: a fresh
+  // start that cannot afford any action is the playtest-5 defect.
   rotateSeason(worldId) {
-    for (const [key, led] of Object.entries(this.data.firms)) {
-      if (!key.startsWith(`${worldId}:`)) continue;
-      // Reset to the STARTING bank, not zero — a rotated season is a fresh
-      // start, and a fresh start that cannot afford any action is the exact
-      // playtest-5 defect this seeds against.
-      led.bank = this.startingBank;
-      led.tierUnlocked = 1;
-      led.completedThisTier = 0;
-      led.reputation = 0;
-      led.seasonsPlayed = (led.seasonsPlayed | 0) + 1;
-      // recognition and contractsCompleted deliberately survive.
+    for (const person of Object.values(this.keptIn(worldId))) {
+      if (!person) continue;
+      const career = this.careerOf(person);
+      career.seasonsPlayed += 1;
+      this.data.people[person] = career;
     }
+    for (const key of Object.keys(this.data.firms)) if (key.startsWith(`${worldId}:`)) delete this.data.firms[key];
     this.save();
   }
 

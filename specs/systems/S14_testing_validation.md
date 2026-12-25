@@ -367,23 +367,33 @@ field, delete it from ONE twin and confirm the suite goes red. It takes one run
 and it is the only thing that distinguishes "the twins agree" from "the twins
 were never asked".
 
-## Where the instruments stand (2026-12-25, `sm-era-8`)
+## Where the instruments stand (2026-12-25, `sm-era-9`)
 
 **No era since 3 has a battery.** `0005-pacing` (n=300, 60000 ticks) is the last. Eras
-4 to 8 are void by rule. `sm_worldday 12` gave identical rows from era 4 to era 8,
+4 to 9 are void by rule. `sm_worldday 12` gave identical rows from era 4 to era 9,
 which says that AI Firms do not touch what changed: they never draw first and never
 disconnect. That is a limit of the instrument, not a sign that nothing happened. To
 queue: `pacing 300 60000`, first for the 36% (HS-1), again right before CE-1.
 
+**Batteries and the random seats (SV-1).** `sm_worldday` and the probes seat their AI Firms
+with `spawnAiFirms`, as before: numbers 0 to 2, from the seed. Nothing in them has to
+change, and their rows did not. On a server the AI Firms have random numbers; a number has
+no effect on play (S07), so a battery still measures the game that is played. Tests that
+name Firms by number say so with `SEATS` from `test/helpers.js`; the rest draw.
+
 **Held for the 36% (D73, D74, D75/Q66):** the public deploy, street pace (CE-1) and
 everything after it. No reading of the 36% exists on the current era.
 
-**Promises with no guarding test**, found by mutation: orders accepted during a
-withdrawal (Q81), one street rule for AI and people (Q91), pitch 45 (Q57), the two
-numbers of the drawn view (Q102; only their effect is tested), the pixel look off by
-default (Q56), the warning before ENGAGE (Q94; the one before drawing is in `npm run
-ui`). Also: the D68 guard looks for a word, not for the difference (Q106).
+**Promises that had no guarding test**, found by mutation: Q56, Q57, Q81, Q91, Q94, Q102.
+They have one now, `test/rulings_guarded.test.js` (PL-0b). The D68 guard tests the difference since SV-1: `test/who_is_who.test.js` swaps an
+AI's Firm for a person's and compares everything that is sent.
 
 **Browser gates**: on the CPU by default, `SM_GPU=1` for a real GPU, a port of their
-own each (`RUNNING.md`). `npm run gate` in `package.json` names a script that does not
-exist; the headless campaign is `debugging/sm_systems.mjs` and the probes.
+own each (`RUNNING.md`); a gate whose port is taken stops and says by whom
+(`tools/port.mjs`). `npm run gate` is gone, its script never existed here; the headless
+campaign is `debugging/sm_systems.mjs` and the probes.
+
+**Scenes** (`tools/stage.mjs`): `ui`, `mobile` and `dbg_controls.mjs` start the shipped
+server with this file preloaded and ask it to put people in place: somebody down beside
+him, a standoff, a raid. Sockets, commands and rules stay the real ones. The server never
+loads it by itself.

@@ -14,6 +14,8 @@
 
 import { spawn } from "node:child_process";
 import { launchBrowser } from "./browser.mjs";
+import { claimPort } from "./port.mjs";
+import { askFor, QUIET } from "./stage.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -23,21 +25,21 @@ const HEADED = process.env.HEADED === "1";
 const PORT = Number(process.env.UI_PORT ?? 8978);
 
 function startServer() {
-  const proc = spawn(process.execPath, ["server/index.js"], {
+  const proc = spawn(process.execPath, ["--import", "./tools/stage.mjs", "server/index.js"], {
     // TICK_MS: headless SwiftShader cannot render a 10Hz diorama and service
     // automation at the same time, so every interaction queues behind a frame
     // and the gate takes minutes. Slowing wall-clock pacing changes no
     // simulation outcome (the reducer counts ticks, it never reads a clock) and
     // still reproduces the defects this gate exists for — a list that rebuilds
     // per view update rebuilds at any rate.
-    env: { ...process.env, PORT: String(PORT), SEED: "4711", SIZE: "64",
+    env: { ...process.env, PORT: String(PORT), SEED: "4711", SIZE: "64", SEAT_SECRET: QUIET,
       TICK_MS: process.env.TICK_MS ?? "250",
       // A THROWAWAY ledger: this gate buys things through the real socket
       // (playtest 6), and against the shared reports/ledger.json every run
       // would debit the same persisted firm until the gate went red from
       // accumulated poverty.
       LEDGER_PATH: joinPath(mkdtempSync(joinPath(tmpdir(), "sm-uigate-")), "ledger.json") },
-    stdio: ["ignore", "pipe", "pipe"],
+    stdio: ["ignore", "pipe", "pipe", "ipc"],
   });
   const log = [];
   proc.stdout.on("data", (d) => log.push(String(d)));
@@ -108,6 +110,7 @@ async function main() {
   try { ({ chromium } = await import("playwright")); }
   catch { console.error("playwright not installed: npm i -D playwright"); process.exit(2); }
 
+  await claimPort(PORT, "UI_PORT");
   const { proc, log } = startServer();
   const failures = [];
   const check = (name, ok, detail = "") => {
@@ -157,6 +160,13 @@ async function main() {
     }, id);
 
     await page.goto(url, { waitUntil: "networkidle" });
+
+    // --- the recovery code, shown once: kept for the end of this gate --------
+    await page.waitForFunction(() => !document.getElementById("recovery").hidden);
+    const code = (await page.textContent("#recovery")).match(/[a-z]+(?:-[a-z]+){3,}/)?.[0];
+    check("a first visit shows a recovery code", !!code);
+    const pixels = await page.getAttribute("#pixel-look", "aria-pressed");
+    check("the pixel look is off until somebody asks for it (Q56)", pixels === "false", String(pixels));
 
     // --- drop in -----------------------------------------------------------
     const dropHit = await hitTest("drop-in");
@@ -242,6 +252,31 @@ async function main() {
           "the panel stayed up — the agent is still inside engine-side");
       }
     }
+
+    // --- the evac beacon goes up, and can be called off ----------------------
+    // He stands at his HQ. Until PL-0b nothing on the page could take EVAC back.
+    const evac = () => evalT(() => ({
+      panel: !document.getElementById("evac").hidden, cancel: !document.getElementById("evac-cancel").hidden,
+      offered: !document.getElementById("evac-btn").hidden, active: window.__smView.hq?.evacActive ?? null,
+      toasts: [...document.querySelectorAll(".toast")].map((el) => el.textContent),
+    }), undefined, "read the evac panel");
+    const evacUntil = async (ok) => {
+      let last = await evac();
+      for (let i = 0; i < 40 && !ok(last); i++) { await sleep(150); last = await evac(); }
+      return last;
+    };
+    const ready = await evacUntil((x) => x.offered);
+    check("EVAC is offered at the HQ", ready.offered && !ready.panel, JSON.stringify(ready));
+    await evalT(() => document.getElementById("evac-btn").click(), undefined, "press EVAC");
+    const up = await evacUntil((x) => x.panel);
+    check("the beacon's panel has a way to call it off, and EVAC is not offered twice",
+      up.active === 1 && up.panel && up.cancel && !up.offered, JSON.stringify(up));
+    const cancelHit = await hitTest("evac-cancel");
+    check("and it is not buried", cancelHit.ok, cancelHit.why);
+    await evalT(() => document.getElementById("evac-cancel").click(), undefined, "call it off");
+    const down = await evacUntil((x) => !x.panel && x.toasts.some((s) => /called off/i.test(s)));
+    check("calling it off stops the beacon, and the page says so",
+      down.active === 0 && !down.panel && down.offered && down.toasts.some((s) => /called off/i.test(s)), JSON.stringify(down));
 
     // --- stance ------------------------------------------------------------
     // The stance buttons must change the stance the SERVER agrees we have, not
@@ -393,6 +428,39 @@ async function main() {
         `active count stayed at ${activeBefore}`);
     }
 
+    // --- a contract given up -------------------------------------------------
+    // Two presses. A job a rival races for has no such button (Q113), so take jobs
+    // until one has, and one more for the checks below.
+    const jobs = () => evalT(() => ({
+      count: window.__smView.active.length, drops: document.querySelectorAll("#active-list button.abandon").length,
+      label: document.querySelector("#active-list button.abandon")?.textContent ?? "",
+      toasts: [...document.querySelectorAll(".toast")].map((el) => el.textContent),
+    }), undefined, "read the running contracts");
+    const jobsUntil = async (ok, tries = 40) => {
+      let last = await jobs();
+      for (let i = 0; i < tries && !ok(last); i++) { await sleep(200); last = await jobs(); }
+      return last;
+    };
+    const takeAnother = async () => {
+      const { count } = await jobs();
+      await evalT(() => [...document.querySelectorAll("#board-list li")].find((li) => li.querySelector("button") && !li.querySelector(".tag"))
+        ?.querySelector("button").click(), undefined, "take another contract");
+      return jobsUntil((x) => x.count > count);
+    };
+    let held = await jobsUntil((x) => x.count > 0);
+    if (!held.drops || held.count < 2) held = await takeAnother();
+    check("a running contract has a button to give it up", held.drops > 0, JSON.stringify(held));
+    const press = () => evalT(() => document.querySelector("#active-list button.abandon")?.click(), undefined, "press GIVE UP");
+    await press();
+    await sleep(700);
+    const asked = await jobs();
+    check("the first press only asks", asked.count === held.count && /sure/i.test(asked.label), JSON.stringify(asked));
+    await press();
+    const gone = await jobsUntil((x) => x.count < held.count);
+    check("the second gives it up, and the page says so",
+      gone.count === held.count - 1 && gone.toasts.some((s) => /given up/i.test(s)), JSON.stringify(gone));
+    if (!gone.count) await takeAnother();
+
     // --- objective ---------------------------------------------------------
     const objective = await evalT(() => {
       const el = document.getElementById("objective");
@@ -517,6 +585,98 @@ async function main() {
     const away = await until(() => shown(second), (x) => x.screen === "elsewhere", 100);
     check("and now the second tab is the one that waits, with a button that works", away.screen === "elsewhere" && !away.waits, JSON.stringify(away));
     await second.close();
+
+    // --- somebody lying in the street (PL-0b) --------------------------------
+    // Set up in the running server (tools/stage.mjs); the buttons, the socket and the
+    // rules are the real ones.
+    const lying = () => evalT(() => {
+      const v = window.__smView;
+      return { capture: !document.getElementById("capture-btn").hidden, rescue: !document.getElementById("rescue-btn").hidden,
+        shield: v.agents.find((a) => a.state === 1)?.protectedTicks ?? 0,
+        rivals: v.rivals.map((r) => r.state), own: v.agents.map((a) => a.state),
+        toasts: [...document.querySelectorAll(".toast")].map((el) => el.textContent) };
+    }, undefined, "read the street");
+    await askFor(proc, "prisoner", firm);
+    let street2 = await until(lying, (x) => x.capture, 60);
+    check("beside a rival who is down there is a button to take him", street2.capture && !street2.rescue, JSON.stringify(street2));
+    const captureHit = await hitTest("capture-btn");
+    check("and it is not buried", captureHit.ok, captureHit.why);
+    await evalT(() => document.getElementById("capture-btn").click(), undefined, "take him prisoner");
+    street2 = await until(lying, (x) => !x.capture && x.toasts.some((s) => /prisoner taken/i.test(s)), 60);
+    check("he is taken, and the page says so", !street2.capture && !street2.rivals.includes(2)
+      && street2.toasts.some((s) => /prisoner taken/i.test(s)), JSON.stringify(street2));
+
+    await askFor(proc, "wounded", firm);
+    street2 = await until(lying, (x) => x.rescue, 60);
+    check("beside your own man who is down there is a button to help him up", street2.rescue && !street2.capture, JSON.stringify(street2));
+    const rescueHit = await hitTest("rescue-btn");
+    check("and it is not buried", rescueHit.ok, rescueHit.why);
+    await evalT(() => document.getElementById("rescue-btn").click(), undefined, "help him up");
+    street2 = await until(lying, (x) => !x.rescue && x.toasts.some((s) => /back on his feet/i.test(s)), 60);
+    check("he is up again, and the page says so", street2.own.filter((s) => s === 1).length === 2 && !street2.own.includes(2)
+      && street2.toasts.some((s) => /back on his feet/i.test(s)), JSON.stringify(street2));
+
+    // --- what the engine says about him (PL-0b) ------------------------------
+    await askFor(proc, "news", firm);
+    const pill = (id) => evalT((i) => { const el = document.getElementById(i); return el.hidden ? "" : el.textContent; }, id, `read ${id}`);
+    const lines = await until(async () => ({ raid: await pill("raid"), pact: await pill("pact"), alarm: await pill("alarm") }),
+      (x) => x.raid && x.pact && x.alarm, 60);
+    check("raid, pact and site alarm are on screen, with their clocks",
+      /raid.*\d:\d\d/i.test(lines.raid) && /pact with .*\d:\d\d/i.test(lines.pact) && /lockdown/i.test(lines.alarm), JSON.stringify(lines));
+
+    await askFor(proc, "standoff", firm);
+    const talk = () => evalT(() => ({
+      open: !document.getElementById("standoff").hidden, who: document.getElementById("standoff-who").textContent,
+      answer: document.getElementById("standoff-answer").hidden ? "" : document.getElementById("standoff-answer").textContent,
+      off: [...document.querySelectorAll("#standoff [data-choice]")].map((b) => b.disabled),
+      protectedTicks: window.__smView.agents.find((a) => a.state === 1)?.protectedTicks,
+    }), undefined, "read the standoff");
+    let words = await until(talk, (x) => x.open, 60);
+    check("a standoff names the other side and waits for an answer",
+      words.open && /\w+ — reputation -?\d+/i.test(words.who) && !words.answer && words.off.every((x) => !x), JSON.stringify(words));
+    // Protected or not, two presses at most.
+    for (let i = 0; i < 2 && (await hand(SIDEARM)).drawn === 0; i++) { await pressHand(SIDEARM); await sleep(700); }
+    words = await until(talk, (x) => x.answer, 40);
+    check("drawing answers ENGAGE, the panel says that it did, and no button can answer again",
+      /ENGAGE.*weapon/i.test(words.answer) && words.off.every((x) => x), JSON.stringify(words));
+    await pressHand(SIDEARM);
+
+    // --- a browser that has lost everything gets its Firm back (criterion 12) --
+    const fresh = await browser.newContext({ viewport: { width: 640, height: 360 } });
+    const tab = await fresh.newPage();
+    tab.on("pageerror", (e) => failures.push(`pageerror with the code: ${e.message}`));
+    tab.setDefaultTimeout(15000);
+    const bankOf = (p) => p.evaluate(() => window.__smView?.bank ?? null);
+    const bank = await bankOf(page);
+    await tab.goto(url);
+    await tab.waitForFunction(() => window.__smDebug?.firmId !== undefined);
+    const stranger = await tab.evaluate(() => window.__smDebug.firmId);
+    check("a new browser is somebody else at first", stranger !== firm, `${stranger}`);
+    await tab.click("#claim-open");
+    const tryCode = async (text) => {
+      await tab.fill("#claim-code", text);
+      await tab.press("#claim-code", "Enter");
+      await tab.waitForFunction(() => !document.getElementById("claim-error").hidden);
+      return tab.textContent("#claim-error");
+    };
+    const slip = await tryCode("not a code");
+    check("something that is no code is answered in words", /not a recovery code/i.test(slip), slip);
+    const wrong = await tryCode(code.replace(/[a-z]+/g, code.startsWith("amber-") ? "zephyr" : "amber"));
+    check("a wrong code too", /nobody has/i.test(wrong), wrong);
+    const wait = await tryCode(code);
+    check("and a try too soon after it", /wait a while/i.test(wait), wait);
+    await sleep(1300);
+    // As people type it: capitals, spaces, a full stop.
+    await tab.fill("#claim-code", `${code.replaceAll("-", " ").toUpperCase()}.`);
+    await tab.click("#claim-send");
+    await tab.waitForFunction((f) => window.__smDebug?.firmId === f && window.__smDebug.screen === "world", firm).catch(() => {});
+    const mine = await tab.evaluate(() => ({ firm: window.__smDebug?.firmId, screen: window.__smDebug?.screen }));
+    check("the right one brings the Firm back, in the city where it stands, with its bank",
+      mine.firm === firm && mine.screen === "world" && bank !== null && await bankOf(tab) === bank, JSON.stringify({ mine, firm, bank }));
+    await fresh.close();
+    await until(() => shown(page), (x) => x.screen === "elsewhere", 60);
+    await page.click("#take-over");
+    await until(() => shown(page), (x) => x.screen === "world", 100);
 
     // --- no silent failures ------------------------------------------------
     // fatal() must put errors ON THE PAGE. An error bar that only exists in the

@@ -7,7 +7,7 @@ import { Allowance, addressOf, ClaimWait, NewIdentities, serverLimits } from "..
 import { World } from "../server/world.js";
 import { admitCommand, CLIENT_FIELDS } from "../server/admit.js";
 import * as COMMANDS from "../engine/commands.js";
-import { RULES } from "./helpers.js";
+import { RULES, SEATS } from "./helpers.js";
 
 const LIMITS = serverLimits(RULES, {});
 const HOUR = 3_600_000;
@@ -107,7 +107,7 @@ test("the limits come from the data, a server may set its own, and a misspelt on
 });
 
 test("no well-formed command, whatever its numbers, stops a world", () => {
-  const world = new World({ id: "odd", seed: 4711, size: 48, rules: RULES, ledger: null });
+  const world = new World({ id: "odd", seed: 4711, size: 48, rules: RULES, ledger: null, ...SEATS(3) });
   world.start = () => {};
   world.seat(5, () => {});
   const [zone] = world.dropZones();
@@ -133,7 +133,7 @@ test("no well-formed command, whatever its numbers, stops a world", () => {
 
 test("a command the engine cannot play is left out, and the world goes on", (t) => {
   t.mock.method(console, "error", () => {});
-  const world = new World({ id: "odd", seed: 4711, size: 48, rules: RULES, ledger: null });
+  const world = new World({ id: "odd", seed: 4711, size: 48, rules: RULES, ledger: null, ...SEATS(3) });
   world.start = () => {};
   world.seat(5, () => {});
   const poison = { type: COMMANDS.CMD_MOVE, get agentId() { throw new Error("cannot be read"); } };

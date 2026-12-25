@@ -160,6 +160,33 @@ test("a friendly agent can rescue a downed one instead", () => {
   assert.ok(s.events.some((e) => e.type === "agentRescued"));
 });
 
+// S04: rescue and capture are for somebody within one cell, in the street and inside a
+// compound, where everybody has the same cell of the street.
+test("whoever is down is rescued or taken from at most one cell away, on the same side of the door", () => {
+  for (const [type, firmId, done] of [[CMD_RESCUE, 0, AGENT_ACTIVE], [CMD_CAPTURE, 1, AGENT_HELD]]) {
+    const attempt = (place) => {
+      const s = makeWorld(), spot = quietCell(s);
+      for (const [agentId, firm] of [[0, 0], [1, firmId]]) placeAgent(s, { agentId, firmId: firm, cellX: spot.x, cellY: spot.y });
+      const [down, actor] = s.agents;
+      down.state = AGENT_DOWNED;
+      place(actor, down);
+      const next = apply(s, { type, agentId: 1, targetAgentId: 0 });
+      const refused = next.events.find((e) => e.type === "rejected");
+      assert.equal(next.agents[0].state, refused ? AGENT_DOWNED : done);
+      return refused?.reason ?? "done";
+    };
+    const street = (dx, dy) => (a) => { a.x += dx * 256; a.y += dy * 256; };
+    const compound = (dCol, dRow, area = 3) => (a, down) => {
+      Object.assign(down, { insideAreaId: 3, areaCol: 5, areaRow: 5 });
+      Object.assign(a, { insideAreaId: area, areaCol: 5 + dCol, areaRow: 5 + dRow });
+    };
+    const within = [street(0, 0), street(1, 0), street(0, -1), compound(0, 0), compound(1, 0), compound(0, -1)];
+    const beyond = [street(2, 0), street(1, 1), street(0, 40), compound(2, 0), compound(1, 1), compound(0, 9), compound(0, 0, -1)];
+    assert.deepEqual(within.map(attempt), within.map(() => "done"));
+    assert.deepEqual(beyond.map(attempt), beyond.map(() => "not_adjacent"));
+  }
+});
+
 test("the suppressor subdues silently, but fails when the user is burned", () => {
   const attempt = (detection) => {
     let s = makeWorld();

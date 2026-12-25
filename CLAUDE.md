@@ -193,8 +193,7 @@ was planned). Four eras in a day, each with its rules in the spec named:
 balance (CE-1, CE-3) are HELD for it (D73, D75/Q66); slice HS-1, **Q110**.
 **D68 needs more than leaving `isAi` out** (**Q106**, slice SV-1). **Ruled and not built**: D79 (Firms kept for
 their players, limits per address), Q64 (three upgrades that do nothing), Q77
-(rescue and capture take time), Q75/Q78 (lines over water, both ways). **No client
-control**: rescue, capture, abandon, cancel evac, entering a recovery code. **No
+(rescue and capture take time), Q75/Q78 (lines over water, both ways). **No
 world save**: a restart ends every sortie (**Q108**). Q54 (the band for D19's time
 unit) stands; `unlockCompletions` stays untouched.
 
@@ -243,6 +242,7 @@ CLIENT_DIR=/old/client node debugging/dbg_feel.mjs   # the same for another clie
 node debugging/dbg_look_set.mjs             # has the pinned look (debugging/look/) moved? exit 1 = yes
 PIN=1 node debugging/dbg_look_set.mjs       # replace it: a decision, goes in the dev-log
 node debugging/dbg_hand.mjs                 # a drawn weapon, aim lines, a shot, photographed
+node debugging/dbg_controls.mjs             # PL-0b controls and notices, photographed, and what is out of reach
 SM_GPU=1 npm run ui                         # draw on a real GPU (opt-in, see Gotchas)
 UI_PORT=9101 npm run ui                     # a port of your own (SMOKE_, MOBILE_, GALLERY_, PROBE_PORT)
 node tools/batch.mjs queue pacing 300 60000  # queue a battery (commit + push it)
@@ -607,8 +607,8 @@ per-tick · Playwright draws on the CPU by default (correctness yes, FPS no, and
 `page.screenshot` is slow above ~640x360) · **`SM_GPU=1` is opt-in**: a real GPU
 under WSL, the 3090 only, any other adapter is refused; one run at a time; now and
 then `page.screenshot` hangs there, so pictures, `gallery` and the look set are drawn
-on the CPU · **the port trap**: a gate whose port is taken talks to the OTHER
-checkout's server and does not notice; set the port · ws tests
+on the CPU · **the port trap**: a gate whose port is taken used to talk to the OTHER
+checkout's server; it stops now, a probe in `debugging/` still does not notice · ws tests
 poll-wait, never fixed settles · era discipline: re-pin battery baselines
 when `data/ruleset.json` version changes · a DISPERSAL assertion (things got
 farther away) passes under a random walk — assert the STATE the mechanism

@@ -53,16 +53,32 @@ export function downAgent(state, target, detCfg) {
   state.events.push({ type: "agentDowned", agentId: target.id, firmId: target.firmId });
 }
 
+// At most one cell apart. Inside a compound everybody has the same cell of the street, so
+// there the cells of the compound count, and nobody reaches through its wall.
+function beside(a, b) {
+  if (a.insideAreaId !== b.insideAreaId) return false;
+  const [from, to] = a.insideAreaId < 0 ? [agentCell(a), agentCell(b)]
+    : [{ x: a.areaCol, y: a.areaRow }, { x: b.areaCol, y: b.areaRow }];
+  return manhattanCells(from, to) <= 1;
+}
+
 // Rescue: a friendly agent brings a downed one back to its feet.
 export function rescueAgent(state, rescuer, target, cfg) {
   if (target.state !== AGENT_DOWNED) return "not_downed";
   if (rescuer.firmId !== target.firmId) return "not_friendly";
-  if (manhattanCells(agentCell(rescuer), agentCell(target)) > 1) return "not_adjacent";
+  if (!beside(rescuer, target)) return "not_adjacent";
   target.state = AGENT_ACTIVE;
   target.condition = Math.max(1, Math.trunc(cfg.conditionMax / 3));
   target.downTicks = 0;
   state.events.push({ type: "agentRescued", agentId: target.id, byAgentId: rescuer.id });
   return null;
+}
+
+// A rival takes him. The Authority's patrols have a rule of their own (stepArrests).
+export function takePrisoner(state, actor, target, detCfg, cfg) {
+  if (target.state !== AGENT_DOWNED) return "not_downed";
+  if (!beside(actor, target)) return "not_adjacent";
+  return captureAgent(state, target, actor.firmId, detCfg, cfg);
 }
 
 // Capture: any rival agent (or an Authority patrol, D27) can take a downed

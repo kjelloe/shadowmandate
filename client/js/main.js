@@ -13,17 +13,22 @@ import {
   objectiveBearing, evacDisplay, toastsFor, debriefRows, reputationBar,
   payloadForBuilding, overlayRows, disguiseFor, districtChoices, standingRows, missionBanner,
   journalLine, gameClock, evacAvailable, SPOKEN_LINES,
-  CITY_TABS, firmPanel, sortiePanel, cityPanel, firmsPanel, firmName,
+  CITY_TABS, firmPanel, sortiePanel, cityPanel, firmsPanel,
   kitPanel, placesPanel, districtsPanel, historyPanel,
   legendRows, LEGEND_STANCES,
   cuttableJunction, liftableGuard, dropshipFlight, DROPSHIP_MS, MAX_PINS,
-  beginMission, areaView, areaActions, captureSituation,
+  beginMission, areaView, areaActions, captureSituation, pixelLookOn,
   HEAT_CLASS as HEAT_CLASSES,
 } from "./models.js";
 
 import {
-  handSlots, targetUnder, aimLabelKey, fireCommand, flashesNow, suppressorUse, hostileStep, secondsOf, shotWord, rejectionKey,
+  handSlots, targetUnder, aimLabelKey, flashesNow, suppressorUse, hostileStep, secondsOf, shotWord, rejectionKey,
+  handPress, firePress, suppressPress, standoffPress,
 } from "./hand.js";
+import {
+  rescueCommand, captureCommand, capturePress, cancelEvacCommand, abandonCommand, raidLine, pactRows,
+  alarmLine, standoffAnswer, hotDistricts, contestedLine, firmLabel,
+} from "./controls.js";
 import { createAttract } from "./attract.js";
 
 const $ = (sel) => document.querySelector(sel);
@@ -85,6 +90,7 @@ let lastStance = 1;
 
 function splashText(b) {
   const pad = (label, value) => `${label.padEnd(24, ".")} ${value}`;
+  const hot = hotDistricts(session.view);
   return [
     // The title itself is the #wordmark element now (playtest 10 ruling);
     // the terminal keeps the boot line and the numbers.
@@ -101,6 +107,8 @@ function splashText(b) {
     // the view from the welcome, so it is known before any deployment.
     pad(t("splash.bank"), session.view?.bank ?? 0),
     pad(t("splash.fieldStatus"), t("splash.undeployed")),
+    // For somebody who knows the city already. The first visit has the code to show.
+    ...(session.recoveryCode || !hot.length ? [] : ["", t("splash.hot"), ...hot.map(([k, v]) => pad(t(k), t(v)))]),
   ].join("\n");
 }
 
@@ -122,7 +130,29 @@ $("#take-over").addEventListener("click", () => {
   session.takeOver();
 });
 
+// ── "I have a recovery code" (D10/D32) ─────────────────────────────────────
+function claimState(reason, waiting = false) {
+  $("#claim-error").hidden = !reason;
+  if (reason) $("#claim-error").textContent = reason === "offline" ? t("claim.offline") : t(rejectionKey(reason, known));
+  $("#claim-send").disabled = waiting;
+  $("#claim-send").textContent = t(waiting ? "claim.wait" : "claim.send");
+}
+claimState(null);
+$("#claim-open").addEventListener("click", () => {
+  claimState(null);
+  show("claim");
+  $("#claim-code").focus();
+});
+$("#claim-back").addEventListener("click", () => show("splash"));
+$("#claim-form").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  claimState(null, true);
+  session.claim($("#claim-code").value);
+});
+
 session.onChange((s, events) => {
+  const noFirm = (events ?? []).find((e) => e.type === "claimRefused");
+  if (noFirm) { claimState(noFirm.reason); return; }
   if (s.elsewhere) {
     if ((events ?? []).some((e) => e.type === "seatTaken")) showElsewhere(false);
     return;
@@ -148,7 +178,7 @@ session.onChange((s, events) => {
     // The journal (playtest 12): every event with a line gets a timestamped
     // entry — mission taken/completed/failed, what the informant said, burns,
     // evac beats. Session-scoped, capped, rendered on demand.
-    const line = journalLine(e);
+    const line = journalLine(e, s.firmId);
     if (line) {
       journal.push({ tick: s.view.tick, ...line });
       if (journal.length > 250) journal.shift();
@@ -169,6 +199,7 @@ session.onChange((s, events) => {
         addToast(t(rejectionKey(e.reason, known)), true);
       }
     }
+    if (e.type === "standoffChoice" && e.byHand) choseByHand = e.standoffId;
     if (e.type === "serverError") addToast(t(rejectionKey(e.reason, known)), true);
   }
   if ($("#splash").hidden === false) {
@@ -207,7 +238,7 @@ session.onChange((s, events) => {
     tick: s.view.tick,
     firmId: session.firmId ?? null,
     agent: ownAgent(s.view) ?? null,
-    screen: ["splash", "dropzone", "elsewhere", "debrief", "world"].find((id) => !$(`#${id}`).hidden) ?? null,
+    screen: ["splash", "claim", "dropzone", "elsewhere", "debrief", "world"].find((id) => !$(`#${id}`).hidden) ?? null,
     openOverlays: ["cityinfo", "standoff", "building", "evac"].filter((id) => !$(`#${id}`).hidden),
     boardCount: (s.view.board?.contracts ?? []).length,
     activeCount: (s.view.active ?? []).length,
@@ -345,6 +376,9 @@ function paint(s, events) {
   noteFirmsSeen(view);
   // EVAC is offered only where the reducer would accept it (playtest 12).
   $("#evac-btn").hidden = !evacAvailable(view);
+  $("#rescue-btn").hidden = !rescueCommand(view);
+  $("#capture-btn").hidden = !captureCommand(view);
+  renderNews(view);
   renderActive(view);
   renderArea(view);
   renderObjectiveArrow(view);
@@ -354,7 +388,21 @@ function paint(s, events) {
   renderStandoff(view);
   renderCaptured(view);
   renderEvac(view);
-  for (const toast of toastsFor(events)) addToast(t(toast.key), toast.alarm);
+  for (const toast of toastsFor(events, s.firmId)) addToast(t(toast.key), toast.alarm);
+}
+
+// What is going on around him, one line each and only while it is.
+function say(id, line) {
+  const el = $(id);
+  el.hidden = !line;
+  if (line) el.textContent = t(line.key, ...(line.args ?? []));
+}
+function renderNews(view) {
+  say("#alarm", alarmLine(view));
+  say("#raid", raidLine(view));
+  const [pact, ...more] = pactRows(view);
+  say("#pact", pact && { key: more.length ? "hud.pactMore" : "hud.pact",
+    args: [firmLabel(session.content, view, pact.firmId, t), pact.left, more.length] });
 }
 
 function renderStances() {
@@ -409,29 +457,26 @@ function renderHand(view) {
   $("#suppress-btn").hidden = !suppressorUse(view, session.content?.items);
 }
 
-// Anything that would end his protection asks once first.
+// Anything that would end his protection asks once first (Q94): hand.js decides, this
+// says it or sends it.
 let armedAct = null;
-function meansIt(act, warnKey) {
-  const ticks = ownAgent(session.view)?.protectedTicks ?? 0;
-  const step = hostileStep(armedAct, act, ticks, Date.now());
-  armedAct = step.armed;
-  if (!step.go) addToast(t(warnKey, secondsOf(ticks)), true);
-  return step.go;
+function perform({ command, warn, armed }) {
+  armedAct = armed;
+  if (warn) addToast(t(warn.key, warn.seconds), true);
+  if (command) session.send(command);
+  return !!command;
 }
-function pressHand(slot) {
-  const row = handSlots(session.view, session.content?.items).find((r) => r.slot === slot);
-  if (row && (row.drawn || meansIt(`draw${slot}`, "hand.warn"))) session.send(row.command);
-}
+const pressHand = (slot) => perform(handPress(session.view, session.content?.items, slot, armedAct, Date.now()));
 function fireAt(target) {
-  const command = fireCommand(session.view, target);
-  if (command && (target.kind !== "agent" || meansIt("fire", "hand.warnFire"))) {
-    session.send(command);
-    if (flashesNow(session.view, target)) renderer.fired(command.agentId, target);
-  }
+  const step = firePress(session.view, target, armedAct, Date.now());
+  if (perform(step) && flashesNow(session.view, target)) renderer.fired(step.command.agentId, target);
 }
-$("#suppress-btn").addEventListener("click", () => {
-  const use = suppressorUse(session.view, session.content?.items);
-  if (use && meansIt("suppress", "hand.warnFire")) session.send(use.command);
+$("#suppress-btn").addEventListener("click", () =>
+  perform(suppressPress(session.view, session.content?.items, armedAct, Date.now())));
+$("#capture-btn").addEventListener("click", () => perform(capturePress(session.view, armedAct, Date.now())));
+$("#rescue-btn").addEventListener("click", () => {
+  const command = rescueCommand(session.view);
+  if (command) session.send(command);
 });
 
 // The words over the picture follow it every frame. They are kept and reused; a
@@ -718,7 +763,7 @@ function renderCityInfo() {
         const left = document.createElement("div");
         const name = document.createElement("div");
         name.className = "firm-name";
-        name.textContent = firmName(session.content, f.nameId);
+        name.textContent = firmLabel(session.content, view, f.id, t);
         const meta = document.createElement("div");
         meta.className = "opt-note";
         // EARNED OR BOUGHT ONLY: an unknown HQ says so, and says where to buy
@@ -727,6 +772,7 @@ function renderCityInfo() {
           t("city.firms.tier", f.tier),
           f.hqKnown ? t("city.firms.hqAt", f.cellX, f.cellY) : t("city.firms.hqUnknown"),
           t(f.met ? "city.firms.met" : "city.firms.unmet"),
+          ...pactRows(view).filter((p) => p.firmId === f.id).map((p) => t("city.firms.pact", p.left)),
         ].join(" · ");
         left.append(name, meta);
         li.appendChild(left);
@@ -751,9 +797,19 @@ function renderCityInfo() {
   rowsHost.appendChild(list);
 }
 
+// Better pay, and somebody else is after it (8g).
+function contestedTag(row) {
+  const line = contestedLine(row);
+  if (!line) return [];
+  const tag = document.createElement("span");
+  tag.className = "tag";
+  tag.textContent = t(line.key, ...line.args);
+  return [tag];
+}
+
 function renderBoard(view) {
   const rows = boardRows(view);
-  const signature = rows.map((r) => `${r.id}:${r.tier}:${r.reward}:${r.accepted}:${r.locked}`).join("|");
+  const signature = rows.map((r) => `${r.id}:${r.tier}:${r.reward}:${r.accepted}:${r.locked}:${r.contested}:${r.rivals}`).join("|");
   if (signature === boardSignature) return;
   boardSignature = signature;
 
@@ -766,6 +822,7 @@ function renderBoard(view) {
     label.textContent = `${t("board.tier")} ${row.tier}  ${t(row.kindKey)}`;
     const right = document.createElement("span");
     right.textContent = `+${row.reward}`;
+    label.append(...contestedTag(row));
     li.append(label, right);
     if (row.accepted) {
       const mark = document.createElement("span");
@@ -791,9 +848,28 @@ const pinned = new Set();
 
 let activeSignature = "";
 const progressBars = new Map();   // contractId -> the fill element
+// Giving a job up cannot be taken back, so it takes two presses. The button keeps its
+// place and only its text changes.
+const abandonButtons = new Map(); // contractId -> its button
+let armedAbandon = null;
+function pressAbandon(id) {
+  const step = hostileStep(armedAbandon, `abandon${id}`, 1, Date.now());
+  armedAbandon = step.armed;
+  const command = step.go && abandonCommand(session.view, id);
+  if (command) session.send(command);
+  labelAbandon();
+}
+function labelAbandon() {
+  const sure = armedAbandon && Date.now() < armedAbandon.until ? armedAbandon.act : null;
+  for (const [id, b] of abandonButtons) {
+    const text = t(sure === `abandon${id}` ? "board.abandonSure" : "board.abandon");
+    if (b.textContent !== text) b.textContent = text;
+  }
+}
 function renderActive(view) {
   const rows = activeRows(view);
-  const signature = rows.map((r) => `${r.id}:${r.stageKey}:${r.atRisk}:${pinned.has(r.id) ? 1 : 0}`).join("|");
+  const signature = rows.map((r) =>
+    `${r.id}:${r.stageKey}:${r.atRisk}:${pinned.has(r.id) ? 1 : 0}:${r.contested}:${r.rivals}:${!!abandonCommand(view, r.id)}`).join("|");
   if (signature !== activeSignature) {
     activeSignature = signature;
     const list = $("#active-list");
@@ -804,6 +880,7 @@ function renderActive(view) {
       list.appendChild(li);
     }
     progressBars.clear();
+    abandonButtons.clear();
     for (const row of rows) {
       const li = document.createElement("li");
       if (row.atRisk) li.className = "at-risk";
@@ -811,6 +888,7 @@ function renderActive(view) {
       label.textContent = `${t(row.kindKey)} — ${t(row.stageKey)}`;
       const right = document.createElement("span");
       right.textContent = `+${row.reward}`;
+      label.append(...contestedTag(row));
       li.append(label, right);
       // Pin toggle (playtest 3): tracked contracts carry an extra ring on the
       // radar and in the world, up to MAX_PINS at once.
@@ -823,6 +901,13 @@ function renderActive(view) {
         activeSignature = "";   // membership is in the signature; force redraw
       });
       li.appendChild(pin);
+      if (abandonCommand(view, row.id)) {
+        const drop = document.createElement("button");
+        drop.className = "abandon";
+        drop.addEventListener("click", () => pressAbandon(row.id));
+        li.appendChild(drop);
+        abandonButtons.set(row.id, drop);
+      }
       if (row.working) {
         // Built ONCE here and only its width mutated below. Putting progress in
         // the signature above would rebuild this list ten times a second, which
@@ -839,6 +924,7 @@ function renderActive(view) {
   }
 
   // Per-tick, structure untouched.
+  labelAbandon();
   for (const row of rows) {
     const fill = progressBars.get(row.id);
     if (fill) fill.style.width = `${Math.round(row.progress * 100)}%`;
@@ -1145,14 +1231,22 @@ function renderCaptured(view) {
   }
 }
 
+let choseByHand = -1;    // the standoff in which a weapon gave the answer
 function renderStandoff(view) {
   const panel = $("#standoff");
   if (!view.standoff) { panel.hidden = true; return; }
   panel.hidden = false;
-  $("#standoff-who").textContent =
-    `FIRM ${view.standoff.rivalFirmId} — ${t("debrief.reputation")} ${view.standoff.rivalReputation}`;
+  $("#standoff-who").textContent = t("standoff.who",
+    firmLabel(session.content, view, view.standoff.rivalFirmId, t), view.standoff.rivalReputation);
   const pct = Math.max(0, Math.min(100, (view.standoff.ticksLeft / 100) * 100));
   $("#standoff-timer span").style.width = `${pct}%`;
+  // One answer each: a second press could only be refused.
+  const answer = standoffAnswer(view, choseByHand);
+  say("#standoff-answer", answer && { key: answer.key, args: answer.args.map((k) => t(k)) });
+  for (const b of panel.querySelectorAll("[data-choice]")) {
+    b.disabled = !!answer;
+    b.setAttribute("aria-pressed", String(answer?.choice === Number(b.dataset.choice)));
+  }
 }
 
 function renderEvac(view) {
@@ -1163,6 +1257,7 @@ function renderEvac(view) {
   $("#evac-eta").textContent = t("evac.eta", evac.seconds);
   $("#evac-note").textContent = evac.emergency ? t("evac.emergency")
     : evac.paused ? t("evac.paused") : t("evac.hold");
+  $("#evac-cancel").hidden = !cancelEvacCommand(view, session.firmId);
 }
 
 function addToast(text, alarm) {
@@ -1247,7 +1342,7 @@ for (const type of ["pointerup", "pointercancel", "pointerleave"]) {
   $("#view").addEventListener(type, (ev) => { if (ev.button === 2 || panning) panning = null; });
 }
 // The pixel look (D75): off until asked for, remembered on this browser.
-const pixelLook = () => localStorage.getItem("sm_pixel_look") === "1";
+const pixelLook = () => pixelLookOn(localStorage.getItem("sm_pixel_look"));
 function labelPixelLook() {
   $("#pixel-look").textContent = t(pixelLook() ? "settings.pixelOn" : "settings.pixelOff");
   $("#pixel-look").setAttribute("aria-pressed", String(pixelLook()));
@@ -1411,6 +1506,10 @@ $("#enter-btn").addEventListener("click", () => {
   if (a) session.send({ type: 34, agentId: a.id });
 });
 $("#evac-btn").addEventListener("click", () => session.send({ type: 11, firmId: session.firmId }));
+$("#evac-cancel").addEventListener("click", () => {
+  const command = cancelEvacCommand(session.view, session.firmId);
+  if (command) session.send(command);
+});
 // S17: the four indoor commands. BEGIN is the enter command wearing the
 // contract's name; the rest are the compound verbs.
 $("#begin-btn").addEventListener("click", () => {
@@ -1445,11 +1544,7 @@ $("#intro-dismiss").addEventListener("click", () => {
 });
 for (const b of document.querySelectorAll("#standoff [data-choice]")) {
   b.addEventListener("click", () => {
-    const a = ownAgent(session.view), engage = b.dataset.choice === "0";
-    if (a && session.view.standoff && (!engage || meansIt("engage", "hand.warnEngage"))) {
-      session.send({ type: 50, agentId: a.id, standoffId: session.view.standoff.id,
-        choice: Number(b.dataset.choice) });
-    }
+    perform(standoffPress(session.view, Number(b.dataset.choice), armedAct, Date.now()));
   });
 }
 for (const b of document.querySelectorAll(".overlay .close")) {

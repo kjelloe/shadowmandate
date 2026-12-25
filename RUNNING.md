@@ -18,6 +18,7 @@ npm start            # http://localhost:8080
 | `CONNECTIONS_PER_ADDRESS` | 8 | Open at the same time |
 | `FRAMES_PER_SECOND` | 20 | For each connection, with a burst of 40 |
 | `FRAME_BYTES` | 4096 | The longest message a client may send |
+| `COMMIT` | what git says | The commit `/version` names. A deploy without `.git` must set it |
 | `ADDRESS_HEADER` | not set | Behind a proxy: the header it writes the player's address in |
 
 The four limits come from `data/server.json`; 0 switches one off, and anything that is
@@ -51,11 +52,15 @@ splash shows the world's state; **Drop In** puts you on the map.
 - Stance chips: Sneak / Move / Hurry — cover plus Sneak is what actually
   defeats a patrol, not stance alone
 - **CITY INFO** opens on your five offers (yours alone — D18); ten more tabs beside it
-- **EVAC** raises the beacon; hold the HQ for 30 seconds
+- **EVAC** raises the beacon; hold the HQ for 30 seconds, or CALL OFF EVAC
+- **TAKE PRISONER** and **HELP HIM UP** appear beside somebody who is down
+- **GIVE UP**, twice, drops a running contract (not a contested one, a recovery, or one whose
+  goods you carry)
 
 Your **recovery code** is shown once on first connection. Write it down: the
 server keeps only a hash, and it is the only way back to your Firm from another
-browser (D10/D32). The page has no field to enter it in yet; the server answers it.
+browser (D10/D32). On the splash, **I HAVE A RECOVERY CODE**
+takes it, with spaces or dashes. After each try you wait, longer each time.
 
 Your Firm is yours from the first landing until the season ends (D79). If you never
 dropped in, somebody else may have it when you come back, and you get another.
@@ -68,14 +73,15 @@ SEED=4711 node debugging/sm_systems.mjs   # what actually fires in a run
 node tools/sm_worldday.mjs 12             # AI world-day metrics as CSV
 node debugging/dbg_feel.mjs               # what fills a street picture; can you see yourself
 node debugging/dbg_look_set.mjs           # has the pinned look (debugging/look/) moved?
+node debugging/dbg_controls.mjs           # the controls and notices of PL-0b, photographed
 node debugging/dbg_hand.mjs               # a drawn weapon, its aim lines, a shot, photographed
 ```
 
 The browser gates and `dbg_feel.mjs` / `dbg_look.mjs` render on the CPU by default.
 `SM_GPU=1` in front of one draws on a real GPU under WSL (`tools/browser.mjs`;
 `SM_GPU_NAME` picks the adapter, default 3090) and refuses any other. Run one at a
-time. Two checkouts must not run the same gate at once: the second page is served by the
-first one's server, and nothing says so. `UI_PORT`, `SMOKE_PORT`, `MOBILE_PORT` and
+time. Two checkouts cannot run the same gate at once: the second one finds its port taken,
+says by which server, and stops. `UI_PORT`, `SMOKE_PORT`, `MOBILE_PORT` and
 `GALLERY_PORT` move a gate. `FRAMES=60 SM_GPU=1 node debugging/dbg_feel.mjs` also times real frames.
 
 ## Known state

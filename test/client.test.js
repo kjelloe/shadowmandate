@@ -514,7 +514,7 @@ test("LEGEND: every mark is either explained or explicitly excluded", async () =
 });
 
 test("CITY INFO: the panels agree with each other and gate rival intel", async () => {
-  const { firmPanel, sortiePanel, cityPanel, firmsPanel, CITY_TABS, firmName } =
+  const { firmPanel, sortiePanel, cityPanel, firmsPanel, CITY_TABS } =
     await import("../client/js/models.js");
   assert.ok(CITY_TABS.length >= 4, "the panel lost its tabs");
 
@@ -572,13 +572,6 @@ test("CITY INFO: the panels agree with each other and gate rival intel", async (
   assert.equal(unknown.hqKnown, false);
   assert.equal(unknown.cellX, -1, "an unknown HQ must not render as a real cell");
   assert.equal(unknown.met, false);
-
-  // Names come from the shipped roster, and an unknown id degrades to something
-  // true rather than to a blank row that reads as a rendering fault.
-  const content = { firms: { firms: [{ id: 3, name: "The Directorate" }] } };
-  assert.equal(firmName(content, 3), "The Directorate");
-  assert.ok(firmName(content, 99).includes("99"));
-  assert.ok(firmName(null, 1).length > 0, "a missing roster must not blank the row");
 });
 
 test("PLAYTEST 13: a captured Firm is told what its options are", async () => {
@@ -1158,8 +1151,8 @@ test("EVAC is offered only where the reducer would accept it (playtest 12)", asy
   assert.ok(evacAvailable(at(10, 10)), "at the HQ door");
   assert.ok(evacAvailable(at(12, 12)), "inside the perimeter");
   assert.ok(!evacAvailable(at(20, 10)), "ten cells out is not the perimeter");
-  assert.ok(evacAvailable({ hq: { ...hq, evacActive: 1 }, agents: [{ id: 0, state: 1, x: 0, y: 0 }] }),
-    "a RUNNING evac stays visible for cancel wherever you are");
+  assert.ok(!evacAvailable({ ...at(10, 10), hq: { ...hq, evacActive: 1 } }),
+    "a RUNNING evac is called off in its own panel (PL-0b); a second EVAC could only be refused");
   assert.ok(evacAvailable({ hq, agents: [] }),
     "D51: with nobody in the field, folding is allowed from anywhere");
   assert.ok(!evacAvailable({ hq: null, agents: [] }), "no HQ, no evac");

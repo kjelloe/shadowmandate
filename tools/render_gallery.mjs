@@ -11,6 +11,7 @@
 
 import { spawn } from "node:child_process";
 import { launchBrowser } from "./browser.mjs";
+import { claimPort } from "./port.mjs";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -34,6 +35,7 @@ async function main() {
   try { ({ chromium } = await import("playwright")); }
   catch { console.error("playwright not installed: npm i -D playwright"); process.exit(2); }
 
+  await claimPort(PORT, "GALLERY_PORT");
   const { proc, log } = startServer();
   let browser, failed = false;
   try {

@@ -84,16 +84,17 @@ export function applyDormancy(state, elapsedMs, detCfg, contractCfg) {
   }
 }
 
-// The return-visit briefing: what changed since this Firm last extracted.
+// The return-visit briefing: what changed since this Firm last extracted. How hot a
+// district is exactly has to be bought (D20), so the kind says it.
 // Composed from the ledger's last-seen tick plus the world's own state — it is
 // a report, not a simulation, so it costs nothing to produce.
 export function worldNews(state, sinceTick, detCfg, firmId = -1, limit = 5) {
   const news = [];
   for (const d of state.districts) {
     if (d.heat >= detCfg.heat.checkpointsActiveAt) {
-      news.push({ kind: "lockdown", districtId: d.id, heat: d.heat });
+      news.push({ kind: "lockdown", districtId: d.id });
     } else if (d.heat >= detCfg.heat.extraPatrolsAt) {
-      news.push({ kind: "tense", districtId: d.id, heat: d.heat });
+      news.push({ kind: "tense", districtId: d.id });
     }
   }
   // Every other Firm. Counting AI Firms told how many were not (D68).

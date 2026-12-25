@@ -16,13 +16,13 @@ const ROOT = new URL("..", import.meta.url).pathname;
 import { LedgerStore } from "../server/ledger.js";
 import {
   issueIdentity, claimWithCode, looksLikeCode, normaliseCode,
-  generateRecoveryCode, CODE_WORDS,
+  generateRecoveryCode, hashCode, CODE_WORDS,
 } from "../server/identity.js";
 import { buildView, FORBIDDEN_IN_VIEW } from "../engine/view.js";
 import { CMD_DISCONNECT, CMD_DROP_IN, CMD_EXTRACT } from "../engine/commands.js";
 import { AGENT_ACTIVE, AGENT_HELD } from "../engine/state.js";
 import { findDropZones } from "../engine/citygen.js";
-import { RULES, centralDropZone } from "./helpers.js";
+import { RULES, SEATS, centralDropZone } from "./helpers.js";
 
 function tempStore() {
   const dir = mkdtempSync(join(tmpdir(), "sm-id-"));
@@ -33,16 +33,17 @@ function hostedWorld({ seed = 4711, ai = 2 } = {}) {
   let clock = 1_000_000;
   const world = new World({
     id: "test-world", seed, size: 64, rules: RULES, ledger: null,
-    aiCount: ai, now: () => clock,
+    ...SEATS(ai, { ai: [15, 14].slice(0, ai) }), now: () => clock,
   });
   return { world, advance: (ms) => { clock += ms; } };
 }
 
 // ── Identity (D10, D32) ───────────────────────────────────────────────────
 
-test("a recovery code is four words and survives sloppy typing", () => {
+test("Q111: a new recovery code is six words and survives sloppy typing", () => {
   const code = generateRecoveryCode();
-  assert.equal(code.split("-").length, CODE_WORDS);
+  assert.equal(CODE_WORDS, 6);
+  assert.equal(code.split("-").length, 6);
   assert.ok(looksLikeCode(code));
   // People type codes with capitals, spaces and a trailing stop.
   assert.ok(looksLikeCode(code.toUpperCase().replace(/-/g, " ") + "."),
@@ -55,6 +56,17 @@ test("a malformed or unknown code is refused, and distinguishably so", () => {
   try {
     assert.equal(claimWithCode(store, "not a real code").error, "malformed_code");
     assert.equal(claimWithCode(store, "amber-anchor-atlas-beacon").error, "unknown_code");
+    for (const n of [3, 5, 7]) assert.ok(!looksLikeCode(Array(n).fill("amber").join("-")), `${n} words`);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("Q111: a code of four words, from before, goes on working", () => {
+  const { store, dir } = tempStore();
+  try {
+    store.registerToken("an old browser", hashCode("walnut-ferry-quartz-ember"), 6);
+    const { token, error } = claimWithCode(store, "Walnut ferry quartz ember.");
+    assert.equal(error, undefined);
+    assert.deepEqual(store.whoIs(token, "sample"), store.whoIs("an old browser", "sample"));
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -147,10 +159,11 @@ test("City Info: the Firm roster is lawful, and locations stay EARNED", () => {
   assert.equal(bought.hqKnown, 1, "bought intel did not reveal the rival HQ");
   assert.equal(bought.hqCellX, st.size - 2);
 
-  // NEVER the cache, and never whether they are AI — the owner ruled the
-  // human/AI distinction is not disclosed, so it must not be sent at all.
+  // NEVER the cache, and never whether they are AI (D68). All that is sent, not
+  // only the roster, is compared in who_is_who.test.js.
   const serialised = JSON.stringify(view.firms);
-  assert.ok(!serialised.includes("isAi"), "the roster disclosed which Firms are AI");
+  rival.isAi = 1 - rival.isAi;
+  assert.deepEqual(world.viewFor(0).firms, [bought], "the roster is another when the rival is a person");
   assert.ok(!serialised.includes("999"), "the roster leaked a rival's cache");
   // ...and never this Firm itself, which would render as a rival of yourself.
   assert.ok(!view.firms.some((f) => f.id === 0), "the roster listed the viewer");
@@ -532,7 +545,7 @@ test("events are routed to the Firm they concern, not broadcast to everyone", ()
 test("the dropship lands by itself: ETA 0 extracts a seated Firm with no client command", () => {
   const { world } = hostedWorld();
   const got = [];
-  world.seat(2, (m) => got.push(m));   // firms 0-1 are the AI seats in hostedWorld
+  world.seat(2, (m) => got.push(m));   // the AI Firms are 14 and 15 in hostedWorld
   const zone = centralDropZone(world.state, findDropZones(world.state, RULES.citygen));
   world.submit({ type: CMD_DROP_IN, firmId: 2, cellX: zone.cellX, cellY: zone.cellY });
   world.tick();
@@ -558,7 +571,7 @@ test("D51: folding with the only operative in custody COMPLETES, and the debt su
   // end in a debrief, not a hung banner, and the prisoner stays on the books.
   const { world } = hostedWorld();
   const got = [];
-  world.seat(2, (m) => got.push(m));   // firms 0-1 are the AI seats in hostedWorld
+  world.seat(2, (m) => got.push(m));   // the AI Firms are 14 and 15 in hostedWorld
   const zone = centralDropZone(world.state, findDropZones(world.state, RULES.citygen));
   world.submit({ type: CMD_DROP_IN, firmId: 2, cellX: zone.cellX, cellY: zone.cellY });
   world.tick();
@@ -585,7 +598,7 @@ test("purchases and bail actually debit the ledger, and the view shows the bank 
     let clock = 1_000_000;
     const world = new World({
       id: "test-world", seed: 4711, size: 64, rules: RULES, ledger: store,
-      aiCount: 0, now: () => clock,
+      ...SEATS(0), now: () => clock,
     });
     const start = RULES.hq.startingBank;
     assert.equal(world.viewFor(0).bank, start,
@@ -668,10 +681,10 @@ test("the ledger settle skips AI purchases — cache money is not seat money", (
   // settle loop must NOT also bill the ledger seat for that firm id — if a
   // human ever held the same seat, it would be THEIR bank being drained.
   const spent = [];
-  const fakeLedger = { keptIn: () => ({}), spendBank: (w, f, a) => { spent.push([f, a]); return true; } };
+  const fakeLedger = { keptIn: () => ({}), seatingOf: () => null, recordSeating() {}, spendBank: (w, f, a) => { spent.push([f, a]); return true; } };
   const world = new World({
     id: "settle-test", seed: 4711, size: 64, rules: RULES, ledger: fakeLedger,
-    aiCount: 0, now: () => 1_000_000,
+    ...SEATS(0), now: () => 1_000_000,
   });
   world.state.firms[0].isAi = 1;
   world.state.firms[1].isAi = 0;

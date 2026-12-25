@@ -1079,9 +1079,9 @@ sizes are S, M, L relative to the slices already built.
       person (D68, Q106), limits on every kind of frame and request.
 - [ ] **SV-2** done, or its absence said on the splash (Q108).
 - [ ] **WH-3a** done, or `STREET_ATTACKS=off` on the official world until it is.
-- [ ] The recovery code can be typed in (PL-0b).
+- [x] The recovery code can be typed in (PL-0b).
 - [ ] The 36% decided: explained, or ruled acceptable (D73, Q110).
 - [ ] The owner's playtest held and the look set approved.
-- [ ] `/version` names the commit, as S11 asks; today it names the ruleset only.
+- [ ] `/version` names the commit. Built (PL-0b); the deploy has to set `COMMIT`.
 - [ ] Two people on two machines play one evening on the real host, phones included. No phone has been measured.
 - [ ] Suite, `smoke`, `ui`, `mobile` and `gallery` green on the commit that is deployed.

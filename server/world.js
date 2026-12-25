@@ -7,7 +7,8 @@
 
 import { apply } from "../engine/reducer.js";
 import {
-  CMD_ADVANCE_TICK, CMD_DISCONNECT, CMD_DORMANCY_TICK, CMD_DROP_IN, CMD_EXTRACT, CMD_RECONNECT, validate,
+  CMD_ADVANCE_TICK, CMD_DISCONNECT, CMD_DORMANCY_TICK, CMD_DROP_IN, CMD_EXTRACT, CMD_RECONNECT,
+  CMD_SEAT_FIRMS, validate,
 } from "../engine/commands.js";
 import { createInitialState } from "../engine/state.js";
 import { randomInt } from "node:crypto";
@@ -17,15 +18,16 @@ import { heatBandFor } from "../engine/detection.js";
 import { hasHeatIntel } from "../engine/buildings.js";
 import { hashState } from "../engine/snapshot.js";
 import { hqLandingFor } from "../engine/hq.js";
-import { bailQuote } from "../engine/combat.js";
+import { bailQuote, itemCatalog } from "../engine/combat.js";
 import { refillPool, rebuildOffers } from "../engine/contracts.js";
-import { spawnAiFirms, stepAiFirms } from "../engine/ai_firms.js";
+import { stepAiFirms } from "../engine/ai_firms.js";
 import { elapsedTicks, worldNews } from "../engine/dormancy.js";
 import { isSeasonOver, seasonStanding } from "../engine/season.js";
 import { worldToCellFloor } from "../shared/fixedmath.js";
 import { streetAttacksSetting } from "./ruleset.js";
 import { PopulationBand } from "./population.js";
 import { issueIdentity } from "./identity.js";
+import { drawLandings, drawSeating, seatSecret as newSeatSecret } from "./seating.js";
 
 // 10 Hz. Overridable for OPS ONLY — the browser gates run slower because
 // headless software rendering cannot keep up with a 10Hz diorama and every
@@ -42,9 +44,11 @@ export function nextSeasonSeed(seed, seasonNumber) {
   return (mixed ^ (mixed >>> 15)) >>> 0;
 }
 
+const RAID_EVENTS = ["raidIncoming", "raidDispatched", "raidSucceeded", "raidEnded"];
+
 export class World {
   constructor({ id, seed, size, rules, ledger, aiCount = 3, now = () => Date.now(),
-    streetAttacks = null }) {
+    streetAttacks = null, seatSecret = newSeatSecret(), seating = null }) {
     this.id = id;
     this.rules = rules;
     this.ledger = ledger;
@@ -52,6 +56,8 @@ export class World {
     this.seed = seed;
     this.size = size;
     this.aiCount = aiCount;
+    this.seatSecret = seatSecret;
+    this.seating = seating;               // who is who, when a test says it
     this.streetAttacks = streetAttacksSetting(rules, streetAttacks);
     // Which season this world is on. Lives in the ledger rather than in engine
     // state: rotation resets the tick to zero, so "which season is this" is a
@@ -65,7 +71,6 @@ export class World {
     this.kept = new Map(Object.entries(ledger?.keptIn(id) ?? {}).map(([f, person]) => [Number(f), person]));
     this.pick = randomInt;                // not to be guessed, and never the simulation's own
     this.population = new PopulationBand(rules.season.population, now);
-    this.commandLog = [];
     this.archives = [];                   // season standings dumps (S10)
     this.sleepingSince = this.now();      // empty at birth
     this.timer = null;
@@ -76,13 +81,35 @@ export class World {
   // that differed from a season 1 world would be a bug nobody would find until
   // the first rotation on the live host.
   buildWorld() {
-    this.state = createInitialState({
+    // A replay starts here: from this state, with the log.
+    this.unseated = this.state = createInitialState({
       seed: this.seed, size: this.size, rules: this.rules, streetAttacks: this.streetAttacks,
       city: generateCity(this.seed, this.size, this.rules.citygen),
     });
-    spawnAiFirms(this.state, this.rules, this.aiCount, {});
     refillPool(this.state, this.rules.contracts, this.rules.detection);
     rebuildOffers(this.state, this.rules.contracts, this.rules.detection);
+    this.commandLog = [];
+    this.seatFirms();
+  }
+
+  // Which Firms are an AI's and what they are all called (D80/Q106). The same for a
+  // whole season, a restart included, because the Firms kept for people are.
+  seatFirms() {
+    const draw = { secret: this.seatSecret, worldId: this.id, season: this.seasonNumber };
+    const recorded = this.ledger?.seatingOf(this.id);
+    const seating = this.seating ?? recorded ?? drawSeating({ ...draw, firms: this.state.firms.length,
+      names: this.rules.firms.firms.map((f) => f.id), aiCount: this.aiCount,
+      taken: Object.keys(this.ledger?.keptIn(this.id) ?? {}).map(Number) });
+    const starts = (recorded?.starts ?? 0) + 1;
+    this.ledger?.recordSeating(this.id, { ...seating, starts });
+    const { personalities, deployment, decisionCadence } = this.rules.ai_firms;
+    const landings = drawLandings({ ...draw, start: starts, count: seating.ai.length,
+      withinTicks: deployment.minGapTicks, cadence: decisionCadence });
+    const command = { type: CMD_SEAT_FIRMS, names: seating.names,
+      ai: seating.ai.map((firmId, i) => ({ firmId, personality: i % personalities.length, ...landings[i] })) };
+    this.state = apply(this.state, command);
+    if (this.state.events.length) throw new Error(`world ${this.id} cannot be seated: ${this.state.events[0].reason}`);
+    this.commandLog.push(command);
   }
 
   // ── Seasons (D15/D33/D50) ───────────────────────────────────────────────
@@ -147,6 +174,16 @@ export class World {
     return holder !== undefined && holder !== person;
   }
 
+  // Whoever plays it, or played it last this season.
+  personOf(firmId) {
+    return this.seats.get(firmId)?.person ?? this.kept.get(firmId) ?? this.lastPerson.get(firmId) ?? null;
+  }
+
+  // The Firm's season and the person's career, as one.
+  ledgerOf(firmId) {
+    return this.ledger?.get(this.id, firmId, this.personOf(firmId)) ?? null;
+  }
+
   // From the moment he lands. A Firm that never landed goes back when he leaves.
   keep(firmId) {
     if (this.kept.has(firmId)) return;
@@ -164,15 +201,17 @@ export class World {
     // Or a full world whose season ended in its sleep would stay full: only somebody
     // who gets in wakes it.
     if (this.seasonEndedAsleep()) { this.wake(); this.sleepIfEmpty(); }
-    const own = known && !this.isAnothers(known.firmId, known.person);
+    const own = known && known.firmId !== null && !this.isAnothers(known.firmId, known.person);
     const firmId = own ? known.firmId : this.freeFirm()?.id;
     if (firmId === undefined) return { error: "world_full" };
     let issued = null;
     if (!known) {
       issued = issueIdentity(this.ledger, firmId);
       newcomer.count();
-    } else if (!own) this.ledger.bind(this.id, known.person, firmId);
-    this.seat(firmId, send, close, (known ?? this.ledger.whoIs(issued.token, this.id)).person);
+    }
+    const { person, firmId: written } = this.ledger.whoIs(known ? token : issued.token, this.id);
+    if (written !== firmId) this.ledger.bind(this.id, person, firmId);
+    this.seat(firmId, send, close, person);
     return { firmId, issued };
   }
 
@@ -205,7 +244,7 @@ export class World {
       tierUnlocked: f.tierUnlocked | 0,
       recognition: f.recognition | 0,
       reputation: f.reputation | 0,
-      ledger: this.ledger ? this.ledger.get(this.id, f.id) : null,
+      ledger: this.ledgerOf(f.id),
     }));
 
     // Archive BEFORE the reset, or the standings dump records the empty world
@@ -227,10 +266,11 @@ export class World {
     // the same city on every host that replays it, and `Math.random()` here
     // would make the world unreproducible from its config alone.
     this.seed = nextSeasonSeed(this.seed, this.seasonNumber);
-    this.buildWorld();
-    this.commandLog = [];
     this.queue = [];
+    this.buildWorld();
     this.kept.clear();
+    this.completedFor = this.completedKindFor = undefined;
+    this.seatEverybodyAgain();
     this.population.observe(this.seats.size, this.absent());
 
     // Everyone seated is now standing in a world that no longer exists. Tell
@@ -243,9 +283,24 @@ export class World {
         // ledger, and D68 rules that the human/AI split is never disclosed and
         // standing is "yours, not theirs" — the client only reads closed/opened.
         seat.send({ type: "seasonRotated", closed: closing, opened: opening });
+        // Which Firm he has now, and the city it is in.
+        seat.send(this.welcomeFor(firmId));
       } catch { this.unseat(firmId, seat.send); }
     }
     return archive;
+  }
+
+  // A person who kept his number while the AI Firms changed theirs would be known by it.
+  seatEverybodyAgain() {
+    const seated = [...this.seats.values()];
+    this.seats.clear();
+    this.lastPerson.clear();
+    for (const seat of seated) {
+      const { id } = this.freeFirm();
+      this.seats.set(id, seat);
+      this.lastPerson.set(id, seat.person);
+      if (seat.person) this.ledger?.bind(this.id, seat.person, id);
+    }
   }
 
   // ── Sleep and waking (D3/D16) ───────────────────────────────────────────
@@ -417,6 +472,12 @@ export class World {
     return this.seats.get(firmId)?.send === send;
   }
 
+  // Which Firm a connection plays. It may be another one after a season.
+  firmOf(send) {
+    for (const [firmId, seat] of this.seats) if (seat.send === send) return firmId;
+    return null;
+  }
+
   // A connection has gone. Only the one in the seat takes the player with it.
   unseat(firmId, send) {
     if (!this.holdsSeat(firmId, send)) return;
@@ -507,7 +568,7 @@ export class World {
     const view = buildView(this.state, firmId, this.rules.detection);
     // The bank rides on the view (playtest 5): a player who cannot SEE their
     // money reads every refused purchase as "cannot do any actions".
-    if (this.ledger) view.bank = this.ledger.get(this.id, firmId).bank | 0;
+    if (this.ledger) view.bank = this.ledger.firmRecord(this.id, firmId).bank;
     // What bail would cost, priced HERE for the same reason the bank is: the
     // formula needs the ledger balance, which the reducer is never allowed to
     // read. Straight from the engine's own bailQuote, so the capture overlay
@@ -525,7 +586,7 @@ export class World {
   sendDebrief(firmId, debrief) {
     const seat = this.seats.get(firmId);
     if (!seat) return;
-    const led = this.ledger ? this.ledger.applyDebrief(this.id, debrief, this.state.tick) : null;
+    const led = this.ledger ? this.ledger.applyDebrief(this.id, debrief, this.state.tick, this.personOf(firmId)) : null;
     try {
       seat.send({ type: "debrief", debrief, ledger: led });
     } catch { this.unseat(firmId, seat.send); }
@@ -549,6 +610,10 @@ export class World {
   // D20: the exact heat of a district is bought knowledge, in an event no less
   // than in the view. Everybody else is told the band.
   eventFor(event, firmId) {
+    // That there is a rival, never which one (8g).
+    if (event.firmIds) { const { firmIds, ...rest } = event; return rest; }
+    // By whom, only an AI Firm can be (engine/raids.js), so it is not said (D68).
+    if (RAID_EVENTS.includes(event.type)) { const { byFirmId, ...rest } = event; return rest; }
     if (event.type !== "heatChanged") return event;
     if (hasHeatIntel(this.state, this.state.firms[firmId], event.districtId)) return event;
     return {
@@ -558,7 +623,7 @@ export class World {
   }
 
   briefingFor(firmId) {
-    const led = this.ledger ? this.ledger.get(this.id, firmId) : null;
+    const led = this.ledgerOf(firmId);
     return {
       worldId: this.id,
       tick: this.state.tick,
@@ -570,6 +635,29 @@ export class World {
       // which makes it the right carrier for the disclosure. A player deciding
       // whether to join should not have to go and find a server list.
       standing: this.standing({ inside: true }),
+    };
+  }
+
+  // Everything a seat is given to begin with. The socket adds the token.
+  welcomeFor(firmId) {
+    return {
+      type: "welcome",
+      firmId,
+      briefing: this.briefingFor(firmId),
+      view: this.viewFor(firmId),
+      // Terrain rides along with the welcome as well as the drop-zone
+      // reply: a RECONNECTING player never asks for drop zones, so without
+      // this their map would render blank forever.
+      tiles: this.clientTiles(),
+      districtMap: this.clientDistricts(),
+      // Dialogue and shop content, plus the disguise portraits. Static
+      // content, so it ships once with the welcome rather than per tick.
+      // City Info: the curated Firm names. The ROSTER is lawful under the
+      // 2026-08-28 ruling (a Firm operating in a city is not a secret);
+      // everything locating or specific stays gated in the view.
+      content: { payloads: this.rules.payloads, disguises: this.rules.disguises,
+        firms: this.rules.firms, items: itemCatalog(this.rules.combat), street: this.streetRules() },
+      ruleset: this.rules.version,
     };
   }
 
@@ -587,6 +675,10 @@ export function relevantTo(event, firmId, ownerOf = null, sees = null) {
   // Between two Firms: both parties, and nobody else. A pact running out was
   // broadcast, which told everybody who had been allied with whom.
   if (event.firmA !== undefined) return event.firmA === firmId || event.firmB === firmId;
+  // Whoever takes a prisoner is told, like the Firm that lost him.
+  if (event.type === "agentCaptured" && event.byFirmId === firmId) return true;
+  // Everybody racing for the job (8g).
+  if (event.firmIds !== undefined) return event.firmIds.includes(firmId);
   // Everything addressed to one Firm. A rejection is one of these: whoever
   // pressed the button must hear why nothing happened (playtest 1), and it is
   // nobody else's business what he tried.

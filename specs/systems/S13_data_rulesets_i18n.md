@@ -22,7 +22,7 @@ the firepower data tree correctly.
 | `data/ai_firms.json` | personalities, thresholds | S07 |
 | `data/standoff.json` | timer, distances, pact | S08 |
 | `data/buildings/*.json` | dialogue trees, shop catalogs | S09 |
-| `data/firms.json` | curated Firm names, palettes, doctrines (names only in V1) | 01 |
+| `data/firms.json` | 16 curated Firm names, one for each Firm of a world (the id is the place in the list; names are not translated), palettes, doctrines (names only in V1) | 01 |
 | `data/season.json` | season length, slots, day and night, street attacks, grace and fight windows, population band | S10, S11, S04 |
 | `data/security.json` | alarms, cameras, beams, junctions, credentials, raids | S16 |
 | `data/areas.json` | compounds: size, guards, terminals | S17 |
@@ -51,9 +51,17 @@ M0: layout exists with firepower-derived seed values where reused; ruleset
 manifest hash test; i18n parity test; D8 grep test. Every later slice adds
 its keys here first.
 
-## Era 8 (2026-12-25) — the current ruleset
+## Era 9 (2026-12-25) — the current ruleset
 
-`data/ruleset.json` is **`sm-era-8`** (WH-1c, no grace out of a fight; D77/Q89).
+`data/ruleset.json` is **`sm-era-9`** (SV-1, nobody can tell a person's Firm from an AI's;
+D80/Q106). Rules in S07 and S11. New hashed state: `firm.aiOffset`, and `firm.nameId` of a
+Firm nobody has played yet. No number in the data changed; `firms.json` has a sixteenth
+name. A world of `spawnAiFirms` plays exactly as in era 8, only its hashes move. On a
+server the same `SEED` gives the same streets as before and other contracts.
+
+## Era 8 (2026-12-25)
+
+`data/ruleset.json` was **`sm-era-8`** (WH-1c, no grace out of a fight; D77/Q89).
 Rules in S04. New hashed state: `firm.fightUntil`.
 
 | File | Key | Change |
@@ -62,7 +70,7 @@ Rules in S04. New hashed state: `firm.fightUntil`.
 | `season.json` | `population.busyPct` 50, `population.updateSeconds` 600 | new with WH-1e, **no era bump**: the server reads them, the engine does not (S11) |
 
 Era-7 baselines are void. None had been measured. The last battery ran on era 3, so
-**no era from 4 to 8 has a baseline**.
+**no era from 4 to 9 has a baseline**.
 
 ## Era 7 (2026-12-25)
 
@@ -155,11 +163,10 @@ New tuned numbers, each with its note in the data file:
 | `ai_firms.json` | `redropDebtFloor` | How far into reputation debt an AI will go rather than fold. Integer by doctrine — the first version scaled it by `riskWeight` and tripped the no-floats guard |
 | `areas.json` | (unchanged) | Compound DIMENSIONS deliberately not touched: playtest 13's apparent-size complaint was the camera, and changing a tuned number would have voided baselines for no measured reason |
 
-**i18n**: 479 key-identical pairs on 2026-12-25 (348 after City Info). Known gaps:
-the page asks for `no` while Norwegian browsers report `nb` or `nn`, so they get
-English (slice PL-0b); 35 keys have no reader, most of them from screens that were
-never built (`briefing.*`, `board.loadout`); hints such as "(ENTER)" name keys nothing
-listens to. Three guards matter beyond parity:
+**i18n**: key-identical pairs, and since PL-0b no line that nobody can see and no hint at a
+key the page does not listen to (`test/i18n_used.test.js`; 36 lines went). A key put
+together in code has to be listed there with where its last part comes from. Three more
+guards matter beyond parity:
 
 - **Every refusal has a sentence** (`reject.*`): `test/client_hand.test.js` reads the
   reasons from the engine's and the server's code, with a list of those a player

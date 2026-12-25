@@ -12,9 +12,10 @@ import { loadRuleset, streetAttacksSetting } from "./ruleset.js";
 import { LedgerStore } from "./ledger.js";
 import { claimWithCode } from "./identity.js";
 import { addressOf, Allowance, ClaimWait, NewIdentities, serverLimits } from "./limits.js";
+import { seatSecret } from "./seating.js";
 import { World } from "./world.js";
 import { admitCommand } from "./admit.js";
-import { itemCatalog } from "../engine/combat.js";
+import { commitName } from "./version.js";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 const CLIENT = join(ROOT, "client");
@@ -23,6 +24,7 @@ const PORT = Number(process.env.PORT ?? 8080);
 const SEED = Number(process.env.SEED ?? 4711);
 const SIZE = Number(process.env.SIZE ?? 64);
 const WORLD_ID = process.env.WORLD ?? "sample";
+const COMMIT = commitName(process.env, ROOT);
 
 const MIME = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
@@ -38,12 +40,13 @@ const ledger = new LedgerStore(process.env.LEDGER_PATH ?? join(ROOT, "reports", 
   { startingBank: rules.hq.startingBank ?? 0 });
 const LIMITS = serverLimits(rules, process.env);
 const STREET_ATTACKS = streetAttacksSetting(rules, process.env.STREET_ATTACKS);
+const SEAT_SECRET = seatSecret(process.env);
 const worlds = new Map();
 
 function getWorld(id) {
   if (!worlds.has(id)) {
     worlds.set(id, new World({ id, seed: SEED, size: SIZE, rules, ledger,
-      streetAttacks: STREET_ATTACKS }));
+      streetAttacks: STREET_ATTACKS, seatSecret: SEAT_SECRET }));
   }
   return worlds.get(id);
 }
@@ -62,7 +65,7 @@ const http = createServer((req, res) => {
   }
   if (url.pathname === "/version") {
     res.writeHead(200, { "content-type": "application/json" });
-    res.end(JSON.stringify({ ruleset: rules.version, worlds: [...worlds.keys()] }));
+    res.end(JSON.stringify({ ruleset: rules.version, commit: COMMIT, worlds: [...worlds.keys()] }));
     return;
   }
   // D50's disclosure surface: what a player can see about a world BEFORE
@@ -140,8 +143,7 @@ wss.on("connection", (socket, req) => {
   socket.on("error", () => {});
   const address = addressOf(req, LIMITS.addressHeader);
   if (req.headers["x-forwarded-for"] && !LIMITS.addressHeader) warnOfProxy();
-  let firmId = null;
-  let world = null;
+  let world = null;                        // set once he has been given a seat
   const send = (msg) => {
     if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(msg));
   };
@@ -180,33 +182,12 @@ wss.on("connection", (socket, req) => {
       case "hello": {
         if (frame.world !== undefined && frame.world !== WORLD_ID) return send({ type: "error", reason: "unknown_world" });
         const joined = getWorld(WORLD_ID);
-        const { firmId: given, issued, error } = joined.join(frame.token, send, () => socket.close(),
+        const { firmId, issued, error } = joined.join(frame.token, send, () => socket.close(),
           { room: () => newIdentities.room(address), count: () => newIdentities.count(address) });
         if (error) return send({ type: "error", reason: error });
         world = joined;
-        firmId = given;
-        send({
-          type: "welcome",
-          firmId,
-          // The recovery code is shown ONCE, on issue, and never again.
-          token: issued?.token ?? frame.token,
-          recoveryCode: issued?.recoveryCode ?? null,
-          briefing: world.briefingFor(firmId),
-          view: world.viewFor(firmId),
-          // Terrain rides along with the welcome as well as the drop-zone
-          // reply: a RECONNECTING player never asks for drop zones, so without
-          // this their map would render blank forever.
-          tiles: world.clientTiles(),
-          districtMap: world.clientDistricts(),
-          // Dialogue and shop content, plus the disguise portraits. Static
-          // content, so it ships once with the welcome rather than per tick.
-          // City Info: the curated Firm names. The ROSTER is lawful under the
-          // 2026-08-28 ruling (a Firm operating in a city is not a secret);
-          // everything locating or specific stays gated in the view.
-          content: { payloads: rules.payloads, disguises: rules.disguises,
-            firms: rules.firms, items: itemCatalog(rules.combat), street: world.streetRules() },
-          ruleset: rules.version,
-        });
+        // The recovery code is shown ONCE, on issue, and never again.
+        send({ ...world.welcomeFor(firmId), token: issued?.token ?? frame.token, recoveryCode: issued?.recoveryCode ?? null });
         return;
       }
       case "claim": {
@@ -215,11 +196,12 @@ wss.on("connection", (socket, req) => {
         // Something that is no code at all is a slip, not a try.
         if (claimed.error !== "malformed_code") claims.count(address, socket);
         if (claimed.error) return send({ type: "error", reason: claimed.error });
-        return send({ type: "claimed", token: claimed.token, firmId: claimed.firmId });
+        return send({ type: "claimed", token: claimed.token, firmId: ledger.whoIs(claimed.token, WORLD_ID).firmId });
       }
       case "command": {
-        if (firmId === null || !world) return send({ type: "error", reason: "not_seated" });
-        if (!world.holdsSeat(firmId, send)) return send({ type: "error", reason: "seat_taken" });
+        if (!world) return send({ type: "error", reason: "not_seated" });
+        const firmId = world.firmOf(send);
+        if (firmId === null) return send({ type: "error", reason: "seat_taken" });
         // Admission is its own step (server/admit.js): well-formed is not
         // the same as allowed, and the bank and ledger come from OUR store.
         const admitted = admitCommand(frame.command, firmId, world, ledger);
@@ -228,8 +210,9 @@ wss.on("connection", (socket, req) => {
         return;
       }
       case "dropZones": {
-        if (!world || firmId === null) return send({ type: "error", reason: "not_seated" });
-        if (!world.holdsSeat(firmId, send)) return send({ type: "error", reason: "seat_taken" });
+        if (!world) return send({ type: "error", reason: "not_seated" });
+        const firmId = world.firmOf(send);
+        if (firmId === null) return send({ type: "error", reason: "seat_taken" });
         // Cap what crosses the wire: a 64-world has hundreds of valid zones and
         // the client only needs enough to choose between.
         const zones = world.dropZones().slice(0, 400);
@@ -255,7 +238,7 @@ wss.on("connection", (socket, req) => {
   socket.on("close", () => {
     const open = connections.get(address) - 1;
     if (open > 0) connections.set(address, open); else connections.delete(address);
-    if (world && firmId !== null) world.unseat(firmId, send);
+    if (world) world.unseat(world.firmOf(send), send);
   });
 });
 
@@ -285,6 +268,6 @@ wss.on("error", (err) => {
 });
 
 http.listen(PORT, () => {
-  console.log(`Shadow Mandate — ruleset ${rules.version}`);
+  console.log(`Shadow Mandate — ruleset ${rules.version}, commit ${COMMIT ?? "unknown"}`);
   console.log(`  http://localhost:${PORT}   (world "${WORLD_ID}", seed ${SEED}, ${SIZE}x${SIZE})`);
 });

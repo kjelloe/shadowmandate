@@ -34,11 +34,19 @@ be attacked. Those two writes were the only ones outside the reducer. AI command
 are still not in the log: a replay runs `stepAiFirms` before each `advanceTick`,
 as the pump does.
 
-## World ledger (D7)
+## World ledger (D7, D80/Q112)
 
-Store keyed `(worldId, firmId)`:
-`{ reputation, tierUnlocked, completedThisTier, bank: {resources, items},
-   recognition, heldAgents[], callsignHistory[], lastExtractTick }`
+Two records, `server/ledger.js`:
+
+| Record | Key | Holds | Until |
+|---|---|---|---|
+| `firms` | world and Firm | reputation, tier, `completedThisTier`, bank, `lastExtractTick` | the season ends (D33): the record is deleted |
+| `people` | the person, for the whole server | recognition, contracts, sorties, `bankedTotal`, `completedByKind`, `seasonsPlayed` | never |
+
+`get(world, firm, person)` gives both as one object, which is what the engine gets at a
+drop-in and the client in the briefing and the debrief. A sortie that ends is written to
+the Firm and to whoever played it. `seasonsPlayed` counts seasons in which he landed.
+
 - Written only on `extract` (clean or emergency) and bail events (S04).
 - Surfaced to the engine as drop-in input (initial-state injection) — the
   reducer never reads storage.
@@ -49,9 +57,12 @@ Store keyed `(worldId, firmId)`:
 
 - First join: server issues `firmToken` (random 128-bit, stored in
   localStorage) + shows a **recovery code** once (human-typeable,
-  `word-word-word-word` `⚙` format) — hash stored server-side.
-- `claim {code}` gives a new browser a token for the same person. The page has no field
-  for it yet. Tries are limited (S11).
+  six words with dashes, D80/Q111) — hash stored server-side. Six from a list of 50 is
+  15.6 billion codes: at the 24 tries a day the limits leave one address (S11), 1.8
+  million years for all of them, and 1800 for a thousand addresses. Codes of four words,
+  from before, go on working and are as strong as they were: 6.25 million, 700 years.
+- `claim {code}` gives a new browser a token for the same person. The splash has
+  the field (S12). Tries are limited (S11).
 - No accounts, no passwords, no email in V1 (OTP is V2 M13).
 - Tokens are **per-server** (D32): one token + recovery code covers all your
   Firms/worlds on that server.
@@ -74,16 +85,24 @@ recovery code, which is the person:
 - `kept`: Firm → person. Written when the Firm lands, saved at once, emptied by
   `setSeason`. **After a restart** the city is new and every Firm is off the street, but
   the kept ones still go to nobody else.
-- `firmOf`: person → Firm, for whoever had to be given another than the one on his
-  token. It outlives the season.
+- `firmOf`: person → Firm, for whoever has another than the one on his token. It ends
+  with the season, and so does the number on the token (`givenAnew`): in a new season
+  everybody is given a random Firm at his first `hello` (D80/Q106).
+- `seating`: who is who this season (S11), and how often the city was begun with it.
 
 **A save from before this** has no `kept`. There every Firm with a record counts as kept
 for the first person it was given to, so where two people share one, the first keeps
 Firm, bank and tier, and the other gets a Firm of his own at his next `hello`. Such a
 record may be from an earlier season; it is then kept until this one ends.
 
-A Firm that goes to somebody else in a later season takes its recognition and career
-figures along (**Q112**).
+**Recognition and career follow the person (D80/Q112).** A save from before version 3 had
+them with the Firm. When it is first opened, the career of each Firm goes, whole, to the
+person the Firm is kept for this season, or else to the first person it was given to.
+**Where two people shared a Firm the other one starts at zero**: the file does not say who
+earned what, and nothing may count twice. Somebody with two Firms gets both, added up
+(the highest recognition, not the sum). A record that nobody can be found for stays as it
+is. The old file is kept beside the new one as `ledger.json.v2`. Bank and tier stay with
+the Firm.
 
 ### AS BUILT (7d, 2026-08-06)
 
@@ -192,8 +211,7 @@ Two properties that make it unlike its neighbours here:
   round-trip test. The guard in `test/server.test.js` is therefore DERIVED:
   whatever `applyDebrief` reads off a debrief, the server must supply.
 
-**`normaliseLedger` fills defaults on READ.** `get()` substitutes a whole missing
-RECORD, not missing FIELDS, so a file written before these existed would return
+**Defaults are filled in on READ** (`filled`). Otherwise a file written before these existed would return
 `undefined` and every read site would have to defend itself until `?? 0` had
 spread far enough that nobody knew which fields were real. Normalising means no
 version bump and no rewrite of anybody's file, and it extends `completedByKind`

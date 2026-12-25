@@ -21,7 +21,7 @@ than what was measured is worth nothing.
 | 10a | A sortie fits 15–20 min (D11, battery-verified) | **PASS** (owner-ruled 2026-08-30). Era-3: 13.9–27.8 min human-adjusted — it overlaps rather than sits inside, and the owner accepted that range as correct. The 40–60 min deployment half of the old criterion was **retired by D69** |
 | 10b | Tier 3 is reachable in a sensible time (D19, **unit revised by D71**) | **NOT A FAILURE — awaiting a band, not a measurement.** The long-standing "6.0 against 3–4, FAIL" was an instrument defect (D71): `deploysToTier3` counted every Firm's deployments. Corrected, `0005-pacing` (n=300, era 3) reads **2.0 — below the 3–4 band, not above it.** Progression was never slow. No verdict is drawn from that number either: it is expressed in the unit D71 revised away from. The criterion is **time to tier 3 = 47 min AI / 94–188 min human-adjusted, with 64% of Firms arriving**, and the band is the owner's to set (Q54). `unlockCompletions` untouched throughout |
 | 11 | Vendor sells ≥3 meaningful upgrades; the bank has a purpose | **PASS** |
-| 12 | Cleared browser + recovery code restores the Firm ledger | **PASS** |
+| 12 | Cleared browser + recovery code restores the Firm ledger | **PASS** (through the page, 2026-12-25) |
 | 13 | Replays exact; pinned fixture stable; sim gate + battery pass on shipping ruleset | **PASS** |
 | 14 | Desktop + mobile browser; en/no; painted low-poly; zero "Syndicate" strings | **PASS** (2026-08-07) |
 
@@ -147,7 +147,7 @@ in this criterion passes.
 | 8 | `test/contracts.test.js` — written in this slice; four seats, five offers each, disjoint, and still disjoint after 30 ticks. Mutation-verified by removing the `reservedBy` filter |
 | 9 | `test/dormancy.test.js`, `test/server.test.js` ledger persistence |
 | 11 | `data/buildings/payloads.json` — vendor catalogue carries three upgrades (sneak, carry, jammer) plus a heal; D30 makes purchases bank-only, so extracting is what pays for them |
-| 12 | `test/server.test.js` — `claimWithCode` restores the Firm, and the recovery code is asserted absent from the serialised store |
+| 12 | **Through the page** since 2026-12-25 (PL-0b): `npm run ui` opens a browser with nothing stored, types a slip, a wrong code and the right one, and gets the Firm, its place in the city and its bank; `npm run mobile` does the field on three screens. Before that this row tested the server only, and the page had no field. Also `test/claim.test.js`, and `test/server.test.js`: the code is not in the saved file |
 | 13 | `test/fixture.test.js` + `test/fixture_populated.test.js` (added this session — the paired-hash rule had never run against a world containing contracts) |
 
 ## What this sweep changed

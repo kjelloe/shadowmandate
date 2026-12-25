@@ -8,14 +8,14 @@ import { CMD_MOVE, CMD_DRAW, CMD_USE_ITEM, CMD_HOLSTER, CMD_STANDOFF_CHOICE } fr
 import { ITEM_SIDEARM } from "../engine/combat.js";
 import { DET_NOTICED } from "../engine/state.js";
 import { grantHeatIntel } from "../engine/buildings.js";
-import { placeAgent, RULES } from "./helpers.js";
+import { placeAgent, RULES, SEATS } from "./helpers.js";
 
 const A = 0, B = 1, C = 2;
 
 // Seats A and B stand `distance` apart; C is on the far side of the city.
 function seated({ distance = 2, far = 30 } = {}) {
   const world = new World({ id: "route", seed: 4711, size: 64, rules: RULES, ledger: null,
-    aiCount: 0, now: () => 1_000_000 });
+    ...SEATS(0), now: () => 1_000_000 });
   world.start = () => {};
   const s = world.state, n = s.size;
   s.patrols = [];

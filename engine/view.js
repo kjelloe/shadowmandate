@@ -57,6 +57,11 @@ function aimOf(state, agent, visible) {
   }));
 }
 
+const raceOf = (contract, firmId) => ({
+  contested: contract.contested ? 1 : 0,
+  rivals: contract.contested ? (contract.contenders ?? []).filter((f) => f !== firmId).length : 0,
+});
+
 export function buildView(state, firmId, detCfg) {
   const firm = state.firms[firmId];
   if (!firm) return null;
@@ -389,6 +394,8 @@ export function buildView(state, firmId, detCfg) {
         // S17: recovery extractions stay a street/persuasion job — the client
         // must not offer BEGIN for them.
         recovery: (c.recoverAgentId ?? -1) >= 0 ? 1 : 0,
+        // 8g: a job leaves the board when it is taken, and the race starts then.
+        ...raceOf(c, firmId),
       }));
     })(),
 
@@ -412,9 +419,7 @@ export function buildView(state, firmId, detCfg) {
           // disjoint boards exist to prevent. `rivals` is a COUNT, never
           // identities — knowing which Firm is racing you would leak the rival
           // board across the fog.
-          contested: c.contested ? 1 : 0,
-          rivals: c.contested
-            ? Math.max(0, (c.contenders ?? []).filter((f) => f !== firmId).length) : 0,
+          ...raceOf(c, firmId),
         };
       };
       const teaser = pick(offers.teaserId ?? -1);

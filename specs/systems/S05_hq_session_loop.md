@@ -203,7 +203,7 @@ Since WH-1c (era `sm-era-8`, D77/Q89) a Firm in a fight within the last
 `season.fightWindowTicks` (100) gets no grace at all. What counts is in S04; a
 rival inside the HQ perimeter does, for both Firms, for as long as he is there.
 
-**What the client can ask for.** Drop in, redrop, raise the beacon. `cancelEvac`
-exists in the engine and has no button (slice PL-0b, `specs/10` 12.2). A deployment
+**What the client can ask for.** Drop in, redrop, raise the beacon, and call it off
+(`cancelEvac`, in the beacon's own panel; not in an emergency evac). A deployment
 lives in memory only: a restart of the server ends it, cache included (**Q108**).
 

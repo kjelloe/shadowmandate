@@ -126,9 +126,8 @@ stays with whoever chose. `standoffEnded` has a `reason`: `withdrawn`, `left`, `
 **Street attacks off (WH-1b, S04)** leaves the standoff as it is: drawing still
 counts as ENGAGE, the matrix still runs, only the items are refused.
 
-**What the client leaves out:** your own choice (`standoff.myChoice`) is sent and not
-shown, so nobody is told that drawing has chosen ENGAGE for him; a running pact is
-sent (`pacts`) and shown only as a message when it is made. Slice PL-0b.
+**What the client shows** (PL-0b, S12): your answer, and that reaching for a weapon gave
+it; a running pact with its partner and the time left.
 
 **A pact and a shot.** A pact keeps standoffs from opening. It does not stop an item
 and does not end when one is used (**Q107**, open).

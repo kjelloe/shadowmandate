@@ -204,7 +204,11 @@ target id cures that and is the first part of WH-3 to do (WH-3a).
 `downed.crawlSpeed` (the code uses the one in `agents.json`), `bleedoutTicks`
 and the whole `tools` block. Rescue and capture are still instant; D75 (Q77)
 rules 30 and 25 ticks standing still, broken by a step or a hit (slice UP-1).
-**The client sends neither**: rescue and capture have no button (slice PL-0b).
+The client offers both beside somebody who is down (PL-0b, S12). Since `sm-era-9` the
+engine refuses both beyond one cell (`not_adjacent`, `beside` in `engine/combat.js`): up,
+down, left or right, in the street, and inside a compound in the compound's own cells,
+never through its wall (**Q116**). An arrest by the Authority has its own rule, a patrol
+within one cell. AI Firms never capture or rescue.
 
 ## AS BUILT — who may be attacked in the street (WH-1b, 2026-12-25, era `sm-era-7`; D75/Q63, D76/Q86)
 

@@ -19,7 +19,7 @@ import { extract, hqOf, destroyHq, EVAC_EMERGENCY } from "../engine/hq.js";
 import { findDropZones } from "../engine/citygen.js";
 import { captureAgent } from "../engine/combat.js";
 import { hqLandingFor } from "../engine/hq.js";
-import { LedgerStore, emptyLedger } from "../server/ledger.js";
+import { LedgerStore } from "../server/ledger.js";
 import { makeWorld, placeAgent, quietCell, centralDropZone, cellAwayFrom, tickCollecting, RULES } from "./helpers.js";
 import { cellToWorld } from "../shared/fixedmath.js";
 
@@ -32,11 +32,10 @@ function deployed(seed = 4711) {
   return { s, zone: z };
 }
 
-test("CI-4: the career ledger accumulates across sorties, and old files survive", async () => {
+test("CI-4: the career ledger accumulates across sorties, and old files survive", () => {
   // The only City Info panel that needed new PERSISTED state. `bank` is a
   // BALANCE: a Firm that banked 4000 and spent 3900 reads identically to one
   // that never worked, so a career needs its own numbers.
-  const { LedgerStore, emptyLedger, normaliseLedger } = await import("../server/ledger.js");
   const dir = mkdtempSync(join(tmpdir(), "sm-career-"));
   const path = join(dir, "ledger.json");
   try {
@@ -44,12 +43,12 @@ test("CI-4: the career ledger accumulates across sorties, and old files survive"
     store.applyDebrief("w", {
       firmId: 0, banked: 300, reputationDelta: 4, recognition: 10, tierUnlocked: 2,
       contractsCompleted: 3, completedByKind: [1, 0, 2, 0, 0, 0],
-    }, 100);
+    }, 100, "anna");
     store.applyDebrief("w", {
       firmId: 0, banked: 150, reputationDelta: 4, recognition: 12, tierUnlocked: 2,
       contractsCompleted: 1, completedByKind: [0, 1, 0, 0, 0, 0],
-    }, 200);
-    const led = store.get("w", 0);
+    }, 200, "anna");
+    const led = store.get("w", 0, "anna");
     assert.equal(led.sorties, 2, "a sortie that ended was not counted");
     assert.equal(led.contractsCompleted, 4);
     assert.equal(led.bankedTotal, 450, "lifetime banked must ACCUMULATE, not track the balance");
@@ -59,29 +58,36 @@ test("CI-4: the career ledger accumulates across sorties, and old files survive"
     // Spending moves the balance and must NEVER move the career total — that
     // is the entire reason bankedTotal exists.
     store.spendBank("w", 0, 400);
-    assert.equal(store.get("w", 0).bankedTotal, 450, "spending ate the career total");
+    assert.equal(store.get("w", 0, "anna").bankedTotal, 450, "spending ate the career total");
     assert.ok(store.get("w", 0).bank < 450);
-  } finally { rmSync(dir, { recursive: true, force: true }); }
 
-  // A record written BEFORE these fields existed must not come back undefined —
-  // `get()` only substitutes a whole missing RECORD, so without normalising,
-  // every read site would have to defend itself and `?? 0` would spread until
-  // nobody knew which fields were real.
+    // A record written BEFORE these fields existed must not come back undefined, or
+    // every read site would have to defend itself and `?? 0` would spread until
+    // nobody knew which fields were real.
+    checkOldRecords(path);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+function checkOldRecords(path) {
   const old = { worldId: "w", firmId: 1, reputation: 5, recognition: 2,
     tierUnlocked: 2, bank: 90, contractsCompleted: 7, heldAgentIds: [],
     lastExtractTick: 5, seasonsPlayed: 1 };
-  const fixed = normaliseLedger(old, 200);
+  const read = (more) => {
+    writeFileSync(path, JSON.stringify({ version: 2, worlds: {}, firms: { "w:1": { ...old, ...more } },
+      tokens: { one: { recoveryHash: "bo", firmId: 1 } } }));
+    return new LedgerStore(path, { startingBank: 200 }).get("w", 1, "bo");
+  };
+  const fixed = read({});
   assert.equal(fixed.sorties, 0);
   assert.equal(fixed.bankedTotal, 0);
+  assert.equal(fixed.completedThisTier, 0);
   assert.deepEqual(fixed.completedByKind, [0, 0, 0, 0, 0, 0]);
   // ...and nothing that WAS there is disturbed.
-  assert.equal(fixed.bank, 90, "normalising overwrote a real value");
+  assert.equal(fixed.bank, 90, "a real value was overwritten");
   assert.equal(fixed.contractsCompleted, 7);
   // A kind added to the vocabulary after the record was written extends it.
-  const short = normaliseLedger({ ...old, completedByKind: [1, 2] }, 200);
-  assert.equal(short.completedByKind.length, emptyLedger("w", 1, 0).completedByKind.length);
-  assert.deepEqual(short.completedByKind.slice(0, 2), [1, 2], "existing counts were lost");
-});
+  assert.deepEqual(read({ completedByKind: [1, 2] }).completedByKind, [1, 2, 0, 0, 0, 0]);
+}
 
 test("Q48: a captured Firm can bring in a replacement, for a reputation price", () => {
   // "Build the mid-sortie redrop, and give the player the option to do just
@@ -423,13 +429,13 @@ test("the ledger persists across a re-drop and survives a reload", () => {
     s = apply(s, { type: CMD_ACTIVATE_EVAC, firmId: 0 });
     for (let i = 0; i < RULES.hq.evacHoldTicks; i++) s = apply(s, { type: CMD_ADVANCE_TICK });
     const { debrief } = extract(s, 0, RULES.hq);
-    const led = store.applyDebrief("world-a", debrief, s.tick);
+    const led = store.applyDebrief("world-a", debrief, s.tick, "anna");
     assert.equal(led.bank, 300);
     assert.equal(led.tierUnlocked, 2);
 
     // A fresh process reads the same numbers back.
     const reopened = new LedgerStore(path);
-    const again = reopened.get("world-a", 0);
+    const again = reopened.get("world-a", 0, "anna");
     assert.equal(again.bank, 300);
     assert.equal(again.recognition, 120);
 
@@ -497,9 +503,10 @@ test("D33: season rotation resets the world numbers but keeps lifetime honor", (
     store.applyDebrief("world-a", {
       firmId: 0, banked: 500, reputationDelta: 10, recognition: 340,
       tierUnlocked: 3, contractsCompleted: 7,
-    }, 1000);
+    }, 1000, "anna");
+    store.keep("world-a", 0, "anna");
     store.rotateSeason("world-a");
-    const led = store.get("world-a", 0);
+    const led = store.get("world-a", 0, "anna");
     assert.equal(led.bank, 0, "bank must reset with the world");
     assert.equal(led.tierUnlocked, 1, "tier must reset with the world");
     assert.equal(led.reputation, 0);
@@ -543,9 +550,10 @@ test("a fresh identity starts with the ruled bank, and a rotated season restores
     store.applyDebrief("world-a", {
       firmId: 0, banked: 500, reputationDelta: 10, recognition: 340,
       tierUnlocked: 3, contractsCompleted: 7,
-    }, 1000);
+    }, 1000, "anna");
+    store.keep("world-a", 0, "anna");
     store.rotateSeason("world-a");
-    const led = store.get("world-a", 0);
+    const led = store.get("world-a", 0, "anna");
     assert.equal(led.bank, RULES.hq.startingBank, "rotation must restore the STARTING bank, not zero");
     assert.equal(led.recognition, 340, "recognition still carries (D33)");
 

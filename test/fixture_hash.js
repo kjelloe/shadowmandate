@@ -25,13 +25,13 @@ export function hashStateLocal(state) {
 
   for (const f of state.firms) {
     if (f.state === 0 && f.reputation === 0 && f.recognition === 0
-        && f.cacheResources === 0 && f.isAi === 0) continue;
+        && f.cacheResources === 0 && f.isAi === 0 && f.nameId < 0) continue;
     w.writeI32LE(f.id); w.writeI32LE(f.nameId); w.writeI32LE(f.state);
     w.writeI32LE(f.hqId); w.writeI32LE(f.reputation); w.writeI32LE(f.recognition);
     w.writeI32LE(f.tierUnlocked); w.writeI32LE(f.completedThisTier ?? 0);
     w.writeI32LE(f.cacheResources);
     w.writeI32LE(f.isAi); w.writeI32LE(f.aiPersonality);
-    w.writeI32LE(f.aiNextDeployTick ?? 0); w.writeI32LE(f.graceTicks);
+    w.writeI32LE(f.aiNextDeployTick ?? 0); w.writeI32LE(f.aiOffset); w.writeI32LE(f.graceTicks);
     w.writeI32LE(f.protectedUntil); w.writeI32LE(f.fightUntil);
     for (const h of (f.heatIntel ?? [])) { w.writeI32LE(h.districtId); w.writeI32LE(h.expiresTick); }
     for (const id of (f.knownRivalHqs ?? [])) w.writeI32LE(id);

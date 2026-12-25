@@ -21,6 +21,13 @@ export function testRuleset() {
 export const RULES = testRuleset();
 export const REFERENCE_SEEDS = [4711, 90210];
 
+// Options for a World whose test names Firms by number: AI Firms on `ai`, the lowest unless
+// said, names in the order of the list, and the same landings at every run. A real server
+// draws all of it (server/seating.js); who_is_who.test.js covers that.
+export function SEATS(aiCount, { ai = [0, 1, 2].slice(0, aiCount) } = {}) {
+  return { aiCount, seatSecret: "the secret of the tests", seating: { names: RULES.firms.firms.map((f) => f.id), ai } };
+}
+
 export function makeWorld({ seed = 4711, size = 64 } = {}) {
   return createInitialState({
     seed, size, rules: RULES, city: generateCity(seed, size, RULES.citygen),

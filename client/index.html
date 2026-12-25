@@ -13,9 +13,26 @@
     <h1 id="wordmark" data-i18n="splash.title"></h1>
     <pre id="splash-terminal"></pre>
     <p id="refused" role="alert" hidden></p>
-    <button id="drop-in" class="primary"></button>
-    <button id="splash-city" data-i18n="city.title"></button>
+    <div id="splash-buttons" class="row">
+      <button id="drop-in" class="primary"></button>
+      <button id="splash-city" data-i18n="city.title"></button>
+      <button id="claim-open" data-i18n="claim.open"></button>
+    </div>
     <p id="recovery" hidden></p>
+  </section>
+
+  <section id="claim" class="screen" hidden>
+    <h2 data-i18n="claim.title"></h2>
+    <p data-i18n="claim.body"></p>
+    <form id="claim-form">
+      <label for="claim-code" data-i18n="claim.label"></label>
+      <input id="claim-code" type="text" maxlength="100" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+      <p id="claim-error" role="alert" hidden></p>
+      <div class="row">
+        <button id="claim-send" type="submit" class="primary"></button>
+        <button id="claim-back" type="button" data-i18n="claim.back"></button>
+      </div>
+    </form>
   </section>
 
   <section id="dropzone" class="screen" hidden>
@@ -55,6 +72,9 @@
         <div id="detection" class="pill"></div>
         <div id="heat" class="pill"></div>
         <div id="phase" class="pill"></div>
+        <div id="alarm" class="pill" hidden></div>
+        <div id="raid" class="pill" hidden></div>
+        <div id="pact" class="pill" hidden></div>
       </div>
       <div id="mission-banner" hidden>
         <span id="mission-kind"></span>
@@ -78,11 +98,13 @@
       <button id="cut-btn" data-i18n="junction.cut" hidden></button>
       <button id="lift-btn" data-i18n="access.lift" hidden></button>
         <button id="suppress-btn" data-i18n="hand.suppress" hidden></button>
+        <button id="rescue-btn" data-i18n="street.rescue" hidden></button>
+        <button id="capture-btn" data-i18n="street.capture" hidden></button>
         <button id="begin-btn" class="primary" hidden></button>
         <button id="exit-area-btn" data-i18n="area.exit" hidden></button>
         <button id="takedown-btn" data-i18n="area.takedown" hidden></button>
         <button id="hack-btn" data-i18n="area.hack" hidden></button>
-        <button id="evac-btn" data-i18n="evac.beaconActive"></button>
+        <button id="evac-btn" data-i18n="evac.raise"></button>
       </div>
       <div id="objective-arrow" hidden><span></span></div>
       <div id="toasts"></div>
@@ -111,6 +133,7 @@
         <button data-choice="1" data-i18n="standoff.withdraw"></button>
         <button data-choice="2" data-i18n="standoff.negotiate"></button>
       </div>
+      <p id="standoff-answer" role="status" hidden></p>
     </div>
 
     <div id="building" class="overlay" hidden>
@@ -133,6 +156,7 @@
       <h2 data-i18n="evac.beaconActive"></h2>
       <p id="evac-eta"></p>
       <p id="evac-note" data-i18n="evac.hold"></p>
+      <button id="evac-cancel" data-i18n="evac.callOff"></button>
     </div>
   </section>
   <!-- City Info (owner-ruled 2026-08-28): tabbed reference on the world, your

@@ -154,7 +154,28 @@ export function personalityOf(rules, idx) {
   return rules.ai_firms.personalities[idx % rules.ai_firms.personalities.length];
 }
 
-// Seat AI Firms into a fresh world. They start UNDEPLOYED; the scheduler drops
+// D80/Q106: every Firm gets a name and some become an AI's, all of it handed in by the
+// server. Once, before the first tick: whoever is an AI's never changes under way. No
+// player sees a refusal.
+export function seatFirms(state, { names, ai }) {
+  if (state.tick !== 0 || state.firms.some((f) => f.isAi || f.nameId >= 0 || f.state !== FIRM_UNDEPLOYED)) {
+    return "seated";
+  }
+  if (names.length !== state.firms.length) return "misfit";
+  if (ai.some((a) => !state.firms[a.firmId])) return "misfit";
+  for (const firm of state.firms) firm.nameId = names[firm.id];
+  for (const seat of ai) {
+    const firm = state.firms[seat.firmId];
+    firm.isAi = 1;
+    firm.aiPersonality = seat.personality;
+    firm.aiNextDeployTick = seat.deployTick;
+    firm.aiOffset = seat.offset;
+  }
+  return null;
+}
+
+// Seat AI Firms into a fresh world for a battery or a test: on the lowest numbers, from
+// the seed alone. The server uses seatFirms. They start UNDEPLOYED; the scheduler drops
 // them in on its own rhythm, so a world fills up the way it would with people.
 export function spawnAiFirms(state, rules, count, { swap = false } = {}) {
   const personalities = rules.ai_firms.personalities;
@@ -1065,7 +1086,7 @@ export function stepAiFirms(state, rules, applyFn) {
   const cadence = rules.ai_firms.decisionCadence ?? 10;
   for (const firm of state.firms) {
     if (!firm.isAi) continue;
-    if ((next.tick + firm.id) % cadence !== 0) continue;
+    if ((next.tick + firm.aiOffset) % cadence !== 0) continue;
     const { command, telemetry } = aiDecide(next, firm.id, rules);
     for (const t of telemetry) events.push(t);
     if (!command) continue;

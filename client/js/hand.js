@@ -8,7 +8,7 @@
 
 import { ownAgent } from "./models.js";
 
-const CMD_USE_ITEM = 30, CMD_DRAW = 38, CMD_HOLSTER = 39;
+const CMD_USE_ITEM = 30, CMD_DRAW = 38, CMD_HOLSTER = 39, CMD_STANDOFF_CHOICE = 50;
 const TICKS_PER_SECOND = 10;
 
 // The operative who may hold something: on his feet and on the street. In a
@@ -129,6 +129,39 @@ export function hostileStep(armed, act, protectedTicks, now) {
   return { go: false, armed: { act, until: now + WARN_MS } };
 }
 export const secondsOf = (ticks) => Math.ceil((ticks | 0) / TICKS_PER_SECOND);
+
+// What one press does: `command` to send, or `warn` to say first; `armed` is kept for
+// the next press. `command` null: there is nothing to do, and nothing to warn about.
+export function hostilePress(view, act, warnKey, command, armed, now) {
+  if (!command) return { command: null, warn: null, armed };
+  const ticks = ownAgent(view)?.protectedTicks ?? 0, step = hostileStep(armed, act, ticks, now);
+  return { command: step.go ? command : null, armed: step.armed,
+    warn: step.go ? null : { key: warnKey, seconds: secondsOf(ticks) } };
+}
+const harmless = (command, armed) => ({ command, warn: null, armed });
+
+export function handPress(view, items, slot, armed, now) {
+  const row = handSlots(view, items).find((r) => r.slot === slot);
+  if (!row || row.drawn) return harmless(row?.command ?? null, armed);
+  return hostilePress(view, `draw${slot}`, "hand.warn", row.command, armed, now);
+}
+// A patrol is nobody's operative.
+export function firePress(view, target, armed, now) {
+  const command = fireCommand(view, target);
+  if (target.kind !== "agent") return harmless(command, armed);
+  return hostilePress(view, "fire", "hand.warnFire", command, armed, now);
+}
+export function suppressPress(view, items, armed, now) {
+  return hostilePress(view, "suppress", "hand.warnFire", suppressorUse(view, items)?.command ?? null, armed, now);
+}
+const CHOICE_ENGAGE = 0;
+export function standoffPress(view, choice, armed, now) {
+  const agent = ownAgent(view);
+  if (!agent || !view.standoff) return harmless(null, armed);
+  const command = { type: CMD_STANDOFF_CHOICE, agentId: agent.id, standoffId: view.standoff.id, choice };
+  if (choice !== CHOICE_ENGAGE) return harmless(command, armed);
+  return hostilePress(view, "engage", "hand.warnEngage", command, armed, now);
+}
 
 // ── What a shot did ────────────────────────────────────────────────────────
 // The word shown at the place it happened, or null for other people's business.

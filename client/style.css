@@ -72,8 +72,8 @@ button:disabled { color: var(--type-menu-dim); text-shadow: none; }
    normal case, no tracking, no glow, plain ink — this is the half of finding 8
    that is easy to lose while making the other half look good. */
 #building-greet, #building-options span, .city-rows li span:not(.when):not(.val),
-#captured-options .opt-note, #zone-districts .meta, #recovery, #refused, #elsewhere p,
-.toast, #intro-card p, #evac-note, #evac-eta, #standoff-who {
+#captured-options .opt-note, #zone-districts .meta, #recovery, #refused, #elsewhere p, #claim p,
+.toast, #intro-card p, #evac-note, #evac-eta, #standoff-who, #standoff-answer {
   font-family: var(--type-body);
   letter-spacing: normal;
   text-transform: none;
@@ -128,6 +128,31 @@ button[aria-pressed="true"] { background: var(--teal); border-color: var(--teal)
   #splash-terminal { margin: 0; padding: .7rem 1rem; line-height: 1.45; }
   #recovery { margin: 0; padding: .5rem .8rem; }
 }
+#splash-buttons { justify-content: center; }
+/* A phone held sideways, or a low window: the numbers on the left, everything else
+   beside them. One above the other, the recovery code ended below the screen. */
+@media (max-height: 700px) and (min-width: 560px) {
+  #splash { display: grid; grid-template-columns: auto minmax(0, 21rem); align-content: center;
+    justify-content: center; gap: .6rem 1rem; padding: .6rem; }
+  #wordmark { grid-column: 1 / -1; }
+  #splash-terminal { grid-column: 1; grid-row: 2 / span 3; margin: 0; }
+  #splash > :not(#attract, #wordmark, #splash-terminal) { grid-column: 2; }
+  #recovery { margin: 0; padding: .5rem .8rem; }
+}
+@media (max-height: 480px) and (min-width: 560px) {
+  #splash-terminal { grid-row: 1 / span 3; padding: .6rem 1rem; font-size: 11px; line-height: 1.3; }
+}
+
+#claim h2, #claim p { margin: 0; max-width: 30rem; text-align: center; }
+#claim-form { display: flex; flex-direction: column; gap: .6rem; width: min(30rem, 100%); }
+#claim-form label { font-size: .74rem; color: var(--dim); }
+#claim-form .row { justify-content: center; }
+/* 16px: under that a phone zooms the page when the field is tapped. */
+#claim-code { font: 16px var(--type-body); min-height: 44px; width: 100%; padding: 0 .8rem;
+  color: var(--ink); background: var(--panel); border: 1px solid var(--slate); border-radius: 5px; }
+#claim-error { color: var(--ink); background: var(--panel); border: 1px solid var(--alarm);
+  padding: .5rem .8rem; border-radius: 5px; }
+@media (max-height: 480px) { #claim { gap: .5rem; padding: .6rem; } }
 
 #world { padding: 0; }
 #view { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
@@ -173,6 +198,16 @@ button[aria-pressed="true"] { background: var(--teal); border-color: var(--teal)
 #hand .busy { position: absolute; left: 0; bottom: 0; height: 4px; width: 0; background: var(--amber); }
 #protection { color: var(--shield); border-color: var(--shield); }
 #withdrawing { color: var(--amber); }
+#alarm, #raid { color: var(--alarm); border-color: var(--alarm); }
+#pact { color: var(--teal); }
+#hud-left .pill { max-width: min(17rem, 46vw); }
+/* So low that the column would run over the radar: the lines stand side by side. */
+@media (max-height: 480px) and (min-width: 560px) {
+  #hud-left { flex-flow: row wrap; align-content: flex-start; max-width: 20rem; gap: .35rem; }
+  #hud-left .pill { padding: .2rem .6rem; font-size: .74rem; }
+}
+.tag { display: table; margin-top: .25rem; color: var(--amber); font-size: .72rem;
+  border: 1px solid var(--amber); border-radius: 3px; padding: .05rem .35rem; }
 #over-view { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 #over-view span { position: absolute; left: 0; top: 0; white-space: nowrap;
   font-family: var(--type-display); font-size: .68rem; letter-spacing: .06em;

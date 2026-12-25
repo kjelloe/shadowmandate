@@ -17,6 +17,7 @@ import {
   CMD_CUT_JUNCTION, CMD_LIFT_CREDENTIAL,
   CMD_ENTER_BUILDING, CMD_EXIT_BUILDING, CMD_BUY_ITEM, CMD_STANDOFF_CHOICE,
   CMD_PAY_BAIL, CMD_DIALOGUE_CHOICE, CMD_DORMANCY_TICK, CMD_DISCONNECT, CMD_RECONNECT,
+  CMD_SEAT_FIRMS,
   CMD_ENTER_VEHICLE, CMD_EXIT_VEHICLE,
   CMD_ENTER_AREA, CMD_EXIT_AREA, CMD_TAKEDOWN, CMD_HACK_TERMINAL,
 } from "./commands.js";
@@ -26,7 +27,7 @@ import {
 } from "./agents.js";
 import { stepDetection, stepHeat, agentCell } from "./detection.js";
 import {
-  rescueAgent, captureAgent, useItem, drawItem, holsterItem, stepArrests, payBail, ITEM_SIDEARM,
+  rescueAgent, takePrisoner, useItem, drawItem, holsterItem, stepArrests, payBail, ITEM_SIDEARM,
 } from "./combat.js";
 import { dropIn, activateEvac, cancelEvac, extract, stepHqs, hqOf, redropAgent } from "./hq.js";
 import {
@@ -48,6 +49,7 @@ import { stepCivilians } from "./civilians.js";
 import { lightPhase } from "./season.js";
 import { stepRaids } from "./raids.js";
 import { liftCredentialFromGuard } from "./access.js";
+import { seatFirms } from "./ai_firms.js";
 import { applyDormancy } from "./dormancy.js";
 import { sfc32Next } from "../shared/prng.js";
 
@@ -255,7 +257,7 @@ function applyCapture(next, command) {
   if (!actor || !target) return reject(next, command, "no_such_agent");
   if (actor.state !== AGENT_ACTIVE) return reject(next, command, "agent_not_active");
   if (actor.firmId === target.firmId) return reject(next, command, "not_a_rival");
-  const err = captureAgent(next, target, actor.firmId, next.rules.detection, next.rules.agents);
+  const err = takePrisoner(next, actor, target, next.rules.detection, next.rules.agents);
   if (err) return reject(next, command, err);
   return next;
 }
@@ -715,6 +717,10 @@ function dispatch(next, command) {
       return applyConnection(next, command, startGrace);
     case CMD_RECONNECT:
       return applyConnection(next, command, endGrace);
+    case CMD_SEAT_FIRMS: {
+      const refused = seatFirms(next, command);
+      return refused ? reject(next, command, refused) : next;
+    }
     case CMD_ENTER_VEHICLE:
       return applyEnterVehicle(next, command);
     case CMD_EXIT_VEHICLE:

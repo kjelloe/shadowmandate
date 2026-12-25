@@ -10,8 +10,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { standingRows } from "../client/js/models.js";
+import { CMD_SEAT_FIRMS } from "../engine/commands.js";
 import { World, nextSeasonSeed } from "../server/world.js";
 import { loadRuleset } from "../server/ruleset.js";
+import { SEATS } from "./helpers.js";
 import {
   TICKS_PER_DAY, seasonDay, isSeasonOver, isEndless, seasonStanding,
 } from "../engine/season.js";
@@ -22,7 +24,7 @@ function world(overrides = {}) {
   const seasonRules = { ...rules, season: { ...rules.season, ...(overrides.season ?? {}) } };
   return new World({
     id: "test", seed: 4711, size: 48, rules: seasonRules,
-    ledger: null, aiCount: 3, now: () => 1_000_000,
+    ledger: null, ...SEATS(3), now: () => 1_000_000,
   });
 }
 
@@ -97,7 +99,7 @@ test("a rotated world is a REAL world: new city, fresh tick, contracts on the bo
   assert.equal(w.state.tick, 0, "the new season did not start at tick 0");
   assert.ok(w.state.contractPool.length > 0, "season 2 opened with no contracts to take");
   assert.ok(w.state.firms.length > 0, "season 2 opened with no rival Firms");
-  assert.equal(w.commandLog.length, 0, "the previous season's command log survived rotation");
+  assert.deepEqual(w.commandLog.map((c) => c.type), [CMD_SEAT_FIRMS], "a season's log begins with who is who");
 });
 
 test("the new season's seed is derived, never random — a world must be reproducible", () => {

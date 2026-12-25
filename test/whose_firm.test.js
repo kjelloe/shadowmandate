@@ -10,7 +10,7 @@ import { World } from "../server/world.js";
 import { LedgerStore } from "../server/ledger.js";
 import { issueIdentity, claimWithCode } from "../server/identity.js";
 import { CMD_DROP_IN } from "../engine/commands.js";
-import { RULES } from "./helpers.js";
+import { RULES, SEATS } from "./helpers.js";
 
 const HUMANS = 13;                        // 16 Firms less 3 AI
 
@@ -20,7 +20,7 @@ function host(t) {
   let clock = 1_000_000;
   const open = () => {
     const ledger = new LedgerStore(join(dir, "ledger.json"), { startingBank: 200 });
-    const world = new World({ id: "w", seed: 4711, size: 48, rules: RULES, ledger, aiCount: 3, now: () => clock });
+    const world = new World({ id: "w", seed: 4711, size: 48, rules: RULES, ledger, now: () => clock, ...SEATS(3) });
     world.start = () => {};
     return { ledger, world };
   };
@@ -119,6 +119,8 @@ test("Q103: two people on one Firm in an old save: it stays with the first of th
   const h = host(t);
   const [first, second] = [issueIdentity(h.ledger, 5), issueIdentity(h.ledger, 5)];
   h.ledger.applyDebrief("w", { firmId: 5, banked: 100, tierUnlocked: 2 }, 10);
+  h.ledger.data.worlds = {};
+  h.ledger.save();
   h.restart();
   const b = h.hello(second);
   assert.notEqual(b.firmId, 5, "the bank went to whoever came first after the update");
@@ -126,6 +128,20 @@ test("Q103: two people on one Firm in an old save: it stays with the first of th
   assert.equal(h.hello(first).firmId, 5);
   h.restart();
   assert.deepEqual([h.hello(first).firmId, h.hello(second).firmId], [5, b.firmId]);
+});
+
+test("D80: last season's Firm is nobody's own: he gets a random one like everybody else", (t) => {
+  const h = host(t), seen = new Set();
+  const a = h.played();
+  for (let i = 0; i < 40; i++) {
+    h.world.rotateSeason();
+    const { firmId, send } = h.hello(a);
+    seen.add(firmId);
+    h.world.unseat(firmId, send);
+    assert.equal(h.hello(a).firmId, firmId, "for the rest of the season it is his");
+    h.world.unseat(firmId, h.world.seats.get(firmId).send);
+  }
+  assert.ok(seen.size >= 6, `in 40 seasons he played ${[...seen]}`);
 });
 
 test("Q103: nobody is seated on an AI's Firm by an old token", (t) => {
