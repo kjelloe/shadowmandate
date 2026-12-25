@@ -489,7 +489,11 @@ export function blockMassing(tiles, size, seed, districts = null) {
 // own mesh each (there are at most seven: six traits plus unstyled).
 function blockMaterialFor(seed, styleKey, styleIdx) {
   const geo = new THREE.BoxGeometry(1, 1, 1);
-  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  // NOT `vertexColors: true`. A BoxGeometry has no `color` attribute, and a
+  // material that asks for one multiplies by the default (0,0,0): every wall
+  // and roof rendered pure black, and only the emissive windows showed. The
+  // per-building tone is an INSTANCE colour (`setColorAt`), which needs no flag.
+  const mat = new THREE.MeshLambertMaterial();
   const styleCfg = styleKey ? DISTRICT_STYLES?.[styleKey] : null;
   if (WINDOWS) {
     const merged = { ...WINDOWS, ...(styleCfg?.windows ?? {}) };
@@ -535,6 +539,9 @@ export function buildBlocks(tiles, size, seed, districts = null) {
   for (const [styleKey, list] of byStyle) {
     const { geo, mat, lo, span } = blockMaterialFor(seed, styleKey || null, styleIdx++);
     const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+    // Named, because the tests used to find building mass by the material's
+    // `vertexColors` flag — the very flag that painted it black.
+    mesh.userData.role = "mass";
     for (let i = 0; i < list.length; i++) {
       const { x, y, w, h, tone, lift } = list[i];
       // A quarter-turn per instance: four different facades from one window

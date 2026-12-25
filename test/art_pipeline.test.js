@@ -306,11 +306,16 @@ test("building mass carries the window sheet as an emissive map", () => {
   assert.ok(group, "no mass built from block tiles");
   // buildBlocks is a GROUP since the district pass (playtest 5): one
   // window-sheeted mesh per style plus the decoration meshes. Every mesh
-  // whose material carries vertex colours is building mass and must carry
-  // the sheet.
-  const massMeshes = group.children.filter((c) => c.material?.vertexColors);
+  // tagged as mass must carry the sheet.
+  const massMeshes = group.children.filter((c) => c.userData?.role === "mass");
   assert.ok(massMeshes.length > 0, "no building-mass mesh in the block group");
   for (const mesh of massMeshes) {
+    // A material that asks for vertex colours on a geometry that has none
+    // multiplies every wall by black. That shipped for months: the windows
+    // are emissive, so the city still "looked like something".
+    assert.ok(!mesh.material.vertexColors || mesh.geometry.attributes.color,
+      "building mass asks for vertex colours its geometry does not have — the walls render black");
+    assert.ok(mesh.instanceColor, "building mass lost its per-building tone");
     assert.ok(mesh.material.emissiveMap, "a facade has no emissive map — windows would be painted on, not lit");
     // The top face samples the reserved band: BoxGeometry verts 8..15 are the
     // +y and -y faces.

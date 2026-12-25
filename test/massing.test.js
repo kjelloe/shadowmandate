@@ -205,7 +205,7 @@ test("buildBlocks draws one box per massing instance, windows intact", () => {
   const { tiles, size } = varietyMap();
   const { instances } = blockMassing(tiles, size, 4711);
   const group = buildBlocks(tiles, size, 4711);
-  const massMeshes = group.children.filter((c) => c.material?.vertexColors);
+  const massMeshes = group.children.filter((c) => c.userData?.role === "mass");
   const drawn = massMeshes.reduce((a, c) => a + c.count, 0);
   assert.equal(drawn, instances.length,
     "the meshes and the massing disagree about how many boxes the city has");
@@ -361,7 +361,7 @@ test("buildBlocks with districts yields one window sheet per style present", () 
   setTerrainTokens(tokens.terrain);
   const { tiles, size, districts } = districtMap(24, 0, 2);
   const group = buildBlocks(tiles, size, 4711, districts);
-  const massMeshes = group.children.filter((c) => c.material?.vertexColors);
+  const massMeshes = group.children.filter((c) => c.userData?.role === "mass");
   assert.equal(massMeshes.length, 2,
     "two districts with different traits must draw as two styled meshes");
 });
