@@ -21,7 +21,7 @@ them.
 
 ```bash
 npm install && npm start     # then open http://localhost:8080 and play
-npm test                     # 313 tests
+npm test                     # 542 tests
 npm run gallery              # every visual and portrait -> reports/gallery.png
 ```
 
