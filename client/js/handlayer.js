@@ -11,6 +11,7 @@ import { fadeTexture } from "./terrain3d.js";
 // The end of the barrel, from the middle of the figure: he holds it in his right hand.
 const MUZZLE = { out: 0.105, up: 0.124, right: 0.021 }, BODY = 0.1;
 const DASH = 0.09;                         // cells from one dash to the next
+const ANSWER_MS = 1000;                    // how long a shot of your own waits for the server's word
 
 export function createHandLayer(scene, tokens, { still = false } = {}) {
   const cfg = tokens.shot;
@@ -64,7 +65,16 @@ export function createHandLayer(scene, tokens, { still = false } = {}) {
   return {
     // `by` and `target` are keys of placed people; `spot` is where the target
     // cell is, for a shot at nobody we can see.
-    shot(event, { by, target, from, spot }, now) { shots.push({ event, by, target, from, spot, at: now }); },
+    shot(event, { by, target, from, spot }, now) {
+      const own = shots.find((s) => s.asked && !s.answered && s.by === by && ageOf(s, now) < ANSWER_MS);
+      if (own) own.answered = true;
+      shots.push({ event, by, target, from, spot, at: now, flashed: !!own });
+    },
+    // The player's own finger, before the server has answered: a flash and a turn,
+    // never a line or a spark, because nobody knows yet that anything was hit.
+    fired({ by, target, spot }, now) {
+      shots.push({ event: { hit: 0 }, by, target, spot, at: now, asked: true });
+    },
     word(text, { target, spot }, now) { words.push({ ...text, target, spot, at: now }); },
 
     // Whoever fires looks where he fires, for as long as the spark lasts.
@@ -101,10 +111,11 @@ export function createHandLayer(scene, tokens, { still = false } = {}) {
       let lit = 0;
       for (const s of shots) {
         const age = ageOf(s, now);
+        if (!placeOf(s.by) && !s.from) continue;
         const by = placeOf(s.by) ?? s.from, to = placeOf(s.target) ?? s.spot;
         const from = muzzle(by, Math.atan2(to.x - by.x, to.z - by.z));
-        if (age < (still ? cfg.stillMs : cfg.lineMs)) line(from, chest(to), cfg.line, pixel * 3);
-        if (!still && age < cfg.flashMs) {
+        if (!s.asked && age < (still ? cfg.stillMs : cfg.lineMs)) line(from, chest(to), cfg.line, pixel * 3);
+        if (!still && !s.flashed && age < cfg.flashMs) {
           glow(from, cfg.flash, 0.035, 1);
           if (lit < lights.length) {
             const l = lights[lit++];
@@ -112,7 +123,7 @@ export function createHandLayer(scene, tokens, { still = false } = {}) {
             l.intensity = cfg.light.intensity;
           }
         }
-        if (age < cfg.sparkMs) {
+        if (!s.asked && age < cfg.sparkMs) {
           const share = age / cfg.sparkMs;
           glow(chest(to), s.event.hit ? cfg.spark : tokens.marks.aimBlocked,
             (s.event.hit ? 0.03 : 0.015) * (still ? 1 : 1 + share), 1 - share);

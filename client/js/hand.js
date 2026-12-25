@@ -96,6 +96,29 @@ export function fireCommand(view, target) {
   return { type: CMD_USE_ITEM, agentId: agent.id, slot: agent.drawn - 1, cellX: target.cellX, cellY: target.cellY };
 }
 
+// Whether the muzzle may flash before the server has answered: only for a shot the
+// view itself says will go. Anything else waits for the engine's word.
+export function flashesNow(view, target) {
+  const agent = armedAgent(view);
+  return !!agent?.drawn && !target.blocked && !(agent.itemReadyIn > 0);
+}
+
+// ── The suppressor (Q92) ───────────────────────────────────────────────────
+// Worked with empty hands, so the engine sends no aim for it. The button shows
+// when a rival on his feet is within the item's reach; everything else (is he
+// protected, are your hands busy) is the engine's to refuse. Not in a standoff:
+// there it can only fail and give you away (Q82).
+export function suppressorUse(view, items) {
+  const agent = armedAgent(view), item = (items ?? []).find((i) => !i.needsDrawn);
+  if (!agent || !item || agent.drawn || view.standoff) return null;
+  const cell = (v) => Math.floor(v / 256);
+  const away = (r) => Math.abs(cell(r.x) - cell(agent.x)) + Math.abs(cell(r.y) - cell(agent.y));
+  const [rival] = (view.rivals ?? []).filter((r) => r.state === 1 && away(r) <= item.range)
+    .sort((a, b) => away(a) - away(b) || a.id - b.id);
+  return rival ? { rivalId: rival.id,
+    command: { type: CMD_USE_ITEM, agentId: agent.id, slot: item.slot, cellX: cell(rival.x), cellY: cell(rival.y) } } : null;
+}
+
 // ── Protection (Q63, Q88) ──────────────────────────────────────────────────
 // Landing protection ends with the player's own first hostile act, and drawing
 // is one. So the first press only says so; the second one, soon after, does it.
@@ -113,6 +136,12 @@ export function shotWord(event, view) {
   const mine = (id) => (view?.agents ?? []).some((a) => a.id === id);
   if (event.type === "agentHurt" && mine(event.agentId)) {
     return { key: "shot.hurt", args: [event.condition], bad: true, agentId: event.agentId };
+  }
+  if (event.type === "agentSubdued" && mine(event.byAgentId)) {
+    return { key: "shot.subdued", good: true, rivalId: event.agentId };
+  }
+  if (event.type === "subdueFailed" && mine(event.agentId)) {
+    return { key: "shot.seenComing", bad: true, rivalId: event.targetAgentId };
   }
   if (event.type !== "shotFired") return null;
   if (mine(event.agentId)) {

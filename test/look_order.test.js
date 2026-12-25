@@ -239,6 +239,46 @@ test("SCENE: the street lamps' light fades by day", async () => {
   assert.ok(Math.abs(day / night - terrain.road.dayGlow) < 0.02, `by day ${(day / night).toFixed(2)} of it is left`);
 });
 
+test("SCENE: lamp heads and windows are dimmed by day, and come back at night", async () => {
+  const stage = await openScene({ tiles: street(), size: SIZE });
+  const read = () => {
+    let windows = null, heads = [];
+    stage.scene.traverse((o) => {
+      if (o.isMesh && o.material.userData?.windows) windows = o.material.emissiveIntensity;
+      if (o.isInstancedMesh && o.geometry.type === "BoxGeometry" && Math.abs(o.geometry.parameters.width - 0.055) < 1e-9 && o.material.isMeshBasicMaterial) {
+        heads.push(brightnessOf(o.material.color.toArray()));
+      }
+    });
+    return { windows, heads: mean(heads) };
+  };
+  const settle = (night) => { for (let i = 0; i < 80; i++) stage.draw(streetView(SIZE, { night }), 0.25); return read(); };
+  const night = settle(true), day = settle(false), again = settle(true);
+  assert.equal(night.windows, 1);
+  assert.ok(Math.abs(day.windows - terrain.windows.dayGlow) < 0.01, `windows at ${day.windows} by day`);
+  assert.ok(day.heads < night.heads * 0.75, `lamp heads ${night.heads.toFixed(0)} by night, ${day.heads.toFixed(0)} by day`);
+  assert.ok(Math.abs(again.windows - 1) < 0.01 && Math.abs(again.heads - night.heads) < 1);
+});
+
+test("SCENE: smoke is cut away round the operative even where no building hides him", async () => {
+  const stage = await openScene({ tiles: street(), size: SIZE, districts: { owner: new Array(SIZE * SIZE).fill(0), traits: [TRAIT_STYLES.indexOf("industrial")] } });
+  const radii = (role) => {
+    let out = null;
+    stage.scene.traverse((o) => {
+      const smoke = o.isInstancedMesh && o.geometry.type === "SphereGeometry" && o.material.transparent;
+      if (role === "smoke" ? !smoke : o.userData.role !== "mass") return;
+      const shader = { ...THREE.ShaderLib.lambert, uniforms: {} };
+      o.material.onBeforeCompile(shader);
+      out = shader.uniforms.cutRadii.value.y;
+    });
+    return out;
+  };
+  stage.draw(streetView(SIZE));
+  assert.equal(radii("smoke"), 0, "nobody to see, nothing to cut");
+  for (let i = 0; i < 60; i++) stage.draw(streetView(SIZE, { agents: [operative(8, 8)] }));
+  assert.ok(Math.abs(radii("smoke") - tokens.cutaway.dither) < 1e-9);
+  assert.notEqual(radii("mass"), null);
+});
+
 test("the cut-away thins out toward its rim instead of ending at a line", () => {
   assert.ok(tokens.cutaway.dither >= tokens.cutaway.clear * 2, "hardly any room to thin out in");
   const material = {};

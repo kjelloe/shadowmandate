@@ -31,7 +31,7 @@ function standInContext() {
 
 let clock = 1000;
 
-export async function openScene({ tiles, size, seed = 4711, districts = null }) {
+export async function openScene({ tiles, size, seed = 4711, districts = null, width = 640, height = 360 }) {
   globalThis.window ??= { devicePixelRatio: 1 };
   globalThis.self ??= globalThis;
   performance.now = () => clock;
@@ -41,7 +41,7 @@ export async function openScene({ tiles, size, seed = 4711, districts = null }) 
   await loadArt();
   const context = standInContext();
   const canvas = {
-    width: 640, height: 360, clientWidth: 640, clientHeight: 360, style: {},
+    width, height, clientWidth: width, clientHeight: height, style: {},
     getContext: () => context, addEventListener() {}, removeEventListener() {},
   };
   const client = createScene(canvas);

@@ -124,8 +124,9 @@
   "walls": ["#20242A", "#282D34", "#31373F"],
   "unknown": "#222222",
   "backdrop": "#0B0E14",
-  "note_windows": "The lit windows are what make a dark tower read as a TOWER rather than a hole in the render (the reference image is mostly windows). Deterministic per seed; density is the fraction of sockets lit. Warm is interior sodium, cool is screen-glow — two temperatures is what makes a facade look inhabited rather than printed.",
+  "note_windows": "The lit windows are what make a dark tower read as a TOWER rather than a hole in the render (the reference image is mostly windows). Deterministic per seed; density is the fraction of sockets lit. Warm is interior sodium, cool is screen-glow — two temperatures is what makes a facade look inhabited rather than printed. dayGlow: the share of their light left by day.",
   "windows": {
+   "dayGlow": 0.35,
    "lit": "#E4B45A",
    "cool": "#7FB6D9",
    "density": 0.4
@@ -149,7 +150,7 @@
    "bin": "#2F3A38",
    "binChance": 0.09
   },
-  "note_road": "The street dressing (playtest 5): streets are 2-lane with a broken centre line (D75), transit avenues are 4-lane with a double centre line and lane dashes, and lamp posts stand at the kerb — some lit (warm sodium or cool halide; cone and pool are their opacities, dayGlow the share of them left by day), some dead, some blinking. All deterministic per seed, all decorative: markings are paint on the ground and lamps sit OFF the cell centres, so nothing covers an agent or implies an obstacle. lampGap: cells between lamps, on alternating sides. litShare/blinkShare partition the lamps (the remainder are dead — this city does not maintain its streets). sidewalk and frontage where a district names no paving. kerbShade: the kerb stone against its paving.",
+  "note_road": "The street dressing (playtest 5): streets are 2-lane with a broken centre line (D75), transit avenues are 4-lane with a double centre line and lane dashes, and lamp posts stand at the kerb — some lit (warm sodium or cool halide; cone and pool are their opacities, dayGlow the share of them left by day, when the heads go as far toward lampOff), some dead, some blinking. All deterministic per seed, all decorative: markings are paint on the ground and lamps sit OFF the cell centres, so nothing covers an agent or implies an obstacle. lampGap: cells between lamps, on alternating sides. litShare/blinkShare partition the lamps (the remainder are dead — this city does not maintain its streets). sidewalk and frontage where a district names no paving. kerbShade: the kerb stone against its paving.",
   "road": {
    "marking": "#787E86",
    "sidewalk": "#6A655D",
@@ -166,7 +167,7 @@
    "blinkShare": 0.15,
    "cone": 0.14,
    "pool": 0.4,
-   "dayGlow": 0.25
+   "dayGlow": 0.1
   },
   "note_clutter": "Street furniture (playtest 3, finding 3 — the reference city is CLUTTERED at ground level). Purely cosmetic, deterministic per seed, placed only on alleys, yards and rough ground, and kept low and OFF cell centres: the honesty rule means decoration must never cover an agent or read as an obstacle the simulation does not model. density is per eligible cell.",
   "clutter": {
@@ -317,6 +318,14 @@
   "leanHurry": 6,
   "leanSneak": 10,
   "sneakHeight": 0.92
+ },
+ "note_camera": "Q93. drawn: the least the picture shows while a weapon is drawn, in cells: across on a narrow screen, down on a wide one (measured on the screen, not along the ground). A target at full range (2 cells) stands 1.0 to 1.2 cells up or down the picture, and a head is 0.13 more. easeSeconds: time to get there and back. The player's own zoom is never overruled (S12).",
+ "camera": {
+  "drawn": {
+   "across": 4.5,
+   "down": 2.9,
+   "easeSeconds": 0.35
+  }
  },
  "note_cutaway": "Seeing your own operative behind a building (specs/10, 3.1). Building fragments between him and the camera are dropped within `clear` cells of him on the screen, and ever fewer of them out to `dither`, so the hole has no edge. fadeSeconds: time to open and close.",
  "cutaway": {

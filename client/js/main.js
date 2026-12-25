@@ -22,7 +22,7 @@ import {
 } from "./models.js";
 
 import {
-  handSlots, targetUnder, aimLabelKey, fireCommand, hostileStep, secondsOf, shotWord, rejectionKey,
+  handSlots, targetUnder, aimLabelKey, fireCommand, flashesNow, suppressorUse, hostileStep, secondsOf, shotWord, rejectionKey,
 } from "./hand.js";
 import { createAttract } from "./attract.js";
 
@@ -375,6 +375,7 @@ function renderHand(view) {
   shield.hidden = !(own?.protectedTicks > 0);
   if (!shield.hidden) shield.textContent = t("hand.protected", secondsOf(own.protectedTicks));
   $("#withdrawing").hidden = !own?.withdrawing;
+  $("#suppress-btn").hidden = !suppressorUse(view, session.content?.items);
 }
 
 // Anything that would end his protection asks once first.
@@ -392,8 +393,15 @@ function pressHand(slot) {
 }
 function fireAt(target) {
   const command = fireCommand(session.view, target);
-  if (command && (target.kind !== "agent" || meansIt("fire", "hand.warnFire"))) session.send(command);
+  if (command && (target.kind !== "agent" || meansIt("fire", "hand.warnFire"))) {
+    session.send(command);
+    if (flashesNow(session.view, target)) renderer.fired(command.agentId, target);
+  }
 }
+$("#suppress-btn").addEventListener("click", () => {
+  const use = suppressorUse(session.view, session.content?.items);
+  if (use && meansIt("suppress", "hand.warnFire")) session.send(use.command);
+});
 
 // The words over the picture follow it every frame. They are kept and reused; a
 // new element each frame would be thousands a minute.

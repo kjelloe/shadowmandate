@@ -36,13 +36,13 @@ const passable = (state, x, y) => ![4, 10].includes(state.map.cells[y * state.si
 
 // A place where a rival two cells off can be hit, and one where he cannot,
 // because a building stands in between. Asked of the engine, not worked out.
-function pair(state, blocked) {
+function pair(state, blocked, steps = [[2, 0], [0, 2], [1, 1], [-1, 1], [1, -1]]) {
   const { size } = state;
   for (let y = 8; y < size - 8; y++) {
     for (let x = 8; x < size - 8; x++) {
       if (state.map.cells[y * size + x] !== 1) continue;
       const fits = (cx, cy) => (blocked ? passable(state, cx, cy) : state.map.cells[cy * size + cx] === 1);
-      for (const [dx, dy] of [[2, 0], [0, 2], [1, 1], [-1, 1], [1, -1]]) {
+      for (const [dx, dy] of steps) {
         if (!fits(x + dx, y + dy)) continue;
         const actor = placeAgent(state, { cellX: x, cellY: y });
         const why = reachRefusal(state, actor, SIDEARM, x + dx, y + dy, RULES.combat);
@@ -53,9 +53,9 @@ function pair(state, blocked) {
   throw new Error(`no place with ${blocked}`);
 }
 
-function stage({ blocked = null, protect = 0, rivalDrawn = 0, patrol = false } = {}) {
+function stage({ blocked = null, protect = 0, rivalDrawn = 0, patrol = false, beside = false } = {}) {
   const state = makeWorld({ seed: SEED });
-  const [me, them] = pair(state, blocked);
+  const [me, them] = pair(state, blocked, beside ? [[1, 0], [0, 1]] : undefined);
   placeAgent(state, { cellX: me[0], cellY: me[1] });
   const rival = placeAgent(state, { agentId: 1, firmId: 1, cellX: them[0], cellY: them[1] });
   state.patrols = patrol ? [{ ...state.patrols[0], x: them[0], y: them[1], alertTicks: 0 }] : [];
@@ -145,7 +145,18 @@ try {
   });
   const settle = async (n = 4) => { for (let i = 0; i < n; i++) { peer.tick(1); await sleep(110); } };
 
-  const further = () => page.evaluate(() => { for (let i = 0; i < 2; i++) document.getElementById("zoom-out").click(); });
+  // Beside a rival with empty hands (Q92): once refused, once done.
+  const suppress = () => page.evaluate(() => document.getElementById("suppress-btn").click());
+  await open(stage({ beside: true, protect: { firm: 1, ticks: 400 } }));
+  await shoot("suppressor");
+  await suppress();
+  await sleep(200);
+  console.log("suppressor on a protected rival:", await text(".toast"));
+  await open(stage({ beside: true }));
+  await suppress();
+  await sleep(200);
+  console.log("suppressor:", await text("#over-view span"), "button left:", await text("#suppress-btn"));
+  await shoot("suppressed");
 
   await open(stage({ rivalDrawn: SIDEARM + 1 }));
   console.log(`renderer: ${await rendererName(page)}`);
@@ -154,9 +165,6 @@ try {
   await settle();
   console.log("clear line:", await text("#over-view span"), await text("#hand .state"));
   await shoot("clear");
-  await further();
-  await sleep(200);
-  await shoot("clear-further");
   await tapTarget();
   await sleep(40);
   await shoot("shot");
@@ -176,7 +184,6 @@ try {
   console.log("refused:", await text(".toast"));
 
   await open(stage({ protect: { firm: 1, ticks: 400 } }));
-  await further();
   await press(SIDEARM);
   await settle();
   console.log("protected rival:", await text("#over-view span"));
@@ -192,7 +199,6 @@ try {
   console.log("and again:", await text("#protection"), await text(".toast"));
 
   await open(stage({ patrol: true }));
-  await further();
   await press(DISRUPTOR);
   await settle(2);                                       // it walks on meanwhile
   console.log("patrol:", await text("#over-view span"));

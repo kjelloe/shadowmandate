@@ -396,8 +396,12 @@ gardens, masts and tanks were already in (playtest 5); this pass closes the
 - **Signs show their hex.** They are unlit, so their colour goes through
   `THREE.Color`; written raw, as tiles are, they came out washed.
 - **Ground patches** (`tokens.ground`): soft shade under everybody on foot and
-  under cars, light before a door that opens. Lamp light has no rim now and fades
-  to a quarter by day.
+  under cars, light before a door that opens. Lamp light has no rim now.
+- **By day** lamp light and lamp heads keep a tenth (`road.dayGlow`), lit windows a
+  third (`windows.dayGlow`), eased with the same day/night value as the lights. Signs
+  and shop windows stay lit.
+- **Smoke never covers the operative**: the cut-away's hole is always open in it,
+  whether or not a building hides him.
 - **Lamps by rule**: one each 1.4 cells, on alternating sides, one in ten dead.
 - **The operative's ring** is a third smaller and stays under his shoulders at
   street zoom. **The cut-away** thins out toward its rim.

@@ -583,6 +583,7 @@ function blockMaterialFor(seed, styleKey, styleIdx) {
     mat.emissiveMap = tex;
   }
   const walls = (styleCfg?.walls ?? WALLS).map(hexRgb);
+  mat.userData.windows = !!WINDOWS;
   return { mat, walls, bay: FACADE.bay * (windows.scale ?? 1) };
 }
 
@@ -1414,7 +1415,7 @@ export function buildRoads(tiles, size, seed, districts = null) {
     const poolGeo = new THREE.CircleGeometry(0.42, 20);
     // Light has no rim: the pool fades outward and the cone fades downward.
     const poolFade = softDisc(), coneFade = fadeTexture((u, v) => v);
-    const glow = [];
+    const glow = [], heads = [], dead = new THREE.Color().setRGB(...hexRgb(ROAD.lampOff));
     const glowing = (hex, opacity, alphaMap) => {
       const m = basic(hex, opacity);
       m.alphaMap = alphaMap;
@@ -1457,6 +1458,7 @@ export function buildRoads(tiles, size, seed, districts = null) {
           quat.identity();
         }
       }
+      if (!off) heads.push({ material: head.material, lit: head.material.color.clone(), off: dead });
       for (const p of parts) { p.instanceMatrix.needsUpdate = true; group.add(p); }
       if (key.startsWith("blinkA")) blink.A.push(...parts.slice(0));
       if (key.startsWith("blinkB")) blink.B.push(...parts.slice(0));
@@ -1464,6 +1466,7 @@ export function buildRoads(tiles, size, seed, districts = null) {
     // The scene toggles these by tick phase; posts stay, only the glow blinks.
     group.userData.blink = blink;
     group.userData.glow = glow;
+    group.userData.heads = heads;
   }
   return group;
 }

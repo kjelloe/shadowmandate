@@ -6,12 +6,13 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { Vector3 } from "three";
 import { readFileSync, readdirSync } from "node:fs";
 import {
-  insidePicture, handSlots, aimMarks, aimLabelKey, targetUnder, fireCommand, hostileStep, WARN_MS, secondsOf, shotWord, rejectionKey,
+  insidePicture, handSlots, aimMarks, aimLabelKey, targetUnder, fireCommand, hostileStep, WARN_MS, secondsOf, shotWord, rejectionKey, flashesNow, suppressorUse,
 } from "../client/js/hand.js";
 import { standingRows, cityPanel, toastsFor, journalLine } from "../client/js/models.js";
-import { setHeld } from "../client/js/asset_factory.js";
+import { setHeld, FIGURE_HEIGHT } from "../client/js/asset_factory.js";
 import { apply } from "../engine/reducer.js";
 import { buildView } from "../engine/view.js";
 import { itemCatalog, reachRefusal } from "../engine/combat.js";
@@ -348,4 +349,150 @@ test("SCENE: whoever has been put out lies down", async () => {
 
 test("a figure without a raised arm is left alone", () => {
   setHeld({ getObjectByName: () => undefined }, 3);
+});
+
+// ── The suppressor (Q92) ───────────────────────────────────────────────────
+
+test("the suppressor's button is there exactly while a rival on his feet is in reach of an empty hand", () => {
+  const shown = (state) => !!suppressorUse(viewOf(state), items);
+  assert.equal(shown(street(1)), true);
+  assert.equal(shown(street(2)), false, "two cells is out of its reach");
+  assert.equal(shown(tick(apply(street(1), { type: CMD_DRAW, agentId: 0, slot: 2 }), 2)), false, "a weapon is in the hand");
+  const down = street(1);
+  down.agents[1].state = 2;
+  assert.equal(shown(down), false, "he is down already");
+  const view = viewOf(street(1));
+  assert.equal(view.standoff, null);
+  assert.equal(suppressorUse({ ...view, standoff: { id: 0 } }, items), null, "in a standoff it can only fail");
+  assert.equal(suppressorUse({ ...view, agents: [{ ...view.agents[0], insideAreaId: 3 }] }, items), null);
+  assert.equal(suppressorUse(view, null), null, "before the welcome there is no catalogue");
+  assert.equal(suppressorUse({ ...view, rivals: [{ ...view.rivals[0], id: 9, x: view.agents[0].x - 256 }, view.rivals[0]] }, items).rivalId, 1);
+  both("hand.suppress");
+});
+
+test("its press is the engine's own command: it downs him, fails loudly, or is refused in words", () => {
+  const use = (set) => {
+    const state = street(1);
+    set(state);
+    const { command } = suppressorUse(viewOf(state), items);
+    assert.ok(validate(command), JSON.stringify(command));
+    const after = apply(state, command);
+    return { after, word: after.events.map((e) => shotWord(e, viewOf(after))).find(Boolean) };
+  };
+  const worked = use(() => {});
+  assert.equal(worked.after.agents[1].state, 2);
+  assert.deepEqual(worked.word, { key: "shot.subdued", good: true, rivalId: 1 });
+  const failed = use((s) => { s.agents[0].detection = 2; });
+  assert.equal(failed.after.agents[1].state, 1);
+  assert.deepEqual(failed.word, { key: "shot.seenComing", bad: true, rivalId: 1 });
+  const refused = use((s) => { s.firms[1].protectedUntil = s.tick + 50; }).after.events.find((e) => e.type === "rejected");
+  assert.equal(refused.reason, "target_protected");
+  assert.equal(shotWord({ type: "agentSubdued", agentId: 0, byAgentId: 1 }, viewOf(street(1))), null, "not your doing");
+  for (const word of ["subdued", "seenComing"]) both(`shot.${word}`);
+});
+
+// ── The flash before the answer ────────────────────────────────────────────
+
+test("the muzzle flashes at once only for a shot the view says will go", () => {
+  const view = (more) => streetView(8, { agents: [operative(3, 3, { drawn: 3, itemReadyIn: 0, ...more })] });
+  assert.equal(flashesNow(view(), { blocked: null }), true);
+  assert.equal(flashesNow(view(), { blocked: "no_line_of_fire" }), false);
+  assert.equal(flashesNow(view({ itemReadyIn: 4 }), { blocked: null }), false);
+  assert.equal(flashesNow(view({ drawn: 0 }), { blocked: null }), false);
+});
+
+test("SCENE: your own shot flashes at the tap, shows its hit with the answer, and flashes once", async () => {
+  const stage = await openScene({ tiles: plaza(), size: SIZE });
+  const view = streetView(SIZE, { agents: [operative(6, 6, { drawn: 3, aim: aimAt(null) })], rivals: [rival()] });
+  const seen = () => {
+    let light = 0, over = 0;
+    stage.scene.traverseVisible((o) => { if (o.isPointLight) light += o.intensity; if (o.isMesh && o.renderOrder === 6) over++; });
+    return { light, over };
+  };
+  const event = { type: "shotFired", agentId: 0, slot: 2, fromX: at(6), fromY: at(6), cellX: 8, cellY: 6, hit: 1, targetAgentId: 5 };
+  for (let i = 0; i < 90; i++) stage.draw(view);
+  const quiet = seen();
+  assert.equal(quiet.light, 0);
+  stage.client.fired(0, stage.client.overlay().aims[0]);
+  stage.draw(view, 0.02);
+  assert.ok(seen().light > 0, "no flash at the tap");
+  assert.equal(seen().over, quiet.over + 1, "more than a flash before anybody knows");
+  stage.draw(view, 0.15);
+  assert.deepEqual(seen(), quiet, "a refused shot leaves nothing behind");
+  stage.client.shot(event, view);
+  stage.draw(view, 0.02);
+  assert.equal(seen().light, 0, "it flashed twice");
+  assert.equal(seen().over, quiet.over + 2, "line and spark, with the answer");
+  for (let i = 0; i < 3; i++) stage.draw(view, 0.2);
+  stage.client.shot(event, view);
+  stage.draw(view, 0.02);
+  assert.ok(seen().light > 0, "one tap answers for one shot; the next one flashes for itself");
+});
+
+// ── The camera while a weapon is drawn (Q93) ───────────────────────────────
+
+const SCREENS = [[1280, 720], [390, 844], [360, 640]];
+const TOKENS = json("client/assets/metadata/style_tokens.json");
+const roomy = (width, height) => openScene({ tiles: new Array(32 * 32).fill(3), size: 32, width, height });
+const armed = (drawn, more = {}) => streetView(32, { agents: [operative(16, 16, { drawn, aim: [] })], ...more });
+const settle = (stage, view) => { for (let i = 0; i < 120; i++) stage.draw(view); };
+
+test("SCENE: with a weapon drawn a target at full range is inside the picture, in every view and on every screen", async () => {
+  const MARGIN = 0.04;                                    // of the picture's width and height, from boots to crown
+  const range = Math.max(...items.filter((i) => i.needsDrawn).map((i) => i.range));
+  const places = [];
+  for (let dx = -range; dx <= range; dx++) {
+    for (const dy of new Set([range - Math.abs(dx), Math.abs(dx) - range])) places.push([dx, dy]);
+  }
+  assert.equal(places.length, 4 * range);
+  // Straight along a street a patrol keeps to a pavement, 0.4 of a cell to one side.
+  for (const along of [range, -range]) for (const kerb of [0.4, -0.4]) places.push([along, kerb], [kerb, along]);
+  for (const [width, height] of SCREENS) {
+    const stage = await roomy(width, height);
+    const { camera } = stage.client.inspect(), tall = FIGURE_HEIGHT * TOKENS.scale.figure;
+    const room = () => Math.min(...places.flatMap(([dx, dy]) => [0, tall].map((up) => {
+      const p = new Vector3(16.5 + dx, up, 16.5 + dy).project(camera);
+      return (1 - Math.max(Math.abs(p.x), Math.abs(p.y))) / 2;
+    })));
+    for (let quarter = 0; quarter < 4; quarter++) {
+      settle(stage, armed(3));
+      assert.ok(room() >= MARGIN, `${width}x${height}, view ${quarter}: ${room().toFixed(3)} to spare`);
+      stage.client.rotateBy(1);
+    }
+    settle(stage, armed(0));
+    assert.equal(stage.client.inspect().shownCells, 3.5, "holstering does not bring the picture back");
+  }
+});
+
+test("SCENE: the camera eases out and back by time, and cuts under reduced motion", async () => {
+  const after = async (step, seconds) => {
+    const stage = await roomy(1280, 720);
+    settle(stage, armed(0));
+    for (let t = 0; t < seconds - 1e-9; t += step) stage.draw(armed(3), step);
+    return stage.client.inspect().shownCells;
+  };
+  const [fine, coarse, whole] = [await after(1 / 120, 0.1), await after(1 / 20, 0.1), await after(1 / 60, 2)];
+  assert.ok(fine > 3.6 && fine < whole - 0.1, `${fine} on the way to ${whole}`);
+  assert.ok(Math.abs(fine - coarse) < 0.02, `${fine} at 120 frames, ${coarse} at 20`);
+  globalThis.matchMedia = () => ({ matches: true });
+  try { assert.equal(await after(1 / 60, 1 / 60), whole); } finally { delete globalThis.matchMedia; }
+});
+
+test("SCENE: the player's own zoom wins over the camera's", async () => {
+  const stage = await roomy(1280, 720), cells = () => stage.client.inspect().shownCells;
+  settle(stage, armed(3));
+  const eased = cells();
+  stage.client.zoomBy(0.5);
+  assert.ok(Math.abs(cells() - eased / 2) < 1e-9, "his zoom starts from what he sees");
+  settle(stage, armed(3));
+  assert.ok(Math.abs(cells() - eased / 2) < 1e-9, "the camera took it back");
+  settle(stage, armed(0));
+  assert.ok(Math.abs(cells() - eased / 2) < 1e-9, "holstering changed his zoom");
+  settle(stage, armed(3));
+  assert.ok(Math.abs(cells() - eased) < 1e-9, "the next draw helps again");
+  settle(stage, armed(0));
+  stage.client.zoomBy(8);
+  const far = cells();
+  settle(stage, armed(3));
+  assert.equal(cells(), far, "further out than needed, nothing moves");
 });

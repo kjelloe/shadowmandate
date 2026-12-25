@@ -285,6 +285,8 @@ async function main() {
       for (let i = 0; i < tries && !ok(last); i++) { await sleep(150); last = await read(); }
       return last;
     };
+    // It worked, he saw it coming, or one of the refusals a fair press can get.
+    const SUPPRESSED = /^(SILENCED|SAW YOU COMING|Hands busy: wait a moment|Nobody is there|Too far away|Protected: cannot be attacked now)$/;
     const DISRUPTOR = 1, SIDEARM = 2, WARN = /protected for \d+ s/i;
     let h = await until(() => hand(DISRUPTOR), (x) => x.shown);
     check("the hand shows a button per item, by name and state", h.shown && /disruptor.*holstered/i.test(h.text ?? ""), JSON.stringify(h));
@@ -444,6 +446,30 @@ async function main() {
       await pressHand(SIDEARM);
       h = await until(() => hand(SIDEARM), (x) => x.drawn === 0);
       check("and he holsters again", h.drawn === 0, JSON.stringify(h));
+
+      // --- the suppressor (Q92) ----------------------------------------------
+      // The other one stands there with his weapon out, so no standoff opens. Two
+      // cells away there is no button; beside him there is, and pressing it has an
+      // answer on the page, whichever it is.
+      const suppressor = () => evalT(() => {
+        const a = window.__smView.agents.find((x) => x.state === 1), r = window.__smView.rivals[0];
+        const away = a && r ? Math.abs((a.x >> 8) - (r.x >> 8)) + Math.abs((a.y >> 8) - (r.y >> 8)) : null;
+        return { away, shown: !document.getElementById("suppress-btn").hidden };
+      }, undefined, "read the suppressor's button");
+      const apart = await suppressor();
+      check("no suppressor button while he is out of its reach", apart.away > 1 && !apart.shown, JSON.stringify(apart));
+      await evalT(() => {
+        const { agents, rivals } = window.__smView, a = agents.find((x) => x.state === 1);
+        window.__smSend({ type: 20, agentId: a.id, cellX: rivals[0].x >> 8, cellY: rivals[0].y >> 8 });
+      }, undefined, "walk up to him");
+      const beside = await until(suppressor, (x) => x.shown, 200);
+      check("beside him the suppressor's button appears", beside.shown && beside.away <= 1, JSON.stringify(beside));
+      const reach = await hitTest("suppress-btn");
+      check("and it is not buried", reach.ok, reach.why);
+      await evalT(() => document.getElementById("suppress-btn").click(), undefined, "press the suppressor");
+      const answer = await until(async () => [...(await labels()).over, ...await toasts()],
+        (x) => x.some((s) => SUPPRESSED.test(s)), 40);
+      check("the suppressor works, or says why not", answer.some((s) => SUPPRESSED.test(s)), JSON.stringify(answer));
     } finally { rival.leave(); }
 
     // --- no silent failures ------------------------------------------------

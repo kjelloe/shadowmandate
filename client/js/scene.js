@@ -32,7 +32,7 @@ import { slewAlpha, smoothTo, startGait, advanceGait, gaitPose } from "./motion.
 import { createPixelPass } from "./pixelpass.js";
 import { lightFrom } from "./lighting.js";
 import { createHandLayer } from "./handlayer.js";
-import { aimMarks, insidePicture } from "./hand.js";
+import { aimMarks, armedAgent, insidePicture } from "./hand.js";
 import { createCutaway, massIndex, figureBehindMass } from "./cutaway.js";
 import { resolveVisual, tintFor, detectionMark } from "./asset_resolver.js";
 import { art } from "./assets.js";
@@ -136,6 +136,12 @@ export function figureRings(figureScale, zoomCells) {
   const zoom = figureScale * Math.max(0.6, Math.min(3, zoomCells / 10));
   return { own: OWN_RING * zoom, npc: NPC_RING * zoom };
 }
+// The least the picture must show while a weapon is drawn (Q93), in cells across.
+// Two numbers, because a wide screen runs out of street at the top and the bottom,
+// a phone at its sides. Never closer than the player's own zoom.
+export function drawnZoom(own, { across, down }, aspect) {
+  return Math.max(own, across, down * aspect);
+}
 export const RING_RADIUS = 0.62, RING_TUBE = 0.07;
 
 const FLINCH = 0.45;               // radians a figure leans back when it is hit
@@ -181,10 +187,12 @@ export function createScene(canvas) {
   }
 
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 500);
-  let zoomCells = 3.5;         // how many cells fit across the view — the
+  let zoomCells = 3.5;          // how many cells fit across the view — the
                                // playtest-12 ruling: figures ~50px at default,
                                // the full 8x at closest zoom, buildings 4x on
                                // screen; overview is a zoom-out or the minimap
+  let shownCells = zoomCells;  // what is drawn: the zoom, eased out while a weapon is drawn
+  let drawnShare = 0;          // how far that ease has gone, 0..1
   let surface = null;          // what a foot stands on (specs/10, 3.1)
   let mass = null;             // the building boxes, for "does one hide him?"
   let pixelPass = null;        // built the first time the pixel look is asked for
@@ -192,10 +200,13 @@ export function createScene(canvas) {
   const show = () => (pixelLook ? pixelPass.render(scene, camera) : renderer.render(scene, camera));
   let cutOpen = 0;             // how far the hole round the operative is open
   const cutaway = createCutaway(tokens.cutaway);
+  const smokeCut = createCutaway(tokens.cutaway);   // smoke never covers him, building or not
   const stillLegs = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
   let terrainTiles = null;     // kept for the walking-position decision (D61)
   const lane = { x: 0, z: 0 }; // the slewed lateral walk offset (D61)
   let lampGlow = [];           // cones and pools of the street lamps, dimmed by day
+  let lampHeads = [];          // their heads, which go most of the way to a dead lamp's grey
+  let windowed = [];           // building materials with lit windows, dimmed by day
   let blinkGroups = null;      // faulty street lamps (playtest 5), toggled by tick
   let smokeGroups = null;      // chimney plumes (playtest 13), drifted by tick
   const smokeMat = new THREE.Matrix4();
@@ -333,7 +344,8 @@ export function createScene(canvas) {
     cutOpen += ((hidden ? 1 : 0) - cutOpen) * slewAlpha(frameDt, tokens.cutaway.fadeSeconds / 3);
     if (cutOpen < 0.01) cutOpen = 0;
     cutaway.open(cutOpen);
-    if (at) cutaway.aim(at.x, at.y + height / 2, at.z, drawnAzimuth, PITCH);
+    smokeCut.open(at ? 1 : 0);
+    if (at) for (const cut of [cutaway, smokeCut]) cut.aim(at.x, at.y + height / 2, at.z, drawnAzimuth, PITCH);
   }
 
   // A beam is a variable-length line rather than a fixed model, so it is drawn
@@ -471,7 +483,13 @@ export function createScene(canvas) {
     mass = blocks ? massIndex(blocks.userData.boxes, size) : null;
     if (blocks) {
       terrain.add(blocks);
-      blocks.traverse((o) => { if (o.isMesh) cutaway.patch(o.material); });
+      const smoke = blocks.userData?.smoke?.mesh;
+      windowed = [];
+      blocks.traverse((o) => {
+        if (!o.isMesh) return;
+        (o === smoke ? smokeCut : cutaway).patch(o.material);
+        if (o.material.userData.windows) windowed.push(o.material);
+      });
       // Chimney smoke rides on the block group (playtest 13, finding 7); it is
       // drifted per frame from the world tick, like the faulty street lamps.
       smokeGroups = blocks.userData?.smoke ?? null;
@@ -487,6 +505,7 @@ export function createScene(canvas) {
     if (roads) terrain.add(roads);
     blinkGroups = roads?.userData.blink ?? null;
     lampGlow = roads?.userData.glow ?? [];
+    lampHeads = roads?.userData.heads ?? [];
     scene.add(terrain);
   }
 
@@ -496,14 +515,32 @@ export function createScene(canvas) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     renderer.setPixelRatio(dpr);
     renderer.setSize(w, h, false);
-    const aspect = w / h;
-    const halfX = zoomCells / 2;
+    fitCamera();
+    return true;
+  }
+  function fitCamera() {
+    const aspect = (canvas.clientWidth || 1) / (canvas.clientHeight || 1);
+    const halfX = shownCells / 2;
     const halfY = halfX / aspect;
     camera.left = -halfX; camera.right = halfX;
     camera.top = halfY; camera.bottom = -halfY;
     camera.updateProjectionMatrix();
-    return true;
   }
+
+  // Q93. Drawing eases the picture out until a target at full range is in it, and
+  // holstering eases it back. Under reduced motion it changes at once.
+  function easeZoom(view, dt) {
+    const cfg = tokens.camera.drawn, want = armedAgent(view)?.drawn && !zoomIsHis ? 1 : 0;
+    drawnShare += (want - drawnShare) * (stillLegs ? 1 : slewAlpha(dt, cfg.easeSeconds / 3));
+    if (Math.abs(want - drawnShare) < 0.002) drawnShare = want;
+    const out = drawnZoom(zoomCells, cfg, (canvas.clientWidth || 1) / (canvas.clientHeight || 1));
+    shownCells = zoomCells + (out - zoomCells) * drawnShare;
+    if (!armedAgent(view)?.drawn) zoomIsHis = false;
+    fitCamera();
+  }
+  // THE PLAYER'S OWN ZOOM WINS. It starts from what he sees, ends the camera's help
+  // until he draws again, and is still his after he has holstered.
+  let zoomIsHis = false;
 
   // The tilt (playtest 4: "the city does not look like a city"). Pitch 45
   // rather than the old 52 — low enough that facades carry the frame instead
@@ -529,7 +566,7 @@ export function createScene(canvas) {
 
   function place(target) {
     const aspect = (canvas.clientWidth || 1) / (canvas.clientHeight || 1);
-    const halfX = zoomCells / 2;
+    const halfX = shownCells / 2;
     const halfY = halfX / aspect;
     const margin = clampMargin(halfX, halfY, PITCH, drawnAzimuth);
     const c = clampCamera(target, mapSize, margin, margin);
@@ -578,6 +615,7 @@ export function createScene(canvas) {
     frameAlpha = slewAlpha(dt, 0.07);
     frameDt = dt;
     frameAt = now;
+    easeZoom(view, dt);
     placed.clear();
     // The quarter turn eases; going the short way round matters, or turning
     // from the last quarter to the first spins three-quarters backwards.
@@ -592,10 +630,10 @@ export function createScene(canvas) {
 
     // Every HUD ring breathes with the zoom (playtest 8): close in they
     // shrink to neat markers, zoomed out they grow so they stay findable.
-    const ringZoom = Math.max(0.4, Math.min(2, zoomCells / 12));
-    const { own: figureRing, npc: npcRing } = figureRings(figureScale, zoomCells);
+    const ringZoom = Math.max(0.4, Math.min(2, shownCells / 12));
+    const { own: figureRing, npc: npcRing } = figureRings(figureScale, shownCells);
     // Information markers shrink to a quarter at full close-up (playtest 9).
-    const markerZoom = Math.max(0.25, Math.min(1, zoomCells / 12));
+    const markerZoom = Math.max(0.25, Math.min(1, shownCells / 12));
 
     // D63a: ease the lights toward the phase the VIEW reports (engine truth,
     // no client cycle maths). Runs before the mode branch: the compound is
@@ -613,7 +651,10 @@ export function createScene(canvas) {
       bounce.color.lerpColors(lightEnds.bounce[0], lightEnds.bounce[1], m);
       bounce.intensity = lightEnds.bounce[2] + (lightEnds.bounce[3] - lightEnds.bounce[2]) * m;
       renderer.setClearColor(new THREE.Color().lerpColors(lightEnds.clear[0], lightEnds.clear[1], m));
-      for (const g of lampGlow) g.material.opacity = g.opacity * (1 - (1 - tokens.terrain.road.dayGlow) * m);
+      const lit = 1 - (1 - tokens.terrain.road.dayGlow) * m;
+      for (const g of lampGlow) g.material.opacity = g.opacity * lit;
+      for (const h of lampHeads) h.material.color.lerpColors(h.off, h.lit, lit);
+      for (const w of windowed) w.emissiveIntensity = 1 - (1 - tokens.terrain.windows.dayGlow) * m;
     }
 
     // S17: inside a mission area the diorama IS the compound. The street
@@ -789,7 +830,7 @@ export function createScene(canvas) {
       at(takeRing(tokens.marks[a.blocked ? "aimBlocked" : "aimClear"], npcRing * 1.8, true), p.x, p.z, p.y);
     }
     hand.draw(now, { me: aims.length ? hero : null, heading: hero?.heading, aims, placeOf,
-      pixel: zoomCells / (canvas.clientWidth || 1) });
+      pixel: shownCells / (canvas.clientWidth || 1) });
     aimed = aims;
     // Pinned contracts (playtest 3): a steady watched-ring at each pinned
     // objective, in the pinned mark — the pulse stays reserved for the
@@ -911,18 +952,18 @@ export function createScene(canvas) {
     // pixels"). That factor is not a guess — it is exactly what the old framing
     // cost. Fitting the whole 24x16 compound put ~28 cells across the screen
     // while the street plays at 3.5, so every figure indoors rendered at an
-    // EIGHTH of its street size. Following the operative at the same zoomCells
+    // EIGHTH of its street size. Following the operative at the same shownCells
     // is the missing 8x, and it comes with the zoom control working indoors
     // like it does outside.
     //
     // Ring and marker factors therefore use the same formulas as the street,
-    // off the same zoomCells, so a figure and its ring are the same size on
+    // off the same shownCells, so a figure and its ring are the same size on
     // both sides of the door.
     const s = {
       tick,
-      ringZoom: Math.max(0.4, Math.min(2, zoomCells / 12)),
-      rings: figureRings(figureScale, zoomCells),
-      markerZoom: Math.max(0.25, Math.min(1, zoomCells / 12)),
+      ringZoom: Math.max(0.4, Math.min(2, shownCells / 12)),
+      rings: figureRings(figureScale, shownCells),
+      markerZoom: Math.max(0.25, Math.min(1, shownCells / 12)),
     };
     if (terrain) terrain.visible = false;
     if (movePin) { movePin.visible = false; movePinRing.visible = false; }
@@ -935,14 +976,14 @@ export function createScene(canvas) {
     areaGroup.visible = true;
 
     // FOLLOW THE OPERATIVE, exactly as the street does. `resize()` has already
-    // set the projection from zoomCells; all that is left is where to stand.
+    // set the projection from shownCells; all that is left is where to stand.
     // Clamped to the compound so the camera never drifts off the walls into the
     // void — the same promise the street makes about the map edge, and the
     // reason `clampCameraRect` exists: a compound is 24x16, not square, and
     // clamping both axes against one size would either crop the long axis or
     // let the short one show black.
     const aspect = (canvas.clientWidth || 1) / (canvas.clientHeight || 1);
-    const halfX = zoomCells / 2, halfY = halfX / aspect;
+    const halfX = shownCells / 2, halfY = halfX / aspect;
     const margin = clampMargin(halfX, halfY, PITCH, drawnAzimuth);
     const follow = smoothPos(`acam:${area.id}`, self.areaCol + 0.5, self.areaRow + 0.5);
     const want = pan
@@ -1053,7 +1094,11 @@ export function createScene(canvas) {
     draw, resize, setTerrain, screenToCell, screenToAreaCell, setMoveHint, drawDropship,
     cameraDistance: () => CAMERA_DISTANCE,
     hasTerrain: () => terrain !== null,
-    zoomBy(f) { zoomCells = Math.max(1.5, Math.min(70, zoomCells * f)); resize(); },
+    zoomBy(f) {
+      zoomCells = shownCells = Math.max(1.5, Math.min(70, shownCells * f));
+      drawnShare = 0; zoomIsHis = true;
+      resize();
+    },
     // ── The camera controls (playtest 13, finding 3) ────────────────────────
     rotateBy(steps) {
       quarter = (((quarter + steps) % 4) + 4) % 4;
@@ -1064,7 +1109,7 @@ export function createScene(canvas) {
     // it owns the conversion — main.js only forwards the drag.
     panByPixels(dxPx, dyPx) {
       const w = canvas.clientWidth || 1;
-      const d = panDelta(dxPx, dyPx, drawnAzimuth, PITCH, zoomCells / w);
+      const d = panDelta(dxPx, dyPx, drawnAzimuth, PITCH, shownCells / w);
       pan = { dx: (pan?.dx ?? 0) + d.dx, dy: (pan?.dy ?? 0) + d.dy };
     },
     recentre() { pan = null; },
@@ -1083,11 +1128,13 @@ export function createScene(canvas) {
       hand.shot(e, { ...keys, target: patrol ? `patrol:${patrol.id}` : keys.target,
         from: { ...spotOf(0, 0), x: e.fromX / CELL, z: e.fromY / CELL }, spot: spotOf(e.cellX, e.cellY) }, performance.now());
     },
-    // A word over whoever it concerns: `agentId`, or the cell that was shot at.
+    // The player's own shot, the moment he taps: `target` is a mark from overlay().
+    fired(agentId, target) { hand.fired({ by: `agent:${agentId}`, target: target.at, spot: target.spot }, performance.now()); },
+    // A word over whoever it concerns: `agentId`, `rivalId`, or the cell that was shot at.
     word(text, e) {
-      const own = text.agentId !== undefined;
-      hand.word(text, { target: own ? `agent:${text.agentId}` : null,
-        spot: own ? { x: 0, y: 0, z: 0 } : spotOf(e.cellX, e.cellY) }, performance.now());
+      const who = text.agentId !== undefined ? `agent:${text.agentId}` : text.rivalId !== undefined ? `rival:${text.rivalId}` : null;
+      const spot = who ? placeOf(who) : spotOf(e.cellX, e.cellY);
+      if (spot) hand.word(text, { target: who, spot }, performance.now());
     },
     // What the page writes over the picture: aim marks and words, in pixels.
     overlay(buttons = []) {
@@ -1098,6 +1145,6 @@ export function createScene(canvas) {
     },
     // Read by debugging/dbg_feel.mjs, which measures THIS renderer's picture
     // instead of rebuilding a scene of its own that could drift from it.
-    inspect: () => ({ scene, camera, renderer }),
+    inspect: () => ({ scene, camera, renderer, shownCells }),
   };
 }

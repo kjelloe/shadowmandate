@@ -430,9 +430,28 @@ what was allowed is `rejected`. The client works out no range, line or protectio
 
 - **Under protection the first hostile press only warns** (draw, ENGAGE, a shot at a
   rival); the same press within five seconds does it (**Q94**).
-- **Marks stay in reach.** Two cells is about as far as a street picture goes, so a
-  mark past the edge waits at the edge, and beside the buttons, never under one
-  (**Q93**).
+- **Marks stay in reach.** A mark past the edge of the picture (his own close zoom, a
+  corner of the map) waits at the edge, and beside the buttons, never under one.
+- **The picture eases out while a weapon is drawn** (**Q93**, D77) and back on
+  holstering: at least `camera.drawn.across` cells wide and `down` cells high, so 4.5
+  across on a phone and 5.2 on a 16:9 screen, where the height is what runs out. A
+  target at full range, standing or on a pavement, is then inside with 4% of the
+  picture to spare from boots to crown, in all four views at 1280x720, 390x844 and
+  360x640 (`test/client_hand.test.js`). Not covered: the corner of the map, where the
+  camera stops at the edge, and a patrol on the corner of a crossing (its head).
+- **The player's own zoom is never overruled.** It starts from what he sees, ends the
+  camera's help until the next draw, and is still his after holstering. Zoomed out
+  further than needed, nothing moves. Reduced motion: a cut, not a glide.
+- **The suppressor is a button, not an item in the hand** (**Q92**, D77; `#suppress-btn`,
+  beside CUT and BADGE). It shows while a rival on his feet is within the item's reach
+  of an empty hand on the street, and no standoff is open (there it can only fail,
+  Q82). The view sends no aim for it, so the client compares cells; whether it is
+  allowed is the engine's answer: SILENCED, SAW YOU COMING, or the refusal in words. A
+  protected rival has the button too, and the refusal says why. Under your own
+  protection the first press warns.
+- **Your own shot flashes at the tap**, before the server has answered, if the view
+  says it will go (line clear, hands ready). The line, the spark and the word wait for
+  `shotFired`, which does not flash a second time; a refused shot shows no hit.
 - **Refusals are sentences.** `reject.<reason>` in both catalogues, for every reason
   in the engine's and the server's code; the test reads the code. Anything unknown
   gets `reject.other`. No raw reason reaches the screen.
@@ -440,8 +459,7 @@ what was allowed is `rejected`. The client works out no range, line or protectio
 - **Reduced motion**: no flash, no light, no leaning; the line stands for 600 ms.
 - The buttons and the words over the picture are kept and only their text changes.
 - `npm run ui` draws, is refused, holsters; then a second Firm joins over its own
-  socket, walks up under protection, draws, and is hit. `debugging/dbg_hand.mjs`
+  socket, walks up under protection, draws, is hit, and has the suppressor tried on it. `debugging/dbg_hand.mjs`
   photographs a staged street with the shipped page and the real engine.
 
-**Not built:** a control for the suppressor (**Q92**); sound (CF-5); a flash before the
-server has answered.
+**Not built:** sound (CF-5).
