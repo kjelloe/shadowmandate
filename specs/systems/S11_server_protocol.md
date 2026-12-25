@@ -55,8 +55,27 @@ fog-filtered views, seat/unseat with D31 grace, sleep-and-wake driven by real
 seats with an injectable clock, and the return-visit briefing.
 
 **Events are ROUTED, not broadcast.** A message reaches a seat only if it
-concerns that Firm; world-scale events (heat, dormancy, pact expiry) go to
-everyone. A rival is not told about someone else's deployment — asserted.
+concerns that Firm; world-scale events (heat, dormancy) go to everyone. A rival
+is not told about someone else's deployment — asserted.
+
+**Who is told what (WH-1, 2026-12-25), `relevantTo` in `server/world.js`:**
+
+| Event names | Reaches |
+|---|---|
+| `firmA`, `firmB` | those two Firms (standoffs, pacts) |
+| `firmId` | that Firm. `rejected` is one of these: the engine names whose command it was; -1 reaches nobody |
+| `byFirmId` | that Firm, and `againstFirmId` |
+| only agents | the Firms of `agentId`, `byAgentId` and `targetAgentId` |
+| `shotFired` | those, and every Firm that can see the shooter's cell |
+| `heatChanged` | everyone, with `heatBand`; exact `heat` and `delta` only with intel (D20) |
+
+Before this, four things leaked: every rejection went to every seat, `pactExpired`
+told everybody who had been allied with whom, `sitesSeeded` announced a rival's
+landing with his HQ id, and `heatChanged` gave the exact heat away. And standoff
+and pact events, which name no single Firm, reached nobody at all.
+
+`welcome.content.items` lists the items (slot, key, range, ticks, needsDrawn),
+derived from `data/combat.json`.
 
 `FORBIDDEN_IN_VIEW` in `engine/view.js` lists what must never cross the wire
 (contract pool, rng, rules, districtOwner, reachable). Add a field to the view

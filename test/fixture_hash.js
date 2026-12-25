@@ -48,6 +48,7 @@ export function hashStateLocal(state) {
     w.writeI32LE(a.insideAreaId); w.writeI32LE(a.areaCol); w.writeI32LE(a.areaRow); w.writeI32LE(a.waitUntilDark);
     w.writeI32LE(a.areaCool);
     w.writeI32LE(a.itemReadyTick);
+    w.writeU8(a.drawn); w.writeI32LE(a.standUntil); w.writeI32LE(a.retreatUntil);
     w.writeI32LE(a.downTicks);
     w.writeI32LE(a.holdingSiteId); w.writeI32LE(a.vehicleId);
     for (const cid of a.contractIds) w.writeI32LE(cid);

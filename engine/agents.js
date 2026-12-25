@@ -88,6 +88,11 @@ export function nearestStandableCell(state, cellX, cellY,
 export function orderMove(state, agent, cellX, cellY) {
   const from = { x: worldToCellFloor(agent.x), y: worldToCellFloor(agent.y) };
   const path = findPath(state.map, from.x, from.y, cellX, cellY);
+  followRoute(agent, path);
+  return path.length;
+}
+
+export function followRoute(agent, path) {
   agent.route = path;
   agent.routeIdx = 0;
   if (path.length) {
@@ -97,7 +102,6 @@ export function orderMove(state, agent, cellX, cellY) {
     agent.targetX = agent.x;
     agent.targetY = agent.y;
   }
-  return path.length;
 }
 
 // One movement tick for one agent: walk toward the next route cell.
@@ -105,6 +109,11 @@ export function stepAgent(state, cfg, agent) {
   if (agent.state !== AGENT_ACTIVE && agent.state !== AGENT_DOWNED) return;
   if (agent.insideBuildingId >= 0) return;
   if (agent.insideAreaId >= 0) return;   // S17: area movement is stepAreas' job
+  // Stop to fire: the route is kept and goes on afterwards.
+  if (agent.state === AGENT_ACTIVE && state.tick <= agent.standUntil) {
+    agent.moveProgress = 0;
+    return;
+  }
   const route = agent.route ?? [];
   if (!route.length || (agent.routeIdx ?? 0) >= route.length) {
     agent.moveProgress = 0;

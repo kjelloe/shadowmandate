@@ -12,6 +12,7 @@
 
 import { AGENT_ACTIVE, AGENT_DOWNED, AGENT_INSIDE, AGENT_HELD } from "./state.js";
 import { heatBandFor, agentCell } from "./detection.js";
+import { reachRefusal, ITEM_SIDEARM } from "./combat.js";
 import { hasHeatIntel } from "./buildings.js";
 import { stageTargetTicks } from "./contracts.js";
 import { alarmStageOf } from "./security.js";
@@ -28,15 +29,39 @@ function within(ax, ay, bx, by, r) {
   return Math.abs(ax - bx) + Math.abs(ay - by) <= r;
 }
 
+// What this Firm can see, as one question. The view asks it, and so does the
+// server before it tells a bystander about a shot.
+export function sightOf(state, firmId) {
+  const eyes = state.agents
+    .filter((a) => a.firmId === firmId && a.state === AGENT_ACTIVE && a.insideAreaId < 0)
+    .map(agentCell);
+  const hq = state.hqs.find((h) => h.firmId === firmId);
+  if (hq) eyes.push({ x: hq.cellX, y: hq.cellY });
+  return (cx, cy) => eyes.some((e) => within(e.x, e.y, cx, cy, SIGHT));
+}
+
+// WH-1: what the item in the hand could be pointed at, and what stops it. Only
+// people and patrols the view already shows; the ENGINE answers, so the aim
+// line and the shot cannot disagree. Empty while holstered.
+function aimOf(state, agent, visible) {
+  if (agent.drawn === 0 || agent.state !== AGENT_ACTIVE || agent.insideAreaId >= 0) return [];
+  const slot = agent.drawn - 1;
+  const at = slot === ITEM_SIDEARM
+    ? state.agents.filter((a) => a.firmId >= 0 && a.firmId !== agent.firmId
+      && a.state === AGENT_ACTIVE && a.insideAreaId < 0).map((a) => ({ id: a.id, ...agentCell(a) }))
+    : state.patrols.map((p) => ({ id: p.id, x: p.x, y: p.y }));
+  return at.filter((t) => visible(t.x, t.y)).map((t) => ({
+    kind: slot === ITEM_SIDEARM ? "agent" : "patrol", id: t.id, cellX: t.x, cellY: t.y,
+    blocked: reachRefusal(state, agent, slot, t.x, t.y, state.rules.combat),
+  }));
+}
+
 export function buildView(state, firmId, detCfg) {
   const firm = state.firms[firmId];
   if (!firm) return null;
   const own = state.agents.filter((a) => a.firmId === firmId && a.state !== 0);
-  const eyes = own.filter((a) => a.state === AGENT_ACTIVE && a.insideAreaId < 0).map(agentCell);
   const hq = state.hqs.find((h) => h.firmId === firmId) ?? null;
-  if (hq) eyes.push({ x: hq.cellX, y: hq.cellY });
-
-  const visible = (cx, cy) => eyes.some((e) => within(e.x, e.y, cx, cy, SIGHT));
+  const visible = sightOf(state, firmId);
   // The operative in the field, hoisted: several blocks below want it, and the
   // credential row needs it before any of them run.
   const leadAgent = own.find((a) => a.state === AGENT_ACTIVE)
@@ -147,6 +172,11 @@ export function buildView(state, firmId, detCfg) {
       // S04: ticks until this agent may use an item again. OWN agents only: a
       // rival's cooldown would tell you exactly when it is safe to step out.
       itemReadyIn: Math.max(0, (a.itemReadyTick | 0) - state.tick),
+      // WH-1: 0 holstered, else item slot + 1.
+      drawn: a.drawn,
+      aim: aimOf(state, a, visible),
+      // Q79: walking away from a standoff, and not to be stopped again yet.
+      withdrawing: state.tick < a.retreatUntil ? 1 : 0,
       contractIds: a.contractIds.slice(),
     })),
 
@@ -160,6 +190,9 @@ export function buildView(state, firmId, detCfg) {
       .map((a) => ({
         id: a.id, firmId: a.firmId, x: a.x, y: a.y, facing: a.facing,
         state: a.state, detection: a.detection,
+        // A weapon in the hand is there for everybody to see. Never his
+        // cooldown, his aim or his condition.
+        drawn: a.drawn,
       })),
 
     hq: hq ? {
@@ -307,6 +340,7 @@ export function buildView(state, firmId, detCfg) {
           .map((o) => ({
             id: o.id, firmId: o.firmId, x: o.areaCol, y: o.areaRow,
             facing: o.facing, state: o.state, carrying: o.carryKind | 0,
+            drawn: o.drawn,
           })),
       })),
 

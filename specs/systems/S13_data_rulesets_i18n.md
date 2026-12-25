@@ -48,9 +48,25 @@ M0: layout exists with firepower-derived seed values where reused; ruleset
 manifest hash test; i18n parity test; D8 grep test. Every later slice adds
 its keys here first.
 
-## Era 5 (2026-12-25) — the current ruleset
+## Era 6 (2026-12-25) — the current ruleset
 
-`data/ruleset.json` is **`sm-era-5`** (WH-0, honest weapons). **No `data/` value
+`data/ruleset.json` is **`sm-era-6`** (WH-1, in the hand; D75). Rules in S04 and
+S08. New hashed state: `agent.drawn`, `standUntil`, `retreatUntil`. All values
+are the starting values of `specs/10` section 6 and wait for a playtest.
+
+| File | Key | Change |
+|---|---|---|
+| `combat.json` | `items.sidearm` | `range` 4 → 2, `damage` 45 → 25, `ticks` 10 → 8 |
+| `combat.json` | `items.disruptor.range` | 3 → 2 |
+| `combat.json` | `items.*.needsDrawn`, `standTicks` | new |
+| `combat.json` | `hand.drawTicks` 2, `hand.holsterTicks` 1 | new |
+| `standoff.json` | `noPursueTicks` 100 | unchanged; has a reader now |
+
+Era-5 baselines are void. None had been measured.
+
+## Era 5 (2026-12-25)
+
+`data/ruleset.json` was **`sm-era-5`** (WH-0, honest weapons). **No `data/` value
 changed**: `items.*.ticks` got its reader, shots need a line, withdrawals land on
 the street, and `agent.itemReadyTick` is new hashed state. See S04 and S08.
 

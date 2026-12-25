@@ -40,7 +40,7 @@ function firingLane(s, distance, blocked) {
   throw new Error(`no ${blocked ? "blocked" : "clear"} lane of ${distance} cells`);
 }
 
-function duel({ distance = 3, blocked = false } = {}) {
+function duel({ distance = 2, blocked = false } = {}) {
   const s = makeWorld();
   const { from, to } = firingLane(s, distance, blocked);
   placeAgent(s, { agentId: 0, firmId: 0, cellX: from.x, cellY: from.y });
@@ -48,8 +48,15 @@ function duel({ distance = 3, blocked = false } = {}) {
   return { s, from, to };
 }
 
-const use = (s, slot, at, agentId = 0) =>
-  apply(s, { type: CMD_USE_ITEM, agentId, slot, cellX: at.x, cellY: at.y });
+// The item already in the hand: these tests are about the line and the cadence.
+// Getting it there by command is test/hand.test.js.
+function inHand(s, slot, agentId = 0) {
+  const armed = copyState(s);
+  armed.agents[agentId].drawn = slot === ITEM_SUPPRESSOR ? 0 : slot + 1;
+  return armed;
+}
+const use = (s, slot, at, agentId = 0) => apply(inHand(s, slot, agentId),
+  { type: CMD_USE_ITEM, agentId, slot, cellX: at.x, cellY: at.y });
 const refusal = (s) => s.events.find((e) => e.type === "rejected")?.reason ?? null;
 
 test("a building between shooter and target stops the shot, and it costs nothing", () => {
@@ -57,7 +64,7 @@ test("a building between shooter and target stops the shot, and it costs nothing
   assert.equal(hasLineOfSight(s.map, from.x, from.y, to.x, to.y), false, "the lane is not blocked");
   const shot = use(s, ITEM_SIDEARM, to);
   assert.equal(refusal(shot), "no_line_of_fire");
-  assert.equal(hashState(shot), hashState(s), "a refused shot changed the world");
+  assert.equal(hashState(shot), hashState(inHand(s, ITEM_SIDEARM)), "a refused shot changed the world");
 });
 
 test("a clear lane at the same distance still hits — the wall is what stopped it", () => {
@@ -206,7 +213,11 @@ function mugger({ blocked }) {
 
 test("the AI obeys the same line and the same cadence, without a single refusal", () => {
   const open = mugger({ blocked: false });
-  const shot = stepAiFirms(open.w, open.rules, apply);
+  const drew = stepAiFirms(open.w, open.rules, apply);
+  assert.ok(drew.events.some((e) => e.type === "weaponDrawn"), "the AI used an item it never drew");
+  const ready = copyState(drew.state);
+  ready.tick += open.rules.ai_firms.decisionCadence;
+  const shot = stepAiFirms(ready, open.rules, apply);
   assert.ok(shot.events.some((e) => e.type === "sensorDisrupted"), "the AI never took the clear shot");
 
   const walled = mugger({ blocked: true });
@@ -215,7 +226,16 @@ test("the AI obeys the same line and the same cadence, without a single refusal"
   assert.ok(held.state.agents[walled.agentId].route.length > 0, "blocked, the AI must close in instead");
 
   const busy = mugger({ blocked: false });
+  busy.w.agents[busy.agentId].drawn = ITEM_DISRUPTOR + 1;
   busy.w.agents[busy.agentId].itemReadyTick = busy.w.tick + 5;
   const waited = stepAiFirms(busy.w, busy.rules, apply);
   assert.ok(!waited.events.some((e) => e.type === "rejected" || e.type === "sensorDisrupted"));
+
+  // Errand over: the disruptor goes away before any other order, or the next
+  // building would refuse him.
+  const idle = mugger({ blocked: false });
+  idle.w.agents[idle.agentId].drawn = ITEM_DISRUPTOR + 1;
+  idle.w.offers = [];
+  const away = stepAiFirms(idle.w, idle.rules, apply);
+  assert.equal(away.state.agents[idle.agentId].drawn, 0);
 });

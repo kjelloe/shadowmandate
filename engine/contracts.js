@@ -943,7 +943,7 @@ export function seedSitesNearHq(state, hq, cfg, citygenCfg) {
     }
     if (near.length + added >= want) break;
   }
-  if (added) state.events.push({ type: "sitesSeeded", hqId: hq.id, count: added });
+  if (added) state.events.push({ type: "sitesSeeded", firmId: hq.firmId, hqId: hq.id, count: added });
   return added;
 }
 

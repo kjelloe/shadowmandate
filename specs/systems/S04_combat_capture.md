@@ -153,6 +153,51 @@ cells away, behind a building, from 100 to 55 to 10 to 0. `itemRefusal` in
   and cleared on drop-in and redrop. The view sends the OWNER `itemReadyIn`, the
   ticks left; a rival's is never sent.
 
+## AS BUILT — in the hand (WH-1, 2026-12-25, era `sm-era-6`; D75: Q72, Q76, Q79)
+
+A weapon is in the hand or it is not, and everybody who sees the agent sees
+which. `agent.drawn` is 0 (holstered) or the item's slot + 1.
+
+| Item | Range | Busy ticks | Effect | Hand |
+|---|---|---|---|---|
+| Suppressor (0) | 1 | 15 | Downs, unless the user is burned or the victim is in a standoff with him (**Q82**) | must be empty |
+| Disruptor (1) | 2 (was 3) | 20 | Stuns patrols | must hold it |
+| Sidearm (2) | 2 (was 4) | 8 (was 10) | 25 condition (was 45), always burns | must hold it |
+
+- **`draw(agentId, slot)`**: visible at once, usable after `hand.drawTicks` (2).
+  Swapping costs the holster time as well. Sets MOVE if he was in HURRY.
+- **`holster(agentId)`**: `hand.holsterTicks` (1). Never refused for being busy.
+  Neither command can shorten a busy time that is already running, so holstering
+  is not a way to reload. Repeating the state you are in is not an order.
+- While drawn: HURRY and entering a building are refused (`weapon_drawn`).
+  SNEAK and compounds are open; nothing can be drawn or fired inside one.
+- **Stop to fire**: `standTicks` (3) without a step, then the route goes on.
+- Four shots down somebody: 26 ticks with the draw, the plan's 2.6 s.
+- Going down empties the hand. A new arrival starts with empty hands.
+- **The AI never draws first.** A temperament with `standoffPolicy: engage` and
+  condition above the hurt band answers a drawn weapon within reach; the others
+  walk on (**Q83**). The badge errand draws the disruptor. With no use for it,
+  the weapon goes away before any other order.
+
+Refusals of `useItem`, in order: `unknown_item`, `agent_inside_area`,
+`weapon_holstered` or `other_item_drawn`, `item_not_ready`, `out_of_range`,
+`no_line_of_fire`. Of `draw`: `unknown_item`, `not_drawable`,
+`agent_inside_area`, `item_not_ready`. Both also `agent_not_active`.
+
+New hashed fields, all scalars and none positional: `drawn`, `standUntil`,
+`retreatUntil` (S08). Copied and mirrored with the agent, in both hash twins,
+populated in `test/fixture_populated.test.js`.
+
+**View.** Own agents: `drawn`, `aim`, `withdrawing`. `aim` lists the people (or
+patrols, for the disruptor) already in view with the engine's own `blocked`
+reason or null, so an aim line cannot disagree with the shot. Rivals and
+compound occupants: `drawn` only.
+
+**Not built:** charge and refill, noise radius of a shot, spread, bodies
+stopping shots, aiming by target id (**Q86**); landing protection and the street
+PvP world setting (D75/Q63, **Q86**); what the street does about a drawn weapon
+(WH-2); push, stun, cover (WH-3).
+
 **Still without a reader:** `downed.rescueTicks`, `downed.captureTicks`,
 `npcWakeTicks` (**Q77**), `disruptor.disableTicks` (the code uses `stunTicks`),
 `downed.crawlSpeed` (the code uses the one in `agents.json`), `bleedoutTicks`
@@ -160,5 +205,5 @@ and the whole `tools` block. Rescue and capture are still instant.
 
 ## To pin
 
-`❑` suppressor failure rule detail · `⚙ tune` bail % and rep hit.
+`❑` suppressor against somebody who has noticed you outside a standoff · `⚙ tune` bail % and rep hit.
 (Authority arrests use this capture path — ruled, D27.)

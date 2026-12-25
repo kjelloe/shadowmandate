@@ -6,7 +6,8 @@
 // event can be introduced.
 
 import {
-  AGENT_ACTIVE, AGENT_DOWNED, AGENT_HELD, DET_BURNED, DET_UNSEEN, tileAt,
+  AGENT_ACTIVE, AGENT_DOWNED, AGENT_HELD, DET_BURNED, DET_UNSEEN,
+  STANCE_HURRY, STANCE_MOVE, resetHands, tileAt,
 } from "./state.js";
 import { agentCell, burnAgent, districtAt, hasLineOfSight, raiseHeat } from "./detection.js";
 import { isPassable } from "./terrain.js";
@@ -38,6 +39,7 @@ export function downAgent(state, target, detCfg) {
   target.downTicks = 0;
   target.route = [];
   target.routeIdx = 0;
+  resetHands(target);
   // A downed agent drops whatever it was carrying, where it falls.
   if (target.carryKind !== 0) {
     state.events.push({
@@ -112,7 +114,24 @@ export function itemRefusal(state, actor, slot, targetCellX, targetCellY, combat
   const spec = combatCfg.items[ITEM_KEYS[slot]];
   if (!spec) return "unknown_item";
   if (actor.insideAreaId >= 0) return "agent_inside_area";
+  const hand = handRefusal(actor, slot, spec);
+  if (hand) return hand;
   if (state.tick < (actor.itemReadyTick | 0)) return "item_not_ready";
+  return reachRefusal(state, actor, slot, targetCellX, targetCellY, combatCfg);
+}
+
+// Whether the hand is right for this item. The suppressor is worked from a
+// holstered hand, so nothing may be in it; everything else must be IN it.
+function handRefusal(actor, slot, spec) {
+  if (!spec.needsDrawn) return actor.drawn === 0 ? null : "other_item_drawn";
+  if (actor.drawn === 0) return "weapon_holstered";
+  return actor.drawn === slot + 1 ? null : "other_item_drawn";
+}
+
+// Distance and line only: what the aim line shows, and what the AI asks before
+// it decides to draw at all.
+export function reachRefusal(state, actor, slot, targetCellX, targetCellY, combatCfg) {
+  const spec = combatCfg.items[ITEM_KEYS[slot]];
   const here = agentCell(actor);
   if (manhattanCells(here, { x: targetCellX, y: targetCellY }) > spec.range) return "out_of_range";
   if (!isPassable(tileAt(state.map, targetCellX, targetCellY))
@@ -120,6 +139,52 @@ export function itemRefusal(state, actor, slot, targetCellX, targetCellY, combat
     return "no_line_of_fire";
   }
   return null;
+}
+
+// WH-1. Drawing is visible at once and usable after `drawTicks`; swapping costs
+// the holster time as well. Neither may ever SHORTEN the busy time, or a
+// holster-and-draw would be the fastest way to reload.
+export function drawRefusal(state, actor, slot, combatCfg) {
+  const spec = combatCfg.items[ITEM_KEYS[slot]];
+  if (!spec) return "unknown_item";
+  if (!spec.needsDrawn) return "not_drawable";
+  if (actor.insideAreaId >= 0) return "agent_inside_area";
+  if (actor.drawn === slot + 1) return null;
+  if (state.tick < (actor.itemReadyTick | 0)) return "item_not_ready";
+  return null;
+}
+
+export function drawItem(state, actor, slot, combatCfg) {
+  const refusal = drawRefusal(state, actor, slot, combatCfg);
+  if (refusal) return refusal;
+  if (actor.drawn === slot + 1) return null;
+  const hand = combatCfg.hand;
+  const ticks = hand.drawTicks + (actor.drawn === 0 ? 0 : hand.holsterTicks);
+  actor.drawn = slot + 1;
+  actor.itemReadyTick = Math.max(actor.itemReadyTick, state.tick + ticks) | 0;
+  state.events.push({ type: "weaponDrawn", agentId: actor.id, slot });
+  if (actor.stance === STANCE_HURRY) {
+    actor.stance = STANCE_MOVE;
+    state.events.push({ type: "stanceChanged", agentId: actor.id, stance: actor.stance });
+  }
+  return null;
+}
+
+// Never refused for being busy: putting it away is how you calm things down.
+export function holsterItem(state, actor, combatCfg) {
+  if (actor.drawn === 0) return;
+  const slot = actor.drawn - 1;
+  actor.drawn = 0;
+  actor.itemReadyTick = Math.max(actor.itemReadyTick, state.tick + combatCfg.hand.holsterTicks) | 0;
+  state.events.push({ type: "weaponHolstered", agentId: actor.id, slot });
+}
+
+// What a client needs to label the slots and draw a reach, once per session.
+export function itemCatalog(combatCfg) {
+  return ITEM_KEYS.map((key, slot) => {
+    const spec = combatCfg.items[key];
+    return { slot, key, range: spec.range, ticks: spec.ticks, needsDrawn: spec.needsDrawn ? 1 : 0 };
+  });
 }
 
 // Using a primary. The suppressor is the stealth tool — silent, but it fails
@@ -131,13 +196,25 @@ export function useItem(state, actor, slot, targetCellX, targetCellY, combatCfg,
   const here = agentCell(actor);
   const districtId = districtAt(state, here.x, here.y);
   // Shared by every item: hands are busy, whichever tool they held (Q76).
-  const startCadence = () => { actor.itemReadyTick = (state.tick + (spec.ticks | 0)) | 0; };
+  const startCadence = () => {
+    actor.itemReadyTick = (state.tick + (spec.ticks | 0)) | 0;
+    if (spec.standTicks) actor.standUntil = (state.tick + spec.standTicks) | 0;
+  };
+  // The shot as anybody who sees it sees it. No condition: that is the victim's.
+  const shotFired = (hit, targetAgentId) => state.events.push({
+    type: "shotFired", agentId: actor.id, slot, fromX: actor.x, fromY: actor.y,
+    cellX: targetCellX, cellY: targetCellY, hit, targetAgentId,
+  });
 
   if (slot === ITEM_SUPPRESSOR) {
     const victim = agentAtCell(state, targetCellX, targetCellY, actor.id);
     if (!victim) return "no_target";
     startCadence();
-    if (spec.requiresUnobserved && actor.detection === DET_BURNED) {
+    // A rival in a standoff with you is looking straight at you (Q82).
+    const watched = state.standoffs.some((s) =>
+      (s.agentA === actor.id && s.agentB === victim.id)
+      || (s.agentB === actor.id && s.agentA === victim.id));
+    if (spec.requiresUnobserved && (watched || actor.detection === DET_BURNED)) {
       // Seen coming: the attempt fails and gives you away completely.
       burnAgent(state, actor, detCfg, districtId);
       state.events.push({ type: "subdueFailed", agentId: actor.id, targetAgentId: victim.id });
@@ -150,6 +227,7 @@ export function useItem(state, actor, slot, targetCellX, targetCellY, combatCfg,
 
   if (slot === ITEM_DISRUPTOR) {
     startCadence();
+    let hit = 0;
     // Disables patrol perception locally: the patrol loses its alert and
     // stands down for a while. Cheap, quiet, and buys a window.
     for (const p of state.patrols) {
@@ -162,9 +240,12 @@ export function useItem(state, actor, slot, targetCellX, targetCellY, combatCfg,
         // difference, because lifting a credential off a disabled guard is one
         // of the three ways to get one.
         p.stunnedUntil = (state.tick + (spec.stunTicks | 0)) | 0;
-        state.events.push({ type: "sensorDisrupted", patrolId: p.id, until: p.stunnedUntil });
+        // No `until`: the owner is told it worked, never the schedule (D45).
+        state.events.push({ type: "sensorDisrupted", patrolId: p.id, agentId: actor.id });
+        hit = 1;
       }
     }
+    shotFired(hit, -1);
     return null;
   }
 
@@ -173,11 +254,8 @@ export function useItem(state, actor, slot, targetCellX, targetCellY, combatCfg,
   // Loud, always: firing is the loudest thing an agent can do.
   burnAgent(state, actor, detCfg, districtId);
   if (districtId >= 0) raiseHeat(state, districtId, detCfg.heat.sources.standoffCombat, detCfg);
-  if (!victim) {
-    state.events.push({ type: "shotFired", agentId: actor.id, hit: 0 });
-    return null;
-  }
-  state.events.push({ type: "shotFired", agentId: actor.id, hit: 1 });
+  shotFired(victim ? 1 : 0, victim ? victim.id : -1);
+  if (!victim) return null;
   damageAgent(state, victim, spec.damage, agentsCfg, detCfg);
   return null;
 }

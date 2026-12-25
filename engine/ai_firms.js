@@ -23,12 +23,12 @@ import { hqOf, dropIn, activateEvac, extract } from "./hq.js";
 import { acceptContract, KIND_NAMES, requiresCredential, objectiveCellOf,
   STAGE_DONE, STAGE_FAILED } from "./contracts.js";
 import { hasCredential, isDisrupted } from "./access.js";
-import { itemRefusal, ITEM_DISRUPTOR } from "./combat.js";
+import { itemRefusal, reachRefusal, drawRefusal, ITEM_DISRUPTOR, ITEM_SIDEARM } from "./combat.js";
 import { raidBy, RAID_INBOUND } from "./raids.js";
 import { abandonedAgents } from "./hq.js";
 import { findDropZones, autoSelectDropZone } from "./citygen.js";
 import { findPath } from "./pathfind.js";
-import { inStandoff, aiStandoffChoice, CHOICE_NONE } from "./standoff.js";
+import { inStandoff, pactBetween, aiStandoffChoice, CHOICE_NONE } from "./standoff.js";
 import { worldToCellFloor } from "../shared/fixedmath.js";
 import { sfc32Next } from "../shared/prng.js";
 import { ticksUntilNight } from "./season.js";
@@ -88,7 +88,43 @@ export function aiLawfulView(state, firmId) {
       }
     }
   }
-  return { firm, hq, agent, offered, myContracts, myAccepted, visibleRivalHqs };
+  // WH-1: rivals on the street with a weapon out, close enough to be made out.
+  // A drawn weapon is public by rule; nothing else about them is read.
+  const armedRivals = [];
+  if (agent && agent.state === AGENT_ACTIVE && agent.insideAreaId < 0) {
+    const cell = agentCell(agent);
+    for (const other of state.agents) {
+      if (other.firmId < 0 || other.firmId === firmId || other.drawn === 0) continue;
+      if (other.state !== AGENT_ACTIVE || other.insideAreaId >= 0) continue;
+      if (pactBetween(state, firmId, other.firmId)) continue;
+      const at = agentCell(other);
+      if (Math.abs(at.x - cell.x) + Math.abs(at.y - cell.y) <= 10) armedRivals.push({ id: other.id, ...at });
+    }
+  }
+  return { firm, hq, agent, offered, myContracts, myAccepted, visibleRivalHqs, armedRivals };
+}
+
+// Is there a reason to want a badge at all (S16 8k)? One definition: the errand
+// runs on it, and so does the rule for putting the disruptor away.
+function wantsPassFor(state, view, rules) {
+  return (rules?.security?.access?.aiSeeksCredentials | 0) === 1
+    && !hasCredential(state, view.agent.id, 1)
+    && (view.offered ?? []).some((c) => {
+      if (!requiresCredential(c.kind)) return false;
+      const site = state.sites.find((x) => x.id === c.siteId);
+      return (site?.securityTier | 0) > 0;
+    });
+}
+
+// Draw if the hand is wrong, use if it is right, wait if it is busy: the three
+// steps a player goes through, one per decision.
+function useFromHand(state, agent, slot, target, rules) {
+  if (agent.drawn !== slot + 1) {
+    return drawRefusal(state, agent, slot, rules.combat) === null
+      ? { type: 38, agentId: agent.id, slot } : null;                       // DRAW
+  }
+  return itemRefusal(state, agent, slot, target.x, target.y, rules.combat) === null
+    ? { type: 30, agentId: agent.id, slot, cellX: target.x, cellY: target.y } : null;   // USE_ITEM
 }
 
 // S16 8f follow-up (2026-08-27, owner-ruled): the cheapest PURCHASABLE
@@ -400,6 +436,28 @@ export function aiDecide(state, firmId, rules) {
     return { command: null, telemetry };
   }
 
+  // ── The hand (WH-1) ──
+  // The AI never draws first. A temperament that would ENGAGE answers a weapon
+  // it could be hit with, unless it is badly hurt (Q83); everybody else keeps
+  // walking. With no use for it the weapon goes away BEFORE anything else is
+  // ordered, because a building does not admit a drawn one.
+  if (agent.insideAreaId < 0) {
+    const threat = personality.standoffPolicy === "engage"
+      && agent.condition > rules.agents.conditionBands.hurt
+      ? view.armedRivals.find((r) =>
+        reachRefusal(state, agent, ITEM_SIDEARM, r.x, r.y, rules.combat) === null) : null;
+    if (threat) {
+      debug("answering_weapon", { targetAgentId: threat.id });
+      return { command: useFromHand(state, agent, ITEM_SIDEARM, threat, rules), telemetry };
+    }
+    const onErrand = agent.drawn === ITEM_DISRUPTOR + 1
+      && firm.state !== FIRM_EVACUATING && (agent.contractIds ?? []).length === 0
+      && wantsPassFor(state, view, rules);
+    if (agent.drawn !== 0 && !onErrand) {
+      return { command: { type: 39, agentId: agent.id }, telemetry };       // HOLSTER
+    }
+  }
+
   // ── Evacuating: hold and get out ──
   if (firm.state === FIRM_EVACUATING) {
     const hq = view.hq;
@@ -624,18 +682,11 @@ export function aiDecide(state, firmId, rules) {
   // AI does not spend its sorties on it. The honest consequence is recorded in
   // S16: an AI Firm declines secured extraction and acquisition, so a battery
   // measures a world where a third of the contract space is player-only.
-  const wantsPass = (rules?.security?.access?.aiSeeksCredentials | 0) === 1
-    && !hasCredential(state, agent.id, 1)
-    && (view.offered ?? []).some((c) => {
-      if (!requiresCredential(c.kind)) return false;
-      const site = state.sites.find((x) => x.id === c.siteId);
-      return (site?.securityTier | 0) > 0;
-    });
-  if (wantsPass) {
+  if (wantsPassFor(state, view, rules)) {
     const here = agentCell(agent);
     const near = (p, r) => Math.abs(p.x - here.x) + Math.abs(p.y - here.y) <= r;
     const canDisrupt = (p) => !isDisrupted(p, state.tick)
-      && itemRefusal(state, agent, ITEM_DISRUPTOR, p.x, p.y, rules.combat) === null;
+      && reachRefusal(state, agent, ITEM_DISRUPTOR, p.x, p.y, rules.combat) === null;
 
     // Already down and within reach? Take the badge.
     const downed = state.patrols.find((p) => isDisrupted(p, state.tick) && near(p, 1));
@@ -704,10 +755,7 @@ export function aiDecide(state, firmId, rules) {
     const target = state.patrols.find(canDisrupt);
     if (target && (agent.contractIds ?? []).length === 0) {
       debug("disrupting_guard", { patrolId: target.id });
-      return {
-        command: { type: 30, agentId: agent.id, slot: ITEM_DISRUPTOR, cellX: target.x, cellY: target.y },
-        telemetry,
-      };
+      return { command: useFromHand(state, agent, ITEM_DISRUPTOR, target, rules), telemetry };
     }
   }
 

@@ -154,6 +154,7 @@ export function enterBuilding(state, agent) {
   const cell = agentCell(agent);
   const building = buildingAt(state, cell.x, cell.y);
   if (!building) return "no_building_here";
+  if (agent.drawn !== 0) return "weapon_drawn";
 
   agent.insideBuildingId = building.id;
   agent.state = AGENT_INSIDE;

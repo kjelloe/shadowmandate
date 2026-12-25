@@ -9,7 +9,9 @@ import { apply } from "../engine/reducer.js";
 import { CMD_ADVANCE_TICK, CMD_DORMANCY_TICK, CMD_EXTRACT, validate } from "../engine/commands.js";
 import { createInitialState } from "../engine/state.js";
 import { generateCity, findDropZones, autoSelectDropZone } from "../engine/citygen.js";
-import { buildView } from "../engine/view.js";
+import { buildView, sightOf } from "../engine/view.js";
+import { heatBandFor } from "../engine/detection.js";
+import { hasHeatIntel } from "../engine/buildings.js";
 import { hashState } from "../engine/snapshot.js";
 import { hqLandingFor } from "../engine/hq.js";
 import { bailQuote } from "../engine/combat.js";
@@ -17,6 +19,7 @@ import { refillPool, rebuildOffers } from "../engine/contracts.js";
 import { spawnAiFirms, stepAiFirms } from "../engine/ai_firms.js";
 import { worldNews } from "../engine/dormancy.js";
 import { isSeasonOver, seasonStanding } from "../engine/season.js";
+import { worldToCellFloor } from "../shared/fixedmath.js";
 
 // 10 Hz. Overridable for OPS ONLY — the browser gates run slower because
 // headless software rendering cannot keep up with a 10Hz diorama and every
@@ -399,13 +402,27 @@ export class World {
   broadcast(events) {
     const ownerOf = (agentId) => this.state.agents[agentId]?.firmId ?? -1;
     for (const [firmId, seat] of this.seats) {
-      const mine = events.filter((e) => relevantTo(e, firmId, ownerOf));
+      const sees = sightOf(this.state, firmId);
+      const mine = events
+        .filter((e) => relevantTo(e, firmId, ownerOf, sees))
+        .map((e) => this.eventFor(e, firmId));
       try {
         seat.send({ type: "view", view: this.viewFor(firmId), events: mine });
       } catch {
         this.seats.delete(firmId);      // a dead socket is not an error here
       }
     }
+  }
+
+  // D20: the exact heat of a district is bought knowledge, in an event no less
+  // than in the view. Everybody else is told the band.
+  eventFor(event, firmId) {
+    if (event.type !== "heatChanged") return event;
+    if (hasHeatIntel(this.state, this.state.firms[firmId], event.districtId)) return event;
+    return {
+      type: event.type, districtId: event.districtId,
+      heatBand: heatBandFor(event.heat, this.rules.detection),
+    };
   }
 
   briefingFor(firmId) {
@@ -429,18 +446,31 @@ export class World {
 
 // An event reaches a seat only if it concerns them. A rival's burn is their
 // business; your own perimeter alarm is very much yours.
-export function relevantTo(event, firmId, ownerOf = null) {
-  // A rejection belongs to whoever caused it. Without this the player pressed
-  // a button, nothing happened, and nothing said why (playtest 1).
-  if (event.type === "rejected") return true;
+//
+// `ownerOf(agentId)` names an agent's Firm; `sees(cellX, cellY)` is what this
+// Firm can make out right now.
+export function relevantTo(event, firmId, ownerOf = null, sees = null) {
+  const mine = (agentId) => agentId !== undefined && !!ownerOf && ownerOf(agentId) === firmId;
+
+  // Between two Firms: both parties, and nobody else. A pact running out was
+  // broadcast, which told everybody who had been allied with whom.
+  if (event.firmA !== undefined) return event.firmA === firmId || event.firmB === firmId;
+  // Everything addressed to one Firm. A rejection is one of these: whoever
+  // pressed the button must hear why nothing happened (playtest 1), and it is
+  // nobody else's business what he tried.
   if (event.firmId !== undefined) return event.firmId === firmId;
-  if (event.byFirmId !== undefined) return event.byFirmId === firmId;
-  // An event that names only an AGENT belongs to that agent's firm. Before
-  // this resolver, waitedForDark / assetExtracted / surveillancePass /
-  // areaAlarm carried no firmId and were silently DROPPED — toasts and
-  // journal lines for them were mapped and tested client-side, and never
-  // arrived (the sweep's recurring failure, on the wire this time).
-  if (event.agentId !== undefined && ownerOf) return ownerOf(event.agentId) === firmId;
+  if (event.byFirmId !== undefined) {
+    return event.byFirmId === firmId || event.againstFirmId === firmId;
+  }
+  // An event that names only AGENTS belongs to their firms: whoever acted and
+  // whoever it was done to. Before this resolver, waitedForDark /
+  // assetExtracted / surveillancePass / areaAlarm carried no firmId and were
+  // silently DROPPED.
+  if (mine(event.agentId) || mine(event.byAgentId) || mine(event.targetAgentId)) return true;
+  // A shot is seen by everybody who can see the shooter.
+  if (event.type === "shotFired" && sees) {
+    return sees(worldToCellFloor(event.fromX), worldToCellFloor(event.fromY));
+  }
   // World-scale events everyone may see.
-  return ["heatChanged", "dormancyApplied", "pactExpired", "sitesSeeded"].includes(event.type);
+  return ["heatChanged", "dormancyApplied"].includes(event.type);
 }

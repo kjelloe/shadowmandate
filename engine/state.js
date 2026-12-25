@@ -65,11 +65,21 @@ export function createAgent(id) {
     waitUntilDark: 0,         // S09/Q45: parked inside until nightfall
     disguiseId: 0,            // D38 cover-shop appearance
     itemReadyTick: 0,         // S04: first tick an item may be used again
+    drawn: 0,                 // S04/WH-1: 0 holstered, else item slot + 1
+    standUntil: 0,            // S04/WH-1: last tick he stands still after firing
+    retreatUntil: 0,          // S08/Q79: no standoff opens with him before this tick
     downTicks: 0,
     holdingSiteId: -1,
     vehicleId: -1,
     contractIds: [],          // accepted contracts (D29: max 2)
   };
+}
+
+// Hands empty, nothing pending: a fresh arrival, or somebody going down.
+export function resetHands(agent) {
+  agent.drawn = 0;
+  agent.standUntil = 0;
+  agent.retreatUntil = 0;
 }
 
 export function createFirm(id) {

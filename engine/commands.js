@@ -31,6 +31,9 @@ export const CMD_ENTER_BUILDING = 34;
 export const CMD_EXIT_BUILDING = 35;
 export const CMD_DIALOGUE_CHOICE = 36;
 export const CMD_BUY_ITEM = 37;
+// WH-1: the weapon in the hand is a state, not a flourish on the shot.
+export const CMD_DRAW = 38;
+export const CMD_HOLSTER = 39;
 
 // Contracts (S06)
 export const CMD_ACCEPT_CONTRACT = 40;
@@ -85,7 +88,10 @@ export function validate(command) {
     case CMD_EXIT_AREA:
     case CMD_TAKEDOWN:
     case CMD_HACK_TERMINAL:
+    case CMD_HOLSTER:
       return INT(command.agentId);
+    case CMD_DRAW:
+      return INT(command.agentId) && INT(command.slot);
     case CMD_USE_ITEM:
       return INT(command.agentId) && INT(command.slot)
         && INT(command.cellX) && INT(command.cellY);
@@ -140,6 +146,8 @@ export const COMMAND_NAMES = Object.freeze({
   [CMD_ENTER_VEHICLE]: "enterVehicle",
   [CMD_EXIT_VEHICLE]: "exitVehicle",
   [CMD_USE_ITEM]: "useItem",
+  [CMD_DRAW]: "draw",
+  [CMD_HOLSTER]: "holster",
   [CMD_RESCUE]: "rescue",
   [CMD_CAPTURE]: "capture",
   [CMD_PAY_BAIL]: "payBail",

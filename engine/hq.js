@@ -9,7 +9,7 @@
 // banks it.
 
 import {
-  AGENT_ABSENT, AGENT_ACTIVE, AGENT_DOWNED, AGENT_HELD,
+  AGENT_ABSENT, AGENT_ACTIVE, AGENT_DOWNED, AGENT_HELD, resetHands,
   FIRM_UNDEPLOYED, FIRM_DEPLOYED, FIRM_EVACUATING,
 } from "./state.js";
 import { agentCell, districtAt } from "./detection.js";
@@ -189,6 +189,7 @@ export function dropIn(state, firmId, cellX, cellY, cfg, agentsCfg, ledger = nul
     agent.route = [];
     agent.routeIdx = 0;
     agent.itemReadyTick = 0;
+    resetHands(agent);
   }
   // D51: anyone this Firm left in custody becomes a job waiting on arrival.
   offerRecoveries(state, firmId, state.rules?.contracts);
@@ -251,6 +252,7 @@ export function redropAgent(state, firmId, hqCfg, combatCfg, agentsCfg) {
   slot.detection = 0;
   slot.detectTimer = 0;
   slot.itemReadyTick = 0;
+  resetHands(slot);
   slot.stance = 1;
 
   offerRecoveries(state, firmId, state.rules?.contracts);

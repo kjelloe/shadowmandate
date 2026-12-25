@@ -1,26 +1,36 @@
 {
   "note": "S04. Disable-only doctrine (D6): nothing is ever deleted. Bail/re-drop per D17.",
+  "note_hand": "WH-1, specs/10 section 6.2-6.4. Drawing takes drawTicks before the item can be used, holstering holsterTicks. needsDrawn: the item works only from the hand. standTicks: he stands still that long after firing, then his route goes on. sidearm range 4 -> 2, damage 45 -> 25, ticks 10 -> 8 (four shots to down, 26 ticks drawing included); disruptor range 3 -> 2. Starting values, tune by playtest.",
+  "hand": {
+    "drawTicks": 2,
+    "holsterTicks": 1
+  },
   "items": {
     "suppressor": {
       "range": 1,
       "subdue": true,
       "requiresUnobserved": true,
+      "needsDrawn": false,
       "noise": 0,
       "ticks": 15
     },
     "disruptor": {
-      "range": 3,
+      "range": 2,
+      "needsDrawn": true,
+      "standTicks": 3,
       "disableTicks": 600,
       "noise": 1,
       "ticks": 20,
       "stunTicks": 300
     },
     "sidearm": {
-      "range": 4,
-      "damage": 45,
+      "range": 2,
+      "needsDrawn": true,
+      "standTicks": 3,
+      "damage": 25,
       "noise": 6,
       "alwaysBurns": true,
-      "ticks": 10
+      "ticks": 8
     }
   },
   "tools": {

@@ -136,6 +136,7 @@ test("SCENARIO: a downed agent can be captured to a Holding Site", () => {
   const victim = placeAgent(s, { agentId: 0, firmId: 0, cellX: spot.x, cellY: spot.y });
   const captor = placeAgent(s, { agentId: 1, firmId: 1, cellX: spot.x, cellY: spot.y });
   victim.condition = 1;
+  captor.drawn = ITEM_SIDEARM + 1;
 
   s = apply(s, { type: CMD_USE_ITEM, agentId: 1, slot: ITEM_SIDEARM,
     cellX: spot.x, cellY: spot.y });

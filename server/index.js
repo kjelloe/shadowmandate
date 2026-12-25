@@ -13,6 +13,7 @@ import { LedgerStore } from "./ledger.js";
 import { issueIdentity, claimWithCode, resolveToken } from "./identity.js";
 import { World } from "./world.js";
 import { admitCommand } from "./admit.js";
+import { itemCatalog } from "../engine/combat.js";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 const CLIENT = join(ROOT, "client");
@@ -166,7 +167,7 @@ wss.on("connection", (socket) => {
           // 2026-08-28 ruling (a Firm operating in a city is not a secret);
           // everything locating or specific stays gated in the view.
           content: { payloads: rules.payloads, disguises: rules.disguises,
-            firms: rules.firms },
+            firms: rules.firms, items: itemCatalog(rules.combat) },
           ruleset: rules.version,
         });
         return;

@@ -9,11 +9,11 @@
 // invisible is how you decline the conversation entirely — which is the whole
 // stealth pillar restated at the level of rival contact.
 
-import { AGENT_ACTIVE, DET_UNSEEN } from "./state.js";
+import { AGENT_ACTIVE, DET_UNSEEN, tileAt } from "./state.js";
 import { agentCell, districtAt, raiseHeat } from "./detection.js";
 import { damageAgent } from "./combat.js";
-import { nearestStandableCell } from "./agents.js";
-import { worldToCellFloor, cellToWorld } from "../shared/fixedmath.js";
+import { nearestStandableCell, followRoute } from "./agents.js";
+import { isPassable } from "./terrain.js";
 
 export const CHOICE_NONE = -1;
 export const CHOICE_ENGAGE = 0;
@@ -43,6 +43,18 @@ function mutuallyAware(state, a, b, cfg) {
   return a.detection !== DET_UNSEEN && b.detection !== DET_UNSEEN;
 }
 
+// Off the street there is no standoff: a building hides you (S09), and in a
+// compound the verb is takedown (S17, Q84).
+function onStreet(agent) {
+  return agent.state === AGENT_ACTIVE && agent.insideBuildingId < 0 && agent.insideAreaId < 0;
+}
+
+// D75/Q72: the conversation is only offered to somebody with empty hands who is
+// not already walking away from one (Q79).
+function canBeStopped(state, agent) {
+  return onStreet(agent) && agent.drawn === 0 && state.tick >= agent.retreatUntil;
+}
+
 export function stepStandoffs(state, cfg, detCfg, agentsCfg) {
   // Expire pacts.
   state.pacts = state.pacts.filter((p) => {
@@ -54,11 +66,11 @@ export function stepStandoffs(state, cfg, detCfg, agentsCfg) {
   // Trigger new standoffs.
   for (let i = 0; i < state.agents.length; i++) {
     const a = state.agents[i];
-    if (a.state !== AGENT_ACTIVE || a.insideBuildingId >= 0) continue;
+    if (!canBeStopped(state, a)) continue;
     if (inStandoff(state, a.id)) continue;
     for (let j = i + 1; j < state.agents.length; j++) {
       const b = state.agents[j];
-      if (b.state !== AGENT_ACTIVE || b.insideBuildingId >= 0) continue;
+      if (!canBeStopped(state, b)) continue;
       if (a.firmId === b.firmId || a.firmId < 0 || b.firmId < 0) continue;
       if (inStandoff(state, b.id)) continue;
       if (pactBetween(state, a.firmId, b.firmId)) continue;   // a pact means no trigger
@@ -83,9 +95,11 @@ export function stepStandoffs(state, cfg, detCfg, agentsCfg) {
   for (const standoff of state.standoffs) {
     const a = state.agents[standoff.agentA];
     const b = state.agents[standoff.agentB];
-    // If either party leaves the world mid-standoff, the moment is over.
-    if (!a || !b || a.state !== AGENT_ACTIVE || b.state !== AGENT_ACTIVE) {
-      finished.push(standoff); continue;
+    // If either party leaves the street mid-standoff, the moment is over — and
+    // over means nothing more happens. Resolving it anyway moved people who
+    // were lying down or already in a Holding Site.
+    if (!a || !b || !onStreet(a) || !onStreet(b)) {
+      endStandoff(state, standoff, "left"); continue;
     }
     standoff.ticksLeft -= 1;
     if (standoff.choiceA !== CHOICE_NONE && standoff.choiceB !== CHOICE_NONE) {
@@ -98,6 +112,120 @@ export function stepStandoffs(state, cfg, detCfg, agentsCfg) {
     resolveStandoff(state, standoff, cfg, detCfg, agentsCfg);
     state.standoffs = state.standoffs.filter((s) => s.id !== standoff.id);
   }
+}
+
+function endStandoff(state, standoff, reason) {
+  state.standoffs = state.standoffs.filter((s) => s.id !== standoff.id);
+  state.events.push({
+    type: "standoffEnded", standoffId: standoff.id, reason, ...partiesOf(state, standoff),
+  });
+}
+
+function partiesOf(state, standoff) {
+  return {
+    firmA: state.agents[standoff.agentA]?.firmId ?? -1,
+    firmB: state.agents[standoff.agentB]?.firmId ?? -1,
+  };
+}
+
+// D75/Q72: drawing IS the choice, whatever was chosen before it.
+export function engageByHand(state, agentId) {
+  const standoff = inStandoff(state, agentId);
+  if (!standoff) return;
+  const side = standoff.agentA === agentId ? "choiceA" : "choiceB";
+  if (standoff[side] === CHOICE_ENGAGE) return;
+  standoff[side] = CHOICE_ENGAGE;
+  state.events.push({
+    type: "standoffChoice", standoffId: standoff.id, agentId, choice: CHOICE_ENGAGE, byHand: 1,
+  });
+}
+
+// D75/Q72: a shot by either side, or into either side, ends the talking.
+export function endStandoffByShot(state, agentIds) {
+  for (const id of agentIds) {
+    const standoff = inStandoff(state, id);
+    if (standoff) endStandoff(state, standoff, "shot");
+  }
+}
+
+// Which way is "back": along whichever axis separates them more. In the same
+// cell their places within it decide, and two people on the same spot part
+// north and south, because an east-west rule would not survive mirroring.
+function retreatDirection(agent, from) {
+  const here = agentCell(agent), there = agentCell(from);
+  const along = (dx, dy) => (Math.abs(dx) > Math.abs(dy)
+    ? { dx: Math.sign(dx), dy: 0 } : { dx: 0, dy: Math.sign(dy) });
+  const cx = here.x - there.x, cy = here.y - there.y;
+  if (Math.abs(cx) !== Math.abs(cy)) return along(cx, cy);
+  const wx = agent.x - from.x, wy = agent.y - from.y;
+  if (wx !== 0 || wy !== 0) return along(wx, wy);
+  return { dx: 0, dy: agent.id < from.id ? -1 : 1 };
+}
+
+// Every cell he can walk to in `maxSteps` without entering `blocked`, with the
+// way there: index -> index before it. Breadth first, so the ways are shortest.
+function waysOut(state, start, blocked, maxSteps) {
+  const at = (x, y) => y * state.size + x;
+  const cameFrom = new Map([[at(start.x, start.y), -1]]);
+  let edge = [start];
+  for (let step = 0; step < maxSteps; step++) {
+    const next = [];
+    for (const c of edge) {
+      for (const [x, y] of [[c.x + 1, c.y], [c.x - 1, c.y], [c.x, c.y + 1], [c.x, c.y - 1]]) {
+        const t = tileAt(state.map, x, y);
+        if (t < 0 || !isPassable(t) || cameFrom.has(at(x, y))) continue;
+        if (blocked && x === blocked.x && y === blocked.y) continue;
+        cameFrom.set(at(x, y), at(c.x, c.y));
+        next.push({ x, y });
+      }
+    }
+    edge = next;
+  }
+  return cameFrom;
+}
+
+// Where a withdrawal goes, and how: to the street cell nearest to
+// `disengageCells` straight back, among those he can walk to without going
+// through the rival or on a long way round. "Three cells back" itself is often
+// inside a building or in water. Never beside the rival, nor beside where the
+// rival is himself going (`taken`). Cornered, he has to squeeze past.
+function retreatRoute(state, agent, from, cfg, taken) {
+  const here = agentCell(agent), rival = agentCell(from);
+  const { dx, dy } = retreatDirection(agent, from);
+  const clamp = (v) => Math.max(1, Math.min(state.size - 2, v));
+  const goalX = clamp(here.x + dx * cfg.disengageCells);
+  const goalY = clamp(here.y + dy * cfg.disengageCells);
+  const clear = (x, y) => [rival, ...taken]
+    .every((c) => Math.abs(x - c.x) + Math.abs(y - c.y) > CONTACT_CELLS);
+
+  for (const blocked of [rival, null]) {
+    const ways = waysOut(state, here, blocked, 2 * cfg.disengageCells);
+    const near = nearestStandableCell(state, goalX, goalY, {
+      to: 3 * cfg.disengageCells,
+      accept: (x, y) => clear(x, y) && ways.has(y * state.size + x),
+    });
+    if (!near) continue;
+    const route = [];
+    for (let i = near.y * state.size + near.x; ways.get(i) !== -1; i = ways.get(i)) {
+      route.unshift({ x: i % state.size, y: Math.trunc(i / state.size) });
+    }
+    return route;
+  }
+  return [];
+}
+
+// D75/Q79: the retreat is an ordinary route, walked at his own pace. He may be
+// given another order; what he keeps is `noPursueTicks` without a new
+// standoff, or the rival still beside him would stop him again at once.
+// Somebody who has already walked that far away keeps the order he has.
+function orderRetreat(state, agent, from, cfg, taken = []) {
+  if (!onStreet(agent)) return [];
+  agent.retreatUntil = (state.tick + cfg.noPursueTicks) | 0;
+  const here = agentCell(agent), there = agentCell(from);
+  if (Math.abs(here.x - there.x) + Math.abs(here.y - there.y) >= cfg.disengageCells) return [here];
+  const route = retreatRoute(state, agent, from, cfg, taken);
+  followRoute(agent, route);
+  return [route[route.length - 1] ?? here];
 }
 
 // No choice submitted in time means Withdraw. A player who freezes backs off;
@@ -113,25 +241,7 @@ export function resolveStandoff(state, standoff, cfg, detCfg, agentsCfg) {
   const choiceA = settled(standoff.choiceA);
   const choiceB = settled(standoff.choiceB);
 
-  const disengage = (agent, from) => {
-    // Step back along the axis of separation, as far as the ruleset says — or
-    // to the nearest street cell from there, because "three cells back" is
-    // often inside a building or in water. Never beside the rival: that would
-    // only start the same standoff again.
-    const here = agentCell(agent), there = agentCell(from);
-    const dx = Math.sign(here.x - there.x) || 1;
-    const dy = Math.sign(here.y - there.y);
-    const nx = Math.max(1, Math.min(state.size - 2, here.x + dx * cfg.disengageCells));
-    const ny = Math.max(1, Math.min(state.size - 2, here.y + dy * cfg.disengageCells));
-    const landing = nearestStandableCell(state, nx, ny, {
-      accept: (x, y) => Math.abs(x - there.x) + Math.abs(y - there.y) > CONTACT_CELLS,
-    }) ?? here;
-    agent.x = cellToWorld(landing.x); agent.y = cellToWorld(landing.y);
-    // The old destination went with the route; a stale one keeps a standing
-    // agent audible (noiseRadiusFor) and pins the client's marker to it.
-    agent.targetX = agent.x; agent.targetY = agent.y;
-    agent.route = []; agent.routeIdx = 0;
-  };
+  const parties = partiesOf(state, standoff);
 
   const bothEngage = choiceA === CHOICE_ENGAGE && choiceB === CHOICE_ENGAGE;
   const someoneEngaged = choiceA === CHOICE_ENGAGE || choiceB === CHOICE_ENGAGE;
@@ -146,15 +256,15 @@ export function resolveStandoff(state, standoff, cfg, detCfg, agentsCfg) {
       // Caught mid-handshake: the negotiator takes the hit but gets the first
       // step away — an ambush should hurt without being an execution (D6).
       combat(state, aggressor, other, detCfg, agentsCfg, { oneSided: true });
-      disengage(other, aggressor);
+      orderRetreat(state, other, aggressor, cfg);
       state.events.push({
         type: "standoffBetrayed", standoffId: standoff.id,
         byFirmId: aggressor.firmId, againstFirmId: other.firmId,
       });
     } else {
-      disengage(other, aggressor);
+      orderRetreat(state, other, aggressor, cfg);
       state.events.push({
-        type: "standoffWithdrawn", standoffId: standoff.id, agentId: other.id,
+        type: "standoffWithdrawn", standoffId: standoff.id, agentId: other.id, ...parties,
       });
     }
   } else if (choiceA === CHOICE_NEGOTIATE && choiceB === CHOICE_NEGOTIATE) {
@@ -166,9 +276,8 @@ export function resolveStandoff(state, standoff, cfg, detCfg, agentsCfg) {
       firmA: a.firmId, firmB: b.firmId, expiresTick: (state.tick + cfg.pactTicks) | 0,
     });
   } else {
-    disengage(a, b);
-    disengage(b, a);
-    state.events.push({ type: "standoffEnded", standoffId: standoff.id });
+    orderRetreat(state, b, a, cfg, orderRetreat(state, a, b, cfg));
+    state.events.push({ type: "standoffEnded", standoffId: standoff.id, reason: "withdrawn", ...parties });
   }
 }
 

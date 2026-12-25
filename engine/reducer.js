@@ -11,7 +11,7 @@
 
 import {
   validate, COMMAND_NAMES,
-  CMD_ADVANCE_TICK, CMD_SET_STANCE, CMD_MOVE, CMD_USE_ITEM,
+  CMD_ADVANCE_TICK, CMD_SET_STANCE, CMD_MOVE, CMD_USE_ITEM, CMD_DRAW, CMD_HOLSTER,
   CMD_RESCUE, CMD_CAPTURE, CMD_DROP_IN, CMD_REDROP, CMD_ACTIVATE_EVAC, CMD_CANCEL_EVAC,
   CMD_EXTRACT, CMD_ACCEPT_CONTRACT, CMD_ABANDON_CONTRACT, CMD_SITE_ACTION,
   CMD_CUT_JUNCTION, CMD_LIFT_CREDENTIAL,
@@ -20,12 +20,14 @@ import {
   CMD_ENTER_VEHICLE, CMD_EXIT_VEHICLE,
   CMD_ENTER_AREA, CMD_EXIT_AREA, CMD_TAKEDOWN, CMD_HACK_TERMINAL,
 } from "./commands.js";
-import { AGENT_ACTIVE, AGENT_DOWNED } from "./state.js";
+import { AGENT_ACTIVE, AGENT_DOWNED, STANCE_HURRY } from "./state.js";
 import {
   orderMove, snapMoveTarget, stepAgent, stepPatrol, boardVehicle, exitVehicle, syncVehicles,
 } from "./agents.js";
 import { stepDetection, stepHeat, agentCell } from "./detection.js";
-import { rescueAgent, captureAgent, useItem, stepArrests, payBail } from "./combat.js";
+import {
+  rescueAgent, captureAgent, useItem, drawItem, holsterItem, stepArrests, payBail, ITEM_SIDEARM,
+} from "./combat.js";
 import { dropIn, activateEvac, cancelEvac, extract, stepHqs, hqOf, redropAgent } from "./hq.js";
 import {
   enterArea, exitArea, orderAreaMove, takedown, hackTerminal, stepAreas,
@@ -37,7 +39,7 @@ import {
 import {
   enterBuilding, exitBuilding, buyCover, payloadFor, applyEffect,
 } from "./buildings.js";
-import { stepStandoffs, submitChoice } from "./standoff.js";
+import { stepStandoffs, submitChoice, engageByHand, endStandoffByShot } from "./standoff.js";
 import { stepAlarms, cutJunction, alarmStageOf } from "./security.js";
 import { stepCivilians } from "./civilians.js";
 import { lightPhase } from "./season.js";
@@ -131,6 +133,9 @@ function reject(next, command, reason) {
     type: "rejected",
     command: COMMAND_NAMES[command.type] ?? command.type,
     reason,
+    // WHOSE command it was, so the server can tell him and nobody else. -1 when
+    // it names no Firm and no known agent.
+    firmId: command.firmId ?? next.agents[command.agentId]?.firmId ?? -1,
   });
   return next;
 }
@@ -140,6 +145,7 @@ function applySetStance(next, command) {
   if (!agent) return reject(next, command, "no_such_agent");
   if (agent.state !== AGENT_ACTIVE) return reject(next, command, "agent_not_active");
   if (agent.stance === command.stance) return next;
+  if (command.stance === STANCE_HURRY && agent.drawn !== 0) return reject(next, command, "weapon_drawn");
   agent.stance = command.stance;
   next.events.push({ type: "stanceChanged", agentId: agent.id, stance: agent.stance });
   return next;
@@ -199,6 +205,33 @@ function applyUseItem(next, command) {
   const err = useItem(next, agent, command.slot, command.cellX, command.cellY,
     r.combat, r.detection, r.agents);
   if (err) return reject(next, command, err);
+  // Here rather than in combat.js, which standoff.js already imports.
+  for (const e of [...next.events]) {
+    if (e.type === "shotFired" && e.slot === ITEM_SIDEARM) {
+      endStandoffByShot(next, [e.agentId, e.targetAgentId]);
+    }
+    if (e.type === "subdueFailed") engageByHand(next, e.agentId);
+  }
+  return next;
+}
+
+function applyDraw(next, command) {
+  const agent = next.agents[command.agentId];
+  if (!agent) return reject(next, command, "no_such_agent");
+  if (agent.state !== AGENT_ACTIVE) return reject(next, command, "agent_not_active");
+  if (!next.rules) return reject(next, command, "no_ruleset");
+  const err = drawItem(next, agent, command.slot, next.rules.combat);
+  if (err) return reject(next, command, err);
+  engageByHand(next, agent.id);
+  return next;
+}
+
+function applyHolster(next, command) {
+  const agent = next.agents[command.agentId];
+  if (!agent) return reject(next, command, "no_such_agent");
+  if (agent.state !== AGENT_ACTIVE) return reject(next, command, "agent_not_active");
+  if (!next.rules) return reject(next, command, "no_ruleset");
+  holsterItem(next, agent, next.rules.combat);
   return next;
 }
 
@@ -556,6 +589,10 @@ export function apply(state, command) {
       return applyMove(next, command);
     case CMD_USE_ITEM:
       return applyUseItem(next, command);
+    case CMD_DRAW:
+      return applyDraw(next, command);
+    case CMD_HOLSTER:
+      return applyHolster(next, command);
     case CMD_RESCUE:
       return applyRescue(next, command);
     case CMD_CAPTURE:

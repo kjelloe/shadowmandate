@@ -1,6 +1,6 @@
 {
   "era": "sm-era-0",
-  "reason": "WH-0 honest weapons (sm-era-5): new hashed agent field itemReadyTick; the pinned script deploys nobody, so no hash moves",
+  "reason": "sm-era-6 (WH-1, in the hand): three new hashed agent fields drawn, standUntil, retreatUntil. The script deploys nobody, so no hash moved; the re-pin records the era.",
   "seed": 20260804,
   "size": 64,
   "steps": [

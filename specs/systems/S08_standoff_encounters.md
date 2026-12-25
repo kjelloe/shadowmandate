@@ -78,23 +78,48 @@ condition, because a disposition is not a death wish.
 Movement is not frozen during the standoff (the `❑ pin` below); in practice the
 10s window resolves before an agent walks out of contact.
 
-## AS BUILT — where a withdrawal lands (WH-0, 2026-12-25, era `sm-era-5`)
+## AS BUILT — the hand and the walk (WH-1, 2026-12-25, era `sm-era-6`; D75)
 
-`disengageCells` was applied without looking at the ground. Over every walkable
-cell of cities 4711 and 90210, times the five ways two agents can be in contact,
-**5,625 of 9,331** mutual withdrawals left somebody in a building or in water.
-Now 0.
+**When it opens (Q72).** Both on the street, both holstered, and neither still
+walking away from another standoff. Not in a compound: takedown is the verb
+there (S17, **Q84**).
 
-- The intended landing is computed as before. If it is a street cell, it is used.
-- Otherwise the agent lands on the **nearest cell to it** that is passable,
-  reachable from the main street network, and more than 1 cell from the rival
-  (closer would only start the same standoff again). Ties: lowest y, then lowest
-  x, the same search that snaps a tapped destination (`nearestStandableCell`).
-- His destination is reset to where he stands. The stale one kept a standing
-  agent audible to patrols.
+**Drawing is ENGAGE (Q72)**, whichever item, and whatever that side had chosen
+before; holstering again does not take it back. `standoffChoice` then carries
+`byHand: 1`. Trying the suppressor on the rival fails loudly and counts as
+ENGAGE too (**Q82**).
 
-The retreat is still a jump, not a walk, and for rivals above and below each
-other it goes diagonally, 3 cells on both axes: **Q79**.
+**A sidearm shot ends it (Q72)**: fired by either side, or into either side by
+anybody. No matrix, no retreat. A miss counts; the disruptor does not, or it
+would be a free way out. **ENGAGE by button** still resolves as before, 55
+condition at once (**Q85**).
+
+**Somebody leaves the street** (down, held, in a building or a compound): it
+ends with `reason: "left"` and nothing else happens. Before, the matrix still
+ran, and moved people who were lying down or already in a Holding Site.
+
+**A withdrawal is walked (Q79).** It was a jump, first into walls (before WH-0),
+then up to 10 cells away to a legal cell.
+
+- Direction: the axis on which the two are further apart. In the same cell their
+  places within it decide; on the very same spot the lower id goes north and the
+  other south, because an east-west rule would not survive mirroring.
+- Goal: the street cell nearest to `disengageCells` straight back, among those he
+  can walk to in twice that many steps without entering the rival's cell. Never
+  within 1 cell of the rival, nor of where the rival is himself retreating to.
+  In a dead end he squeezes past (287 of 6,289 enumerated positions).
+- It is an ordinary route: own stance, terrain, own pace. Another order replaces
+  it (**Q81**). Somebody already 3 cells away keeps the order he has.
+- `noPursueTicks` (100) has its reader: until then no standoff opens with him
+  (`agent.retreatUntil`, hashed). Only the one who withdraws is protected.
+
+Enumerated over every reachable inner cell of cities 4711 and 90210 and the five
+ways two agents can be in contact, 8,993 mutual withdrawals: nobody moved at
+once, every route is connected and walkable, none longer than 6 cells, all end
+out of contact.
+
+Both sides are told of every standoff event (S11) except `standoffChoice`, which
+stays with whoever chose. `standoffEnded` has a `reason`: `withdrawn`, `left`, `shot`.
 
 ## To pin
 
