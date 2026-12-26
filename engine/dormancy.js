@@ -10,12 +10,18 @@
 // catch-up ticks would have been simpler and would have made replays
 // irreproducible and the cost of a long sleep unbounded.
 //
-// D16 SCOPE: heat decay and contract refresh, and NOTHING else. Rival Firms do
-// not act while the world is empty — no simulated contract history, no
-// reputation drift. What you come back to is a city that cooled off and
+// D16 SCOPE: heat, alarms and alerts calm down, contracts are renewed, and NOTHING
+// else. Rival Firms do not act while the world is empty — no simulated contract
+// history, no reputation drift. What you come back to is a city that cooled off and
 // re-advertised its work, not a story that happened without you.
+//
+// So nobody is in it while it sleeps (D81/Q120): the AI Firms go home first.
 
-import { refillPool, reapContracts, STAGE_FAILED } from "./contracts.js";
+import { refillPool, reapContracts, rebuildOffers, STAGE_FAILED } from "./contracts.js";
+import { recall } from "./hq.js";
+import { restBetweenSorties } from "./ai_firms.js";
+import { settleAlarms } from "./security.js";
+import { settleAreas } from "./areas.js";
 
 export const TICKS_PER_SECOND = 10;
 
@@ -31,6 +37,19 @@ export function elapsedTicks(elapsedMs) {
   const ms = Math.max(0, Math.trunc(Number(elapsedMs) || 0));
   const ticks = Math.trunc(ms / 1000) * TICKS_PER_SECOND;
   return Math.min(ticks, 0x3fffffff);
+}
+
+// Nobody watches, and no person's Firm is in the city.
+export function fallAsleep(state, rules) {
+  const { detection, agents, ai_firms: { deployment }, contracts } = rules;
+  for (const firm of state.firms) {
+    if (firm.state === 0) continue;
+    recall(state, firm, detection, agents);
+    restBetweenSorties(state, firm, deployment);
+  }
+  state.raids = [];            // by somebody who is gone, on somebody who is not there
+  rebuildOffers(state, contracts, detection);
+  state.events.push({ type: "cityFellAsleep" });
 }
 
 export function applyDormancy(state, elapsedMs, detCfg, contractCfg) {
@@ -55,12 +74,27 @@ export function applyDormancy(state, elapsedMs, detCfg, contractCfg) {
     if (d.heat !== before) cooled.push({ districtId: d.id, from: before, to: d.heat });
   }
 
+  // ── Whoever was looking for somebody ──
+  settleAlarms(state, state.rules.security.alarm, ticks);
+  settleAreas(state, state.rules.areas, ticks);
+  for (const p of state.patrols) {
+    p.alertTicks = Math.max(0, p.alertTicks - ticks);
+    if (p.alertTicks === 0) { p.targetX = -1; p.targetY = -1; }
+  }
+
+  // ── The AI Firms at home ──
+  // What is left of their pause is left when the city wakes. By the calendar all of them
+  // would be due, and land at the same tick.
+  for (const firm of state.firms) {
+    if (firm.isAi) firm.aiNextDeployTick = (Math.max(state.tick, firm.aiNextDeployTick) + ticks) | 0;
+  }
+
   // ── Contract refresh ──
   // Timed contracts that would have run out while the world slept are expired;
   // the pool is then topped back up so a returning player finds fresh work.
   let expired = 0;
   for (const contract of state.contractPool) {
-    if (contract.acceptedBy >= 0) continue;          // nobody was here to hold one
+    if (contract.acceptedBy >= 0) continue;          // a man in custody has it (D40)
     if (contract.expiresTick <= 0) continue;         // open-ended contracts persist
     if (state.tick + ticks >= contract.expiresTick) {
       contract.stage = STAGE_FAILED;

@@ -21,6 +21,9 @@ import { CMD_LIFT_CREDENTIAL } from "../engine/commands.js";
 import { liftableGuard } from "../client/js/models.js";
 import { makeWorld, placeAgent, RULES } from "./helpers.js";
 
+// An ordinary contract carries its own progress (engine/jobs.js).
+const blockedBy = (s, agent, contract) => accessBlocked(s, agent, contract, contract);
+
 const ACFG = RULES.security.access;
 const ALARM = RULES.security.alarm;
 
@@ -149,7 +152,7 @@ test("a secured site refuses work without the pass, and SAYS so", () => {
   // KIND_ACQUISITION: only D42's two types are gated, so a fixture without a
   // kind would short-circuit and prove nothing.
   const contract = { id: 1, kind: 4, siteId: site.id, stage: STAGE_WORK };
-  assert.equal(accessBlocked(s, agent, contract, site.id), true);
+  assert.equal(blockedBy(s, agent, contract), true);
   assert.ok(s.events.some((e) => e.type === "accessDenied" && e.need === site.securityTier),
     "the refusal was silent");
 });
@@ -159,7 +162,7 @@ test("the refusal is announced ONCE, not ten times a second", () => {
   const site = securedSite(s);
   const agent = placeAgent(s, { cellX: site.cellX, cellY: site.cellY });
   const contract = { id: 1, kind: 4, siteId: site.id, stage: STAGE_WORK };
-  for (let i = 0; i < 50; i++) accessBlocked(s, agent, contract, site.id);
+  for (let i = 0; i < 50; i++) blockedBy(s, agent, contract);
   assert.equal(s.events.filter((e) => e.type === "accessDenied").length, 1,
     "a refusal repeated every tick is noise, not information");
 });
@@ -169,14 +172,14 @@ test("with the pass, the same site lets you work", () => {
   const site = securedSite(s);
   const agent = placeAgent(s, { cellX: site.cellX, cellY: site.cellY });
   grantCredential(s, agent.id, site.securityTier, "test");
-  assert.equal(accessBlocked(s, agent, { id: 1, kind: 4, siteId: site.id }, site.id), false);
+  assert.equal(blockedBy(s, agent, { id: 1, kind: 4, siteId: site.id }), false);
 });
 
 test("an UNSECURED site never asks for anything", () => {
   const s = makeWorld();
   const open = s.sites.find((x) => (x.securityTier | 0) === 0);
   const agent = placeAgent(s, { cellX: open.cellX, cellY: open.cellY });
-  assert.equal(accessBlocked(s, agent, { id: 1, kind: 4, siteId: open.id }, open.id), false);
+  assert.equal(blockedBy(s, agent, { id: 1, kind: 4, siteId: open.id }), false);
 });
 
 // ── THE D42 WIRING ─────────────────────────────────────────────────────────
@@ -262,7 +265,7 @@ test("only D42's two types are gated — not every contract at a secured site", 
   assert.equal(requiresCredential(4), true, "acquisition must be gated");
   for (const kind of [0, 1, 3]) {
     assert.equal(requiresCredential(kind), false);
-    assert.equal(accessBlocked(s, agent, { id: kind, kind, siteId: site.id }, site.id), false,
+    assert.equal(blockedBy(s, agent, { id: kind, kind, siteId: site.id }), false,
       `kind ${kind} was blocked by access control it should not be subject to`);
   }
 });

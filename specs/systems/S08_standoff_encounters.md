@@ -135,3 +135,9 @@ and does not end when one is used (**Q107**, open).
 ## To pin
 
 `❑` movement freeze vs slow-walk during standoff · `⚙ tune` timer/distances.
+
+## A standoff and who is a person (2026-12-26, D81/Q113)
+
+`test/who_is_who.test.js` compares, to the letter, what somebody is sent who faces a person's Firm
+and who faces an AI's, also when that person's connection drops in the middle of it. Nothing
+differs. A standoff ends when the city falls asleep, because both are on their way home.

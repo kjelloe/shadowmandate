@@ -51,9 +51,21 @@ M0: layout exists with firepower-derived seed values where reused; ruleset
 manifest hash test; i18n parity test; D8 grep test. Every later slice adds
 its keys here first.
 
-## Era 10 (2026-12-25) — the current ruleset
+## Era 11 (2026-12-26) — the current ruleset
 
-`data/ruleset.json` is **`sm-era-10`** (SV-2, the world survives a restart; D80/Q108). HQ ids
+`data/ruleset.json` is **`sm-era-11`** (D81: Q113, Q114, Q115, Q118, Q120), everything that changes
+outcomes and had to land before the baseline of HS-1. Rules in S04, S05, S06, S07 and S10.
+
+| File | Key | Change |
+|---|---|---|
+| `ai_firms.json` | `deployment.pauseMinTicks`, `pauseMaxTicks` | new, 600 and 6000 |
+
+New hashed state: `contract.runs`, in the place of `contenders`, and `firm.shieldUntil`. New server
+command `fallAsleep` (65). The ledger is version 5 (tokens hashed, S10), which needs no era.
+
+## Era 10 (2026-12-25)
+
+`data/ruleset.json` was **`sm-era-10`** (SV-2, the world survives a restart; D80/Q108). HQ ids
 are never used twice, and an agent slot is emptied when its agent leaves (S05). New hashed
 state: `nextHqId`, and `nextRaidId`, which was never hashed. New server command `resume`
 (64, S10). No tuned number changed; `server.json` has `saveSeconds`.

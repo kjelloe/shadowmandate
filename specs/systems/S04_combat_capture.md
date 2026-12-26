@@ -219,7 +219,7 @@ the reducer, the AI and the aim line get one answer. Two more refusals of
 | Refusal | When |
 |---|---|
 | `street_attacks_off` | The world setting is off and the target is another Firm's agent |
-| `target_protected` | The target's Firm has just landed, or its player's connection is down (D31) |
+| `target_protected` | The target's Firm is shielded: just landed, its player's connection is down (D31), or the server has just been started again (S10) |
 
 - A refusal costs nothing: no busy time, no burn, no heat.
 - **The setting** is per world: `state.streetAttacks` (1 or 0, hashed), from
@@ -230,10 +230,15 @@ the reducer, the AI and the aim line get one answer. Two more refusals of
 - The disruptor works on patrols only, so a rival beside one never blocks it.
 - **Landing protection**: `hq.landingProtectionTicks` (600) from a drop-in or a
   redrop, for the whole Firm, wherever its agents are (**Q87**).
-- **D31 grace** shields the same way for its 1200 ticks. It is not told apart
-  from landing protection: only a human can lose a connection, and D68 rules
-  that the human/AI split is never disclosed. No grace out of a fight: below.
-- **The Firm's own first hostile act ends both** (**Q88**): drawing, using an
+- **D31 grace** shields the same way for its 1200 ticks, and so does the shield after a
+  restart (`firm.shieldUntil`, S10). No grace out of a fight: below.
+- **A rival sees a landing and nothing else (Q113, era 11).** Only a human can lose a
+  connection, and D68 rules that the human/AI split is never disclosed. `rivals[].protected`
+  and the reason on the aim line (`aim[].blocked`) are for landing protection only; for the
+  other two he looks like anybody and the line is clear. A shot at him is refused as always, at
+  no cost, with the one reason there is for all three. That a refusal comes where no mark
+  was tells the shooter that it was no landing; that much is accepted.
+- **The Firm's own first hostile act ends all three** (**Q88**): drawing, using an
   item on a rival, a shot, ENGAGE, capturing a rival, a takedown on a rival,
   entering a rival's HQ perimeter, looting. Event `protectionEnded {firmId}`.
   Walking, WITHDRAW, holstering and entering a compound do not.

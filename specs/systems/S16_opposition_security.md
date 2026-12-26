@@ -517,8 +517,8 @@ exactly that across three seeds. **This is a real change to D18's scope and is
 flagged for the owner** rather than assumed.
 
 **The finisher is paid, not the first taker.** `acceptedBy` stays the first
-taker so every existing reader keeps working, but `contenders` is the authority
-and whoever completes it is credited. Paying the first taker for someone else's
+taker so every existing reader keeps working, but `runs` is the authority (a record of progress
+per Firm since era 11, S06; `contenders` before) and whoever completes it is credited. Paying the first taker for someone else's
 work would be the quietest possible way to make the whole race pointless.
 
 **Losers are told and released** (`contractLost`): an objective that silently

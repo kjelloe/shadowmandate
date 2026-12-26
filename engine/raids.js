@@ -48,7 +48,7 @@ export function raidableFirms(state) {
   const out = [];
   for (const firm of state.firms) {
     if (firm.state !== FIRM_DEPLOYED) continue;
-    if ((firm.graceTicks | 0) > 0) continue;          // D31
+    if (firm.graceTicks > 0 || firm.shieldUntil > state.tick) continue;          // D31
     if (!state.hqs.some((h) => h.firmId === firm.id)) continue;
     if (raidAgainst(state, firm.id)) continue;         // already under threat
     out.push(firm);
@@ -154,11 +154,13 @@ export function stepRaids(state, cfg, rollFn) {
   for (const e of state.events) {
     if (e.type !== "defenceBegan") continue;
     const contract = state.contractPool.find((c) => c.id === e.contractId);
-    if (!contract || contract.acceptedBy < 0) continue;
-    if (raidAgainst(state, contract.acceptedBy)) continue;
-    const attackers = availableRaiders(state, contract.acceptedBy);
+    if (!contract) continue;
+    // Whoever settled in, who need not be the first that took it (Q118).
+    const defender = state.agents[e.agentId].firmId;
+    if (raidAgainst(state, defender)) continue;
+    const attackers = availableRaiders(state, defender);
     if (!attackers.length) continue;
-    scheduleRaid(state, contract.acceptedBy, attackers[0].id, cfg,
+    scheduleRaid(state, defender, attackers[0].id, cfg,
       { targetKind: TARGET_SITE, targetSiteId: contract.siteId });
   }
 

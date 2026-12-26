@@ -92,9 +92,35 @@ recovery contract for a held agent with D51 (S04). `siteAction` has no button
 in the client and needs none: the stepper does the same on arrival. GIVE UP is
 `abandonContract` (PL-0b, S12). Board and running list say CONTESTED and how many rivals.
 
-**`abandonContract` leaves three things behind** (**Q115**), so the client does not offer it
-there: a contested job stops for the rival still on it, a recovery may be offered to
-another Firm, and goods in hand stay in hand. AI Firms do abandon.
+## Letting go of a job (2026-12-26, era `sm-era-11`; D81/Q115, Q118)
+
+A job ends for somebody before it is done in three ways: he gives it up (`abandonContract`), a
+rival finishes a contested one first, or he flies home with it (S05). All three use one
+function, and nothing of the job stays with him.
+
+- **Progress is gone**: stage, clocks, legs, burns. Whoever takes it next begins at the start.
+  Until era 11 the next one inherited, for instance, two of three observation passes.
+- **Goods of that job fall where he stands**, with the event `carryDropped`, as they do when he
+  goes down (S04). Nobody can pick them up; packages on the ground come with WH-3. The job starts
+  over, so its goods are at the site again; a compound's asset is there to be taken, as after a
+  takedown (S17). Goods of another job stay in his hand (**Q123**).
+- **A recovery stays with its Firm** (D51): back on that board, first in the list. Given up after
+  the man is free, it is over.
+- There is no penalty but the time.
+
+**A contested job has a record of progress per Firm** (`contract.runs`, `engine/jobs.js`): stage,
+clock, legs, burns, grace, and the sites, because sabotage goes on to its second one. Whoever
+reads or changes progress asks `jobOf(contract, firmId)`; for an ordinary contract that is the
+contract itself. `contract.stage` of a contested one says only whether anybody has it.
+Until era 11 there was one progress for all, only the first taker's agent could move it, and a
+second taker set him back to the start.
+
+- The first to finish is paid. The others get `contractLost`, without the winner's number (8g).
+- One who fails (custody too long, post left, caught in the blast) or gives up is out, and the
+  others go on. When the last one fails it is over; when the last one gives up it is as new.
+- The two places of an offer (`contestedBy`) are free again when a Firm leaves the city. They
+  were taken for good, so after a few sorties contested jobs lay in the pool for nobody.
+- Both on one site at the same tick: whoever took the job first is counted first.
 
 ## To pin
 

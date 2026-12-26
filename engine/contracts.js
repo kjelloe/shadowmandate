@@ -14,6 +14,7 @@ import { hqOf } from "./hq.js";
 import { sfc32Next } from "../shared/prng.js";
 import { worldToCellFloor } from "../shared/fixedmath.js";
 import { areaGridFor, CARRY_AREA_ASSET } from "./areas.js";
+import { isOn, jobOf, newRun } from "./jobs.js";
 
 export const KIND_COURIER = 0;
 export const KIND_SURVEILLANCE = 1;
@@ -84,9 +85,7 @@ export function recoveryContractFor(state, firmId, cfg, agent) {
     // Already owed — but the board was rebuilt while the Firm was away, so put
     // it back in front of them. Returning early without this meant the debt
     // existed in the pool and appeared on nobody's board ever again.
-    let b = state.offers.find((o) => o.firmId === firmId);
-    if (!b) { b = { firmId, contractIds: [], teaserId: -1 }; state.offers.push(b); }
-    if (!b.contractIds.includes(existing.id)) b.contractIds.unshift(existing.id);
+    putFirst(state, firmId, existing.id);
     return existing;
   }
   const site = state.holdingSites.find((h) => h.id === agent.holdingSiteId);
@@ -105,7 +104,7 @@ export function recoveryContractFor(state, firmId, cfg, agent) {
     reward: spec.reward ?? 69,
     expiresTick: 0,                // a debt does not expire
     reservedBy: firmId,
-    contested: 0, contenders: [], contestedBy: [],
+    contested: 0, runs: [], contestedBy: [],
     acceptedBy: -1,
     stage: STAGE_OFFERED,
     stageTicks: 0,
@@ -123,14 +122,18 @@ export function recoveryContractFor(state, firmId, cfg, agent) {
   // debts raised across eight world-days and not one of them collectable.
   // Placed FIRST, because the operative you left behind should be the first
   // thing you see when you land.
-  let board = state.offers.find((o) => o.firmId === firmId);
-  if (!board) { board = { firmId, contractIds: [], teaserId: -1 }; state.offers.push(board); }
-  if (!board.contractIds.includes(contract.id)) board.contractIds.unshift(contract.id);
+  putFirst(state, firmId, contract.id);
   state.events.push({
     type: "recoveryOffered", contractId: contract.id, firmId,
     agentId: agent.id, holdingSiteId: site.id,
   });
   return contract;
+}
+
+function putFirst(state, firmId, contractId) {
+  let board = state.offers.find((o) => o.firmId === firmId);
+  if (!board) { board = { firmId, contractIds: [], teaserId: -1 }; state.offers.push(board); }
+  if (!board.contractIds.includes(contractId)) board.contractIds.unshift(contractId);
 }
 
 export function refillPool(state, cfg, detCfg) {
@@ -175,14 +178,14 @@ function generateContract(state, cfg, detCfg) {
     expiresTick: expiry > 0 ? (state.tick + expiry) | 0 : 0,
     reservedBy: -1,
     // S16 8g. A contested contract is offered to SEVERAL Firms at once and pays
-    // more for it: better money, and someone else is coming. `contenders` are
-    // the Firms that took it — the first to finish wins and the rest fail, so
-    // both sides are really working it rather than racing to click first.
+    // more for it: better money, and someone else is coming. The first to finish
+    // wins and the rest lose it, so both sides are really working it rather than
+    // racing to click first.
     // S16 8g. Rolled from the seeded stream like everything else, so a world is
     // reproducible. A MINORITY on purpose: if most work were contested the board
     // would stop being a choice and every sortie would be a race.
     contested,
-    contenders: [],
+    runs: [],           // Q118: a record per Firm that took it (engine/jobs.js)
     contestedBy: [],
     acceptedBy: -1,
     stage: STAGE_OFFERED,
@@ -234,6 +237,9 @@ export function rebuildOffers(state, cfg, detCfg) {
     if (c.reservedBy >= 0 && !liveIds.has(c.reservedBy) && c.acceptedBy < 0) {
       c.reservedBy = -1;
     }
+    // The same for a contested one, or its two places are taken for good by whoever
+    // was in the city first.
+    if (c.contested) c.contestedBy = c.contestedBy.filter((id) => liveIds.has(id));
   }
   state.offers = state.offers.filter((o) => liveIds.has(o.firmId));
 
@@ -258,7 +264,7 @@ export function rebuildOffers(state, cfg, detCfg) {
         // to ~4 per world-day and extraction stopped entirely, because boards
         // silently ran out of room for real work.
         if (c.stage === STAGE_DONE || c.stage === STAGE_FAILED) return false;
-        return !(c.contenders ?? []).includes(firm.id);
+        return !isOn(c, firm.id);
       }
       return c.reservedBy === firm.id && c.acceptedBy < 0;
     });
@@ -320,7 +326,7 @@ export function acceptContract(state, agent, contractId, cfg) {
   // still cannot. Keeping D18's promise for everything else matters — disjoint
   // boards are what stop two players being sent to the same doorway by default.
   if (!contested && contract.acceptedBy >= 0) return "already_taken";
-  if (contested && (contract.contenders ?? []).includes(agent.firmId)) return "already_taken";
+  if (contested && isOn(contract, agent.firmId)) return "already_taken";
   if (!contested && contract.reservedBy !== agent.firmId) return "not_offered_to_you";
   if (contested && !(contract.contestedBy ?? []).includes(agent.firmId)) {
     return "not_offered_to_you";
@@ -330,20 +336,19 @@ export function acceptContract(state, agent, contractId, cfg) {
   if (agent.contractIds.length >= cfg.maxActivePerAgent) return "too_many_active";
 
   if (contested) {
-    contract.contenders = contract.contenders ?? [];
-    contract.contenders.push(agent.firmId);
+    contract.runs.push(newRun(contract, agent.firmId));
     // TELEGRAPHED (S16): the moment a second Firm takes the job, everyone
     // already on it is told. A rival team that materialises unannounced reads
     // as unfair; one you can hear coming is a decision — hurry, hide, or set up.
-    if (contract.contenders.length > 1) {
+    if (contract.runs.length > 1) {
       state.events.push({
         type: "contractContested", contractId,
-        firmIds: contract.contenders.slice(), siteId: contract.siteId,
+        firmIds: contract.runs.map((r) => r.firmId), siteId: contract.siteId,
       });
     }
   }
   // `acceptedBy` stays the FIRST taker so every existing reader keeps working;
-  // `contenders` is the authority for who is racing.
+  // `runs` is the authority for who is racing.
   if (contract.acceptedBy < 0) contract.acceptedBy = agent.firmId;
   contract.stage = STAGE_TRAVEL;
   contract.stageTicks = 0;
@@ -355,17 +360,63 @@ export function acceptContract(state, agent, contractId, cfg) {
   return null;
 }
 
+// A job ends for him before it is done: given up, lost to a rival, or left behind when he
+// flies home. Nothing of it stays with him (D81/Q115).
+function letGo(state, contract, agent) {
+  agent.contractIds = agent.contractIds.filter((id) => id !== contract.id);
+  dropGoods(state, contract, agent);
+}
+
+// The goods of THIS job fall where he stands, as they do when he goes down (S04). The
+// job begins at its first step for whoever takes it next, so they are at the site again:
+// a compound's asset is there to be taken, as after a takedown (S17).
+function dropGoods(state, contract, agent) {
+  const asset = agent.carryKind === CARRY_AREA_ASSET;
+  const its = asset ? contract.kind === KIND_EXTRACTION && agent.carryRef === contract.siteId : agent.carryRef === contract.id;
+  if (agent.carryKind === 0 || !its) return;
+  const { x, y } = agentCell(agent);
+  state.events.push({ type: "carryDropped", agentId: agent.id, kind: agent.carryKind, cellX: x, cellY: y });
+  if (asset) state.areas.find((a) => a.siteId === contract.siteId).assetTaken = 0;
+  agent.carryKind = 0;
+  agent.carryRef = -1;
+}
+
 export function abandonContract(state, agent, contractId) {
   const contract = state.contractPool.find((c) => c.id === contractId);
   if (!contract) return "no_such_contract";
   if (!agent.contractIds.includes(contractId)) return "not_yours";
-  agent.contractIds = agent.contractIds.filter((id) => id !== contractId);
-  contract.acceptedBy = -1;
-  contract.reservedBy = -1;
-  contract.stage = STAGE_OFFERED;
-  contract.stageTicks = 0;
+  letGo(state, contract, agent);
+  giveBack(state, contract, agent.firmId);
   state.events.push({ type: "contractAbandoned", contractId, firmId: agent.firmId });
   return null;
+}
+
+// Back to the pool, unless a rival goes on with it.
+function giveBack(state, contract, firmId) {
+  if (contract.contested) {
+    leaveRace(contract, firmId);
+    if (contract.runs.length > 0) return;
+  }
+  Object.assign(contract, {
+    acceptedBy: -1, reservedBy: -1, stage: STAGE_OFFERED, stageTicks: 0, graceTicks: 0, burnsTaken: 0,
+    legsDone: 0, accessNoted: 0, breachNoted: 0,
+  });
+  if ((contract.recoverAgentId ?? -1) < 0) return;
+  // D51: the debt follows the Firm, until the man is out.
+  if (state.agents[contract.recoverAgentId].state !== AGENT_HELD) contract.stage = STAGE_FAILED;
+  else { contract.reservedBy = firmId; putFirst(state, firmId, contract.id); }
+}
+
+function leaveRace(contract, firmId) {
+  contract.runs = contract.runs.filter((r) => r.firmId !== firmId);
+  contract.contestedBy = contract.contestedBy.filter((id) => id !== firmId);
+  contract.acceptedBy = contract.runs[0]?.firmId ?? -1;
+}
+
+// Whoever leaves the city has given up what he was working on. Without this it stayed
+// his, with nobody left to do it, and nobody else could have it.
+export function giveUpAll(state, agent) {
+  for (const id of agent.contractIds.slice()) abandonContract(state, agent, id);
 }
 
 function siteCell(state, siteId) {
@@ -408,14 +459,15 @@ export function requiresCredential(kind) {
 //
 // Emitted at most once per contract per stage entry (`accessNoted`), because a
 // refusal repeated ten times a second is not information, it is noise.
-export function accessBlocked(state, agent, contract, siteId) {
+export function accessBlocked(state, agent, contract, job) {
   if (!requiresCredential(contract.kind)) return false;
+  const { siteId } = job;
   const site = state.sites.find((s) => s.id === siteId);
   const need = site?.securityTier | 0;
   if (need <= 0) return false;
   if (hasCredential(state, agent.id, need)) return false;
-  if (!contract.accessNoted) {
-    contract.accessNoted = 1;
+  if (!job.accessNoted) {
+    job.accessNoted = 1;
     state.events.push({
       type: "accessDenied", contractId: contract.id, agentId: agent.id,
       siteId, need, held: 0,
@@ -436,10 +488,10 @@ export function objectiveCellOf(state, contract) {
   return siteCell(state, contract.siteId);
 }
 
-function atObjective(state, agent, contract, radius = 1) {
+function atObjective(state, agent, contract, job, radius = 1) {
   // S17: same rule as atSite — inside the objective site's area counts.
   if ((contract.recoverAgentId ?? -1) < 0
-    && insideSiteArea(state, agent, contract.siteId)) return true;
+    && insideSiteArea(state, agent, job.siteId)) return true;
   const cell = objectiveCellOf(state, contract);
   if (!cell) return false;
   const here = agentCell(agent);
@@ -472,15 +524,15 @@ export function siteAction(state, agent, siteId, cfg) {
   });
   if (contractId === undefined) return "no_contract_here";
   const contract = state.contractPool.find((c) => c.id === contractId);
-  const spec = cfg.types[KIND_NAMES[contract.kind]];
+  const job = jobOf(contract, agent.firmId);
 
-  if (contract.stage === STAGE_TRAVEL && atSite(state, agent, contract.siteId)) {
-    contract.stage = STAGE_WORK;
-    contract.stageTicks = 0;
+  if (job.stage === STAGE_TRAVEL && atSite(state, agent, job.siteId)) {
+    job.stage = STAGE_WORK;
+    job.stageTicks = 0;
     if (contract.kind === KIND_COURIER) {
       agent.carryKind = 1;                 // CARRY_PACKAGE
       agent.carryRef = contract.id;
-      contract.stage = STAGE_RETURN;
+      job.stage = STAGE_RETURN;
       state.events.push({ type: "packagePickedUp", contractId, agentId: agent.id });
     } else {
       state.events.push({ type: "siteWorkStarted", contractId, agentId: agent.id });
@@ -520,294 +572,298 @@ export function stepContracts(state, cfg, detCfg) {
       state.events.push({ type: "contractExpired", contractId: contract.id });
       continue;
     }
-    if (contract.acceptedBy < 0) continue;
     if (contract.stage === STAGE_DONE || contract.stage === STAGE_FAILED) continue;
-
-    const agent = state.agents.find((a) =>
-      a.firmId === contract.acceptedBy && a.contractIds.includes(contract.id));
-    if (!agent) continue;
-
-    // D40: capture starts a GRACE WINDOW, it does not fail the contract on
-    // the spot. A rescue or a paid bail inside the window restores it — which
-    // is what makes going back for a captured colleague worth doing.
-    if (agent.state === AGENT_HELD) {
-      contract.graceTicks = (contract.graceTicks | 0) + 1;
-      if (contract.graceTicks === 1) {
-        state.events.push({
-          type: "contractAtRisk", contractId: contract.id, firmId: contract.acceptedBy,
-          agentId: agent.id, graceTicks: cfg.captureGraceTicks,
-        });
-      }
-      if (contract.graceTicks >= cfg.captureGraceTicks) {
-        failContract(state, contract, agent, "agent_held");
-      }
+    if (!contract.contested) {
+      if (contract.acceptedBy >= 0) stepJob(state, contract, contract, contract.acceptedBy, cfg, detCfg);
       continue;
     }
-    if (agent.state !== AGENT_ACTIVE) continue;
-    // Back on their feet inside the window: the contract survives.
-    if ((contract.graceTicks | 0) > 0) {
-      contract.graceTicks = 0;
+    // In the order they took it. The first to finish takes it from the others, so on the
+    // same tick too only one of them does.
+    for (const run of contract.runs.slice()) stepJob(state, contract, run, run.firmId, cfg, detCfg);
+  }
+}
+
+// One tick of one Firm's work on it. `job` is where its progress is (engine/jobs.js).
+function stepJob(state, contract, job, firmId, cfg, detCfg) {
+  const agent = state.agents.find((a) => a.firmId === firmId && a.contractIds.includes(contract.id));
+  if (!agent) return;
+
+  // D40: capture starts a GRACE WINDOW, it does not fail the contract on
+  // the spot. A rescue or a paid bail inside the window restores it — which
+  // is what makes going back for a captured colleague worth doing.
+  if (agent.state === AGENT_HELD) {
+    job.graceTicks = (job.graceTicks | 0) + 1;
+    if (job.graceTicks === 1) {
       state.events.push({
-        type: "contractRecovered", contractId: contract.id, firmId: contract.acceptedBy,
+        type: "contractAtRisk", contractId: contract.id, firmId,
+        agentId: agent.id, graceTicks: cfg.captureGraceTicks,
       });
     }
+    if (job.graceTicks >= cfg.captureGraceTicks) failContract(state, contract, agent, "agent_held");
+    return;
+  }
+  if (agent.state !== AGENT_ACTIVE) return;
+  // Back on their feet inside the window: the contract survives.
+  if ((job.graceTicks | 0) > 0) {
+    job.graceTicks = 0;
+    state.events.push({ type: "contractRecovered", contractId: contract.id, firmId });
+  }
 
-    contract.stageTicks = (contract.stageTicks + 1) | 0;
-    const spec = cfg.types[KIND_NAMES[contract.kind]];
+  job.stageTicks = (job.stageTicks + 1) | 0;
+  const spec = cfg.types[KIND_NAMES[contract.kind]];
 
-    switch (contract.kind) {
-      case KIND_COURIER: {
-        if (contract.stage === STAGE_TRAVEL && atSite(state, agent, contract.siteId)) {
-          agent.carryKind = 1; agent.carryRef = contract.id;
-          contract.stage = STAGE_RETURN; contract.stageTicks = 0;
-          state.events.push({ type: "packagePickedUp", contractId: contract.id, agentId: agent.id });
-        } else if (contract.stage === STAGE_RETURN && atSite(state, agent, contract.siteIdB)) {
+  switch (contract.kind) {
+    case KIND_COURIER: {
+      if (job.stage === STAGE_TRAVEL && atSite(state, agent, job.siteId)) {
+        agent.carryKind = 1; agent.carryRef = contract.id;
+        job.stage = STAGE_RETURN; job.stageTicks = 0;
+        state.events.push({ type: "packagePickedUp", contractId: contract.id, agentId: agent.id });
+      } else if (job.stage === STAGE_RETURN && atSite(state, agent, job.siteIdB)) {
+        agent.carryKind = 0; agent.carryRef = -1;
+        completeContract(state, contract, agent, cfg);
+      }
+      break;
+    }
+    // S16 8j (D49a). THE INBOUND CONTRACT. You hold a site while somebody
+    // tries to take it, so the whole texture is inverted:
+    //
+    //   - being SEEN is not failure. You are supposed to be there. This is
+    //     the only contract with no stealth clause at all, and that is the
+    //     point of adding it — a rest from the one texture the game has.
+    //   - leaving IS failure, immediately. Everything else forgives a wander
+    //     by resetting a timer; here the thing you were guarding is behind
+    //     you the moment you step away.
+    //   - a rival reaching the site does not end it either. You are meant to
+    //     be contested; the standoff machine (S08) resolves who is standing
+    //     there afterwards, and the hold simply pauses while an intruder is
+    //     on it. Holding under pressure is the job.
+    case KIND_DEFEND: {
+      if (job.stage === STAGE_TRAVEL && atSite(state, agent, job.siteId)) {
+        job.stage = STAGE_WORK; job.stageTicks = 0;
+        state.events.push({ type: "defenceBegan", contractId: contract.id, agentId: agent.id });
+      } else if (job.stage === STAGE_WORK) {
+        if (!atSite(state, agent, job.siteId, 1)) {
+          // Abandoning the post is the one way to lose this.
+          failContract(state, contract, agent, "post_abandoned");
+          break;
+        }
+        const site = state.sites.find((x) => x.id === job.siteId);
+        const breached = site ? state.agents.some((other) =>
+          other.state === AGENT_ACTIVE
+          && other.firmId !== agent.firmId
+          && other.insideBuildingId < 0
+          && Math.abs(worldToCellFloor(other.x) - site.cellX)
+            + Math.abs(worldToCellFloor(other.y) - site.cellY) <= (spec.breachRadius ?? 3))
+          : false;
+        if (breached) {
+          // The clock STOPS while a rival is on you; it does not reset. A
+          // reset would mean any rival wandering past costs you the whole
+          // hold, which makes the contract a coin-flip rather than a job.
+          //
+          // `stageTicks` was already advanced once above the switch, for
+          // every contract kind, so pausing means giving that tick back —
+          // not skipping an increment that never happened here.
+          job.stageTicks = (job.stageTicks - 1) | 0;
+          if (!job.breachNoted) {
+            job.breachNoted = 1;
+            state.events.push({
+              type: "defenceBreached", contractId: contract.id, agentId: agent.id,
+              siteId: job.siteId,
+            });
+          }
+        } else {
+          job.breachNoted = 0;
+          // A DEFENCE DRAWS THE AUTHORITIES. Sitting on a site for 1800 ticks
+          // is conspicuous, and this is what makes the contract a contract
+          // rather than a paid wait: the rival-assault path (8l) needs a
+          // spare Firm and almost never gets one, so a defence was contested
+          // 2 times in 6 world-days and completed nearly always. Patrols are
+          // always available and converging on a held position is exactly
+          // what they already do for a burn — same helper, not a second one.
+          const every = spec.patrolDrawTicks ?? 300;
+          if (every > 0 && job.stageTicks > 0 && job.stageTicks % every === 0) {
+            const site2 = state.sites.find((x) => x.id === job.siteId);
+            if (site2) {
+              const drawn = convergePatrols(state, site2.cellX, site2.cellY, detCfg);
+              if (drawn > 0) {
+                state.events.push({
+                  type: "defenceNoticed", contractId: contract.id,
+                  siteId: job.siteId, patrols: drawn,
+                });
+              }
+            }
+          }
+          if (job.stageTicks >= (spec.holdTicks ?? 1800)) {
+            completeContract(state, contract, agent, cfg);
+          }
+        }
+      }
+      break;
+    }
+    case KIND_SURVEILLANCE: {
+      if (job.stage === STAGE_TRAVEL && atSite(state, agent, job.siteId)) {
+        job.stage = STAGE_WORK; job.stageTicks = 0;
+      } else if (job.stage === STAGE_WORK) {
+        // S17 AR-b: the hold happens INSIDE the mission area, at the
+        // vantage, and it ticks ONLY while unseen — hiding IS the gameplay
+        // (D63c). Stepping off the vantage, being seen, or leaving the
+        // area resets the current pass, exactly like the old street hold.
+        const sArea = state.areas.find((x) => x.siteId === job.siteId);
+        const vantage = sArea
+          ? areaGridFor(state, job.siteId, state.rules.areas).objective : null;
+        const atVantage = sArea && agent.insideAreaId === sArea.id
+          && Math.max(Math.abs(agent.areaCol - vantage.x),
+            Math.abs(agent.areaRow - vantage.y)) <= 1;
+        if (!atVantage || agent.detection !== 0) {
+          job.stageTicks = 0;
+        } else if (job.stageTicks >= (spec.holdTicks ?? 300)) {
+          // D41: several separate observation passes, not one long stare.
+          // Breaking contact and returning is a decision each time.
+          job.legsDone = (job.legsDone | 0) + 1;
+          job.stageTicks = 0;
+          if (job.legsDone >= (spec.passes ?? 1)) {
+            completeContract(state, contract, agent, cfg);
+          } else {
+            state.events.push({
+              type: "surveillancePass", contractId: contract.id,
+              firmId,
+              pass: job.legsDone, of: spec.passes ?? 1,
+            });
+          }
+        }
+      }
+      break;
+    }
+    case KIND_EXTRACTION: {
+      // D41/Q37: extraction was the ONE type with no work stage — step on the
+      // cell and the contact was yours. That made it both the least
+      // interesting contract to play and, because the AI scores reward over
+      // (distance + work), the one with a tiny denominator and therefore wild
+      // score variance. Selection takes the MAX of five offers, so extraction
+      // won the draw ~50% of the time no matter how its reward was tuned;
+      // equalising averages cannot fix an argmax. The contact now has to be
+      // talked out of the building, which costs time on site with the meter
+      // running.
+      if (job.stage === STAGE_TRAVEL && atObjective(state, agent, contract, job)) {
+        job.stage = STAGE_WORK; job.stageTicks = 0;
+        state.events.push({ type: "siteWorkStarted", contractId: contract.id, agentId: agent.id });
+      } else if (job.stage === STAGE_WORK
+        && (contract.recoverAgentId ?? -1) < 0) {
+        // S17 AR-a: the work IS the mission area — go in, take the asset,
+        // walk it out. The street sees only the outcome: an agent stepping
+        // out of the compound carrying the goods flips the contract to its
+        // return leg. Recoveries (D51) below keep the persuasion flow —
+        // their objective is a Holding Site, which has no compound.
+        if (agent.insideAreaId < 0
+          && agent.carryKind === CARRY_AREA_ASSET
+          && agent.carryRef === job.siteId) {
+          job.stage = STAGE_RETURN;
+          job.stageTicks = 0;
+          state.events.push({ type: "assetExtracted", contractId: contract.id, agentId: agent.id });
+        }
+      } else if (job.stage === STAGE_WORK) {
+        // Leaving the contact mid-persuasion loses the progress; being seen
+        // does not, because a grab is a risk you take, not a stealth reset.
+        if (!atObjective(state, agent, contract, job)) {
+          job.stageTicks = 0;
+        } else if (accessBlocked(state, agent, contract, job)) {
+          // S16 8f: the contact is BEHIND access control, so a grab at a
+          // secured facility needs the pass before the persuasion can start.
+          job.stageTicks = 0;
+        } else if (job.stageTicks >= (spec.secureTicks ?? 900)) {
+          job.stage = STAGE_RETURN; job.stageTicks = 0;
+          agent.carryKind = 3; agent.carryRef = contract.id;   // CARRY_AGENT
+          // D51: on a recovery the "contact" is your own operative, and this
+          // is the moment they walk out of the Holding Site.
+          if ((contract.recoverAgentId ?? -1) >= 0) {
+            const freed = state.agents[contract.recoverAgentId];
+            const here = agentCell(agent);
+            if (freed) releaseAgent(state, freed, state.rules.agents, here.x, here.y);
+            state.events.push({
+              type: "agentRecovered", contractId: contract.id,
+              agentId: contract.recoverAgentId, byAgentId: agent.id,
+            });
+          } else {
+            state.events.push({ type: "contactSecured", contractId: contract.id, agentId: agent.id });
+          }
+        }
+      } else if (job.stage === STAGE_RETURN) {
+        const hq = hqOf(state, agent.firmId);
+        const here = agentCell(agent);
+        if (hq && Math.abs(hq.cellX - here.x) + Math.abs(hq.cellY - here.y) <= 2) {
           agent.carryKind = 0; agent.carryRef = -1;
           completeContract(state, contract, agent, cfg);
         }
-        break;
       }
-      // S16 8j (D49a). THE INBOUND CONTRACT. You hold a site while somebody
-      // tries to take it, so the whole texture is inverted:
-      //
-      //   - being SEEN is not failure. You are supposed to be there. This is
-      //     the only contract with no stealth clause at all, and that is the
-      //     point of adding it — a rest from the one texture the game has.
-      //   - leaving IS failure, immediately. Everything else forgives a wander
-      //     by resetting a timer; here the thing you were guarding is behind
-      //     you the moment you step away.
-      //   - a rival reaching the site does not end it either. You are meant to
-      //     be contested; the standoff machine (S08) resolves who is standing
-      //     there afterwards, and the hold simply pauses while an intruder is
-      //     on it. Holding under pressure is the job.
-      case KIND_DEFEND: {
-        if (contract.stage === STAGE_TRAVEL && atSite(state, agent, contract.siteId)) {
-          contract.stage = STAGE_WORK; contract.stageTicks = 0;
-          state.events.push({ type: "defenceBegan", contractId: contract.id, agentId: agent.id });
-        } else if (contract.stage === STAGE_WORK) {
-          if (!atSite(state, agent, contract.siteId, 1)) {
-            // Abandoning the post is the one way to lose this.
-            failContract(state, contract, agent, "post_abandoned");
-            break;
-          }
-          const site = state.sites.find((x) => x.id === contract.siteId);
-          const breached = site ? state.agents.some((other) =>
-            other.state === AGENT_ACTIVE
-            && other.firmId !== agent.firmId
-            && other.insideBuildingId < 0
-            && Math.abs(worldToCellFloor(other.x) - site.cellX)
-              + Math.abs(worldToCellFloor(other.y) - site.cellY) <= (spec.breachRadius ?? 3))
-            : false;
-          if (breached) {
-            // The clock STOPS while a rival is on you; it does not reset. A
-            // reset would mean any rival wandering past costs you the whole
-            // hold, which makes the contract a coin-flip rather than a job.
-            //
-            // `stageTicks` was already advanced once above the switch, for
-            // every contract kind, so pausing means giving that tick back —
-            // not skipping an increment that never happened here.
-            contract.stageTicks = (contract.stageTicks - 1) | 0;
-            if (!contract.breachNoted) {
-              contract.breachNoted = 1;
-              state.events.push({
-                type: "defenceBreached", contractId: contract.id, agentId: agent.id,
-                siteId: contract.siteId,
-              });
-            }
+      break;
+    }
+    case KIND_SABOTAGE: {
+      if (job.stage === STAGE_TRAVEL && atSite(state, agent, job.siteId)) {
+        job.stage = STAGE_WORK; job.stageTicks = 0;
+      } else if (job.stage === STAGE_WORK) {
+        if (!windowOpen(state, job.siteId, cfg)) break;   // wait for the pass
+        if (job.stageTicks >= (spec.plantTicks ?? 100)) {
+          job.legsDone = (job.legsDone | 0) + 1;
+          job.stageTicks = 0;
+          state.events.push({
+            type: "chargePlanted", contractId: contract.id, agentId: agent.id,
+            leg: job.legsDone, of: spec.legs ?? 1,
+          });
+          // D41: a second charge, on a DIFFERENT site, under the fuse. The
+          // sites swap so leg 2 is a journey rather than standing still.
+          if (job.legsDone < (spec.legs ?? 1) && job.siteIdB >= 0) {
+            const first = job.siteId;
+            job.siteId = job.siteIdB;
+            job.siteIdB = first;
+            job.stage = STAGE_TRAVEL;
           } else {
-            contract.breachNoted = 0;
-            // A DEFENCE DRAWS THE AUTHORITIES. Sitting on a site for 1800 ticks
-            // is conspicuous, and this is what makes the contract a contract
-            // rather than a paid wait: the rival-assault path (8l) needs a
-            // spare Firm and almost never gets one, so a defence was contested
-            // 2 times in 6 world-days and completed nearly always. Patrols are
-            // always available and converging on a held position is exactly
-            // what they already do for a burn — same helper, not a second one.
-            const every = spec.patrolDrawTicks ?? 300;
-            if (every > 0 && contract.stageTicks > 0 && contract.stageTicks % every === 0) {
-              const site2 = state.sites.find((x) => x.id === contract.siteId);
-              if (site2) {
-                const drawn = convergePatrols(state, site2.cellX, site2.cellY, detCfg);
-                if (drawn > 0) {
-                  state.events.push({
-                    type: "defenceNoticed", contractId: contract.id,
-                    siteId: contract.siteId, patrols: drawn,
-                  });
-                }
-              }
-            }
-            if (contract.stageTicks >= (spec.holdTicks ?? 1800)) {
-              completeContract(state, contract, agent, cfg);
-            }
+            job.stage = STAGE_RETURN;
           }
         }
-        break;
-      }
-      case KIND_SURVEILLANCE: {
-        if (contract.stage === STAGE_TRAVEL && atSite(state, agent, contract.siteId)) {
-          contract.stage = STAGE_WORK; contract.stageTicks = 0;
-        } else if (contract.stage === STAGE_WORK) {
-          // S17 AR-b: the hold happens INSIDE the mission area, at the
-          // vantage, and it ticks ONLY while unseen — hiding IS the gameplay
-          // (D63c). Stepping off the vantage, being seen, or leaving the
-          // area resets the current pass, exactly like the old street hold.
-          const sArea = state.areas.find((x) => x.siteId === contract.siteId);
-          const vantage = sArea
-            ? areaGridFor(state, contract.siteId, state.rules.areas).objective : null;
-          const atVantage = sArea && agent.insideAreaId === sArea.id
-            && Math.max(Math.abs(agent.areaCol - vantage.x),
-              Math.abs(agent.areaRow - vantage.y)) <= 1;
-          if (!atVantage || agent.detection !== 0) {
-            contract.stageTicks = 0;
-          } else if (contract.stageTicks >= (spec.holdTicks ?? 300)) {
-            // D41: several separate observation passes, not one long stare.
-            // Breaking contact and returning is a decision each time.
-            contract.legsDone = (contract.legsDone | 0) + 1;
-            contract.stageTicks = 0;
-            if (contract.legsDone >= (spec.passes ?? 1)) {
-              completeContract(state, contract, agent, cfg);
-            } else {
-              state.events.push({
-                type: "surveillancePass", contractId: contract.id,
-                firmId: contract.acceptedBy,
-                pass: contract.legsDone, of: spec.passes ?? 1,
-              });
-            }
-          }
-        }
-        break;
-      }
-      case KIND_EXTRACTION: {
-        // D41/Q37: extraction was the ONE type with no work stage — step on the
-        // cell and the contact was yours. That made it both the least
-        // interesting contract to play and, because the AI scores reward over
-        // (distance + work), the one with a tiny denominator and therefore wild
-        // score variance. Selection takes the MAX of five offers, so extraction
-        // won the draw ~50% of the time no matter how its reward was tuned;
-        // equalising averages cannot fix an argmax. The contact now has to be
-        // talked out of the building, which costs time on site with the meter
-        // running.
-        if (contract.stage === STAGE_TRAVEL && atObjective(state, agent, contract)) {
-          contract.stage = STAGE_WORK; contract.stageTicks = 0;
-          state.events.push({ type: "siteWorkStarted", contractId: contract.id, agentId: agent.id });
-        } else if (contract.stage === STAGE_WORK
-          && (contract.recoverAgentId ?? -1) < 0) {
-          // S17 AR-a: the work IS the mission area — go in, take the asset,
-          // walk it out. The street sees only the outcome: an agent stepping
-          // out of the compound carrying the goods flips the contract to its
-          // return leg. Recoveries (D51) below keep the persuasion flow —
-          // their objective is a Holding Site, which has no compound.
-          if (agent.insideAreaId < 0
-            && agent.carryKind === CARRY_AREA_ASSET
-            && agent.carryRef === contract.siteId) {
-            contract.stage = STAGE_RETURN;
-            contract.stageTicks = 0;
-            state.events.push({ type: "assetExtracted", contractId: contract.id, agentId: agent.id });
-          }
-        } else if (contract.stage === STAGE_WORK) {
-          // Leaving the contact mid-persuasion loses the progress; being seen
-          // does not, because a grab is a risk you take, not a stealth reset.
-          if (!atObjective(state, agent, contract)) {
-            contract.stageTicks = 0;
-          } else if (accessBlocked(state, agent, contract, contract.siteId)) {
-            // S16 8f: the contact is BEHIND access control, so a grab at a
-            // secured facility needs the pass before the persuasion can start.
-            contract.stageTicks = 0;
-          } else if (contract.stageTicks >= (spec.secureTicks ?? 900)) {
-            contract.stage = STAGE_RETURN; contract.stageTicks = 0;
-            agent.carryKind = 3; agent.carryRef = contract.id;   // CARRY_AGENT
-            // D51: on a recovery the "contact" is your own operative, and this
-            // is the moment they walk out of the Holding Site.
-            if ((contract.recoverAgentId ?? -1) >= 0) {
-              const freed = state.agents[contract.recoverAgentId];
-              const here = agentCell(agent);
-              if (freed) releaseAgent(state, freed, state.rules.agents, here.x, here.y);
-              state.events.push({
-                type: "agentRecovered", contractId: contract.id,
-                agentId: contract.recoverAgentId, byAgentId: agent.id,
-              });
-            } else {
-              state.events.push({ type: "contactSecured", contractId: contract.id, agentId: agent.id });
-            }
-          }
-        } else if (contract.stage === STAGE_RETURN) {
-          const hq = hqOf(state, agent.firmId);
+      } else if (job.stage === STAGE_RETURN) {
+        if (job.stageTicks >= (spec.fuseTicks ?? 300)) {
+          // Blast: the site goes offline and the district gets very hot.
+          const site = state.sites.find((s) => s.id === job.siteId);
+          if (site) site.status = 1;
           const here = agentCell(agent);
-          if (hq && Math.abs(hq.cellX - here.x) + Math.abs(hq.cellY - here.y) <= 2) {
-            agent.carryKind = 0; agent.carryRef = -1;
-            completeContract(state, contract, agent, cfg);
-          }
+          const blast = siteCell(state, job.siteId);
+          const clear = blast
+            ? Math.abs(here.x - blast.x) + Math.abs(here.y - blast.y) > 3 : true;
+          if (clear) completeContract(state, contract, agent, cfg);
+          else failContract(state, contract, agent, "caught_in_blast");
         }
-        break;
       }
-      case KIND_SABOTAGE: {
-        if (contract.stage === STAGE_TRAVEL && atSite(state, agent, contract.siteId)) {
-          contract.stage = STAGE_WORK; contract.stageTicks = 0;
-        } else if (contract.stage === STAGE_WORK) {
-          if (!windowOpen(state, contract.siteId, cfg)) break;   // wait for the pass
-          if (contract.stageTicks >= (spec.plantTicks ?? 100)) {
-            contract.legsDone = (contract.legsDone | 0) + 1;
-            contract.stageTicks = 0;
-            state.events.push({
-              type: "chargePlanted", contractId: contract.id, agentId: agent.id,
-              leg: contract.legsDone, of: spec.legs ?? 1,
-            });
-            // D41: a second charge, on a DIFFERENT site, under the fuse. The
-            // sites swap so leg 2 is a journey rather than standing still.
-            if (contract.legsDone < (spec.legs ?? 1) && contract.siteIdB >= 0) {
-              const first = contract.siteId;
-              contract.siteId = contract.siteIdB;
-              contract.siteIdB = first;
-              contract.stage = STAGE_TRAVEL;
-            } else {
-              contract.stage = STAGE_RETURN;
-            }
-          }
-        } else if (contract.stage === STAGE_RETURN) {
-          if (contract.stageTicks >= (spec.fuseTicks ?? 300)) {
-            // Blast: the site goes offline and the district gets very hot.
-            const site = state.sites.find((s) => s.id === contract.siteId);
-            if (site) site.status = 1;
+      break;
+    }
+    case KIND_ACQUISITION: {
+      if (job.stage === STAGE_TRAVEL && atSite(state, agent, job.siteId)) {
+        job.stage = STAGE_WORK; job.stageTicks = 0;
+      } else if (job.stage === STAGE_WORK) {
+        if (!atSite(state, agent, job.siteId)) job.stageTicks = 0;
+        else if (accessBlocked(state, agent, contract, job)) {
+          job.stageTicks = 0;      // the door does not open; the clock does not run
+        } else if (job.stageTicks >= (spec.crackTicks ?? 200)) {
+          agent.carryKind = 2; agent.carryRef = contract.id;   // CARRY_INTEL
+          job.stage = STAGE_RETURN; job.stageTicks = 0;
+          state.events.push({ type: "vaultCracked", contractId: contract.id, agentId: agent.id });
+        }
+      } else if (job.stage === STAGE_RETURN) {
+        // D41: the vault alarms behind you, so the goods go to a separate
+        // drop-off rather than back the way you came.
+        const useDrop = (spec.dropOff === true) && job.siteIdB >= 0;
+        const done = useDrop
+          ? atSite(state, agent, job.siteIdB, 1)
+          : (() => {
+            const hq = hqOf(state, agent.firmId);
             const here = agentCell(agent);
-            const blast = siteCell(state, contract.siteId);
-            const clear = blast
-              ? Math.abs(here.x - blast.x) + Math.abs(here.y - blast.y) > 3 : true;
-            if (clear) completeContract(state, contract, agent, cfg);
-            else failContract(state, contract, agent, "caught_in_blast");
-          }
+            return hq && Math.abs(hq.cellX - here.x) + Math.abs(hq.cellY - here.y) <= 2;
+          })();
+        if (done) {
+          agent.carryKind = 0; agent.carryRef = -1;
+          completeContract(state, contract, agent, cfg);
         }
-        break;
       }
-      case KIND_ACQUISITION: {
-        if (contract.stage === STAGE_TRAVEL && atSite(state, agent, contract.siteId)) {
-          contract.stage = STAGE_WORK; contract.stageTicks = 0;
-        } else if (contract.stage === STAGE_WORK) {
-          if (!atSite(state, agent, contract.siteId)) contract.stageTicks = 0;
-          else if (accessBlocked(state, agent, contract, contract.siteId)) {
-            contract.stageTicks = 0;      // the door does not open; the clock does not run
-          } else if (contract.stageTicks >= (spec.crackTicks ?? 200)) {
-            agent.carryKind = 2; agent.carryRef = contract.id;   // CARRY_INTEL
-            contract.stage = STAGE_RETURN; contract.stageTicks = 0;
-            state.events.push({ type: "vaultCracked", contractId: contract.id, agentId: agent.id });
-          }
-        } else if (contract.stage === STAGE_RETURN) {
-          // D41: the vault alarms behind you, so the goods go to a separate
-          // drop-off rather than back the way you came.
-          const useDrop = (spec.dropOff === true) && contract.siteIdB >= 0;
-          const done = useDrop
-            ? atSite(state, agent, contract.siteIdB, 1)
-            : (() => {
-              const hq = hqOf(state, agent.firmId);
-              const here = agentCell(agent);
-              return hq && Math.abs(hq.cellX - here.x) + Math.abs(hq.cellY - here.y) <= 2;
-            })();
-          if (done) {
-            agent.carryKind = 0; agent.carryRef = -1;
-            completeContract(state, contract, agent, cfg);
-          }
-        }
-        break;
-      }
+      break;
     }
   }
 }
@@ -819,12 +875,9 @@ export function stepContracts(state, cfg, detCfg) {
 // that reads as a broken game rather than as a loss.
 function releaseLosers(state, contract, winnerFirmId) {
   if (!contract.contested) return;
-  for (const firmId of contract.contenders ?? []) {
+  for (const { firmId } of contract.runs) {
     if (firmId === winnerFirmId) continue;
-    for (const a of state.agents) {
-      if (a.firmId !== firmId) continue;
-      a.contractIds = a.contractIds.filter((id) => id !== contract.id);
-    }
+    for (const a of state.agents) if (a.contractIds.includes(contract.id) && a.firmId === firmId) letGo(state, contract, a);
     state.events.push({
       type: "contractLost", contractId: contract.id, firmId,
       toFirmId: winnerFirmId, kind: contract.kind,
@@ -833,6 +886,7 @@ function releaseLosers(state, contract, winnerFirmId) {
 }
 
 export function completeContract(state, contract, agent, cfg) {
+  const burns = jobOf(contract, agent.firmId)?.burnsTaken | 0;
   contract.stage = STAGE_DONE;
   // S16 8g: on a contested contract the winner is whoever FINISHED it, which is
   // not necessarily `acceptedBy` (the first taker). Paying the first taker for
@@ -849,12 +903,12 @@ export function completeContract(state, contract, agent, cfg) {
     // honor score should say how well you work, not how long you worked.
     const rec = cfg.recognition ?? { perTier: 20, unseenBonus: 15, perBurn: -10 };
     let earned = rec.perTier * contract.tier;
-    if ((contract.burnsTaken | 0) === 0) earned += rec.unseenBonus;
-    earned += rec.perBurn * (contract.burnsTaken | 0);
+    if (burns === 0) earned += rec.unseenBonus;
+    earned += rec.perBurn * burns;
     firm.recognition = Math.max(0, firm.recognition + earned) | 0;
     state.events.push({
       type: "recognitionEarned", firmId: firm.id, amount: earned,
-      tier: contract.tier, burns: contract.burnsTaken | 0,
+      tier: contract.tier, burns,
     });
     firm.completedThisTier = (firm.completedThisTier | 0) + 1;
     const needed = cfg.unlockCompletions[firm.tierUnlocked - 1] ?? 99;
@@ -873,13 +927,12 @@ export function completeContract(state, contract, agent, cfg) {
   });
 }
 
+// Out for him. On a contested one the others go on, and the last to fail ends it.
 export function failContract(state, contract, agent, reason) {
-  contract.stage = STAGE_FAILED;
-  if (agent) agent.contractIds = agent.contractIds.filter((id) => id !== contract.id);
-  state.events.push({
-    type: "contractFailed", contractId: contract.id,
-    firmId: contract.acceptedBy, reason,
-  });
+  if (contract.contested) leaveRace(contract, agent.firmId);
+  if (!contract.contested || contract.runs.length === 0) contract.stage = STAGE_FAILED;
+  agent.contractIds = agent.contractIds.filter((id) => id !== contract.id);
+  state.events.push({ type: "contractFailed", contractId: contract.id, firmId: agent.firmId, reason });
 }
 
 // D39: a burn while running a contract is recorded against it, so Recognition
@@ -889,7 +942,8 @@ export function noteBurn(state, agentId) {
   if (!agent) return;
   for (const id of agent.contractIds) {
     const contract = state.contractPool.find((c) => c.id === id);
-    if (contract) contract.burnsTaken = (contract.burnsTaken | 0) + 1;
+    const job = contract && jobOf(contract, agent.firmId);
+    if (job) job.burnsTaken = (job.burnsTaken | 0) + 1;
   }
 }
 

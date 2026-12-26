@@ -27,6 +27,7 @@
 // raiseHeat; detection does not know it exists. Same shape as the burn->contract
 // attribution in the reducer (specs/02).
 
+import { jobOf } from "./jobs.js";
 import { agentCell, districtAt, raiseHeat } from "./detection.js";
 import { beamLiveAt, beamCoversCell } from "./sensors.js";
 import { STAGE_WORK } from "./contracts.js";
@@ -87,10 +88,9 @@ export function triggersAt(state, site, cfg) {
 // the contract pool is data, and reading data keeps the module graph honest.
 export function workingAt(state, agent, siteId) {
   for (const c of state.contractPool) {
-    if (c.stage !== STAGE_WORK) continue;
-    if (c.siteId !== siteId) continue;
     if (!agent.contractIds.includes(c.id)) continue;
-    return true;
+    const job = jobOf(c, agent.firmId);
+    if (job?.stage === STAGE_WORK && job.siteId === siteId) return true;
   }
   return false;
 }
@@ -266,6 +266,18 @@ export function stepAlarms(state, cfg) {
   for (let i = state.alarms.length - 1; i >= 0; i--) {
     if (state.alarms[i].stage <= ALARM_CLEAR) state.alarms.splice(i, 1);
   }
+}
+
+// What stepAlarms does in `ticks` with nobody near any site, in one step (S10).
+export function settleAlarms(state, cfg, ticks) {
+  const calmTicks = Math.max(1, cfg.calmTicks);
+  for (const alarm of state.alarms) {
+    const calm = alarm.calm + ticks;
+    alarm.stage = Math.max(ALARM_CLEAR, alarm.stage - Math.trunc(calm / calmTicks));
+    alarm.calm = calm % calmTicks;
+    alarm.ticks = 0;
+  }
+  state.alarms = state.alarms.filter((a) => a.stage > ALARM_CLEAR);
 }
 
 // ── Junction boxes (8d) — the counter-play ─────────────────────────────────

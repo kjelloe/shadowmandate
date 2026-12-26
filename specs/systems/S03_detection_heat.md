@@ -179,3 +179,8 @@ numbers were never swept. If it does get folded into a battery, note that the
 queued runs are **era 2**, not era 1: Q50 changed HQ placement and safehouse
 density, so any comparison of patrol exposure across that boundary is comparing
 two different worlds.
+
+## In a sleeping city (S10, 2026-12-26, era `sm-era-11`)
+
+The dormancy tick calms patrols as it cools heat: `alertTicks` runs down by the ticks slept,
+and one that is through forgets where he was going. Nobody is in the city to be detected.

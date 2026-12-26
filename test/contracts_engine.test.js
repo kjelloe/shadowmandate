@@ -85,6 +85,7 @@ test("apply is pure for every command in the vocabulary", () => {
     { type: CMD.CMD_ENTER_BUILDING, agentId: 0 },
     { type: CMD.CMD_STANDOFF_CHOICE, agentId: 0, standoffId: 0, choice: 1 },
     { type: CMD.CMD_DORMANCY_TICK, elapsedMs: 60000 },
+    { type: CMD.CMD_FALL_ASLEEP },
     { type: CMD.CMD_DISCONNECT, firmId: 0 },
     { type: CMD.CMD_RECONNECT, firmId: 0 },
   ];
@@ -162,6 +163,7 @@ test("every command in the vocabulary is implemented", () => {
     [CMD.CMD_SITE_ACTION]: { agentId: 0, siteId: 0 },
     [CMD.CMD_STANDOFF_CHOICE]: { agentId: 0, standoffId: 0, choice: 1 },
     [CMD.CMD_DORMANCY_TICK]: { elapsedMs: 1000 },
+    [CMD.CMD_FALL_ASLEEP]: {},
     [CMD.CMD_ENTER_AREA]: { agentId: 0 },
     [CMD.CMD_EXIT_AREA]: { agentId: 0 },
     [CMD.CMD_TAKEDOWN]: { agentId: 0 },

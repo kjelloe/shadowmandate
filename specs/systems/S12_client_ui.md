@@ -508,7 +508,7 @@ sends; the engine refuses, `reject.*` says why. The hostile presses are function
 | CALL OFF EVAC, in the beacon's panel. EVAC itself hides while the beacon is up | the beacon is up, not in an emergency | `cancelEvac` |
 | HELP HIM UP | one of your own is down, at most a cell away | `rescue` |
 | TAKE PRISONER; under protection the first press warns | a rival is down, at most a cell away | `capture` |
-| GIVE UP on a running contract, asks once ("SURE?") | not contested, no recovery, no goods in hand (**Q115**) | `abandonContract` |
+| GIVE UP on a running contract, asks once ("SURE?") | always, for every running job (Q115, S06) | `abandonContract` |
 | I HAVE A RECOVERY CODE on the splash: a screen of its own, shown and hidden | always, also for somebody turned away at the door | `claim`; a reload on success |
 
 - `session.claim` gets one answer for each code: the Firm, or `claimRefused` with the

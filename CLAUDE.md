@@ -4,7 +4,7 @@ Drop-in/drop-out covert-ops game. Sibling of Fireline Command
 (`~/GIT/firepower` — the fork source, never modified from here).
 
 **Status: M0–M6 complete; M7 done as far as it can go solo, and PLAYABLE in a
-browser. `npm test` = 900 green, era `sm-era-10`** (2026-12-25), plus four browser
+browser. `npm test` = 954 green, era `sm-era-11`** (2026-12-26), plus four browser
 gates (`smoke`, `ui`, `mobile`, `gallery`). Batch lane runs through GIT now
 (`batch/README.md`). **What is next: `specs/10`, section 12.**
 **Remaining in M7**:
@@ -167,8 +167,8 @@ site (D41 makes waiting for the patrol window correct play) holds an alarm in
 sustained escalation.
 
 **Built 2026-12-25: a street worth walking down, and weapons in the hand**
-(D75–D80; plan `specs/10`, its section 8.4 says what was built instead of what
-was planned). Six eras in a day, each with its rules in the spec named:
+(D75–D81; plan `specs/10`, its section 8.4 says what was built instead of what
+was planned). Seven eras in two days, each with its rules in the spec named:
 
 | Era | Slice | What changed |
 |---|---|---|
@@ -178,10 +178,13 @@ was planned). Six eras in a day, each with its rules in the spec named:
 | `sm-era-8` | WH-1c | A Firm in a fight gets no grace; `disconnect` 61 / `reconnect` 62 are logged commands of the server; the newest connection has the seat (S04, S11) |
 | `sm-era-9` | SV-1 | Random seats and names from a secret, `seatFirms` 63; careers follow the person; six-word codes (S07, S10, S11) |
 | `sm-era-10` | SV-2 | The world is saved and goes on, `resume` 64; HQ ids never used twice, agent slots emptied (S05, S10) |
+| `sm-era-11` | D81 | AI Firms pause 1-10 min; the city falls asleep (`fallAsleep` 65) and ages; a job let go of leaves nothing behind; a contested job has progress per Firm (S04, S06, S07, S10) |
 
 - **A restart is not an end** (S10): the state every minute and at SIGTERM, loaded if the
   era matches. **An era bump ends every sortie in the field**, so it is a cost to players
   now, not only to baselines. The season's day is in the ledger and goes on.
+- **Progress on a job is read through `engine/jobs.js`** (`jobOf`, `isOn`, `asSeenBy`), never from
+  the contract: a contested one has a record per Firm in `contract.runs`.
 - **A replay starts at the last save** (`World.base` and `commandLog`), not at the season.
 - **No era**: slice-9a seat admission (`server/admit.js`), LK-0, CF-0 to CF-3 (the
   operative seen, turned and stepping; walls set back; storeys; light that turns
@@ -192,19 +195,20 @@ was planned). Six eras in a day, each with its rules in the spec named:
   `protectedTicks` for your own agents, and `drawn`, `protected` (yes or no) for a
   rival in sight. `aim[].blocked` is the ENGINE's reason: the client never works out
   a range, a line or a protection for itself.
-- **All battery baselines are void**: the last battery ran on era 3. AI Firms never
+- **All battery baselines are void**: the last battery ran on era 3; era 11 is the one HS-1
+  measures (S14). AI Firms never
   draw first and never disconnect, so an AI-only battery cannot measure any of this.
 
 **Open**: **the 36% spiral** — still unexplained, and the deploy and all engine
 balance (CE-1, CE-3) are HELD for it (D73, D75/Q66); slice HS-1, **Q110**.
 **Ruled and not built**: Q64 (three upgrades that do nothing), Q77
-(rescue and capture take time), Q75/Q78 (lines over water, both ways). A city
-that sleeps with an AI Firm in it does not age (**Q120**). Q54 (the band for D19's time
+(rescue and capture take time), Q75/Q78 (lines over water, both ways). **Four engine
+defects that move outcomes, found and not fixed: Q122.** Q54 (the band for D19's time
 unit) stands; `unlockCompletions` stays untouched.
 
 ## Read first
 
-1. `specs/00_document_index.md` — document map, rulings D1–D80
+1. `specs/00_document_index.md` — document map, rulings D1–D81
 2. `plan-version1.md` — the operational plan (milestones M0–M7, gates)
 3. `plan-implementation-order.md` — slice-by-slice execution order, per-milestone
    STATUS markers (battery lane: `batch/README.md`)
@@ -261,7 +265,7 @@ node tools/repin_fixture.mjs "<reason>"     # deliberate fixture re-pin
 | Path | Contents |
 |---|---|
 | `shared/` | prng, canonical byte writer + FNV-1a 64, fixedmath — **verbatim from firepower**, do not edit |
-| `engine/` | pure reducer and subsystems: state, commands, reducer, snapshot, terrain, citygen, worldprobes, pathfind, agents, detection, combat, protection, hq, contracts, buildings, access, areas, civilians, raids, standoff, ai_firms, security, cameras, sensors, season, dormancy, view, mirror |
+| `engine/` | pure reducer and subsystems: state, commands, reducer, snapshot, terrain, citygen, worldprobes, pathfind, agents, detection, combat, protection, hq, contracts, jobs, buildings, access, areas, civilians, raids, standoff, ai_firms, security, cameras, sensors, season, dormancy, view, mirror |
 | `server/` | all I/O: `ruleset.js` (loads `data/`), `ledger.js`, `identity.js`, `code_key.js`, `save.js` (the world on disk), `files.js`, `seating.js`, `limits.js`, `world.js` (pump, seats, event routing), `admit.js` (what a seat may send), `population.js`, `index.js` (HTTP and socket) |
 | `data/` | every tuned number, 15 files + `buildings/` + the `ruleset.json` manifest with an era version |
 | `client/js/` | the browser client: `main.js`, `scene.js` (diorama), `minimap.js`, `terrain3d.js`, `models.js` (view-model decisions, unit-tested), `hand.js` + `handlayer.js` (weapons), `motion.js`, `cutaway.js`, `lighting.js`, `session.js` (the socket) |
@@ -557,7 +561,7 @@ is undeclared. A missed mirror field silently invalidates every future battery.
 - **An id is a counter in the state, never the length of a list something leaves.** HQs
   had that fault for four milestones (S05).
 
-What today's test files guard: `world_save`, `restart` (a restart) · `slots` (ids, agent
+What today's test files guard: `world_save`, `restart` (a restart) · `city_asleep` (sleep, the calendar) · `give_up` (letting go, races) · `ai_rhythm` · `slots` (ids, agent
 slots) · `code_key` · `who_is_who`, `whose_firm`, `career` · `weapons`, `hand`, `standoff` (S04, S08) ·
 `street_guard` (setting, protection, grace, fights) · `event_routing` (who is told
 what) · `admit`, `socket`, `session`, `population` (seats, tabs, the band) ·

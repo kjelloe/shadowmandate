@@ -2,7 +2,7 @@
 
 ```bash
 npm install          # one dependency: ws
-npm test             # about 900 tests
+npm test             # about 950 tests
 npm start            # http://localhost:8080
 ```
 
@@ -58,8 +58,8 @@ splash shows the world's state; **Drop In** puts you on the map.
 - **CITY INFO** opens on your five offers (yours alone — D18); ten more tabs beside it
 - **EVAC** raises the beacon; hold the HQ for 30 seconds, or CALL OFF EVAC
 - **TAKE PRISONER** and **HELP HIM UP** appear beside somebody who is down
-- **GIVE UP**, twice, drops a running contract (not a contested one, a recovery, or one whose
-  goods you carry)
+- **GIVE UP**, twice, drops a running contract and its goods. A rival on the same job goes on;
+  a man you owe a rescue is on your board again
 
 ## Stopping, starting, and what to back up
 
@@ -72,15 +72,19 @@ Then every sortie in the field ends, with its cache; banks, tiers, Firms, the ci
 the day of the season stay, and whoever was in the city is told on the splash. So deploy an era
 when few are playing.
 
+**When nobody is there the city sleeps**: the AI Firms go home, and the season's days go on. The
+first one to come finds it empty for a minute or more.
+
 | File | |
 |---|---|
 | `ledger.json` | Everything that must not be lost |
-| `ledger.json.key` | Without it no recovery code works, and the server does not start. **Back it up, but apart from the ledger**: it protects the codes only as long as the two are not found together |
+| `ledger.json.key` | Without it the server does not start, and **nobody gets back to his Firm**, in no browser and with no code. **Back it up, but apart from the ledger**: it protects tokens and codes only as long as the two are not found together |
 | `ledger.world-sample.json`, `.prev` | The world, and the save before it. Nothing is lost for good without them but the sorties |
 | `*.refused` | A save that could not be used, put aside. The log says why |
-| `ledger.json.v2` | The ledger before careers were split. Delete it when all is well: it still has the codes' old hashes |
+| `ledger.json.v2`, or any older copy | Whoever reads it can play as the people in it. The server names such files beside the ledger at every start: delete them when all is well, or keep them where you keep passwords |
 
-The ledger also holds the tokens browsers play with, readable. Treat it like a password file.
+The ledger holds hashes of the tokens browsers play with and of the recovery codes. An older one is
+changed when it is first opened, and everybody goes on as before.
 One world has one server: two on the same ledger overwrite each other.
 
 ## Your code and your Firm

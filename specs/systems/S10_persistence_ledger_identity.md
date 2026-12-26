@@ -25,7 +25,7 @@ the SHA-256 of line 2. Line 2 is JSON:
 | Field | |
 |---|---|
 | `format`, `era`, `worldId`, `season`, `seed`, `size` | all must be this server's, or it is not loaded. `seed` is the one the server is started with |
-| `at`, `sleepingSince` | wall clock, for the sleep that goes on |
+| `at`, `sleepingSince` | wall clock, for the sleep that goes on. In a save with `sleepingSince` the AI Firms are at home already |
 | `hash` | `hashState` of the state; computed again when it is loaded |
 | `completedFor`, `completedKindFor` | jobs done in the running sorties, for their debriefs |
 | `state` | all of the engine's state but `rules` and the last command's events, the fields the hash leaves out too |
@@ -52,11 +52,12 @@ city once more. It takes a damaged file on the server's own disk to get there; a
 - The state is the one that was saved, to the hash, and plays on to the same future.
   Names, AI seats, `aiOffset` and landing ticks are in it and are not drawn again.
 - Nobody is connected. If somebody's agent is in the city it runs at once, with or
-  without him, as it does when he disconnects. If nobody's is, it sleeps, since the save.
+  without him, as it does when he disconnects. If nobody's is, it sleeps, since the save, and
+  AI Firms that were in it go home (`fallAsleep`, below).
 - **Everybody in the city gets the 120 seconds of D31, a fight or not (Q119)**: the server
   left, not the player. Command `resume` (64), the first in the new log. It is
-  `protectedUntil`, for AI Firms too, and coming back does not end it: otherwise a restart
-  would show who is a person (D68). Hostile acts end it as always.
+  `firm.shieldUntil`, for AI Firms too, and coming back does not end it: otherwise a restart
+  would show who is a person (D68). No rival sees it (S04). Hostile acts end it as always.
 - `STREET_ATTACKS` is as the server is started with it.
 - A city with somebody's agent in it stands still while the server is away, and its season
   ends that much later. An empty one sleeps through it and ages, as always.
@@ -91,14 +92,39 @@ to the disk (option (c) of Q108 was not chosen).
 On first drop-in after sleep, the server issues ONE command:
 `dormancyTick(elapsedMs)` (wall time stamped by server — the only clock entry
 point). The reducer applies deterministically:
-- heat decay equivalent to elapsed time (capped at reaching 0),
+- heat decay equivalent to elapsed time (capped at reaching 0); alarms, compounds and
+  alerted patrols calm down the same way, in one step (era 11),
+- what is left of an AI Firm's pause is kept (S07),
 - contract offer pool refresh (expiries + regeneration, S06),
 - **nothing else** — no rival progress, no simulated history.
 Replay-exact: the command with its elapsedMs is in the log like any other.
 
-**It is refused while any Firm is deployed, an AI's too**, and one nearly always is. So on a
-server a sleeping city mostly does not age, and the season with it (measured 2026-12-25,
-open: **Q120**).
+It is refused while any Firm is deployed. An AI's nearly always was, so until era 11 a sleeping
+city mostly did not age, and a season lasted 28 days of somebody being there.
+
+### Falling asleep (D81/Q120, era `sm-era-11`)
+
+The city falls asleep when nobody is connected and no person's Firm is in it. Orders that came in
+before the last one went are played first. Then the server issues `fallAsleep` (65), logged like
+any command and refused while a person's Firm is in the city. **Every AI Firm goes home**:
+
+| Its agent is | What happens |
+|---|---|
+| on the street, in a building, in a compound, on a bike, in a standoff, waiting for its dropship | He goes. The standoff is over, his job is given up (S06), what he carried is back where it came from |
+| lying in the street | The Authority has him. Nobody was coming, so that is where he would have ended, and it is no free way out. His Firm owes him a rescue (D51) |
+| in custody | He stays there |
+
+The HQ and its cache are gone, nothing is banked, reputation, tier and progress stay (S05). Raids
+are called off. **People's prisoners stay where they are**, with the job they were on.
+Then the world is saved, so a restart during the sleep finds it like that.
+
+### By the calendar
+
+- The state's tick stands still in the sleep and gets there in one step when somebody comes.
+  Until then `World.today` is the date: `/worlds`, `/health` and the splash give it.
+- **A season ends in the city's sleep.** Whoever looks first, on `/worlds` or by saying `hello`,
+  finds the next one. It begins at that moment, on day 0, and sleeps on (**Q124**).
+- Whoever wakes the city finds nobody in it. AI Firms land one to ten minutes later, one by one.
 
 **Connections are in the log too (WH-1c, 2026-12-25).** `disconnect` (61) and
 `reconnect` (62), `{type, firmId}`, issued by the server only. The server used to
@@ -141,9 +167,15 @@ the Firm and to whoever played it. `seasonsPlayed` counts seasons in which he la
 - Because the key goes over the OLD hash, a ledger from before version 4 is changed when it
   is opened, for everybody at once; every old code works. The ledger names its key
   (`codeKey`, a fingerprint). A missing or another key stops the server and says what to do.
-  `ledger.json.v2`, if there is one, still has the old hashes: delete it when it is not needed.
-- The ledger holds the browsers' tokens too, so the file stays private whatever the codes do
-  (Q121).
+- **The tokens browsers play with are hashed too, with the same key (D81/Q121, version 5).** They
+  stood in the file as they are, and one is all it takes to play as somebody. An older ledger is
+  changed when it is opened, in the same order (who was given a Firm first counts); every browser
+  goes on. **The price: without the key file nobody gets back to his Firm**, in no browser and with
+  no code; before, only the codes were lost. Back it up.
+- **An old copy beside the ledger is named at every start** (`LedgerStore.exposedCopies`): any file
+  there whose name has the ledger's name in it, and that holds tokens as they are or hashes made
+  without the key. `ledger.json.v2`, written when careers were split, is always one. The server does
+  not delete it.
 - First join: server issues `firmToken` (random 128-bit, stored in
   localStorage) + shows a **recovery code** once (human-typeable,
   six words with dashes, D80/Q111) — hash stored server-side. Six from a list of 50 is

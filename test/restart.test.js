@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { CMD_ACTIVATE_EVAC, CMD_DROP_IN, CMD_MOVE } from "../engine/commands.js";
+import { SaveFile } from "../server/save.js";
 import { serverLimits } from "../server/limits.js";
 import { connect, hostedServer, tempDir, until } from "./live_server.js";
 import { RULES } from "./helpers.js";
@@ -55,8 +56,10 @@ test("Q108: killed without a word, the city goes on from its last save, and it r
   await land(he);
   const landed = views(he).at(-1).tick;
   await until("a save after the landing", () => {
-    const { state } = JSON.parse(readFileSync(join(dir, "ledger.world-sample.json"), "utf8").split("\n")[1]);
-    return state.tick > landed + 20;
+    // Between its two renames there is no file of that name.
+    let text;
+    try { text = readFileSync(join(dir, "ledger.world-sample.json"), "utf8"); } catch { return false; }
+    return JSON.parse(text.split("\n")[1]).state.tick > landed + 20;
   });
   await first.stop("SIGKILL");
   const second = await hostedServer(t, {}, dir), [tick] = hashIn(second.printed());
@@ -79,10 +82,49 @@ test("Q108: a damaged save does not stop the server", async (t) => {
   assert.deepEqual([back.welcome.firmId, back.welcome.view.agents.length, back.welcome.briefing.sortieLost], [he.welcome.firmId, 0, true]);
 });
 
+test("Q121: at every start the server names an old ledger that lies beside its own", async (t) => {
+  const dir = tempDir(t);
+  writeFileSync(join(dir, "ledger.json.v2"), JSON.stringify({ version: 2, tokens: { ["ab".repeat(16)]: { recoveryHash: "x", firmId: 1 } } }));
+  for (let start = 0; start < 2; start++) {
+    const server = await hostedServer(t, {}, dir);
+    assert.match(server.said(), /ledger\.json\.v2.*older.*Delete it/s);
+    assert.ok(!server.said().includes("abab"));
+    await server.stop();
+  }
+});
+
 test("Q108: SAVE_SECONDS that would never save stops the server", () => {
   for (const SAVE_SECONDS of ["0", "often", "-1"]) assert.throws(() => serverLimits(RULES, { SAVE_SECONDS }), /SAVE_SECONDS/);
   assert.equal(serverLimits(RULES, { SAVE_SECONDS: "5" }).saveSeconds, 5);
   assert.equal(serverLimits(RULES, {}).saveSeconds, 60);
+});
+
+test("Q120: a season that ran out in the city's sleep is over for whoever reads about it, without joining", async (t) => {
+  const dir = tempDir(t), path = join(dir, "ledger.world-sample.json");
+  await (await hostedServer(t, {}, dir)).stop();
+  const save = JSON.parse(readFileSync(path, "utf8").split("\n")[1]);
+  new SaveFile(path).write({ ...save, sleepingSince: Date.now() - 40 * 86400_000 });
+  const { get } = await hostedServer(t, {}, dir), [city] = (await get("/worlds")).worlds;
+  assert.deepEqual([city.season, city.day, city.sleeping], [2, 0, true]);
+});
+
+// The server closes a connection, and until the other end answers it is neither open nor
+// gone: he has his seat still, and nothing can be sent to him any more.
+test("a dropship that lands while his connection is being closed: he is told when he is back", async (t) => {
+  const { port } = await hostedServer(t), he = await connect(port), firmId = await land(he);
+  he.send({ type: "command", command: { type: CMD_ACTIVATE_EVAC, firmId } });
+  await until("the beacon", () => views(he).at(-1).hq?.evacActive);
+  // From here on he hears nothing, the good-bye included.
+  he.socket.pause();
+  const burst = RULES.server.frameBurst;
+  for (let i = 0; i < burst * 60; i++) he.socket.send("{}");
+  const { evacTicks } = views(he).at(-1).hq;
+  await new Promise((r) => setTimeout(r, (evacTicks + 40) * 20));
+
+  const back = await connect(port, he.welcome.token);
+  assert.equal(back.welcome.view.agents.length, 0, "the test needs him at home by now");
+  assert.equal(back.welcome.briefing.ledger.sorties, 1);
+  assert.equal((await back.next("debrief")).debrief.firmId, firmId, "it was sent to nobody, and counted as told");
 });
 
 test("a dropship that lands while his connection is down: the sortie is in the ledger, and he is told when he is back", async (t) => {

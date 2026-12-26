@@ -212,12 +212,14 @@ for (const [name, act] of Object.entries(HOSTILE)) {
     const { s, to } = pair();
     protect(s, 0); protect(s, 1);
     s.firms[0].graceTicks = 50;
+    s.firms[0].shieldUntil = s.tick + 70;
     if (name === "a shot" || name.includes("suppressor")) s.firms[1].protectedUntil = 0;
     const theirs = s.firms[1].protectedUntil;
     const w = act(s, to);
     assert.equal(refusal(w), null);
     assert.equal(w.firms[0].protectedUntil, 0);
     assert.equal(w.firms[0].graceTicks, 0, "the disconnect grace is no shield for an attacker either");
+    assert.equal(w.firms[0].shieldUntil, 0, "nor the one after a restart");
     assert.deepEqual(w.events.filter((e) => e.type === "protectionEnded"),
       [{ type: "protectionEnded", firmId: 0 }]);
     assert.equal(w.firms[1].protectedUntil, theirs, "the victim lost his");
@@ -238,16 +240,18 @@ test("what is not hostile keeps it: walking, holstering, WITHDRAW, going indoors
   assert.equal(apply(w, { type: CMD_ADVANCE_TICK }).firms[0].protectedUntil, PROTECT);
 });
 
-test("the four places: protectedUntil is copied, hashed by both twins, mirrored", () => {
+test("the four places: protectedUntil and shieldUntil are copied, hashed by both twins, mirrored", () => {
   const { s } = pair();
   s.firms[0].reputation = 1;
   const other = copyState(s);
-  other.firms[0].protectedUntil = 7;
-  assert.equal(s.firms[0].protectedUntil, 0);
-  assert.notEqual(hashState(other), hashState(s));
-  assert.notEqual(hashStateLocal(other), hashStateLocal(s));
-  assert.equal(hashState(other), hashStateLocal(other));
-  assert.equal(mirrorState(other).firms[0].protectedUntil, 7);
+  for (const field of ["protectedUntil", "shieldUntil"]) {
+    const before = hashState(other);
+    other.firms[0][field] = 7;
+    assert.equal(s.firms[0][field], 0);
+    assert.notEqual(hashState(other), before);
+    assert.equal(hashState(other), hashStateLocal(other));
+    assert.equal(mirrorState(other).firms[0][field], 7);
+  }
 });
 
 // ── D31 ────────────────────────────────────────────────────────────────────
@@ -614,7 +618,7 @@ test("two seats: after ten quiet seconds he is protected, for 120 seconds and no
   const { shots, reasons } = shootFor(GRACE - 1);
   assert.equal(shots, 0);
   assert.deepEqual([...reasons], ["target_protected"]);
-  assert.equal(world.viewFor(0).rivals[0].protected, 1);
+  assert.equal(world.viewFor(0).rivals[0].protected, 0, "only a landing is marked (Q113)");
   assert.ok(got[0].slice(seen).every((e) => e.type === "rejected" || e.type === "heatChanged"
     || e.agentId === 0), "the other seat was told that he left");
   assert.equal(shootFor(2).shots, 1);

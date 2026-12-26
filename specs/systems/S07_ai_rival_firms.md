@@ -47,6 +47,16 @@ the lowest numbers, the first names, landing ticks from the seed, offset = numbe
 The number itself changes nothing: over 40 seeds and 12000 ticks, low against random
 numbers gave 129 and 131 completed contracts, 274 and 272 captures.
 
+### Between two sorties (D81/Q114, `sm-era-11`)
+
+An AI Firm that has left the city stays away for 600 to 6000 ticks, one to ten minutes
+(`deployment.pauseMinTicks`, `pauseMaxTicks`), rolled from `state.rng` when it leaves
+(`restBetweenSorties`). It used to land again exactly ten ticks later, which no person does.
+The first landing in a city is drawn as before (`minGapTicks`; on a server from the secret).
+
+When the city falls asleep they go home (S10). The pause stands still with the city: by the
+calendar they would all be due when it wakes, and land at one and the same tick.
+
 ### Telemetry (instrument-first doctrine)
 
 `aiDebug` per Firm: decisions with scores, aborts with reasons, raid attempts

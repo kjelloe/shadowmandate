@@ -60,10 +60,9 @@ seats with an injectable clock, and the return-visit briefing.
 **Leaving and coming back are commands (WH-1c, 2026-12-25, D77/Q89).** `unseat`
 queues `disconnect`, so a shot that arrived first is played first. `seat` runs
 `reconnect` at once, because the welcome view is built next, and drops a
-`disconnect` of the same Firm still in the queue. Both are in `SERVER_ONLY`, and so is `resume` (S10): a
-seat that could send its own would buy the grace. Neither emits an event. A rival
-in sight sees `protected` turn 1 when a Firm disconnects in peace, as before, and
-nothing at all when it disconnects in a fight.
+`disconnect` of the same Firm still in the queue. Both are in `SERVER_ONLY`, and so are `resume` and `fallAsleep` (S10): a
+seat that could send its own would buy the grace. Neither emits an event, and a rival in
+sight sees nothing of it, in peace or in a fight (Q113, S04).
 
 **One connection has the seat: the newest (WH-1c).** A second `hello` for the same
 Firm, from another tab or a new connection, takes the seat. The one before it
@@ -136,8 +135,9 @@ Firms are an AI's.
 - **A new season** seats everybody again, whoever is connected too. He gets
   `seasonRotated`, then a `welcome` with his new number, without a token.
 - A raid says that it comes, not from whom: only AI Firms raid.
-- What still differs is how somebody plays (D68 accepts that), and two things that wait
-  for a ruling: **Q113**, **Q114**.
+- A shield after a dropped connection or a restart is not marked (Q113, S04), and an AI Firm
+  stays away between two sorties like anybody (Q114, S07). What still differs is how somebody
+  plays; D68 accepts that.
 
 **Start and stop (SV-2, D80/Q108).** The world is opened when the port is ours, not at the
 first request: somebody's agent may be in it. Start and stop each print season, tick and
@@ -206,7 +206,7 @@ and pact events, which name no single Firm, reached nobody at all.
 so `/worlds`, the briefing and `seasonRotated.opened` say it before anybody
 joins (D50). `welcome.content.street` is `{streetAttacks,
 landingProtectionTicks}`. Own agents carry `protectedTicks`; a rival in sight
-carries `protected` (0 or 1), never how long and never why. `protectionEnded`
+carries `protected` (0 or 1) for a landing only, never how long (Q113). `protectionEnded`
 goes to its own Firm only. Server variable `STREET_ATTACKS=on|off`; anything
 else stops the server at start. A new season keeps the setting.
 

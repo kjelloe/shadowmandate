@@ -78,6 +78,7 @@ function populatedWorld() {
   insider.drawn = 3; insider.standUntil = 997; insider.retreatUntil = 998;
   s.firms[0].graceTicks = 77;
   s.firms[0].fightUntil = 88;
+  s.firms[0].shieldUntil = 99;
   // Q106: a name before anybody plays the Firm, and an offset that is not its number.
   s.firms[0].aiOffset = 6;
   s.firms[9].nameId = 11;
@@ -113,8 +114,8 @@ test("the populated world actually populates — otherwise this file proves noth
     "no agent is between item uses — the cadence field goes uncompared at its default");
   assert.ok(s.agents.some((a) => a.drawn > 0 && a.standUntil > 0 && a.retreatUntil > 0),
     "nobody has a weapon in the hand — the WH-1 fields go uncompared at their defaults");
-  assert.ok(s.streetAttacks > 0 && s.firms.some((f) => f.protectedUntil > 0 && f.graceTicks > 0 && f.fightUntil > 0),
-    "no Firm is shielded or fighting — protectedUntil, graceTicks and fightUntil go uncompared at their defaults");
+  assert.ok(s.streetAttacks > 0 && s.firms.some((f) => f.protectedUntil > 0 && f.shieldUntil > 0 && f.graceTicks > 0 && f.fightUntil > 0),
+    "no Firm is shielded or fighting — protectedUntil, shieldUntil, graceTicks and fightUntil go uncompared at their defaults");
   assert.ok(s.firms.some((f) => f.nameId >= 0 && f.state === 0 && !f.isAi) && s.firms.some((f) => f.isAi && f.aiOffset !== f.id),
     "no named Firm that nobody plays, or no offset of its own — both writers go uncompared");
   assert.ok(s.agents.some((a) => a.insideAreaId >= 0),

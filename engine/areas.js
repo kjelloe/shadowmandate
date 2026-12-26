@@ -529,6 +529,17 @@ export function stepAreas(state, cfg, detCfg) {
   }
 }
 
+// What an empty compound does in `ticks`, in one step (S10).
+export function settleAreas(state, cfg, ticks) {
+  for (const area of state.areas) {
+    for (const g of area.guards) g.alertTicks = 0;
+    if (area.alarmStage === 0) continue;
+    const calm = area.alarmTicks + ticks;
+    area.alarmStage = Math.max(0, area.alarmStage - Math.trunc(calm / cfg.alarmStageTicks));
+    area.alarmTicks = area.alarmStage > 0 ? calm % cfg.alarmStageTicks : 0;
+  }
+}
+
 const STANCE_STEP = [7, 5, 3];   // sneak, move, hurry: ticks per cell inside
 
 function stepOccupants(state, area, map, occupants, cfg, grid) {

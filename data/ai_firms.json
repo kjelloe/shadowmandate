@@ -29,8 +29,11 @@
  ],
  "deployment": {
   "minGapTicks": 6000,
+  "pauseMinTicks": 600,
+  "pauseMaxTicks": 6000,
   "durationTicks": 36000
  },
+ "note_deployment": "minGapTicks bounds the FIRST landing in a city. pauseMin/MaxTicks (Q114): how long an AI Firm stays away between two sorties, one to ten minutes, rolled anew every time. It used to be back ten ticks after it left, which no person does.",
  "vehicles": {
   "allowed": [
    "motorbike"

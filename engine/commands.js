@@ -67,6 +67,8 @@ export const CMD_RECONNECT = 62;
 export const CMD_SEAT_FIRMS = 63;
 // D80/Q108. The server was away, and nobody is connected any more: S10, "After a restart".
 export const CMD_RESUME = 64;
+// D81/Q120. The last person has gone and nobody's Firm is in the city: S10, "Falling asleep".
+export const CMD_FALL_ASLEEP = 65;
 
 const INT = (v) => Number.isInteger(v);
 const isAiSeat = (a) => INT(a?.firmId) && INT(a.personality) && INT(a.deployTick) && INT(a.offset);
@@ -80,6 +82,7 @@ export function validate(command) {
   switch (command.type) {
     case CMD_ADVANCE_TICK:
     case CMD_RESUME:
+    case CMD_FALL_ASLEEP:
       return true;
     case CMD_DROP_IN:
       return INT(command.firmId) && INT(command.cellX) && INT(command.cellY);
@@ -180,4 +183,5 @@ export const COMMAND_NAMES = Object.freeze({
   [CMD_RECONNECT]: "reconnect",
   [CMD_SEAT_FIRMS]: "seatFirms",
   [CMD_RESUME]: "resume",
+  [CMD_FALL_ASLEEP]: "fallAsleep",
 });

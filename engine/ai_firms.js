@@ -22,6 +22,7 @@ import { orderMove } from "./agents.js";
 import { hqOf, dropIn, activateEvac, extract } from "./hq.js";
 import { acceptContract, KIND_NAMES, requiresCredential, objectiveCellOf,
   STAGE_DONE, STAGE_FAILED } from "./contracts.js";
+import { asSeenBy, isOn } from "./jobs.js";
 import { hasCredential, isDisrupted } from "./access.js";
 import { itemRefusal, reachRefusal, drawRefusal, ITEM_DISRUPTOR, ITEM_SIDEARM } from "./combat.js";
 import { raidBy, RAID_INBOUND } from "./raids.js";
@@ -65,14 +66,14 @@ export function aiLawfulView(state, firmId) {
     a.firmId === firmId && a.state !== 0 && a.state !== AGENT_HELD) ?? null;
   const board = state.offers.find((o) => o.firmId === firmId);
   const myContracts = agent
-    ? state.contractPool.filter((c) => agent.contractIds.includes(c.id)) : [];
+    ? state.contractPool.filter((c) => agent.contractIds.includes(c.id)).map((c) => asSeenBy(c, firmId)) : [];
   // A Firm's OWN accepted contracts, independent of whether it currently has
   // anyone to work them. `myContracts` hangs off the agent, so a Firm whose
   // operative is in custody could not see its own job list at all — and Q48's
   // redrop decision is exactly "is there unfinished work worth staying for".
   // Reading the pool directly from the decision function would have been
   // unlawful knowledge; this is the lawful accessor saying the same thing.
-  const myAccepted = state.contractPool.filter((c) => c.acceptedBy === firmId);
+  const myAccepted = state.contractPool.filter((c) => isOn(c, firmId)).map((c) => asSeenBy(c, firmId));
   const offered = board
     ? board.contractIds.map((id) => state.contractPool.find((c) => c.id === id)).filter(Boolean)
     : [];
@@ -173,6 +174,13 @@ export function seatFirms(state, { names, ai }) {
     firm.aiOffset = seat.offset;
   }
   return null;
+}
+
+// Q114: how long it stays away before the next sortie. Rolled when it leaves, so nobody
+// can time it by the last one.
+export function restBetweenSorties(state, firm, { pauseMinTicks, pauseMaxTicks }) {
+  if (!firm.isAi) return;
+  firm.aiNextDeployTick = (state.tick + roll(state, pauseMinTicks, pauseMaxTicks)) | 0;
 }
 
 // Seat AI Firms into a fresh world for a battery or a test: on the lowest numbers, from

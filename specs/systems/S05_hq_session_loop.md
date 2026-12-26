@@ -221,3 +221,13 @@ is saved with the world (S10): it outlives a restart, unless a new version chang
   from it: sites (also those added near an HQ), areas, buildings, cameras, beams, junctions,
   patrols, civilians, holding sites. Contracts, standoffs and raids had counters. Vehicles
   are never made (V2).
+
+## Leaving the city (2026-12-26, era `sm-era-11`; D81/Q115, Q120)
+
+- **Whoever flies home with a job has given it up** (S06). It used to stay his, with nobody
+  left to do it: never finished, never offered again, and a recovery like that could never
+  be taken a second time.
+- **Going home because the city falls asleep is not an extraction** (`recall` in
+  `engine/hq.js`, AI Firms only, S10). The HQ goes and its cache with it: nothing is banked,
+  no reputation is won or lost, and tier and progress stay.
+- After either an AI Firm stays away for one to ten minutes (S07).

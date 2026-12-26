@@ -7,7 +7,7 @@
 
 import { apply } from "../engine/reducer.js";
 import {
-  CMD_ADVANCE_TICK, CMD_DISCONNECT, CMD_DORMANCY_TICK, CMD_DROP_IN, CMD_EXTRACT, CMD_RECONNECT,
+  CMD_ADVANCE_TICK, CMD_DISCONNECT, CMD_DORMANCY_TICK, CMD_DROP_IN, CMD_EXTRACT, CMD_FALL_ASLEEP, CMD_RECONNECT,
   CMD_RESUME, CMD_SEAT_FIRMS, validate,
 } from "../engine/commands.js";
 import { createInitialState } from "../engine/state.js";
@@ -141,6 +141,7 @@ export class World {
     // Whoever was connected left when the server did.
     this.sleepingSince = save.sleepingSince ?? (this.isEmpty ? save.at : null);
     if (!this.isEmpty) this.run({ type: CMD_RESUME });
+    else if (save.sleepingSince === null) this.run({ type: CMD_FALL_ASLEEP });
   }
 
   // No save, or none for this era: a new city, on the day the season has reached.
@@ -207,9 +208,9 @@ export class World {
       population: inside && population === "empty" ? "few" : population,
       size: this.state.map.width,
       streetAttacks: this.state.streetAttacks,
-      tick: this.state.tick,
+      tick: this.today,
       sleeping: this.sleepingSince !== null,
-      ...seasonStanding(this.state, this.rules.season),
+      ...seasonStanding({ tick: this.today, firms: this.state.firms }, this.rules.season),
     };
   }
 
@@ -217,7 +218,7 @@ export class World {
   pulse() {
     return {
       id: this.id,
-      tick: this.state.tick,
+      tick: this.today,
       population: this.populationBand(),
       sleeping: this.sleepingSince !== null,
     };
@@ -281,7 +282,7 @@ export class World {
     if (!known && !newcomer.room()) return { error: "too_many_identities" };
     // Or a full world whose season ended in its sleep would stay full: only somebody
     // who gets in wakes it.
-    if (this.seasonEndedAsleep()) { this.wake(); this.sleepIfEmpty(); }
+    this.endSeasonAsleep();
     const own = known && known.firmId !== null && !this.isAnothers(known.firmId, known.person);
     const firmId = own ? known.firmId : this.freeFirm()?.id;
     if (firmId === undefined) return { error: "world_full" };
@@ -313,9 +314,18 @@ export class World {
     return this.rotateSeason();
   }
 
+  // The tick by the calendar. The state of a sleeping city gets there when it wakes.
+  get today() {
+    return this.state.tick + (this.sleepingSince === null ? 0 : elapsedTicks(this.now() - this.sleepingSince));
+  }
+
   seasonEndedAsleep() {
-    return this.sleepingSince !== null
-      && isSeasonOver(this.state.tick + elapsedTicks(this.now() - this.sleepingSince), this.rules.season);
+    return this.sleepingSince !== null && isSeasonOver(this.today, this.rules.season);
+  }
+
+  // For whoever looks at it first (Q120). The next season begins then, and sleeps on.
+  endSeasonAsleep() {
+    if (this.seasonEndedAsleep()) { this.wake(); this.sleepIfEmpty(); }
   }
 
   rotateSeason() {
@@ -406,13 +416,15 @@ export class World {
   }
 
   sleepIfEmpty() {
-    if (this.isEmpty && this.sleepingSince === null) {
-      this.sleepingSince = this.now();
-      this.stop();
-      this.save();
-      return true;
-    }
-    return false;
+    // An order that came in before the last one went is played first, by the next tick:
+    // he may have landed (Q89 says the same of a shot).
+    if (!this.isEmpty || this.sleepingSince !== null || this.queue.some((c) => c.type !== CMD_DISCONNECT)) return false;
+    this.stop();
+    this.drain();
+    this.run({ type: CMD_FALL_ASLEEP });
+    this.sleepingSince = this.now();
+    this.save();
+    return true;
   }
 
   // ── The pump ────────────────────────────────────────────────────────────
@@ -712,6 +724,7 @@ export class World {
   eventFor(event, firmId) {
     // That there is a rival, never which one (8g).
     if (event.firmIds) { const { firmIds, ...rest } = event; return rest; }
+    if (event.type === "contractLost") { const { toFirmId, ...rest } = event; return rest; }
     // By whom, only an AI Firm can be (engine/raids.js), so it is not said (D68).
     if (RAID_EVENTS.includes(event.type)) { const { byFirmId, ...rest } = event; return rest; }
     if (event.type !== "heatChanged") return event;

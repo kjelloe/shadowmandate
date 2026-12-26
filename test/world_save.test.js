@@ -265,8 +265,12 @@ test("Q108: another era ends the sorties, and not the season: its day, city, Fir
   const back = hello(after, he.issued.token);
   assert.equal(back.firmId, he.firmId);
   assert.equal(after.ledgerOf(he.firmId).bank, 500);
-  run(after, clock, RULES.ai_firms.deployment.minGapTicks + 10);
-  assert.equal(after.state.firms.filter((f) => f.isAi && f.state).length, 3, "the AI Firms come back to work");
+  const landed = new Set();
+  for (let i = 0; i < RULES.ai_firms.deployment.minGapTicks + 10; i++) {
+    run(after, clock, 1);
+    for (const f of after.state.firms) if (f.isAi && f.state) landed.add(f.id);
+  }
+  assert.equal(landed.size, 3, "the AI Firms come back to work");
 });
 
 test("Q108: whoever was in the city is told that his sortie ended, until he lands again; nobody else is", (t) => {

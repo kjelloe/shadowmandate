@@ -11,6 +11,7 @@ import { World } from "../server/world.js";
 import { cellToWorld } from "../shared/fixedmath.js";
 import { scheduleRaid } from "../engine/raids.js";
 import { raiseAlarm } from "../engine/security.js";
+import { newRun } from "../engine/jobs.js";
 import { seasonEndTick } from "../engine/season.js";
 
 const ACTIVE = 1, DOWNED = 2, NOTICED = 1, STREET = 1;
@@ -74,7 +75,7 @@ const SCENES = {
   contested(state, firmId) {
     const { contractIds } = state.offers.find((o) => o.firmId === firmId);
     const job = state.contractPool.find((c) => c.id === contractIds[0]);
-    Object.assign(job, { contested: 1, contestedBy: [firmId, 0], contenders: [0], reservedBy: -1 });
+    Object.assign(job, { contested: 1, contestedBy: [firmId, 0], runs: [newRun(job, 0)], reservedBy: -1 });
   },
   // Everybody the scenes made up goes. Nobody plays them, so a save with them in it is
   // not one of this ledger's (S10).

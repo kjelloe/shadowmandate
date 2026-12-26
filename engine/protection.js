@@ -1,13 +1,18 @@
 // engine/protection.js — when one Firm's agent may be attacked by another's in
 // the street (S04, D75/Q63, D76/Q86).
 
-// One number for both kinds of shield, landing protection and the D31 grace of
-// a player whose connection dropped. Nobody else is told which: only a human
-// can disconnect, and D68 rules that the human/AI split is never disclosed.
+// One number for every kind of shield: the landing's, the D31 grace of a player whose
+// connection dropped, and the one after a restart. A refusal has one reason for all.
 export function protectionTicksLeft(state, firmId) {
   const firm = state.firms[firmId];
   if (!firm) return 0;
-  return Math.max(0, firm.protectedUntil - state.tick, firm.graceTicks);
+  return Math.max(landingTicksLeft(state, firmId), firm.shieldUntil - state.tick, firm.graceTicks);
+}
+
+// What a rival may SEE (Q113). Only a person loses his connection, so a mark for that
+// would show who is one (D68); whoever shoots at him is refused and no more.
+export function landingTicksLeft(state, firmId) {
+  return Math.max(0, (state.firms[firmId]?.protectedUntil ?? 0) - state.tick);
 }
 
 export function streetAttackRefusal(state, actor, victim) {
@@ -19,6 +24,7 @@ export function streetAttackRefusal(state, actor, victim) {
 export function endProtection(state, firmId) {
   if (protectionTicksLeft(state, firmId) === 0) return;
   state.firms[firmId].protectedUntil = 0;
+  state.firms[firmId].shieldUntil = 0;
   state.firms[firmId].graceTicks = 0;
   state.events.push({ type: "protectionEnded", firmId });
 }
@@ -42,12 +48,8 @@ export function startGrace(state, firmId) {
 // gives somebody whose connection dropped, a fight or not (Q89 is about leaving one). AI
 // Firms too, and coming back does not end it, or it would show who is a person (D68).
 export function shieldEverybody(state) {
-  const ticks = state.rules.season.reconnectGraceTicks;
-  for (const firm of state.firms) {
-    if (firm.state === 0) continue;
-    firm.protectedUntil = Math.max(firm.protectedUntil, state.tick + ticks);
-    firm.graceTicks = Math.max(firm.graceTicks, ticks);
-  }
+  const until = (state.tick + state.rules.season.reconnectGraceTicks) | 0;
+  for (const firm of state.firms) if (firm.state !== 0) firm.shieldUntil = until;
 }
 
 export function endGrace(state, firmId) {

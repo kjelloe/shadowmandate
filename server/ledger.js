@@ -9,12 +9,13 @@
 // Identity is per-SERVER (D32): one token and one recovery code cover all of a
 // player's Firms across that server's worlds.
 
-import { copyFileSync, readFileSync, existsSync, mkdirSync } from "node:fs";
-import { dirname } from "node:path";
+import { copyFileSync, readFileSync, readdirSync, existsSync, mkdirSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { CodeKey } from "./code_key.js";
 import { writeWhole } from "./files.js";
 
-const VERSION = 4;
+const VERSION = 5;
+const isHash = (text) => /^[0-9a-f]{64}$/.test(text);      // a token itself has 32
 
 const emptyFirm = (startingBank) => ({
   reputation: 0,
@@ -64,6 +65,7 @@ export class LedgerStore {
     mkdirSync(dirname(path), { recursive: true });
     this.load();
     this.keyCodes(opts.codeKeyPath ?? `${path}.key`);
+    this.hideTokens();
   }
 
   load() {
@@ -135,8 +137,8 @@ export class LedgerStore {
     const codeKey = this.codeKey = new CodeKey(keyPath);
     if (this.data.codeKey === codeKey.name) return;
     if (this.data.codeKey) {
-      throw new Error(`the recovery codes in ${this.path} belong to another key than ${keyPath}. Put the right file back. `
-        + `If it is lost, take "codeKey" out of the ledger: everybody keeps his Firm in the browser he has, and no old code works`);
+      throw new Error(`the tokens and recovery codes in ${this.path} belong to another key than ${keyPath}. Put the right file back. `
+        + `If it is lost, no browser and no code opens a Firm any more. Take "codeKey" out of the ledger and the server starts, for newcomers only`);
     }
     const isNew = !Object.keys(this.data.tokens).length;
     const anew = (person) => (person ? codeKey.personOf(person) : person);
@@ -149,6 +151,27 @@ export class LedgerStore {
     }
     this.data.codeKey = codeKey.name;
     if (!isNew) this.save();
+  }
+
+  // Before version 5 the browsers' tokens stood here as they are, and one is all it takes
+  // to play as somebody (D81/Q121). In the same order: `keptIn` asks who came first.
+  hideTokens() {
+    const entries = Object.entries(this.data.tokens);
+    if (entries.every(([token]) => isHash(token))) return;
+    this.data.tokens = Object.fromEntries(entries.map(([token, known]) => [isHash(token) ? token : this.codeKey.tokenOf(token), known]));
+    this.save();
+  }
+
+  // Older ledgers beside this one, by name, from which somebody could still play as others
+  // or try recovery codes: tokens as they are, or hashes without the key.
+  exposedCopies() {
+    const own = basename(this.path), stem = own.replace(/\.json$/, "");
+    return readdirSync(dirname(this.path)).filter((name) => name !== own && name.includes(stem)).filter((name) => {
+      let old;
+      try { old = JSON.parse(readFileSync(join(dirname(this.path), name), "utf8")); } catch { return false; }
+      const tokens = Object.keys(old?.tokens ?? {}), people = Object.keys(old?.people ?? {});
+      return !tokens.every(isHash) || (!old?.codeKey && tokens.length + people.length > 0);
+    }).sort();
   }
 
   save() {
@@ -295,7 +318,7 @@ export class LedgerStore {
   }
 
   whoIs(token, worldId) {
-    const known = typeof token === "string" && Object.hasOwn(this.data.tokens, token) ? this.data.tokens[token] : null;
+    const known = typeof token === "string" ? this.data.tokens[this.codeKey.tokenOf(token)] : undefined;
     if (!known) return null;
     const person = known.recoveryHash;
     const world = this.data.worlds[worldId];
@@ -319,7 +342,7 @@ export class LedgerStore {
 
   // Identity (D10/D32): a browser token plus a human-typeable recovery code.
   registerToken(token, codeHash, firmId) {
-    this.data.tokens[token] = { recoveryHash: this.codeKey.personOf(codeHash), firmId };
+    this.data.tokens[this.codeKey.tokenOf(token)] = { recoveryHash: this.codeKey.personOf(codeHash), firmId };
     this.save();
   }
 

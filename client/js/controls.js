@@ -8,7 +8,7 @@ import { TRAIT_KEYS, HEAT_KEYS } from "./models.js";
 import { armedAgent, hostilePress } from "./hand.js";
 
 const CMD_CANCEL_EVAC = 12, CMD_RESCUE = 31, CMD_CAPTURE = 32, CMD_ABANDON = 41;
-const STATE_DOWNED = 2, BEACON_UP = 1, STAGE_RETURN = 3;
+const STATE_DOWNED = 2, BEACON_UP = 1;
 const TICKS_PER_SECOND = 10;
 
 const cell = (v) => Math.floor(v / 256);
@@ -39,14 +39,12 @@ export function cancelEvacCommand(view, firmId) {
 }
 
 // ── Giving a job up ────────────────────────────────────────────────────────
-// Not for three jobs the engine takes back badly (Q115): one a rival is racing for
-// stops for him too, a recovery may go to another Firm, and goods in hand stay there.
+// Any running job (Q115). A rival racing for it goes on, a recovery is on the board
+// again, and goods in hand fall.
 export function abandonCommand(view, contractId) {
   const job = (view?.active ?? []).find((c) => c.id === contractId);
   const holder = (view?.agents ?? []).find((a) => a.contractIds?.includes(contractId));
-  if (!job || !holder || job.contested || job.recovery) return null;
-  if (holder.carryKind && job.stage === STAGE_RETURN) return null;
-  return { type: CMD_ABANDON, agentId: holder.id, contractId };
+  return job && holder ? { type: CMD_ABANDON, agentId: holder.id, contractId } : null;
 }
 
 // ── What the engine says and nobody was told ───────────────────────────────

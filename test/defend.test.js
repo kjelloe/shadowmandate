@@ -34,7 +34,7 @@ function onPost({ seen = false } = {}) {
     siteId: site.id, siteIdB: -1, reward: SPEC.reward, expiresTick: 0,
     reservedBy: 0, acceptedBy: 0, stage: STAGE_WORK, stageTicks: 0,
     graceTicks: 0, burnsTaken: 0, legsDone: 0,
-    contested: 0, contenders: [], contestedBy: [],
+    contested: 0, runs: [], contestedBy: [],
   };
   s.contractPool.push(contract);
   agent.contractIds.push(contract.id);

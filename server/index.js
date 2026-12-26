@@ -40,6 +40,10 @@ const rules = loadRuleset();
 // would debit the same persisted firm until the gate went red from poverty.
 const LEDGER = process.env.LEDGER_PATH || join(ROOT, "reports", "ledger.json");
 const ledger = new LedgerStore(LEDGER, { startingBank: rules.hq.startingBank ?? 0, codeKeyPath: process.env.CODE_KEY_PATH || undefined });
+for (const name of ledger.exposedCopies()) {
+  console.warn(`${name}, beside the ledger, is an older one that anybody who reads it can play from. `
+    + "Delete it, or keep it where you keep passwords (RUNNING.md)");
+}
 // Beside the ledger and named after it, so whoever has a ledger of his own has a world of his own.
 const savePath = (id) => process.env.SAVE_PATH || `${LEDGER.replace(/\.json$/, "")}.world-${encodeURIComponent(id)}.json`;
 const LIMITS = serverLimits(rules, process.env);
@@ -91,7 +95,7 @@ const http = createServer((req, res) => {
       ruleset: rules.version,
       seasonDays: rules.season.days | 0,
       defaultWorld: WORLD_ID,
-      worlds: [...worlds.values()].map((w) => w.standing()),
+      worlds: [...worlds.values()].map((w) => { w.endSeasonAsleep(); return w.standing(); }),
     }));
     return;
   }

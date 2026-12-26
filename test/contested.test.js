@@ -14,6 +14,7 @@ import { hashState } from "../engine/snapshot.js";
 import {
   refillPool, rebuildOffers, acceptContract, completeContract,
 } from "../engine/contracts.js";
+import { newRun } from "../engine/jobs.js";
 import { makeWorld, placeAgent, RULES } from "./helpers.js";
 
 const CFG = RULES.contracts;
@@ -113,7 +114,7 @@ test("two Firms can hold the same contested contract", () => {
   c.contestedBy = [0, 1];
   assert.equal(acceptContract(s, s.agents[0], c.id, CFG), null);
   assert.equal(acceptContract(s, s.agents[1], c.id, CFG), null);
-  assert.deepEqual(c.contenders, [0, 1]);
+  assert.deepEqual(c.runs.map((r) => r.firmId), [0, 1]);
 });
 
 test("the same Firm cannot take it twice", () => {
@@ -207,7 +208,7 @@ test("the view reports a rival COUNT, never who", () => {
   if (!board.contractIds.includes(c.id)) board.contractIds.push(c.id);
   const row = buildView(s, 0, RULES.detection).board.contracts.find((x) => x.id === c.id);
   assert.equal(row.rivals, 1);
-  assert.equal(row.contenders, undefined, "the view leaks WHICH Firms are racing");
+  assert.equal(row.runs, undefined, "the view leaks WHICH Firms are racing");
   assert.equal(row.contestedBy, undefined, "the view leaks the rival board");
 });
 
@@ -222,8 +223,8 @@ test("contender lists are copied, not shared, through the reducer", () => {
   acceptContract(s, s.agents[0], c.id, CFG);
   const next = apply(s, { type: CMD_ADVANCE_TICK });
   const there = next.contractPool.find((x) => x.id === c.id);
-  there.contenders.push(99);
-  assert.ok(!c.contenders.includes(99), "the contender list is shared between states");
+  there.runs.push({ firmId: 99 });
+  assert.equal(c.runs.length, 1, "the contender list is shared between states");
 });
 
 test("contested state is hashed", () => {
@@ -235,7 +236,7 @@ test("contested state is hashed", () => {
   const c = s.contractPool.find((x) => x.contested);
   assert.ok(c, "no contested contract in the pool");
   const before = hashState(s);
-  c.contenders = [0, 1];
+  c.runs = [newRun(c, 0), newRun(c, 1)];
   assert.notEqual(hashState(s), before, "who is racing is not part of the world state");
   const mid = hashState(s);
   c.contested = 0;

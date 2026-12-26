@@ -138,7 +138,7 @@ export function mirrorState(state) {
     districts: state.districts.map((d) => ({ ...d, coreX: mirrorCellX(d.coreX, width) })),
     contractPool: state.contractPool.map((c) => ({
       ...c,
-      contenders: (c.contenders ?? []).slice(),
+      runs: (c.runs ?? []).map((r) => ({ ...r })),
       contestedBy: (c.contestedBy ?? []).slice(),
     })),
     offers: state.offers.map((o) => ({ ...o, contractIds: o.contractIds.slice() })),

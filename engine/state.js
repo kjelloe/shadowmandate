@@ -107,7 +107,8 @@ export function createFirm(id) {
     knownRivalHqs: [],
     upgrades: [],
     graceTicks: 0,            // D31 disconnect grace
-    protectedUntil: 0,        // S05/Q63: no street attack on this Firm before this tick
+    protectedUntil: 0,        // S05/Q63: landed, no street attack on this Firm before this tick
+    shieldUntil: 0,           // S10/Q119: the same after a restart, which no rival sees (Q113)
     fightUntil: 0,            // S04/Q89: in a fight before this tick, so no grace for leaving
   };
 }

@@ -13,9 +13,10 @@
 import { AGENT_ACTIVE, AGENT_DOWNED, AGENT_INSIDE, AGENT_HELD } from "./state.js";
 import { heatBandFor, agentCell } from "./detection.js";
 import { reachRefusal, ITEM_SIDEARM } from "./combat.js";
-import { protectionTicksLeft } from "./protection.js";
+import { landingTicksLeft, protectionTicksLeft } from "./protection.js";
 import { hasHeatIntel } from "./buildings.js";
 import { stageTargetTicks } from "./contracts.js";
+import { asSeenBy, isOn } from "./jobs.js";
 import { alarmStageOf } from "./security.js";
 import { cameraFacingAt, isDisabled } from "./cameras.js";
 import { beamLiveAt } from "./sensors.js";
@@ -53,13 +54,20 @@ function aimOf(state, agent, visible) {
     : state.patrols.map((p) => ({ id: p.id, x: p.x, y: p.y }));
   return at.filter((t) => visible(t.x, t.y)).map((t) => ({
     kind: slot === ITEM_SIDEARM ? "agent" : "patrol", id: t.id, cellX: t.x, cellY: t.y,
-    blocked: reachRefusal(state, agent, slot, t.x, t.y, state.rules.combat),
+    blocked: unlessHidden(state, t.id, reachRefusal(state, agent, slot, t.x, t.y, state.rules.combat)),
   }));
+}
+
+// A shield that is not marked is not on the aim line either (Q113): the line is clear,
+// and the shot is refused.
+function unlessHidden(state, targetAgentId, reason) {
+  if (reason !== "target_protected") return reason;
+  return landingTicksLeft(state, state.agents[targetAgentId].firmId) > 0 ? reason : null;
 }
 
 const raceOf = (contract, firmId) => ({
   contested: contract.contested ? 1 : 0,
-  rivals: contract.contested ? (contract.contenders ?? []).filter((f) => f !== firmId).length : 0,
+  rivals: contract.contested ? contract.runs.filter((r) => r.firmId !== firmId).length : 0,
 });
 
 export function buildView(state, firmId, detCfg) {
@@ -201,8 +209,8 @@ export function buildView(state, firmId, detCfg) {
         // A weapon in the hand is there for everybody to see. Never his
         // cooldown, his aim or his condition.
         drawn: a.drawn,
-        // Yes or no: never how long, and never why (engine/protection.js).
-        protected: protectionTicksLeft(state, a.firmId) > 0 ? 1 : 0,
+        // Yes or no, and for a landing only (Q113).
+        protected: landingTicksLeft(state, a.firmId) > 0 ? 1 : 0,
       })),
 
     hq: hq ? {
@@ -385,7 +393,7 @@ export function buildView(state, firmId, detCfg) {
     // disappear, and has no way to see what they are carrying.
     active: (() => {
       const ids = new Set(own.flatMap((a) => a.contractIds));
-      return state.contractPool.filter((c) => ids.has(c.id)).map((c) => ({
+      return state.contractPool.filter((c) => ids.has(c.id)).map((c) => asSeenBy(c, firmId)).map((c) => ({
         id: c.id, kind: c.kind, tier: c.tier, districtId: c.districtId,
         siteId: c.siteId, siteIdB: c.siteIdB, reward: c.reward,
         stage: c.stage, stageTicks: c.stageTicks,
@@ -410,9 +418,7 @@ export function buildView(state, firmId, detCfg) {
           id: c.id, kind: c.kind, tier: c.tier, districtId: c.districtId,
           siteId: c.siteId, siteIdB: c.siteIdB, reward: c.reward,
           expiresTick: c.expiresTick, stage: c.stage, legsDone: c.legsDone ?? 0,
-          acceptedByMe: (c.contested
-            ? (c.contenders ?? []).includes(firmId)
-            : c.acceptedBy === firmId) ? 1 : 0,
+          acceptedByMe: isOn(c, firmId) ? 1 : 0,
           // S16 8g. The flag is the informed-choice half of D18: better pay,
           // someone else is coming. WITHOUT it a contested contract is just a
           // job that mysteriously vanishes, which is exactly the experience

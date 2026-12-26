@@ -430,8 +430,8 @@ async function main() {
     }
 
     // --- a contract given up -------------------------------------------------
-    // Two presses. A job a rival races for has no such button (Q113), so take jobs
-    // until one has, and one more for the checks below.
+    // Two presses. Every running job has the button (Q115). Take two, so that one is left
+    // for the checks below.
     const jobs = () => evalT(() => ({
       count: window.__smView.active.length, drops: document.querySelectorAll("#active-list button.abandon").length,
       label: document.querySelector("#active-list button.abandon")?.textContent ?? "",
@@ -449,8 +449,8 @@ async function main() {
       return jobsUntil((x) => x.count > count);
     };
     let held = await jobsUntil((x) => x.count > 0);
-    if (!held.drops || held.count < 2) held = await takeAnother();
-    check("a running contract has a button to give it up", held.drops > 0, JSON.stringify(held));
+    if (held.count < 2) held = await takeAnother();
+    check("every running contract has a button to give it up", held.drops > 0 && held.drops === held.count, JSON.stringify(held));
     const press = () => evalT(() => document.querySelector("#active-list button.abandon")?.click(), undefined, "press GIVE UP");
     await press();
     await sleep(700);

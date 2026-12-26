@@ -167,3 +167,7 @@ client overlay at night — cosmetic; the engine gate is the rule.
 Still open: the night sneak factor is RULED (30% — nightSightPct 70, built
 in DN-1); whether an AI Firm also waits for dark stays deferred until the
 scorer prices night approaches (S07 follow-up).
+
+## Inside a building when the city falls asleep (2026-12-26, era `sm-era-11`)
+
+Only an AI's agent can be. He goes home with his Firm (S10), waiting for the dark or not.

@@ -1,4 +1,5 @@
-// server/code_key.js — the secret that goes into every recovery code's hash (S10).
+// server/code_key.js — the secret that goes into the hash of every recovery code and of
+// every token a browser plays with (S10).
 //
 // There are few enough codes to try them all, so a plain hash of one in a stolen ledger
 // is the code. Keyed with a secret that is not in the ledger it says nothing. A fast hash
@@ -23,4 +24,7 @@ export class CodeKey {
   }
 
   personOf(codeHash) { return keyed(this.key, codeHash); }
+
+  // How the token a browser plays with is written down (Q121). Never like a code's hash.
+  tokenOf(token) { return keyed(this.key, `token ${token}`); }
 }

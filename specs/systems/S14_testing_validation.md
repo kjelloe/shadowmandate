@@ -367,15 +367,37 @@ field, delete it from ONE twin and confirm the suite goes red. It takes one run
 and it is the only thing that distinguishes "the twins agree" from "the twins
 were never asked".
 
-## Where the instruments stand (2026-12-25, `sm-era-10`)
+## Where the instruments stand (2026-12-26, `sm-era-11`)
 
 **No era since 3 has a battery.** `0005-pacing` (n=300, 60000 ticks) is the last. Eras
-4 to 10 are void by rule. `sm_worldday 12` gave identical rows from era 4 to era 9,
+4 to 11 are void by rule. `sm_worldday 12` gave identical rows from era 4 to era 9,
 which says that AI Firms do not touch what changed: they never draw first and never
 disconnect. That is a limit of the instrument, not a sign that nothing happened.
 **Era 10 moved 7 of the 12 rows** (HQ ids and agent slots, S05): two AI HQs of one id used
-to go together. So era 3's numbers are of a game in which HQs sometimes vanished. To
-queue: `pacing 300 60000`, first for the 36% (HS-1), again right before CE-1.
+to go together. So era 3's numbers are of a game in which HQs sometimes vanished.
+
+**Era 11 moved 9 of the 12 rows**, all of them by the AI Firms' pause (Q114); two of the nine
+moved once more by the places of a contested offer that are free again. Giving up and the race itself
+moved none: two AI Firms on one job is rare, one world in eight over 30000 ticks.
+
+**A local reading, not a baseline** (this machine, 2026-12-26, `sm_worldday`, n=300, 60000 ticks,
+the same seeds; mean per world unless said):
+
+| | era 10 | era 11 |
+|---|---|---|
+| Worlds that never reach tier 3 | 84, 28.0% ± 5.1 | 81, 27.0% ± 5.0 |
+| District-ticks in lockdown, median | 49617 | 48422 |
+| Contracts taken / completed / failed | 45.9 / 13.6 / 27.4 | 33.7 / 13.1 / 16.5 |
+| Deployments | 67.3 | 13.5 |
+| Burns / captures | 51.0 / 36.0 | 36.0 / 20.2 |
+| Tier 3, for those that arrive: median minutes / deployments | 46.0 / 3 | 51.8 / 2 |
+
+So the 36% of era 3 is about 28% now, and **era 11 does not move it**: 28 worlds arrive that did not,
+25 no longer do. The AI Firms complete 4% less; what fell is the coming and going, four fifths of
+the deployments, most of them a Firm that lost its man and was back a second later.
+
+**To queue for HS-1**: `node tools/batch.mjs queue pacing 300 60000` on the commit of era 11, and again
+right before CE-1. Decide **Q122** first, or the baseline measures a game that is about to change.
 
 **Batteries and the random seats (SV-1).** `sm_worldday` and the probes seat their AI Firms
 with `spawnAiFirms`, as before: numbers 0 to 2, from the seed. Nothing in them has to
@@ -384,7 +406,7 @@ no effect on play (S07), so a battery still measures the game that is played. Te
 name Firms by number say so with `SEATS` from `test/helpers.js`; the rest draw.
 
 **Held for the 36% (D73, D74, D75/Q66):** the public deploy, street pace (CE-1) and
-everything after it. No reading of the 36% exists on the current era.
+everything after it. The current era has the local reading above and no battery.
 
 **Promises that had no guarding test**, found by mutation: Q56, Q57, Q81, Q91, Q94, Q102.
 They have one now, `test/rulings_guarded.test.js` (PL-0b). The D68 guard tests the difference since SV-1: `test/who_is_who.test.js` swaps an
@@ -394,7 +416,8 @@ AI's Firm for a person's and compares everything that is sent.
 one by hash AND field by field, because the hash leaves things out on purpose, and then plays
 both on for 3000 ticks. `test/restart.test.js` stops and kills the real server;
 `test/live_server.js` starts it, for `socket.test.js` too. `test/slots.test.js`: ids and agent
-slots. `test/code_key.test.js`: codes. `ui` restarts its server twice and ends a season in the
+slots. `test/code_key.test.js`: codes and tokens. `test/city_asleep.test.js`: a city that sleeps, by
+a clock of the test's own. `ui` restarts its server twice and ends a season in the
 page. **Every tool that starts a server gives it a `LEDGER_PATH` of its own**, or it would
 play in the owner's saved city; guarded in `version_ports.test.js`.
 

@@ -14,9 +14,10 @@ import {
 } from "./state.js";
 import { agentCell, districtAt } from "./detection.js";
 import { clearCredentials } from "./access.js";
+import { captureAgent } from "./combat.js";
 import { noteFight } from "./protection.js";
 import { leaveStandoff } from "./standoff.js";
-import { recoveryContractFor } from "./contracts.js";
+import { giveUpAll, recoveryContractFor } from "./contracts.js";
 import { cellToWorld, worldToCellFloor } from "../shared/fixedmath.js";
 import { isPassable } from "./terrain.js";
 import { tileAt } from "./state.js";
@@ -493,25 +494,45 @@ export function extract(state, firmId, cfg) {
   firm.reputation = (firm.reputation + debrief.reputationDelta) | 0;
 
   // The agent and the HQ both leave the world.
-  if (lead) {
-    // S16 8e: credentials are per-SORTIE. They leave with the agent, so next
-    // time you want the tier-2 door you go and get another pass — which keeps
-    // them a thing you plan around rather than a permanent unlock.
-    clearCredentials(state, lead.id);
-    // Whoever lands next has this slot, in the same tick perhaps. Nothing may go
-    // on naming it.
-    leaveStandoff(state, lead.id);
-    for (const v of state.vehicles) if (v.riderAgentId === lead.id) v.riderAgentId = -1;
-    for (const b of state.beams ?? []) b.inside = (b.inside ?? []).filter((id) => id !== lead.id);
-    vacateSlot(lead);
-  }
+  if (lead) flyHome(state, lead);
+  foldHq(state, hq, firm);
+
+  state.events.push({ type: "firmExtracted", firmId, banked, emergency: emergency ? 1 : 0 });
+  return { debrief };
+}
+
+function flyHome(state, agent) {
+  // S16 8e: credentials are per-SORTIE. They leave with the agent, so next
+  // time you want the tier-2 door you go and get another pass — which keeps
+  // them a thing you plan around rather than a permanent unlock.
+  clearCredentials(state, agent.id);
+  giveUpAll(state, agent);
+  // Whoever lands next has this slot, in the same tick perhaps. Nothing may go
+  // on naming it.
+  leaveStandoff(state, agent.id);
+  for (const v of state.vehicles) if (v.riderAgentId === agent.id) v.riderAgentId = -1;
+  for (const b of state.beams ?? []) b.inside = (b.inside ?? []).filter((id) => id !== agent.id);
+  vacateSlot(agent);
+}
+
+function foldHq(state, hq, firm) {
   state.hqs = state.hqs.filter((h) => h.id !== hq.id);
   firm.state = FIRM_UNDEPLOYED;
   firm.hqId = -1;
   firm.cacheResources = 0;
+}
 
-  state.events.push({ type: "firmExtracted", firmId, banked, emergency: emergency ? 1 : 0 });
-  return { debrief };
+// Home, because the city falls asleep (S10, D81/Q120). Not an extraction: the cache is
+// left behind and nothing is written down to its credit or against it. Whoever is in
+// custody stays there, and so does one who lies in the street: nobody was coming for him.
+export function recall(state, firm, detCfg, agentsCfg) {
+  for (const agent of state.agents) {
+    if (agent.firmId !== firm.id || agent.state === AGENT_ABSENT) continue;
+    if (agent.state === AGENT_DOWNED) captureAgent(state, agent, -1, detCfg, agentsCfg);
+    if (agent.state === AGENT_HELD) giveUpAll(state, agent);
+    else flyHome(state, agent);
+  }
+  foldHq(state, hqOf(state, firm.id), firm);
 }
 
 // The HQ is destroyed (raid or Firm War). The owner must run for a safe zone.

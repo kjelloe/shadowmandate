@@ -17,7 +17,7 @@ import {
   CMD_CUT_JUNCTION, CMD_LIFT_CREDENTIAL,
   CMD_ENTER_BUILDING, CMD_EXIT_BUILDING, CMD_BUY_ITEM, CMD_STANDOFF_CHOICE,
   CMD_PAY_BAIL, CMD_DIALOGUE_CHOICE, CMD_DORMANCY_TICK, CMD_DISCONNECT, CMD_RECONNECT,
-  CMD_SEAT_FIRMS, CMD_RESUME,
+  CMD_SEAT_FIRMS, CMD_RESUME, CMD_FALL_ASLEEP,
   CMD_ENTER_VEHICLE, CMD_EXIT_VEHICLE,
   CMD_ENTER_AREA, CMD_EXIT_AREA, CMD_TAKEDOWN, CMD_HACK_TERMINAL,
 } from "./commands.js";
@@ -49,8 +49,8 @@ import { stepCivilians } from "./civilians.js";
 import { lightPhase } from "./season.js";
 import { stepRaids } from "./raids.js";
 import { liftCredentialFromGuard } from "./access.js";
-import { seatFirms } from "./ai_firms.js";
-import { applyDormancy } from "./dormancy.js";
+import { restBetweenSorties, seatFirms } from "./ai_firms.js";
+import { applyDormancy, fallAsleep } from "./dormancy.js";
 import { sfc32Next } from "../shared/prng.js";
 
 // One seeded stream, borrowed. The engine has exactly one PRNG in state and it
@@ -106,9 +106,9 @@ export function copyState(state) {
     contractPool: state.contractPool.map((c) => ({
       ...c,
       // S16 8g: both are ARRAYS. A spread copies the reference, so without
-      // these two lines a contested contract's contenders would be shared
+      // these two lines the records of a contested contract would be shared
       // between every state in the chain and the reducer would stop being pure.
-      contenders: (c.contenders ?? []).slice(),
+      runs: (c.runs ?? []).map((r) => ({ ...r })),
       contestedBy: (c.contestedBy ?? []).slice(),
     })),
     offers: state.offers.map((o) => ({ ...o, contractIds: o.contractIds.slice() })),
@@ -291,6 +291,7 @@ function applyExtract(next, command) {
   if (!next.rules) return reject(next, command, "no_ruleset");
   const result = extract(next, command.firmId, next.rules.hq);
   if (result.error) return reject(next, command, result.error);
+  restBetweenSorties(next, next.firms[command.firmId], next.rules.ai_firms.deployment);
   return next;
 }
 
@@ -446,6 +447,14 @@ function applyDormancyTick(next, command) {
   const deployed = next.firms.some((f) => f.state !== 0);
   if (deployed) return reject(next, command, "world_not_empty");
   applyDormancy(next, command.elapsedMs, next.rules.detection, next.rules.contracts);
+  return next;
+}
+
+// Q120. The AI Firms go home; a person's Firm never does, so with one it is refused.
+function applyFallAsleep(next, command) {
+  if (!next.rules) return reject(next, command, "no_ruleset");
+  if (next.firms.some((f) => f.state !== 0 && !f.isAi)) return reject(next, command, "world_not_empty");
+  fallAsleep(next, next.rules);
   return next;
 }
 
@@ -714,6 +723,8 @@ function dispatch(next, command) {
       return applyDialogueChoice(next, command);
     case CMD_DORMANCY_TICK:
       return applyDormancyTick(next, command);
+    case CMD_FALL_ASLEEP:
+      return applyFallAsleep(next, command);
     case CMD_DISCONNECT:
       return applyConnection(next, command, startGrace);
     case CMD_RECONNECT:

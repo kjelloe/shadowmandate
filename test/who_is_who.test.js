@@ -10,10 +10,11 @@ import { World } from "../server/world.js";
 import { LedgerStore } from "../server/ledger.js";
 import { drawSeating, seatSecret } from "../server/seating.js";
 import { apply } from "../engine/reducer.js";
-import { CMD_DROP_IN, CMD_SEAT_FIRMS, validate } from "../engine/commands.js";
+import { CMD_DISCONNECT, CMD_DROP_IN, CMD_RECONNECT, CMD_RESUME, CMD_SEAT_FIRMS, CMD_USE_ITEM, validate } from "../engine/commands.js";
 import { hashState } from "../engine/snapshot.js";
 import { hashStateLocal } from "./fixture_hash.js";
 import { MAX_FIRMS } from "../engine/state.js";
+import { stepStandoffs } from "../engine/standoff.js";
 import { stepAiFirms } from "../engine/ai_firms.js";
 import { cellToWorld } from "../shared/fixedmath.js";
 import { RULES, makeWorld, SEATS } from "./helpers.js";
@@ -235,6 +236,83 @@ test("D68: a person's Firm and an AI's are told apart by no field of anything th
     assert.ok(rows.every((f) => f.nameId >= 0), "a Firm without a name");
     assert.deepEqual(new Set(rows.map((f) => f.tier)), new Set([1]), "somebody began with a tier");
   }
+});
+
+// Firm 4 is a person's in one of the two worlds and Firm 9 in the other; the other one
+// of the pair is an AI's. The landing is over. Whatever happens to the person happens in
+// both, so all that is sent to Firm 12 must be the same to the letter.
+function pairOfWorlds(seed, happens) {
+  return [false, true].map((swapped) => {
+    const { world, got } = watched(seed, swapped);
+    for (const f of world.state.firms) f.protectedUntil = 0;
+    world.state.patrols = [];
+    happens(world, world.state.firms[4].isAi ? 9 : 4);
+    got.length = 0;
+    world.broadcast(world.state.events);
+    return { world, sent: JSON.stringify([got, world.briefingFor(12), world.standing(), world.pulse(), world.welcomeFor(12)]) };
+  });
+}
+const agentOf = (world, firmId) => world.state.agents.find((a) => a.firmId === firmId);
+
+test("Q113: a person whose connection drops, and a restart, change nothing that a rival is sent", () => {
+  const happenings = {
+    "his connection drops": (w, person) => w.run({ type: CMD_DISCONNECT, firmId: person }),
+    "and somebody aims at both": (w, person) => {
+      Object.assign(agentOf(w, 12), { drawn: 3, itemReadyTick: 0 });
+      w.run({ type: CMD_DISCONNECT, firmId: person });
+    },
+    "a restart, and he is back first": (w, person) => {
+      agentOf(w, 12).drawn = 3;
+      w.run({ type: CMD_RESUME });
+      w.run({ type: CMD_RECONNECT, firmId: person });
+    },
+  };
+  for (const seed of SEEDS) for (const [what, happens] of Object.entries(happenings)) {
+    const [one, other] = pairOfWorlds(seed, happens);
+    assert.equal(one.sent, other.sent, what);
+    const view = one.world.viewFor(12);
+    assert.deepEqual(view.rivals.map((r) => r.protected), [0, 0], `${what}: the mark is for landings`);
+    if (agentOf(one.world, 12).drawn) assert.equal(view.agents[0].aim.length, 2, "the test needs both of them in his sights");
+  }
+});
+
+test("Q113: in a standoff neither of the two is told by anything that the other one is a person", () => {
+  for (const seed of SEEDS) for (const left of [false, true]) {
+    // Firm 12 faces Firm 4: a person in one world, an AI in the other.
+    const [one, other] = pairOfWorlds(seed, (w, person) => {
+      const [me, them, third] = [12, 4, 9].map((id) => agentOf(w, id));
+      Object.assign(them, { x: me.x + 256, y: me.y, detection: 1 });
+      Object.assign(me, { detection: 1 });
+      Object.assign(third, { x: cellToWorld(2), y: cellToWorld(2) });
+      stepStandoffs(w.state, RULES.standoff, RULES.detection, RULES.agents);
+      if (left) w.run({ type: CMD_DISCONNECT, firmId: person });
+      else w.state.events = [];
+    });
+    assert.ok(one.world.viewFor(12).standoff, "the test needs them in a standoff");
+    assert.equal(one.sent, other.sent, left ? "and his connection drops" : "a standoff");
+  }
+});
+
+test("Q113: a shot at him is refused all the same, in the same word for every kind of shield", () => {
+  const shields = {
+    landing: (w) => { w.state.firms[4].protectedUntil = w.state.tick + 100; },
+    "a dropped connection": (w) => w.run({ type: CMD_DISCONNECT, firmId: 4 }),
+    "a restart": (w) => w.run({ type: CMD_RESUME }),
+  };
+  const answers = Object.entries(shields).map(([what, set]) => {
+    const { world } = watched(4711, true), me = agentOf(world, 12), them = agentOf(world, 4);
+    for (const f of world.state.firms) f.protectedUntil = 0;
+    Object.assign(them, { x: me.x + 256, y: me.y });
+    agentOf(world, 9).x = cellToWorld(2);
+    world.state.map = { ...world.state.map, cells: world.state.map.cells.map(() => 0) };
+    set(world);
+    Object.assign(agentOf(world, 12), { drawn: 3, itemReadyTick: 0 });
+    const events = world.run({ type: CMD_USE_ITEM, agentId: me.id, slot: 2, cellX: them.x >> 8, cellY: them.y >> 8 });
+    assert.equal(agentOf(world, 4).condition, 100, what);
+    return JSON.stringify(events.map((e) => world.eventFor(e, 12)));
+  });
+  assert.match(answers[0], /target_protected/);
+  assert.deepEqual(new Set(answers).size, 1, answers.join("\n"));
 });
 
 test("D68: whoever is raided is not told by whom, because only AI Firms raid", () => {

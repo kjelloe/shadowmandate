@@ -1016,7 +1016,7 @@ audit after it Q106–Q110, which are open. The text of all of them is in `dev-q
 
 ## 12. Status and order after 2026-12-25
 
-Written against `de4a4d3` and D79, after an audit of everything above; what is built since is marked in the table. "Red" and "green" are results of a run;
+Written against `de4a4d3` and D79, after an audit of everything above; what is built since is marked in the table (last change 2026-12-26, era 11). "Red" and "green" are results of a run;
 sizes are S, M, L relative to the slices already built.
 
 ### 12.1 What the day changed
@@ -1047,7 +1047,8 @@ sizes are S, M, L relative to the slices already built.
 | 1 | **Playtest** | The stop of 8.3; approval of `debugging/look/` | Owner | More look work on a look he does not want | S | "Pleasant to walk for two minutes?", yes or no | — |
 | 2 | **SV-1** Seats and limits — **BUILT**, `sm-era-9` | Firms kept for their players, random seats, limits per address (D79); names and numbers that do not give people away (Q106); limits on worlds, frames, commands and code attempts; bad input handled at every entry | Q106 | Touches every test that seats a Firm | M | Two people and three AI Firms cannot be told apart from everything a seat receives; a hostile client over a real socket changes nothing for the others | no, if the seating is server-side |
 | 3 | **PL-0b** Connect — **BUILT**, no era | Buttons for rescue, capture, abandon, cancel evac; a field for the recovery code; Norwegian for Norwegian browsers; contested jobs, raid countdown, pact and your own standoff choice on screen | — | HUD room on phones | M | `ui` and `mobile` do each one; a second browser gets its Firm back | no |
-| 4 | **HS-1** The 36% | Queue `pacing 300 60000` on the current era as the baseline; then A/B the open hypothesis on outcomes | Batch PC | It explains nothing (Q110) | M | Arrival at tier 3 and completions, n=300, not event counts | only if a fix ships |
+| 3b | **D81** What had to land before the baseline — **BUILT**, `sm-era-11` | AI Firms pause between sorties and go home when the city sleeps (Q114, Q120); a job given up is released whole, a contested one has progress per Firm (Q115, Q118); the mark on a rival is for landings only (Q113); tokens hashed (Q121) | — | — | M | The rows of `sm_worldday 12` explained one by one; a local reading of the 36% (S14) | bump |
+| 4 | **HS-1** The 36% | First decide Q122. Queue `pacing 300 60000` on the current era as the baseline; then A/B the open hypothesis on outcomes | Batch PC | It explains nothing (Q110) | M | Arrival at tier 3 and completions, n=300, not event counts | only if a fix ships |
 | 5 | **CF-4** Traffic | As in 8.1 | 1 | Hides the operative | M | As in 8.1 | — |
 | 6 | **CF-5** Sound | As in 8.1 | 1 | Taste | M | As in 8.1 | — |
 | 7 | **WH-3a** Fights repaired | Aim by target id; ENGAGE draws and the shots decide (Q85), which also closes Q90; what a pact does to a shot (Q107) | Q107 | Changes AI against AI | M | Same seed, same fight; whoever is marked is whoever is hit; protection stops ENGAGE; AI rejections 0 | bump |
@@ -1078,8 +1079,9 @@ sizes are S, M, L relative to the slices already built.
 - [x] **SV-1** done: Firms kept (Q103), random seats and limits per address (Q105), nobody recognisable as a
       person (D68, Q106), limits on every kind of frame and request.
 - [x] **SV-2** done (Q108). A deploy that changes the era still ends the sorties; the splash says so.
-- [ ] A city that sleeps with an AI Firm in it does not age (**Q120**): the season lasts longer than 28 days.
-- [ ] `ledger.json.key` backed up apart from the ledger (`RUNNING.md`).
+- [x] A sleeping city ages by the calendar (Q120, `sm-era-11`).
+- [ ] `ledger.json.key` backed up apart from the ledger (`RUNNING.md`). Since Q121 nobody gets back to
+      his Firm without it, and an old ledger that the server names at start is deleted.
 - [ ] **WH-3a** done, or `STREET_ATTACKS=off` on the official world until it is.
 - [x] The recovery code can be typed in (PL-0b).
 - [ ] The 36% decided: explained, or ruled acceptable (D73, Q110).

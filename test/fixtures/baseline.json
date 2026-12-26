@@ -1,6 +1,6 @@
 {
   "era": "sm-era-0",
-  "reason": "Era 10 (SV-2): nextHqId and nextRaidId are hashed; no event moved",
+  "reason": "Era 11 (D81: Q113-Q115, Q118, Q120): re-pinned for the era; no hash and no event moved, because the script deploys nobody",
   "seed": 20260804,
   "size": 64,
   "steps": [

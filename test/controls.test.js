@@ -12,7 +12,7 @@ import { toastsFor, journalLine, boardRows, activeRows, evacAvailable } from "..
 import { apply } from "../engine/reducer.js";
 import { buildView } from "../engine/view.js";
 import { validate, CMD_ADVANCE_TICK, CMD_ACCEPT_CONTRACT, CMD_DRAW, CMD_STANDOFF_CHOICE } from "../engine/commands.js";
-import { refillPool, rebuildOffers } from "../engine/contracts.js";
+import { completeContract, refillPool, rebuildOffers } from "../engine/contracts.js";
 import { createHq } from "../engine/hq.js";
 import { scheduleRaid, stepRaids } from "../engine/raids.js";
 import { raiseAlarm } from "../engine/security.js";
@@ -144,20 +144,36 @@ test("a running contract can be given up, and is gone from the list", () => {
   for (const key of ["board.abandon", "board.abandonSure"]) both(key);
 });
 
-test("not offered: a job a rival races for, a recovery, and goods already in hand", () => {
-  const race = working((c) => c.contested);
-  assert.equal(abandonCommand(viewOf(race.state), race.id), null);
-  const { id, state } = working((c) => !c.contested);
-  const job = state.contractPool.find((c) => c.id === id);
-  job.recoverAgentId = 5;
-  assert.equal(abandonCommand(viewOf(state), id), null);
-  job.recoverAgentId = -1;
-  assert.ok(abandonCommand(viewOf(state), id));
-  job.stage = 3;
-  state.agents[0].carryKind = 1;
-  assert.equal(abandonCommand(viewOf(state), id), null);
-  job.stage = 1;
-  assert.ok(abandonCommand(viewOf(state), id), "goods of another job are no reason");
+test("Q115: GIVE UP is there for every running job: one a rival races for, a recovery, goods in hand", () => {
+  const race = working((c) => c.contested), { id } = race;
+  const both2 = played(race.state, { type: CMD_ACCEPT_CONTRACT, agentId: 1, contractId: id });
+  const left = played(both2, abandonCommand(viewOf(both2), id));
+  assert.deepEqual([viewOf(left).active.length, viewOf(left, 1).active.length], [0, 1]);
+  assert.deepEqual(contestedLine(activeRows(viewOf(left, 1))[0]), { key: "board.contested", args: [] }, "he is alone on it now, and sees it");
+
+  const { id: owed, state } = working((c) => !c.contested);
+  const job = state.contractPool.find((c) => c.id === owed);
+  Object.assign(state.agents[5], { state: HELD, firmId: 0, holdingSiteId: 0 });
+  Object.assign(job, { kind: 2, recoverAgentId: 5, holdingSiteId: 0 });
+  const back = played(state, abandonCommand(viewOf(state), owed));
+  assert.ok(viewOf(back).board.contracts.some((c) => c.id === owed), "it is on his board again");
+
+  const { id: parcel, state: carrying } = working((c) => !c.contested && c.kind === 0);
+  carrying.contractPool.find((c) => c.id === parcel).stage = 3;
+  Object.assign(carrying.agents[0], { carryKind: 1, carryRef: parcel });
+  const after = played(carrying, abandonCommand(viewOf(carrying), parcel));
+  assert.equal(viewOf(after).agents[0].carryKind, 0);
+});
+
+test("Q118: whoever loses the race is told in words, and the job is gone from his list", () => {
+  const { id, state } = working((c) => c.contested);
+  const s = played(state, { type: CMD_ACCEPT_CONTRACT, agentId: 1, contractId: id });
+  completeContract(s, s.contractPool.find((c) => c.id === id), s.agents[1], RULES.contracts);
+  const lost = World.prototype.eventFor.call({}, s.events.find((e) => e.type === "contractLost"), 0);
+  assert.equal(toastsFor([lost], 0)[0].key, "toast.contractLost");
+  assert.equal(journalLine(lost, 0).key, "journal.contractLost");
+  for (const key of ["toast.contractLost", "journal.contractLost"]) both(key);
+  assert.deepEqual(viewOf(s).active, []);
 });
 
 test("a contested job says so on the board and while it runs, with how many rivals and never who", () => {
@@ -169,7 +185,7 @@ test("a contested job says so on the board and while it runs, with how many riva
   const both2 = played(state, { type: CMD_ACCEPT_CONTRACT, agentId: 1, contractId: id });
   row = activeRows(viewOf(both2)).find((r) => r.id === id);
   assert.deepEqual(contestedLine(row), { key: "board.contestedBy", args: [1] });
-  assert.ok(!JSON.stringify(viewOf(both2).active).includes("contenders"));
+  assert.ok(!JSON.stringify(viewOf(both2).active).includes("runs"));
   const rows = boardRows({ board: { contracts: [{ id: 1, kind: 0, contested: 1, rivals: 1 }, { id: 2, kind: 0, contested: 0, rivals: 0 }] } });
   assert.deepEqual(rows.map(contestedLine), [{ key: "board.contestedBy", args: [1] }, null]);
   for (const key of ["board.contested", "board.contestedBy"]) both(key);
