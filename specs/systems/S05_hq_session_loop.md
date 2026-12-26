@@ -231,3 +231,15 @@ is saved with the world (S10): it outlives a restart, unless a new version chang
   `engine/hq.js`, AI Firms only, S10). The HQ goes and its cache with it: nothing is banked,
   no reputation is won or lost, and tier and progress stay.
 - After either an AI Firm stays away for one to ten minutes (S07).
+
+**The dropship takes everybody (era `sm-era-12`, D82/Q122).** After a rescue from custody, or a
+bail after a redrop, a Firm has two operatives in the city. Extraction took one, and the other stood
+in the street with his Firm at home. Now `takeHome` empties the slot of each, wherever he is and
+whatever he carries; the beacon asks for the lead operative only, as before (**Q131**). One who
+**lies in the street** cannot be taken along: he goes into custody and his Firm owes him a rescue, as when
+the city falls asleep (Q125). Who is in custody stays there with his job (D40).
+When the lead lies there, the beacon stands down, as before.
+
+**The debrief counts contracts (no era).** `World.tick` looked for `contractCompleted` among
+the events of the queue, and the world tick sends it. So every debrief said 0, and HISTORY and the career
+with it (S10). What was completed before 2026-12-26 is not in any career and cannot be put back.

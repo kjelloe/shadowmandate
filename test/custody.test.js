@@ -13,9 +13,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { apply } from "../engine/reducer.js";
-import { CMD_DROP_IN, CMD_ADVANCE_TICK } from "../engine/commands.js";
+import { CMD_ADVANCE_TICK, CMD_DROP_IN, CMD_ENTER_AREA, CMD_EXTRACT } from "../engine/commands.js";
+import { createAgent } from "../engine/state.js";
+import { cellToWorld } from "../shared/fixedmath.js";
 import {
-  leadAgent, abandonedAgents, offerRecoveries, dropIn,
+  leadAgent, abandonedAgents, createHq, offerRecoveries, dropIn,
 } from "../engine/hq.js";
 import { recoveryContractFor, objectiveCellOf, STAGE_OFFERED } from "../engine/contracts.js";
 import { captureAgent } from "../engine/combat.js";
@@ -151,4 +153,65 @@ test("a recovery survives the reducer's deep copy", () => {
   const c = next.contractPool.find((x) => x.recoverAgentId === prisoner.id);
   assert.ok(c, "the recovery contract did not survive copyState");
   assert.equal(c.holdingSiteId, prisoner.holdingSiteId);
+});
+
+// ── Two operatives (D82, era 12) ───────────────────────────────────────────
+// After a rescue from custody, or a bail after a redrop, a Firm has two in the city.
+
+const EVACUATING = 2;
+// Firm 5 is about to leave: slot 8 stands at the tent, slot 9 is somewhere else.
+function twoInTheCity(more = {}) {
+  const s = makeWorld();
+  const [a, b] = [[8, 20], [9, 44]].map(([agentId, cell]) => placeAgent(s, { agentId, firmId: 5, cellX: cell, cellY: cell }));
+  placeAgent(s, { agentId: 10, firmId: 6, cellX: 45, cellY: 44 });
+  s.hqs.push({ ...createHq(s.nextHqId++, 5, 20, 20), evacActive: 1, evacTicks: 0, cacheResources: 90 });
+  s.firms[5].state = EVACUATING;
+  Object.assign(b, more);
+  return { s, a, b };
+}
+function aJob(s, firmId) {
+  const job = { id: s.nextContractId++, kind: 1, tier: 1, districtId: 0, siteId: 0, siteIdB: -1, reward: 1, expiresTick: 0, reservedBy: firmId,
+    acceptedBy: firmId, stage: 1, stageTicks: 0, contested: 0, runs: [], contestedBy: [] };
+  s.contractPool.push(job);
+  return job;
+}
+const goHome = (s) => apply(s, { type: CMD_EXTRACT, firmId: 5 });
+
+test("D82: the dropship takes both operatives, wherever the second one is", () => {
+  const { s: city } = twoInTheCity();
+  const site = city.sites[0];
+  const inCompound = apply(Object.assign(city, { agents: city.agents.map((a) => (a.id === 9
+    ? { ...a, x: cellToWorld(site.cellX), y: cellToWorld(site.cellY) } : a)) }), { type: CMD_ENTER_AREA, agentId: 9 });
+  assert.ok(inCompound.agents[9].insideAreaId >= 0);
+  for (const s of [twoInTheCity().s, inCompound, twoInTheCity({ insideBuildingId: 3 }).s]) {
+    s.credentials.push({ agentId: 9, tier: 1 });
+    const job = aJob(s, 5);
+    s.agents[9].contractIds = [job.id];
+    const after = goHome(s);
+    assert.deepEqual(after.agents.filter((x) => x.firmId === 5).map((x) => x.id), [], "one of them stands in the street, with his Firm at home");
+    assert.deepEqual([after.agents[8], after.agents[9]], [createAgent(8), createAgent(9)]);
+    assert.deepEqual([after.credentials, after.contractPool.find((c) => c.id === job.id).acceptedBy], [[], -1]);
+    assert.equal(after.events.find((e) => e.type === "firmExtracted").banked, 90);
+    assert.equal(after.agents[10].state, 1, "a rival went with them");
+  }
+});
+
+test("D82: one who lies in the street when his Firm leaves goes into custody, and the Firm owes him", () => {
+  const { s } = twoInTheCity({ state: 2, condition: 0 });
+  const after = goHome(s);
+  assert.equal(after.agents[9].state, AGENT_HELD);
+  assert.ok(after.holdingSites.some((h) => h.heldAgentIds.includes(9)));
+  assert.equal(after.agents[8].state, 0);
+  const back = apply(after, { type: CMD_DROP_IN, firmId: 5, cellX: 12, cellY: 12 });
+  assert.equal(back.contractPool.filter((c) => c.recoverAgentId === 9 && c.reservedBy === 5).length, 1);
+  assert.notEqual(leadAgent(back, 5).id, 9);
+});
+
+test("D82: one in custody stays there, with his job, when the other flies home", () => {
+  const { s } = twoInTheCity();
+  s.agents[9].state = 2;
+  captureAgent(s, s.agents[9], -1, RULES.detection, RULES.agents);
+  s.agents[9].contractIds = [77];
+  const after = goHome(s);
+  assert.deepEqual([after.agents[9].state, after.agents[9].contractIds, after.agents[8].state], [AGENT_HELD, [77], 0]);
 });

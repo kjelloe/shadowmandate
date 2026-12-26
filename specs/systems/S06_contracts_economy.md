@@ -122,6 +122,18 @@ second taker set him back to the start.
   were taken for good, so after a few sorties contested jobs lay in the pool for nobody.
 - Both on one site at the same tick: whoever took the job first is counted first.
 
+## The goods of a compound come back (2026-12-26, era `sm-era-12`; D82/Q122)
+
+An extraction needs the goods in the compound of its site (S17), and they were there once a season: whoever
+took the next job at that site could not do it. Now **they are there again as soon as an extraction
+job for that site lies on a board and nobody has taken it** (`restock`, at the end of `rebuildOffers`).
+
+- While the only job for them is under way they are not: they are with whoever took them, or
+  lost in the street. In a contested one the second Firm finds nothing.
+- So somebody who already has a second job for the same site when the goods go finds nothing
+  either. He gives it up, it is offered again, and then they are there (**Q130**).
+- An AI operative on the spot with empty hands gives the job up and leaves (S07).
+
 ## To pin
 
 `⚙ tune` everything listed — all in data, battery-verdicted. (Teaser row and

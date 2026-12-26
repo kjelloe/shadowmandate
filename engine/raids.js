@@ -22,6 +22,9 @@
 //
 // HASH-INERT while nobody is being raided, like alarms and credentials.
 
+import { KIND_DEFEND, STAGE_WORK } from "./contracts.js";
+import { jobOf } from "./jobs.js";
+
 export const RAID_WARNING = 0;    // announced, raider not yet dispatched
 export const RAID_INBOUND = 1;    // raider is on its way
 export const RAID_DONE = 2;       // resolved; removed next tick
@@ -38,6 +41,8 @@ export function raidBy(state, firmId) {
     (r) => r.byFirmId === firmId && r.state !== RAID_DONE) ?? null;
 }
 
+const isShielded = (state, firm) => firm.graceTicks > 0 || firm.shieldUntil > state.tick;
+
 // Who can be raided right now.
 //
 // D31 IS LOAD-BEARING HERE: a Firm inside its disconnect grace window is off
@@ -48,7 +53,7 @@ export function raidableFirms(state) {
   const out = [];
   for (const firm of state.firms) {
     if (firm.state !== FIRM_DEPLOYED) continue;
-    if (firm.graceTicks > 0 || firm.shieldUntil > state.tick) continue;          // D31
+    if (isShielded(state, firm)) continue;             // D31
     if (!state.hqs.some((h) => h.firmId === firm.id)) continue;
     if (raidAgainst(state, firm.id)) continue;         // already under threat
     out.push(firm);
@@ -145,25 +150,6 @@ export function stepRaids(state, cfg, rollFn) {
   }
   state.raids = state.raids.filter((r) => r.state !== RAID_DONE);
 
-  // A DEFENCE THAT NOBODY ATTACKS IS NOT A CONTRACT. When a Firm settles in to
-  // hold a site, somebody is dispatched to take it — that is the entire premise
-  // of the type (D49a), and it is D42's lever rather than a reward cut: the job
-  // becomes less attractive because it is genuinely harder, not because it pays
-  // less. Read from the event detection just emitted, so raids.js never has to
-  // import the contract machine.
-  for (const e of state.events) {
-    if (e.type !== "defenceBegan") continue;
-    const contract = state.contractPool.find((c) => c.id === e.contractId);
-    if (!contract) continue;
-    // Whoever settled in, who need not be the first that took it (Q118).
-    const defender = state.agents[e.agentId].firmId;
-    if (raidAgainst(state, defender)) continue;
-    const attackers = availableRaiders(state, defender);
-    if (!attackers.length) continue;
-    scheduleRaid(state, defender, attackers[0].id, cfg,
-      { targetKind: TARGET_SITE, targetSiteId: contract.siteId });
-  }
-
   // Schedule at most one new raid per tick, on a cadence rather than every
   // tick: `everyTicks` is the heartbeat, `chancePct` the roll on it.
   if ((cfg.everyTicks | 0) <= 0) return;
@@ -176,4 +162,43 @@ export function stepRaids(state, cfg, rollFn) {
   const raiders = availableRaiders(state, target.id);
   if (!raiders.length) return;
   scheduleRaid(state, target.id, raiders[rollFn(0, raiders.length - 1)].id, cfg);
+}
+
+// A DEFENCE THAT NOBODY ATTACKS IS NOT A CONTRACT. When a Firm settles in to hold a site,
+// somebody is sent to take it: that is the premise of the type (D49a), and it is D42's
+// lever, the job is harder and does not pay less.
+//
+// AFTER the contracts have been stepped (D82). They send `defenceBegan`, an event lasts
+// one tick, and stepRaids runs before them: asked there, nobody was ever sent.
+export function stepAssaults(state, cfg, rollFn) {
+  if (!cfg || (cfg.enabled | 0) === 0) return;
+
+  // Nobody holds the post any more, so there is nothing to take. Whoever was sent would
+  // stand there for the rest of his window, as he once did at an empty tent.
+  for (const raid of state.raids) {
+    if (raid.targetKind !== TARGET_SITE || isHeld(state, raid)) continue;
+    raid.state = RAID_DONE;
+    state.events.push({
+      type: "raidEnded", raidId: raid.id,
+      firmId: raid.targetFirmId, byFirmId: raid.byFirmId,
+    });
+  }
+  state.raids = state.raids.filter((r) => r.state !== RAID_DONE);
+
+  for (const e of [...state.events]) {
+    if (e.type !== "defenceBegan") continue;
+    // Whoever settled in, who need not be the first that took it (Q118).
+    const defender = state.firms[state.agents[e.agentId].firmId];
+    if (isShielded(state, defender) || raidAgainst(state, defender.id)) continue;
+    const attackers = availableRaiders(state, defender.id);
+    if (!attackers.length) continue;
+    const { siteId } = state.contractPool.find((c) => c.id === e.contractId);
+    scheduleRaid(state, defender.id, attackers[rollFn(0, attackers.length - 1)].id, cfg,
+      { targetKind: TARGET_SITE, targetSiteId: siteId });
+  }
+}
+
+function isHeld(state, raid) {
+  return state.contractPool.some((c) => c.kind === KIND_DEFEND && c.siteId === raid.targetSiteId
+    && jobOf(c, raid.targetFirmId)?.stage === STAGE_WORK);
 }

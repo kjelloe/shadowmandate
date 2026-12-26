@@ -12,14 +12,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { apply } from "../engine/reducer.js";
-import { CMD_ADVANCE_TICK } from "../engine/commands.js";
+import { CMD_ABANDON_CONTRACT, CMD_ADVANCE_TICK } from "../engine/commands.js";
 import {
   KIND_DEFEND, KIND_NAMES, KIND_COUNT, STAGE_WORK, STAGE_TRAVEL,
   STAGE_DONE, STAGE_FAILED, stepContracts, stageTargetTicks,
   refillPool,
 } from "../engine/contracts.js";
-import { workTicksFor } from "../engine/ai_firms.js";
-import { makeWorld, placeAgent, RULES } from "./helpers.js";
+import { stepAiFirms, workTicksFor } from "../engine/ai_firms.js";
+import { createHq } from "../engine/hq.js";
+import { TARGET_HQ, TARGET_SITE, scheduleRaid } from "../engine/raids.js";
+import { seedSfc32 } from "../shared/prng.js";
+import { makeWorld, placeAgent, reachableDestination, RULES } from "./helpers.js";
 
 const SPEC = RULES.contracts.types.defend;
 
@@ -152,4 +155,110 @@ test("the pool actually rolls Defend contracts", () => {
   }
   assert.ok(defend > 0, "the pool never generates a Defend contract");
   assert.ok(defend / pool > 0.08, `only ${((defend / pool) * 100).toFixed(1)}% defend — barely exists`);
+});
+
+// ── Somebody comes (D49a, D82, era 12) ─────────────────────────────────────
+// By way of the world tick. Handed the event directly the scheduler always worked; in the
+// tick it was asked before the job sent it.
+
+const RAIDS = RULES.security.raids, ATTACKERS = [3, 7, 11];
+
+// Firm 5 is one tick from digging in at a site; three AI Firms are at their tents.
+function diggingIn(kind = KIND_DEFEND) {
+  const { s, site, agent, contract } = onPost();
+  s.patrols = []; s.cameras = []; s.beams = []; s.civilians = [];
+  s.firms[0].state = 0;
+  s.tick = 7;                                      // no heartbeat of the raids on HQs
+  Object.assign(agent, { firmId: 5 });
+  s.firms[5].state = 1;
+  Object.assign(contract, { kind, acceptedBy: 5, reservedBy: 5, stage: STAGE_TRAVEL });
+  ATTACKERS.forEach((firmId, i) => {
+    const at = reachableDestination(s, { x: site.cellX, y: site.cellY }, 14 + 2 * i);
+    placeAgent(s, { agentId: 20 + i, firmId, cellX: at.x, cellY: at.y });
+    s.firms[firmId].isAi = 1;
+    s.hqs.push(createHq(s.nextHqId++, firmId, at.x, at.y));
+  });
+  return { s, site, id: contract.id };
+}
+const tick = (s) => apply(s, { type: CMD_ADVANCE_TICK });
+const assaults = (s) => s.raids.map((r) => [r.targetFirmId, r.targetKind, r.targetSiteId]);
+
+test("D82: whoever digs in to hold a site is attacked there, and warned", () => {
+  const { s, site } = diggingIn(), after = tick(s);
+  assert.deepEqual(assaults(after), [[5, TARGET_SITE, site.id]]);
+  assert.deepEqual(after.events.filter((e) => e.type === "raidIncoming").map((e) => [e.firmId, e.dispatchTick]), [[5, after.tick + RAIDS.warningTicks]]);
+  assert.equal(tick(after).raids.length, 1, "one attack for one defence");
+});
+
+test("D82: any AI Firm in the city may be the one that comes", () => {
+  const { s } = diggingIn(), sent = {};
+  for (let seed = 1; seed <= 120; seed++) {
+    s.rng = seedSfc32(seed);
+    const { byFirmId } = tick(s).raids[0];
+    sent[byFirmId] = (sent[byFirmId] ?? 0) + 1;
+  }
+  for (const id of ATTACKERS) assert.ok(sent[id] > 20 && sent[id] < 65, JSON.stringify(sent));
+});
+
+test("D82: a Firm that is shielded (D31, a restart) is not attacked at its post either, and other jobs draw nobody", () => {
+  for (const shield of [{ graceTicks: 50 }, { shieldUntil: 500 }]) {
+    const { s } = diggingIn();
+    Object.assign(s.firms[5], shield);
+    assert.deepEqual(assaults(tick(s)), []);
+  }
+  const { s } = diggingIn();
+  s.rules = { ...RULES, security: { ...RULES.security, raids: { ...RAIDS, enabled: 0 } } };
+  assert.deepEqual(assaults(tick(s)), [], "raids are switched off in the data");
+  for (let kind = 0; kind < KIND_COUNT; kind++) {
+    if (kind !== KIND_DEFEND) assert.deepEqual(assaults(tick(diggingIn(kind).s)), [], KIND_NAMES[kind]);
+  }
+});
+
+test("D82: a Firm that is being raided at home is not attacked at its post as well", () => {
+  const { s } = diggingIn();
+  scheduleRaid(s, 5, 3, RAIDS);
+  assert.deepEqual(tick(s).raids.map((r) => [r.targetFirmId, r.byFirmId, r.targetKind]), [[5, 3, TARGET_HQ]]);
+});
+
+test("D82: an assault goes on for as long as he holds that post, and no longer", () => {
+  const holding = { stage: STAGE_WORK, stageTicks: 5 };
+  for (const [what, change, left] of [
+    ["he holds it", () => holding, 1],
+    ["he is still on his way", () => ({ stage: STAGE_TRAVEL }), 0],
+    ["he works on another kind of job there", () => ({ ...holding, kind: 1 }), 0],
+    ["he holds another post", (s) => ({ ...holding, siteId: s.sites[1].id }), 0],
+  ]) {
+    const { s, site, id } = diggingIn(), job = s.contractPool.find((c) => c.id === id);
+    scheduleRaid(s, 5, 3, RAIDS, { targetKind: TARGET_SITE, targetSiteId: site.id });
+    Object.assign(job, change(s));
+    const at = job.stage === STAGE_TRAVEL ? { cellX: 2, cellY: 2 } : s.sites.find((x) => x.id === job.siteId);
+    placeAgent(s, { agentId: 0, firmId: 5, cellX: at.cellX, cellY: at.cellY });
+    assert.equal(tick(s).raids.length, left, what);
+  }
+});
+
+test("D82: the attacker arrives and the hold stands still; when the defence is over he goes his way", () => {
+  let { s, id } = diggingIn();
+  s.contractPool = s.contractPool.filter((c) => c.id === id);
+  s.rules = { ...RULES, contracts: { ...RULES.contracts, poolPerSlot: 0 } };    // no other work
+  const events = [], job = () => s.contractPool.find((c) => c.id === id);
+  const play = (until, most) => {
+    for (let i = 0; i < most && !until(); i++) {
+      const ai = stepAiFirms(s, s.rules, apply);
+      s = tick(ai.state);
+      s.standoffs = [];                            // who wins the talk is S08's business
+      events.push(...ai.events, ...s.events);
+    }
+  };
+  play(() => events.some((e) => e.type === "defenceBreached"), RAIDS.warningTicks + 1500);
+  assert.ok(events.some((e) => e.type === "raidDispatched"));
+  assert.ok(events.some((e) => e.type === "defenceBreached"), "nobody came");
+  const held = job().stageTicks;
+  play(() => false, 60);
+  assert.equal(job().stageTicks, held);
+
+  s = apply(s, { type: CMD_ABANDON_CONTRACT, agentId: 0, contractId: id });
+  s = tick(s);
+  assert.deepEqual(s.raids, [], "he goes on attacking a post that nobody holds");
+  assert.deepEqual(s.events.filter((e) => e.type === "raidEnded").map((e) => e.firmId), [5]);
 });

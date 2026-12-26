@@ -14,7 +14,8 @@ import {
   stepRaids, scheduleRaid, raidAgainst, raidBy, raidableFirms, availableRaiders,
   RAID_WARNING, RAID_INBOUND, RAID_DONE,
 } from "../engine/raids.js";
-import { stepHqs } from "../engine/hq.js";
+import { createHq, stepHqs } from "../engine/hq.js";
+import { seedSfc32 } from "../shared/prng.js";
 import { makeWorld, placeAgent, RULES } from "./helpers.js";
 
 const CFG = RULES.security.raids;
@@ -217,4 +218,54 @@ test("looting resets its own dwell timer", () => {
   stepHqs(s, RULES.hq);
   assert.equal(hq.cacheResources, 0, "the loot did not happen at all");
   assert.equal(hq.lootTicks, 0, "the dwell timer survived the loot — the next tick loots again");
+});
+
+// ── The dice (D82, era 12) ─────────────────────────────────────────────────
+// Through the reducer: the tests above hand the scheduler a roll of their own, and stayed
+// green for as long as the reducer's roll was no roll at all.
+
+const PEOPLE = [2, 5, 9], AIS = [3, 7, 11];
+function sixFirms() {
+  const s = makeWorld();
+  s.patrols = []; s.cameras = []; s.beams = []; s.civilians = [];
+  [...PEOPLE, ...AIS].forEach((firmId, i) => {
+    const cellX = 6 + 10 * i, cellY = 6;
+    placeAgent(s, { agentId: i, firmId, cellX, cellY });
+    s.agents[i].insideBuildingId = 0;            // off the street: nobody meets anybody
+    s.firms[firmId].isAi = AIS.includes(firmId) ? 1 : 0;
+    s.hqs.push(createHq(s.nextHqId++, firmId, cellX, cellY));
+  });
+  return s;
+}
+// One heartbeat in each of n worlds that differ in their seeded stream alone.
+function heartbeats(s, n) {
+  const orders = [];
+  s.tick = CFG.everyTicks - 1;
+  for (let seed = 1; seed <= n; seed++) {
+    s.rng = seedSfc32(seed);
+    orders.push(...apply(s, { type: CMD_ADVANCE_TICK }).raids);
+  }
+  return orders;
+}
+const tally = (ids) => ids.reduce((m, id) => ({ ...m, [id]: (m[id] ?? 0) + 1 }), {});
+
+test("D82: a raid is ordered as often as the data says, not at every heartbeat", () => {
+  const n = 1000, share = (heartbeats(sixFirms(), n).length / n) * 100;
+  assert.ok(Math.abs(share - CFG.chancePct) < 5, `${share}% of the heartbeats order a raid, the data says ${CFG.chancePct}%`);
+});
+
+test("D82: every Firm with an HQ is as likely to be raided as any other, and every AI Firm to be sent", () => {
+  const orders = heartbeats(sixFirms(), 1000), targets = tally(orders.map((r) => r.targetFirmId)), raiders = tally(orders.map((r) => r.byFirmId));
+  // Six targets and three raiders in about 150 orders: 25 and 50 each.
+  for (const id of [...PEOPLE, ...AIS]) assert.ok(targets[id] > 10 && targets[id] < 45, `raided: ${JSON.stringify(targets)}`);
+  for (const id of AIS) assert.ok(raiders[id] > 28 && raiders[id] < 75, `sent: ${JSON.stringify(raiders)}`);
+  assert.ok(orders.every((r) => r.targetFirmId !== r.byFirmId));
+});
+
+test("D82: the dice are the world's own stream: one heartbeat moves it, and replays the same", () => {
+  const s = sixFirms(), beat = (tick) => apply({ ...s, tick }, { type: CMD_ADVANCE_TICK });
+  s.contractPool = []; s.sites = [];             // nothing else rolls
+  assert.deepEqual(beat(5).rng, s.rng);
+  assert.notDeepEqual(beat(CFG.everyTicks - 1).rng, s.rng);
+  assert.equal(hashState(beat(CFG.everyTicks - 1)), hashState(beat(CFG.everyTicks - 1)));
 });

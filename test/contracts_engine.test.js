@@ -36,8 +36,9 @@ test("every data file named by the manifest actually parses as JSON", () => {
 });
 
 test("the tick order is the documented contract", () => {
-  // applyAdvanceTick promises: move -> perceive -> heat -> arrests -> HQs ->
-  // contracts. Reordering changes outcomes and therefore the hash.
+  // applyAdvanceTick promises: move -> perceive -> alarms -> heat -> arrests -> HQs ->
+  // raids -> standoffs -> contracts -> assaults. Reordering changes outcomes and therefore
+  // the hash. Assaults after contracts, because they answer an event those send (D82).
   //
   // This is asserted STRUCTURALLY, on the source, because a behavioural probe
   // for it is not honest: any scenario I can arrange (agent standing on a
@@ -47,14 +48,15 @@ test("the tick order is the documented contract", () => {
   const src = readFileSync(new URL("../engine/reducer.js", import.meta.url).pathname, "utf8");
   const body = src.slice(src.indexOf("function applyAdvanceTick"));
   const order = ["stepAgent", "stepPatrol", "stepCivilians", "stepAreas",
-    "stepDetection", "stepHeat", "stepArrests", "stepHqs", "stepContracts"];
+    "stepDetection", "stepAlarms", "stepHeat", "stepArrests", "stepHqs", "stepRaids", "stepStandoffs",
+    "stepContracts", "stepAssaults"];
   let cursor = -1;
   for (const fn of order) {
     const at = body.indexOf(`${fn}(`);
     assert.ok(at >= 0, `${fn} is no longer called from applyAdvanceTick`);
     assert.ok(at > cursor,
       `tick order changed: ${fn} now runs earlier than the documented contract ` +
-      "(move -> perceive -> heat -> arrests -> HQs -> contracts). If this was " +
+      "(CLAUDE.md, engine doctrine). If this was " +
       "deliberate, update CLAUDE.md, this test, and re-pin the fixture.");
     cursor = at;
   }

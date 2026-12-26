@@ -16,7 +16,6 @@ import { aiLawfulView, spawnAiFirms, stepAiFirms } from "../engine/ai_firms.js";
 import { createHq, hqOf, offerRecoveries } from "../engine/hq.js";
 import { jobOf, isOn } from "../engine/jobs.js";
 import { workingAt } from "../engine/security.js";
-import { stepRaids } from "../engine/raids.js";
 import { hashState } from "../engine/snapshot.js";
 import { mirrorState } from "../engine/mirror.js";
 import { buildView } from "../engine/view.js";
@@ -286,10 +285,9 @@ test("Q118: working a contested job inside a secured site counts for the one who
 test("Q118: whoever digs in at a contested post is the one that is attacked, also when he took it second", () => {
   const { state, id } = taken(KIND_DEFEND, [0, 1]);
   state.firms[0].isAi = 1;
-  // Straight to the scheduler: in the tick it is asked before the job sends its event (Q122).
-  state.events = [{ type: "defenceBegan", contractId: id, agentId: 1 }];
-  stepRaids(state, RULES.security.raids, () => 100);
-  assert.deepEqual(state.raids.map((r) => [r.targetFirmId, r.byFirmId]), [[1, 0]]);
+  putAt(state, 1, jobIn(state, id).siteId);
+  const { raids } = ticks(state, 1).state;
+  assert.deepEqual(raids.map((r) => [r.targetFirmId, r.byFirmId]), [[1, 0]]);
 });
 
 test("Q118: an AI Firm sees its own progress and nothing of the rival's", () => {

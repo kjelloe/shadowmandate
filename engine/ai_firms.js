@@ -580,7 +580,13 @@ export function aiDecide(state, firmId, rules) {
     }
     const atObj = Math.max(Math.abs(agent.areaCol - obj.x),
       Math.abs(agent.areaRow - obj.y)) <= (surv ? 1 : 0);
-    if (atObj && !(surv && agent.areaCol === obj.x && agent.areaRow === obj.y)) {
+    if (atObj && !surv) {
+      // On the spot with empty hands: somebody was here first, or the pass is gone. The
+      // job goes back, and he leaves (D82).
+      debug("nothing_here", { contractId: contract.id });
+      return { command: { type: 41, agentId: agent.id, contractId: contract.id }, telemetry }; // ABANDON
+    }
+    if (atObj && !(agent.areaCol === obj.x && agent.areaRow === obj.y)) {
       // Hold (surveillance ticks only while unseen).
       return { command: null, telemetry };
     }

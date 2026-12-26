@@ -4,7 +4,8 @@
 Compound scale ruled (D64): 24x16, guards 3 x sight 4, ring rows 8..h-6 —
 both approaches (entry strip, wing doors) stay outside sneak sight, per the
 8a doctrine. The 8f credential gate lives on the ASSET, not the door
-(surveillance and saboteurs need no badge). Detection decay is shared with
+(surveillance and saboteurs need no badge). The asset is there again when
+the next job for it is offered (S06, era 12). Detection decay is shared with
 the street (`decayDetection`, one home) and runs indoors at heat 0. An
 alerted compound keeps stepping while empty so bail-out-and-cool works.
 Client: fixed-frame compound diorama (area3d.js), BEGIN/LEAVE/TAKEDOWN/HACK

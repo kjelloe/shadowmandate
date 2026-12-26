@@ -3,7 +3,7 @@
 **Project codename:** multisyndicate
 **Game title:** Shadow Mandate
 **Status:** In production — design of record established 2026-07-31; M0–M6 and M8 built, M7 built
-but for the deploy, the street plan (`10`) partly built; era `sm-era-11`, 954 tests (updated 2026-12-26)
+but for the deploy, the street plan (`10`) partly built; era `sm-era-12`, 1013 tests (updated 2026-12-26)
 
 ## Reading order
 
@@ -206,10 +206,9 @@ but for the deploy, the street plan (`10`) partly built; era `sm-era-11`, 954 te
 | D78 | Disconnects, seats, the drawn view (Q96–Q102) | No later grace for a disconnect in a fight; a fight starts with the first shot; a rival in the perimeter is one; a population **band** instead of a count; an other-tab screen; at least 4.5 cells across and 2.9 high while drawn |
 | D79 | Whose Firm it is (Q103–Q105) | A Firm that has dropped in is kept for its player for the season; a world may say that it sleeps; limits per address and a random free Firm before the public deploy. **To build** |
 
-**Open owner questions:** Q54 (a band for time to tier 3) and **Q106–Q110** in
-`../dev-questions.md`: what a rival Firm looks like (D68), pacts and shots, what survives a
-restart, what the upgrades do, and what follows if the 36% stays unexplained. **No battery has
-been run since era 3**; a baseline on the current era is the outstanding measurement.
+**Open owner questions:** Q54 (a band for time to tier 3) and, from Q126 on, those without an answer in
+`../dev-questions.md`. **No battery has been run since era 3**; a baseline on era 12 is ready to be
+queued (`systems/S14`), and local readings stand in for it until then.
 
 ## Sibling project references
 

@@ -47,7 +47,7 @@ import { endGrace, endProtection, noteFight, shieldEverybody, startGrace } from 
 import { stepAlarms, cutJunction, alarmStageOf } from "./security.js";
 import { stepCivilians } from "./civilians.js";
 import { lightPhase } from "./season.js";
-import { stepRaids } from "./raids.js";
+import { stepAssaults, stepRaids } from "./raids.js";
 import { liftCredentialFromGuard } from "./access.js";
 import { restBetweenSorties, seatFirms } from "./ai_firms.js";
 import { applyDormancy, fallAsleep } from "./dormancy.js";
@@ -58,7 +58,9 @@ import { sfc32Next } from "../shared/prng.js";
 // would notice until a battery disagreed with itself.
 function rollFrom(state, lo, hi) {
   if (hi <= lo) return lo;
-  return (lo + (sfc32Next(state.rng) % ((hi - lo + 1) >>> 0))) | 0;
+  const { value, nextState } = sfc32Next(state.rng);
+  state.rng = nextState;
+  return (lo + (value % ((hi - lo + 1) >>> 0))) | 0;
 }
 
 export function copyState(state) {
@@ -570,6 +572,9 @@ function applyAdvanceTick(next) {
   stepStandoffs(next, r.standoff, r.detection, r.agents);
   stepContracts(next, r.contracts, r.detection);
   if (reapContracts(next) > 0) refillPool(next, r.contracts, r.detection);
+  // The other half of the raids, on whoever defends a site: from what the contracts just
+  // sent, and with the finished ones gone from the pool.
+  stepAssaults(next, r.security?.raids, (lo, hi) => rollFrom(next, lo, hi));
   rebuildOffers(next, r.contracts, r.detection);
 
   // Downed agents accumulate time; the number is what rescue and capture

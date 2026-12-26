@@ -46,6 +46,8 @@ the ten-tick cadence it decides on. Batteries, probes and most tests use `spawnA
 the lowest numbers, the first names, landing ticks from the seed, offset = number.
 The number itself changes nothing: over 40 seeds and 12000 ticks, low against random
 numbers gave 129 and 131 completed contracts, 274 and 272 captures.
+On era 12, 150 worlds of three AI Firms with one temperament: 3.3, 2.9 and 3.0 completed for the lowest,
+the middle and the highest number, lowest minus highest 0.3 ± 0.4.
 
 ### Between two sorties (D81/Q114, `sm-era-11`)
 
@@ -56,6 +58,19 @@ The first landing in a city is drawn as before (`minGapTicks`; on a server from 
 
 When the city falls asleep they go home (S10). The pause stands still with the city: by the
 calendar they would all be due when it wakes, and land at one and the same tick.
+
+### Nothing there (D82, `sm-era-12`)
+
+An AI operative who stands where the goods should be, with empty hands, gives the job up
+(`aiDebug` reason `nothing_here`) and walks out. He used to stand there for ever: the compound was
+empty after the first extraction of the season (S06). He asks his own hand and nothing else, so it
+also covers a pass he has lost.
+
+### Two operatives (known, not repaired: Q132)
+
+After a rescue the AI plays the one in the lower slot. That is often the man just freed, and the rescuer
+stands at the Holding Site with the job in his hand until the Firm leaves: one Firm-tick in
+nine over 150 worlds of 60000. `aiLawfulView` picks him. Measured in S14; a client picks the same way.
 
 ### Telemetry (instrument-first doctrine)
 

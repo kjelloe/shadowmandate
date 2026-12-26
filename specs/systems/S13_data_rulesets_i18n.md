@@ -51,9 +51,15 @@ M0: layout exists with firepower-derived seed values where reused; ruleset
 manifest hash test; i18n parity test; D8 grep test. Every later slice adds
 its keys here first.
 
-## Era 11 (2026-12-26) — the current ruleset
+## Era 12 (2026-12-26) — the current ruleset
 
-`data/ruleset.json` is **`sm-era-11`** (D81: Q113, Q114, Q115, Q118, Q120), everything that changes
+`data/ruleset.json` is **`sm-era-12`** (D82/Q122): four faults repaired before the baseline of HS-1.
+Rules in S05, S06, S07 and S16. No tuned number changed, `security.raids.chancePct` is obeyed for the
+first time, and there is no new state.
+
+## Era 11 (2026-12-26)
+
+`data/ruleset.json` was **`sm-era-11`** (D81: Q113, Q114, Q115, Q118, Q120), everything that changes
 outcomes and had to land before the baseline of HS-1. Rules in S04, S05, S06, S07 and S10.
 
 | File | Key | Change |

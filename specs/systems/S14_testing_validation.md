@@ -367,7 +367,51 @@ field, delete it from ONE twin and confirm the suite goes red. It takes one run
 and it is the only thing that distinguishes "the twins agree" from "the twins
 were never asked".
 
-## Where the instruments stand (2026-12-26, `sm-era-11`)
+## Where the instruments stand (2026-12-26, `sm-era-12`)
+
+**Era 12 is the one the baseline of HS-1 is measured on.** `sm_worldday 12`, era 11 → 12: 11 of the 12 rows moved.
+The dice of the raids alone move the same eleven; the goods alone move one (1959); two operatives and
+the assaults move none within 12000 ticks.
+
+**A local reading, not a baseline** (this machine, `sm_worldday`, n=300 cities, 60000 ticks, the seeds of the
+era 11 reading). "Again" is the same rules with other dice: one or two extra rolls before the first tick.
+
+| | never tier 3 | Against its era, points |
+|---|---|---|
+| Era 11, three runs | 81, 81, 79 of 300: 26.8% ± 4.4 | |
+| … with the raids' dice only | 63: 21.0% | −5.8 ± 4.5 |
+| … with the goods only | 63: 21.0% | −5.8 ± 3.1 |
+| … with both operatives home only | 83: 27.7% | +0.9 ± 2.0 |
+| … with the assaults only | 79: 26.3% | −0.4 ± 2.0 |
+| **Era 12, three runs** | 64, 49, 64: **19.7% ± 4.0** | **−7.1 ± 4.0** |
+
+The four single effects add up to −11.1 ± 7.0. The whole gives less, −7.1, and the gap of 4.0 ± 5.8 is
+within chance: they may overlap, and this cannot say.
+Per world, era 11 → 12: completed 13.0 → 16.7, captures 20.2 → 22.6, caches looted 2.2 → 0.4 times,
+banked 3117 → 4046, tier 3 after 51.3 → 44.5 minutes for those that arrive, lockdown the same.
+
+**One run of 300 worlds is one draw.** The same rules gave 64 and 49, which looks like an effect (z 2.2) and is
+none. Compare a variant with several runs of its base, city by city.
+
+**What the worlds that never arrive do** (150 worlds of era 12, 31 never arrive): 43 captures a world against 20, and 38
+of them on a RECOVERY job, against 13; they free 5 men, the others 8, from twice as many tries.
+A Firm lands, goes for its man in custody because that job counts double, is caught on the way, and
+owes two. That is a correlation; these are the A/Bs, one run each against the three of era 12:
+
+| Variant, in a scratch copy | never tier 3 | Points |
+|---|---|---|
+| A recovery counts like other work (`ai_firms.recoveryPriority` 1) | 12.3% | −7.3 ± 3.9 |
+| The AI hardly ever takes one (0) | 13.7% | −6.0 ± 4.0 |
+| After a rescue the AI plays the operative who has the job (S07) | 15.7% | −4.0 ± 2.6 |
+| D74: burned, he leaves the alarm's radius of every site and waits until he has cooled | 14.0% | −5.7 ± 3.8 |
+| An alarm of stage 3 adds no district heat (`alarm.districtHeat` 0), the ceiling for D74 | 14.0% | −5.7 ± 3.2 |
+| The operative with the job, and D74, together | 11.3% | −8.3 ± 3.9 |
+
+So the hypothesis of D74 holds up locally, but not as it was put: he does not stand there, he walks. Of
+the ticks in which somebody keeps an alarm up, 3 to 11% have a burned operative standing still and 76 to 85% one on
+the move. About 11% stay unexplained with everything tried here.
+
+## Era 11 and before
 
 **No era since 3 has a battery.** `0005-pacing` (n=300, 60000 ticks) is the last. Eras
 4 to 11 are void by rule. `sm_worldday 12` gave identical rows from era 4 to era 9,
@@ -396,8 +440,8 @@ So the 36% of era 3 is about 28% now, and **era 11 does not move it**: 28 worlds
 25 no longer do. The AI Firms complete 4% less; what fell is the coming and going, four fifths of
 the deployments, most of them a Firm that lost its man and was back a second later.
 
-**To queue for HS-1**: `node tools/batch.mjs queue pacing 300 60000` on the commit of era 11, and again
-right before CE-1. Decide **Q122** first, or the baseline measures a game that is about to change.
+**To queue for HS-1**: `node tools/batch.mjs queue pacing 300 60000` on the commit of era 12, once that commit
+is in, and again right before CE-1. Then the A/Bs above, on the same worker (**Q132**).
 
 **Batteries and the random seats (SV-1).** `sm_worldday` and the probes seat their AI Firms
 with `spawnAiFirms`, as before: numbers 0 to 2, from the seed. Nothing in them has to

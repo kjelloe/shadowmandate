@@ -316,6 +316,18 @@ export function rebuildOffers(state, cfg, detCfg) {
       if (teaser) board.teaserId = teaser.id;
     }
   }
+  restock(state);
+}
+
+// D82: a compound has its goods again as soon as a job for them is on a board. While the
+// only one is under way they are with whoever took them, or lost, and a rival in the same
+// race finds nothing.
+function restock(state) {
+  const offered = new Set(state.offers.flatMap((o) => o.contractIds));
+  for (const area of state.areas) {
+    if (area.assetTaken !== 0 && state.contractPool.some((c) => c.kind === KIND_EXTRACTION
+      && c.siteId === area.siteId && c.stage === STAGE_OFFERED && offered.has(c.id))) area.assetTaken = 0;
+  }
 }
 
 export function acceptContract(state, agent, contractId, cfg) {

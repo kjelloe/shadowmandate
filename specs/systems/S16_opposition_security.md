@@ -789,13 +789,33 @@ The type is "hold this while somebody tries to take it", and nobody tried — a
 defence was contested twice in six world-days, by rivals wandering past, and
 completed nearly always. Two mechanisms now:
 
-- **Rival assault** — the raid scheduler (8i) gained a SITE target, so a Firm
+- **Rival assault** (fired for the first time in era 12, below) — the raid scheduler (8i) gained a SITE target, so a Firm
   settling in to hold draws a dispatched attacker. Honest limitation: it needs a
   spare Firm and almost never gets one, so it rarely fires yet.
 - **The authorities notice** — a defence draws patrols to the site every
   `patrolDrawTicks`, reusing the exact converge helper a burn already uses
   rather than a second one that could drift from it. Patrols are always
   available, which is why this is the one that actually bites.
+
+### Era 12: the raids roll, and a defence is attacked (2026-12-26, `sm-era-12`; D82/Q122)
+
+**8i never rolled.** `rollFrom` in the reducer did arithmetic on the object `sfc32Next` returns, so
+its answer was always the low end: a raid at every heartbeat (15% is in the data), on the lowest
+number that could be raided, by the lowest that could raid. Every test handed the scheduler a roll of
+its own, so none saw it. "Measured after: 4–5 scheduled, 1–2 succeeding" above was measured with it.
+
+- At every `everyTicks` the world's own stream decides `chancePct`; then target and raider are drawn,
+  each with the same chance for everybody who qualifies. Nothing else weighs in: not the cache, not
+  how near, not who is a person (**Q129**).
+- **8l never fired.** The event `defenceBegan` is sent by the contracts, and the scheduler ran before
+  them. An event lasts one tick. `stepAssaults` now runs **after** the contracts and answers it in
+  the same tick. No other step reads an event that is sent after it.
+- The attacker is drawn among the AI Firms that are free to raid. With none in the city at that
+  moment nobody comes, as before. A Firm with a shield (D31, after a restart) is not attacked at its
+  post either, and one that is under threat already gets no second one.
+- **An assault ends with the defence**: done, failed or given up. The attacker would stand on the site
+  for the rest of his window, as he did at an empty tent in 8i.
+- `raidIncoming` says `targetKind` 1 and `targetSiteId` for one of these.
 
 ### Result, and what I am NOT claiming
 
@@ -900,6 +920,11 @@ Burns are only 1.25x more common in spiral worlds but raise 3.9x the alarms, and
 `alarmEased` runs 119 vs 15 — alarms **oscillate** rather than clear. The working
 hypothesis, untested: a burned agent LINGERING near a site (D41 makes waiting for
 the patrol window the correct play) holds an alarm in sustained escalation.
+
+**A/B on era 12 (2026-12-26, local, S14)**: an AI that leaves the alarm's radius when burned and
+waits outside takes the share of worlds that never reach tier 3 from 19.7% to 14.0% (−5.7 ± 3.8), as much as
+taking the alarm's district heat away. So the alarm is on the causal path. The burned operative near
+the site mostly walks; he seldom lingers.
 
 **The lesson, and it is the sharper one.** "Measure what a behaviour returns"
 usually catches a feature that fires and costs something. Here a fix fired

@@ -497,16 +497,6 @@ export class World {
         this.completedFor?.set(e.firmId, 0);
         this.completedKindFor?.delete(e.firmId);
       }
-      if (e.type === "contractCompleted") {
-        if (!this.completedFor) this.completedFor = new Map();
-        this.completedFor.set(e.firmId, (this.completedFor.get(e.firmId) ?? 0) + 1);
-        if (!this.completedKindFor) this.completedKindFor = new Map();
-        const byKind = this.completedKindFor.get(e.firmId) ?? [];
-        const k = e.kind | 0;
-        while (byKind.length <= k) byKind.push(0);
-        byKind[k] += 1;
-        this.completedKindFor.set(e.firmId, byKind);
-      }
     }
     const ai = stepAiFirms(this.state, this.rules, apply);
     this.state = ai.state;
@@ -514,6 +504,7 @@ export class World {
     this.commandLog.push({ type: CMD_ADVANCE_TICK });
     this.state = apply(this.state, { type: CMD_ADVANCE_TICK });
     for (const e of this.state.events) events.push(e);
+    this.count(events);
     // The dropship lands by itself. `evacReady` means the hold succeeded; the
     // AI issues its own extract, but a human seat has no client code that ever
     // sent CMD_EXTRACT — the beacon hung at "ETA: 0 SECONDS" forever (playtest
@@ -533,6 +524,21 @@ export class World {
     this.sleepIfEmpty();
     if (this.saveDue || this.now() - this.savedAt >= this.saveMs) this.save();
     return events;
+  }
+
+  // What each person's Firm has completed since it landed, for its debrief. A contract is
+  // completed by the world tick, so the events of the queue alone do not have it.
+  count(events) {
+    for (const e of events) {
+      if (e.type !== "contractCompleted" || this.state.firms[e.firmId].isAi) continue;
+      this.completedFor ??= new Map();
+      this.completedFor.set(e.firmId, (this.completedFor.get(e.firmId) ?? 0) + 1);
+      this.completedKindFor ??= new Map();
+      const byKind = this.completedKindFor.get(e.firmId) ?? [];
+      while (byKind.length <= e.kind) byKind.push(0);
+      byKind[e.kind] += 1;
+      this.completedKindFor.set(e.firmId, byKind);
+    }
   }
 
   start() {

@@ -480,7 +480,6 @@ export function extract(state, firmId, cfg) {
   if (!emergency && hq.evacTicks > 0) return { error: "evac_not_ready" };
 
   const banked = emergency ? 0 : hq.cacheResources;
-  const lead = leadAgent(state, firmId);
 
   const debrief = {
     firmId,
@@ -493,8 +492,8 @@ export function extract(state, firmId, cfg) {
   };
   firm.reputation = (firm.reputation + debrief.reputationDelta) | 0;
 
-  // The agent and the HQ both leave the world.
-  if (lead) flyHome(state, lead);
+  // Everybody it has in the city and the HQ leave the world.
+  takeHome(state, firmId, state.rules.detection, state.rules.agents);
   foldHq(state, hq, firm);
 
   state.events.push({ type: "firmExtracted", firmId, banked, emergency: emergency ? 1 : 0 });
@@ -515,6 +514,16 @@ function flyHome(state, agent) {
   vacateSlot(agent);
 }
 
+// Everybody of this Firm but whoever is in custody. One who lies in the street cannot be
+// taken along (S05), and with his Firm gone the Authority has him.
+function takeHome(state, firmId, detCfg, agentsCfg) {
+  for (const agent of state.agents) {
+    if (agent.firmId !== firmId || agent.state === AGENT_ABSENT) continue;
+    if (agent.state === AGENT_DOWNED) captureAgent(state, agent, -1, detCfg, agentsCfg);
+    if (agent.state !== AGENT_HELD) flyHome(state, agent);
+  }
+}
+
 function foldHq(state, hq, firm) {
   state.hqs = state.hqs.filter((h) => h.id !== hq.id);
   firm.state = FIRM_UNDEPLOYED;
@@ -523,15 +532,11 @@ function foldHq(state, hq, firm) {
 }
 
 // Home, because the city falls asleep (S10, D81/Q120). Not an extraction: the cache is
-// left behind and nothing is written down to its credit or against it. Whoever is in
-// custody stays there, and so does one who lies in the street: nobody was coming for him.
+// left behind and nothing is written down to its credit or against it. The jobs of whoever
+// is in custody are given up too: nobody can come for him while the city sleeps.
 export function recall(state, firm, detCfg, agentsCfg) {
-  for (const agent of state.agents) {
-    if (agent.firmId !== firm.id || agent.state === AGENT_ABSENT) continue;
-    if (agent.state === AGENT_DOWNED) captureAgent(state, agent, -1, detCfg, agentsCfg);
-    if (agent.state === AGENT_HELD) giveUpAll(state, agent);
-    else flyHome(state, agent);
-  }
+  takeHome(state, firm.id, detCfg, agentsCfg);
+  for (const held of abandonedAgents(state, firm.id)) giveUpAll(state, held);
   foldHq(state, hqOf(state, firm.id), firm);
 }
 

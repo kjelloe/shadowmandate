@@ -1,6 +1,6 @@
 {
   "era": "sm-era-0",
-  "reason": "Era 11 (D81: Q113-Q115, Q118, Q120): re-pinned for the era; no hash and no event moved, because the script deploys nobody",
+  "reason": "era sm-era-12: the four repairs of D82 (Q122). The era is in the hash; the pinned script has no ruleset, so no hash and no event may move",
   "seed": 20260804,
   "size": 64,
   "steps": [

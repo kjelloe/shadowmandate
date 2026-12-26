@@ -4,7 +4,7 @@ Drop-in/drop-out covert-ops game. Sibling of Fireline Command
 (`~/GIT/firepower` — the fork source, never modified from here).
 
 **Status: M0–M6 complete; M7 done as far as it can go solo, and PLAYABLE in a
-browser. `npm test` = 954 green, era `sm-era-11`** (2026-12-26), plus four browser
+browser. `npm test` = 1013 green, era `sm-era-12`** (2026-12-26), plus four browser
 gates (`smoke`, `ui`, `mobile`, `gallery`). Batch lane runs through GIT now
 (`batch/README.md`). **What is next: `specs/10`, section 12.**
 **Remaining in M7**:
@@ -167,8 +167,8 @@ site (D41 makes waiting for the patrol window correct play) holds an alarm in
 sustained escalation.
 
 **Built 2026-12-25: a street worth walking down, and weapons in the hand**
-(D75–D81; plan `specs/10`, its section 8.4 says what was built instead of what
-was planned). Seven eras in two days, each with its rules in the spec named:
+(D75–D82; plan `specs/10`, its section 8.4 says what was built instead of what
+was planned). Eight eras in two days, each with its rules in the spec named:
 
 | Era | Slice | What changed |
 |---|---|---|
@@ -179,6 +179,7 @@ was planned). Seven eras in two days, each with its rules in the spec named:
 | `sm-era-9` | SV-1 | Random seats and names from a secret, `seatFirms` 63; careers follow the person; six-word codes (S07, S10, S11) |
 | `sm-era-10` | SV-2 | The world is saved and goes on, `resume` 64; HQ ids never used twice, agent slots emptied (S05, S10) |
 | `sm-era-11` | D81 | AI Firms pause 1-10 min; the city falls asleep (`fallAsleep` 65) and ages; a job let go of leaves nothing behind; a contested job has progress per Firm (S04, S06, S07, S10) |
+| `sm-era-12` | D82 | Raids roll their dice and draw target and raider; a compound's goods come back with the next job; extraction takes both operatives; a Defend post is attacked (S05, S06, S07, S16) |
 
 - **A restart is not an end** (S10): the state every minute and at SIGTERM, loaded if the
   era matches. **An era bump ends every sortie in the field**, so it is a cost to players
@@ -195,20 +196,21 @@ was planned). Seven eras in two days, each with its rules in the spec named:
   `protectedTicks` for your own agents, and `drawn`, `protected` (yes or no) for a
   rival in sight. `aim[].blocked` is the ENGINE's reason: the client never works out
   a range, a line or a protection for itself.
-- **All battery baselines are void**: the last battery ran on era 3; era 11 is the one HS-1
+- **All battery baselines are void**: the last battery ran on era 3; era 12 is the one HS-1
   measures (S14). AI Firms never
   draw first and never disconnect, so an AI-only battery cannot measure any of this.
 
-**Open**: **the 36% spiral** — still unexplained, and the deploy and all engine
-balance (CE-1, CE-3) are HELD for it (D73, D75/Q66); slice HS-1, **Q110**.
+**Open**: **the 36% spiral** — 27% on era 11, **20% on era 12** by local readings (S14).
+The worlds left are mostly a loop of rescues: the AI goes for its man in custody, is caught,
+and owes two. The deploy and all engine balance (CE-1, CE-3) are HELD for it (D73, D75/Q66);
+slice HS-1, whose baseline is ready to queue, **Q110**, **Q132**.
 **Ruled and not built**: Q64 (three upgrades that do nothing), Q77
-(rescue and capture take time), Q75/Q78 (lines over water, both ways). **Four engine
-defects that move outcomes, found and not fixed: Q122.** Q54 (the band for D19's time
+(rescue and capture take time), Q75/Q78 (lines over water, both ways). Q54 (the band for D19's time
 unit) stands; `unlockCompletions` stays untouched.
 
 ## Read first
 
-1. `specs/00_document_index.md` — document map, rulings D1–D81
+1. `specs/00_document_index.md` — document map, rulings D1–D82
 2. `plan-version1.md` — the operational plan (milestones M0–M7, gates)
 3. `plan-implementation-order.md` — slice-by-slice execution order, per-milestone
    STATUS markers (battery lane: `batch/README.md`)
@@ -295,7 +297,7 @@ only sanctioned occurrence. `test/guards.test.js` fails the suite on a violation
   (shared by reference, never hashed except its version).
 - Disable-only combat (D6): no entity-deletion event may exist. Guard-enforced.
 - **The tick order in `applyAdvanceTick` is a contract**: move → areas → perceive →
-  alarms → heat → arrests → HQs → raids → standoffs → contracts. Reordering changes outcomes and the hash;
+  alarms → heat → arrests → HQs → raids → standoffs → contracts → assaults. Reordering changes outcomes and the hash;
   `test/contracts_engine.test.js` asserts the call sequence.
 - **Keep the module graph acyclic.** When a subsystem needs to react to another
   (burns attributed to contracts, say), do it in the reducer from the events
@@ -558,10 +560,18 @@ is undeclared. A missed mirror field silently invalidates every future battery.
 
 - **A tool that starts a server gives it a `LEDGER_PATH` of its own.** Without one it
   plays in the owner's saved city. Guarded.
+- **An event lasts one tick, and only what runs LATER in that tick can read it.** The raid
+  scheduler looked for an event of the contracts, which run after it: nobody ever attacked a
+  Defend post, and its unit test, which handed it the event, was green. Same shape in `World.tick`:
+  it counted among the events of the queue what the world tick sends.
+- **One run of 300 worlds is one draw.** The same rules with other dice gave 64 and 49 worlds that
+  never arrive. Run the base more than once before a variant is called an effect (S14).
+- **A test that hands a function its dice does not test the dice.** Raids "rolled" 0 from August
+  to December; go through the reducer, over many seeds, and count.
 - **An id is a counter in the state, never the length of a list something leaves.** HQs
   had that fault for four milestones (S05).
 
-What today's test files guard: `world_save`, `restart` (a restart) · `city_asleep` (sleep, the calendar) · `give_up` (letting go, races) · `ai_rhythm` · `slots` (ids, agent
+What today's test files guard: `world_save`, `restart` (a restart) · `city_asleep` (sleep, the calendar) · `give_up` (letting go, races) · `restock` (a compound's goods) · `debrief` (what a sortie completed) · `ai_rhythm` · `slots` (ids, agent
 slots) · `code_key` · `who_is_who`, `whose_firm`, `career` · `weapons`, `hand`, `standoff` (S04, S08) ·
 `street_guard` (setting, protection, grace, fights) · `event_routing` (who is told
 what) · `admit`, `socket`, `session`, `population` (seats, tabs, the band) ·
