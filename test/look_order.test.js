@@ -9,13 +9,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
 import {
-  rawColour, paintColour, shownColour, brightnessOf, hueOf, hueApart, colourApart, hexParts, shownRaw, shownPaint,
+  rawColour, paintColour, shownColour, brightnessOf, hueOf, hueApart, colourApart, chromaOf, hexParts, shownRaw, shownPaint,
 } from "../debugging/feel_lib.mjs";
 import { lightFrom } from "../client/js/lighting.js";
 import { azimuthFor, figureRings, RING_RADIUS, RING_TUBE } from "../client/js/scene.js";
 import { FIGURE_HEIGHT } from "../client/js/asset_factory.js";
 import { roadFeatures, buildBlocks, buildRoads, setTerrainTokens, TRAIT_STYLES } from "../client/js/terrain3d.js";
 import { createCutaway } from "../client/js/cutaway.js";
+import { createEffects } from "../client/js/effects.js";
+import { paler } from "../client/js/citylook.js";
 import { json, openScene, operative, streetView } from "./feel_scene.js";
 
 const tokens = json("client/assets/metadata/style_tokens.json");
@@ -30,11 +32,14 @@ const VIEWS = [0, 1, 2, 3].flatMap((quarter) => [["night", lighting], ["day", li
 // The two walls a camera on a diagonal sees.
 const facing = ({ azimuth }) => [[Math.sign(Math.sin(azimuth)), 0, 0], [0, 0, Math.sign(Math.cos(azimuth))]];
 
+// A wall's own colour at this hour: by day it has lost some of it (D83), at dusk nothing.
+const wallColour = (style, hex, view, k = 1) => paler(rawColour(hex, k), view.light === lightingDay ? 1 - style.dayChroma : 0);
+
 // `ground`, `wall_`, `roof`: what weather leaves of each surface's colour.
 function shades(view, style, ground = 1, wall_ = 1, roof = 1) {
   const up = (hex, k) => brightnessOf(shownColour(rawColour(hex, k), UP, view));
   const [near, far] = facing(view);
-  const wall = (hex, n) => brightnessOf(shownColour(rawColour(hex, wall_), n, view));
+  const wall = (hex, n) => brightnessOf(shownColour(wallColour(style, hex, view, wall_), n, view));
   // A street is one cell wide, so its ground is mixed half and half with the
   // tile under the buildings.
   const asphalt = hexParts(terrain.tiles["1"]).map((c, i) => (c + hexParts(terrain.tiles["4"])[i]) / 2);
@@ -44,7 +49,7 @@ function shades(view, style, ground = 1, wall_ = 1, roof = 1) {
     road: brightnessOf(shownColour(asphalt.map((c) => c * ground), UP, view)),
     walls: style.walls.map((w) => mean([wall(w, near), wall(w, far)])),
     faces: style.walls.map((w) => [wall(w, near), wall(w, far)].sort((a, b) => b - a)),
-    roofs: style.walls.map((w) => up(w, roof * terrain.facade.roofShade)),
+    roofs: style.walls.map((w) => brightnessOf(shownColour(wallColour(style, w, view, roof * terrain.facade.roofShade), UP, view))),
     people: Math.max(coat(body.coat), coat(body.coatDark)),
   };
 }
@@ -152,10 +157,53 @@ test("walls and paving differ in hue, and paving is warmer than the road", () =>
 
 test("any two districts can be told apart by their walls alone, day and night", () => {
   for (const view of VIEWS) {
-    const shown = districts.map(([name, s]) => [name, shownColour(rawColour(s.walls[1]), facing(view)[0], view)]);
+    const shown = districts.map(([name, s]) => [name, shownColour(wallColour(s, s.walls[1], view), facing(view)[0], view)]);
     shown.forEach(([a, p], i) => shown.slice(i + 1).forEach(([b, q]) => {
       assert.ok(colourApart(p, q) >= 0.03, `${a} and ${b} look alike in ${view.name} (${colourApart(p, q).toFixed(3)})`);
     }));
+  }
+});
+
+// D83: the owner found the day walls too strong. Before, residential, commercial and port
+// stood at 0.053 to 0.071; now no wall is above 0.048, and none has gone grey but
+// government's. The test above keeps any two districts 0.03 apart.
+const DAY_CHROMA = 0.048;
+test("by day no wall is strongly coloured, and at night each keeps the colour it was given", () => {
+  for (const view of VIEWS) {
+    for (const [name, style] of districts) {
+      for (const hex of style.walls) for (const wall of facing(view)) {
+        const shown = chromaOf(shownColour(wallColour(style, hex, view), wall, view)), full = chromaOf(shownColour(rawColour(hex), wall, view));
+        const where = `${name} ${hex}, ${view.name}: ${shown.toFixed(3)} of ${full.toFixed(3)}`;
+        if (view.light !== lightingDay) { assert.equal(shown, full, where); continue; }
+        assert.ok(shown <= DAY_CHROMA, `too strong by day — ${where}`);
+        if (name !== "government") assert.ok(shown >= 0.025, `a grey city — ${where}`);
+      }
+    }
+  }
+});
+
+test("SCENE: the paler wall reaches the buildings and the rims of their roofs, on a full day only", async () => {
+  for (const [trait, name] of TRAIT_STYLES.entries()) {
+    const stage = await openScene({ tiles: street(), size: SIZE, districts: { owner: new Array(SIZE * SIZE).fill(0), traits: [trait] } });
+    const want = 1 - terrain.districtStyles[name].dayChroma, { city } = stage.client.inspect();
+    const programs = {};
+    let rims = 0;
+    city.group.traverse((o) => {
+      if (!o.isMesh || (o.userData.role !== "mass" && !o.userData.dressing)) return;
+      const shader = { ...THREE.ShaderLib.lambert, uniforms: {} };
+      o.material.onBeforeCompile(shader);
+      programs[o.userData.role] = shader;
+      if (o.userData.dressing) for (const v of o.geometry.attributes.pale.array) { assert.ok(v === 0 || Math.abs(v - want) < 1e-6); if (v) rims++; }
+    });
+    assert.ok(Math.abs(programs.mass.uniforms.cityPale.value - want) < 1e-9, `${name}: the walls`);
+    assert.match(programs.mass.fragmentShader, /diffuseColor\.rgb = cityByDay\(diffuseColor\.rgb, cityPale\)/);
+    assert.match(programs.fitting.vertexShader, /vPale = pale/);
+    assert.match(programs.fitting.fragmentShader, /diffuseColor\.rgb = cityByDay\(diffuseColor\.rgb, vPale\)/);
+    assert.equal(rims > 0, want > 0, `${name}: ${rims} corners of rims`);
+    const daylight = (hour) => { stage.client.stage({ hour }); for (let i = 0; i < 80; i++) stage.draw(streetView(SIZE), 0.25); return programs.mass.uniforms.cityDaylight.value; };
+    assert.ok(daylight({ dark: 0, dusk: 0 }) > 0.99, "a full day");
+    assert.ok(daylight({ dark: 0.5, dusk: 1 }) < 0.01, "dusk keeps its colours");
+    assert.ok(daylight({ dark: 1, dusk: 0 }) < 0.01, "night keeps its colours");
   }
 });
 
@@ -353,4 +401,53 @@ test("SCENE: smoke fades out round the operative; only what is solid is cut grai
   assert.doesNotMatch(smoke, /discard/, "a grainy rim on something that could simply be thinner");
   assert.ok(smoke.indexOf("vec4 diffuseColor") < smoke.indexOf("diffuseColor.a *="), "three.js moved the colour below the hook");
   assert.match(wall, /cutGrain\(gl_FragCoord\.xy\)\) discard/);
+});
+
+test("SCENE: a sign's light is opened with the sign, a lamp's with its post", async () => {
+  const stage = await openScene({ tiles: street(), size: SIZE, districts: { owner: new Array(SIZE * SIZE).fill(0), traits: [TRAIT_STYLES.indexOf("commercial")] } });
+  for (let i = 0; i < 60; i++) stage.draw(streetView(SIZE, { agents: [operative(8, 8)] }));
+  const { city } = stage.client.inspect(), radii = {};
+  stage.scene.traverse((o) => {
+    if (!["sign", "fitting"].includes(o.userData.role) || !o.material.onBeforeCompile) return;
+    const shader = { ...THREE.ShaderLib[o.material.isMeshBasicMaterial ? "basic" : "lambert"], uniforms: {} };
+    o.material.onBeforeCompile(shader);
+    if (o.userData.role === "sign") radii.sign = shader.uniforms.cutRadii;
+    else if (shader.uniforms.cutRadii?.value.y < 0.2) radii.post = shader.uniforms.cutRadii;
+  });
+  assert.ok(radii.sign.value.y > 0 && radii.post.value.y > 0, "nothing is open");
+  for (const [name, mesh] of Object.entries(city.glow.parts)) {
+    const { uniforms, vertexShader } = mesh.material;
+    assert.equal(uniforms.cutRadii, radii.sign, `${name}: a hole of its own`);
+    assert.equal(uniforms.cutPostRadii, radii.post, `${name}: lamps`);
+    assert.match(vertexShader, /float shine\(\) \{ return .*\* cutLeft\(glowAt\.xyz, glowWall\.w,/, `${name} shines on`);
+    assert.match(vertexShader, /vShine = glowShine \* shine\(\)/);
+  }
+  const lamps = city.emitters.filter((e) => e.post).length, marked = city.glow.parts.halo.geometry.attributes.glowWall.array.filter((v, i) => i % 4 === 3 && v === 1).length;
+  assert.ok(lamps > 0 && lamps < city.emitters.length);
+  assert.equal(marked, lamps);
+});
+
+test("SCENE: a tent on open ground is two people high and opens in front of the operative", async () => {
+  const stage = await openScene({ tiles: new Array(SIZE * SIZE).fill(3), size: SIZE });
+  stage.draw(streetView(SIZE, { agents: [operative(7, 7)], hq: { cellX: 8, cellY: 8 }, rivalHqs: [{ cellX: 4, cellY: 4 }] }));
+  const person = FIGURE_HEIGHT * tokens.scale.figure, [own] = stage.people("agent");
+  for (const role of ["ownHq", "rivalHq"]) {
+    const [camp] = stage.people(role), cloth = 0.62 * camp.scale.y / person;      // the top of the tent; the masts stand higher
+    assert.ok(cloth > 1.6 && cloth < 2.3, `${role}: ${cloth.toFixed(1)} people`);
+    camp.traverse((o) => {
+      if (!o.isMesh) return;
+      const shader = { ...THREE.ShaderLib.standard, uniforms: {} };
+      o.material.onBeforeCompile(shader);
+      assert.match(shader.fragmentShader, /cutShare/, `${role} covers him`);
+      own.traverse((p) => assert.ok(!p.isMesh || p.material !== o.material, "the operative is cut away with it"));
+    });
+  }
+});
+
+test("the arcs over somebody stunned can be seen at street zoom", () => {
+  const strokes = [], light = { push: (x, y, z, hex, share, wide, long, turn, more) => { if (more?.hard) strokes.push([2 * wide, 2 * long]); } };
+  createEffects(tokens.effects).arcs({ x: 3, y: 0, z: 3 }, 5000, light);
+  const pixel = 3.5 / 1280;                         // the usual zoom on a desktop window
+  assert.ok(strokes.length >= 6, `${strokes.length} strokes`);
+  for (const [wide, long] of strokes) assert.ok(wide >= 4 * pixel && long >= 20 * pixel, `${(wide / pixel).toFixed(1)} by ${(long / pixel).toFixed(0)} pixels`);
 });

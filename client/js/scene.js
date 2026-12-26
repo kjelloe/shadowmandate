@@ -295,6 +295,7 @@ export function createScene(canvas) {
       const baseScale = resolved.entry.scale ?? tokens.scale?.[resolved.entry.class] ?? 1;
       group.scale.setScalar(baseScale);
       group.userData.role = role;
+      if (resolved.entry.opens) opened(group);
       if (resolved.entry.outline) group.userData.outline = buildOutline(group);
       m = { role: look, group, inUse: false, baseScale, tint: null };
       pool.push(m);
@@ -308,6 +309,12 @@ export function createScene(canvas) {
     const tint = tone ?? tintFor(tokens, resolved.entry, stateMark);
     if (tint && tint !== m.tint) { applyTint(m.group, tint); m.tint = tint; }
     return m.group;
+  }
+
+  // A model that may stand between him and the camera. Its paint is shared with every
+  // figure (asset_factory.js), so it gets its own before the hole goes in.
+  function opened(group) {
+    group.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); thingCut.patch(o.material); } });
   }
 
   // ── People (specs/10, 3.1) ──────────────────────────────────────────────
@@ -1082,7 +1089,7 @@ export function createScene(canvas) {
     if (!city) return;
     toward.x = Math.sin(drawnAzimuth); toward.z = Math.cos(drawnAzimuth);
     const damp = tokens.look.wet.night * dark;
-    city.frame({ tick, dt, dark, rain: weather.rain, wet: Math.max(weather.wet, damp), focus: looksAt, toward, tilt: PITCH,
+    city.frame({ tick, dt, dark, dusk: duskMix, rain: weather.rain, wet: Math.max(weather.wet, damp), focus: looksAt, toward, tilt: PITCH,
       span: longSide(), pixel: pictureCells / width, near: pictureCells * 1.15 + 0.5, people: placed, air });
   }
 

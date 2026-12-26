@@ -140,6 +140,7 @@
   "shop.credential": "Contractor badge (tier 2)",
   "toast.credentialGained": "Credential in hand",
   "toast.raidIncoming": "RAID INCOMING — someone is moving on your HQ",
+  "toast.raidOnPost": "RAID INCOMING — someone is moving on the site you are defending",
   "toast.raidDispatched": "They are on their way",
   "toast.contractContested": "Another Firm has taken this job",
   "toast.contractLost": "Beaten to it — the job is gone",

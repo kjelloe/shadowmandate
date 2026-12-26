@@ -60,6 +60,27 @@ export function figureBehindMass(index, x, y, z, height, azimuth, pitch) {
     massBefore(index, x + rx * s, y + height * up, z + rz * s, azimuth, pitch));
 }
 
+// The hole itself, once for whatever is cut: needs `vec3 cutD`, from him to the point in
+// question; `then` may use cutShare, 0 (stays) to 1 (gone).
+const HOLE = "uniform vec3 cutAt, cutRight, cutUp; uniform vec2 cutToward, cutRadii;";
+const within = (radii, then) => `
+            if (dot(cutD.xz, cutToward) > 0.02) {
+              float cutR = length(vec2(dot(cutD, cutRight), dot(cutD, cutUp)));
+              float cutShare = 1.0 - smoothstep(${radii}.x, max(${radii}.y, ${radii}.x + 0.0001), cutR);
+              ${then}
+            }`;
+// For light (glow.js): how much is left of a thing that hangs at a point, so that its
+// light goes when it goes. Lamp posts have a narrower hole than everything else. `wide`:
+// a sign on the far wall of a house that is opened is behind that house, so nobody sees
+// it even where the hole in signs has ended; its light has to go a little sooner.
+export const CUT_LEFT = `
+    ${HOLE} uniform vec2 cutPostRadii;
+    float cutLeft(vec3 at, float post, float wide) {
+      vec3 cutD = at - cutAt; vec2 cutRim = mix(cutRadii, cutPostRadii, post) * wide; float left = 1.0;
+      ${within("cutRim", "left = 1.0 - cutShare;")}
+      return left;
+    }`;
+
 export function createCutaway(cfg) {
   const uniforms = {
     cutAt: { value: new THREE.Vector3() },
@@ -69,6 +90,7 @@ export function createCutaway(cfg) {
     cutRadii: { value: new THREE.Vector2(0, 0) },
   };
   return {
+    uniforms,
     // How far the hole is open: 0 (whole buildings) to 1 (its token size).
     open(share) {
       uniforms.cutRadii.value.set(cfg.clear, cfg.dither).multiplyScalar(share);
@@ -103,18 +125,12 @@ export function createCutaway(cfg) {
         shader.fragmentShader = shader.fragmentShader
           .replace("#include <common>", `#include <common>
             varying vec3 vCutPos;
-            uniform vec3 cutAt, cutRight, cutUp;
-            uniform vec2 cutToward, cutRadii;
+            ${HOLE}
             // A 4 x 4 ordered pattern, 0 to 15/16.
             float cutHalf(vec2 a) { a = floor(a); return fract(a.x / 2.0 + a.y * a.y * 0.75); }
             float cutGrain(vec2 a) { return cutHalf(a * 0.5) * 0.25 + cutHalf(a); }`)
           .replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
-            vec3 cutD = vCutPos - cutAt;
-            if (dot(cutD.xz, cutToward) > 0.02) {
-              float cutR = length(vec2(dot(cutD, cutRight), dot(cutD, cutUp)));
-              float cutShare = 1.0 - smoothstep(cutRadii.x, max(cutRadii.y, cutRadii.x + 0.0001), cutR);
-              ${cut}
-            }`);
+            vec3 cutD = vCutPos - cutAt;${within("cutRadii", cut)}`);
       };
       material.needsUpdate = true;
     },

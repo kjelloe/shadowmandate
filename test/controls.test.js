@@ -14,7 +14,7 @@ import { buildView } from "../engine/view.js";
 import { validate, CMD_ADVANCE_TICK, CMD_ACCEPT_CONTRACT, CMD_DRAW, CMD_STANDOFF_CHOICE } from "../engine/commands.js";
 import { completeContract, refillPool, rebuildOffers } from "../engine/contracts.js";
 import { createHq } from "../engine/hq.js";
-import { scheduleRaid, stepRaids } from "../engine/raids.js";
+import { scheduleRaid, stepRaids, TARGET_HQ, TARGET_SITE } from "../engine/raids.js";
 import { raiseAlarm } from "../engine/security.js";
 import { worldNews } from "../engine/dormancy.js";
 import { World, relevantTo } from "../server/world.js";
@@ -290,4 +290,12 @@ test("a Firm is called by its name, or by its number in the player's language", 
   assert.equal(firmLabel(content, view, 4, t(NO)), "FIRMA 4");
   assert.equal(firmLabel(content, view, 7, t(EN)), "FIRM 7", "gone from the city already");
   assert.equal(firmLabel(null, null, 7, t(EN)), "FIRM 7");
+});
+
+test("a raid says what it is after: the HQ, or the site being defended", () => {
+  const raid = (targetKind) => toastsFor([{ type: "raidIncoming", raidId: 1, firmId: 0, targetKind }], 0)[0];
+  assert.equal(raid(TARGET_HQ).key, "toast.raidIncoming");
+  assert.equal(raid(TARGET_SITE).key, "toast.raidOnPost");
+  assert.ok(raid(TARGET_SITE).alarm);
+  both("toast.raidOnPost");
 });

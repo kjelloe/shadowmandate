@@ -184,10 +184,11 @@
    "tarp": "#4E3A30",
    "density": 0.55
   },
-  "note_districts": "District identity (playtest 5): each engine district trait styles its building mass — walls (three colours), paving (the pavement, then the frontage nobody walks on; its hue is far from the walls' and warmer than the road), accent (awnings and door frames), window density/temperature/size, storeys on the street front and behind it, and which decorations grow on roofs and facades. Industrial is low with big factory glazing and stacks; residential is mid-rise with warm windows, balconies, rooftop gardens and lit ground-floor shopfronts; commercial keeps the highriser canyon; government is austere and dark; research runs cool screen-glow; port is low and utilitarian. windows.scale multiplies the socket size (a factory window is a WALL of glass); warmShare splits sodium interiors from screen glow.",
+  "note_districts": "District identity (playtest 5): each engine district trait styles its building mass — walls (three colours), paving (the pavement, then the frontage nobody walks on; its hue is far from the walls' and warmer than the road), accent (awnings and door frames), window density/temperature/size, storeys on the street front and behind it, and which decorations grow on roofs and facades. Industrial is low with big factory glazing and stacks; residential is mid-rise with warm windows, balconies, rooftop gardens and lit ground-floor shopfronts; commercial keeps the highriser canyon; government is austere and dark; research runs cool screen-glow; port is low and utilitarian. dayChroma: the share of their colour walls and roofs keep by day, at the same brightness (D83: the owner found the day walls too strong); 1 is the wall colour as written, and night, dusk and the hours between take none of it. One for each district, because grey-brown industry and grey government have hardly any to give and would run together first. signCell: the side of one glyph on a blade or banner, in cells, where 0.1 is too small. windows.scale multiplies the socket size (a factory window is a WALL of glass); warmShare splits sodium interiors from screen glow.",
   "districtStyles": {
    "industrial": {
     "walls": ["#352015", "#43281A", "#533120"],
+    "dayChroma": 0.88,
     "paving": ["#606B59", "#3E443A"],
     "laid": "plates",
     "facade": "ribs",
@@ -205,6 +206,7 @@
    },
    "residential": {
     "walls": ["#381B2D", "#472138", "#582946"],
+    "dayChroma": 0.65,
     "paving": ["#6E6552", "#474135"],
     "laid": "brick",
     "facade": "brick",
@@ -233,6 +235,7 @@
    },
    "commercial": {
     "walls": ["#231F47", "#2C275A", "#373070"],
+    "dayChroma": 0.62,
     "paving": ["#73605F", "#4A3E3D"],
     "laid": "slabs",
     "facade": "curtain",
@@ -249,10 +252,12 @@
      "#6060FF",
      "#7FCB3E"
     ],
-    "neonDensity": 0.62
+    "neonDensity": 0.9,
+    "signCell": 0.14
    },
    "government": {
     "walls": ["#262324", "#302C2E", "#3B3638"],
+    "dayChroma": 1,
     "paving": ["#69665A", "#43423A"],
     "laid": "wide",
     "facade": "panels",
@@ -266,6 +271,7 @@
    },
    "research": {
     "walls": ["#112E30", "#153B3C", "#1A494B"],
+    "dayChroma": 0.76,
     "paving": ["#706065", "#483E41"],
     "laid": "grid",
     "facade": "curtain",
@@ -284,6 +290,7 @@
    },
    "port": {
     "walls": ["#1A2E15", "#213A1A", "#28471F"],
+    "dayChroma": 0.6,
     "paving": ["#746254", "#4A3F36"],
     "laid": "concrete",
     "facade": "ribs",
@@ -314,7 +321,7 @@
  "dressing": {
   "rimShade": 0.92,
   "faulty": 0.16,
-  "screens": 0.12,
+  "screens": 0.25,
   "parked": 0.17,
   "vents": 0.045,
   "overhead": 0.12,
@@ -357,7 +364,7 @@
   "umbrellas": ["#33364A", "#4A3244", "#3A4636", "#52483A"],
   "rain": { "streaks": 900, "splashes": 420, "color": "#C2CEE4", "opacity": 0.34, "splash": 0.55, "speed": 6.5, "length": 0.24 },
   "litter": { "count": 46, "colors": ["#9A968A", "#6E5A34"], "opacity": 0.85 },
-  "steam": { "steam": "#C4CAD6", "smoke": "#9498A2", "steamOpacity": 0.30, "smokeOpacity": 0.62 },
+  "steam": { "steam": "#C4CAD6", "smoke": "#A4A8B2", "steamOpacity": 0.30, "smokeOpacity": 1.15 },
   "weather": { "everyTicks": 12000, "rainTicks": 2400, "easeTicks": 150, "dryTicks": 1500 },
   "dusk": { "evening": 0.09, "dawn": 0.10 }
  },
@@ -368,7 +375,7 @@
   "light": { "intensity": 0.5, "reach": 1.4 },
   "halo": { "muzzle": 0.55, "radius": 0.08, "ground": 0.22, "line": 0.14 }
  },
- "note_effects": "What happens for a moment (effects.js). bursts: count of grains, seconds, speed and up in cells a second, size in cells; dust ones spread and fade, the others fall. arcs: over somebody stunned. ship: engine, position lamps, belly lamp and the dust it raises. evac: rings of light that climb from the HQ.",
+ "note_effects": "What happens for a moment (effects.js). bursts: count of grains, seconds, speed and up in cells a second, size in cells; dust ones spread and fade, the others fall. arcs: over somebody stunned; spread, length (half of one stroke) and width in cells, halo the soft light under them. ship: engine, position lamps, belly lamp and the dust it raises. evac: rings of light that climb from the HQ.",
  "effects": {
   "bursts": {
    "hit": { "color": "#FFE9C8", "count": 12, "seconds": 0.38, "speed": 0.75, "up": 0.7, "size": 0.009, "opacity": 1, "flash": 0.35 },
@@ -376,7 +383,7 @@
    "puff": { "color": "#9A968C", "count": 7, "seconds": 0.8, "speed": 0.16, "up": 0.05, "size": 0.035, "opacity": 0.3, "dust": true },
    "taken": { "color": "#E8E6E0", "count": 10, "seconds": 0.7, "speed": 0.22, "up": 0.5, "size": 0.008, "opacity": 0.8, "flash": 0.5 }
   },
-  "arcs": { "color": "#9ADCFF", "count": 5, "everyMs": 85, "opacity": 0.9 },
+  "arcs": { "color": "#9ADCFF", "count": 6, "everyMs": 85, "opacity": 1, "spread": 0.11, "length": 0.042, "width": 0.0065, "halo": 0.3 },
   "ship": { "engine": "#F2E2B2", "port": "#FF2F5A", "starboard": "#7FCB3E", "lamp": "#D8E2F4", "shade": "#000000", "dustColor": "#8E8A80", "dust": 26 },
   "evac": { "rings": 4, "speed": 0.55, "high": 1.0, "opacity": 0.55 }
  },

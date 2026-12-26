@@ -368,6 +368,7 @@ const TOASTS = {
   evacCancelled: { key: "toast.evacCancelled" },
   contractAbandoned: { key: "toast.contractAbandoned" },
 };
+const RAID_ON_POST = 1;              // engine/raids.js TARGET_SITE; 0 is the HQ
 const STANDOFF_ENDS = ["withdrawn", "left", "shot"];
 
 // The same event reaches the Firm that lost the man and the one that has him.
@@ -376,6 +377,7 @@ const tookPrisoner = (e, firmId) => e.type === "agentCaptured" && firmId !== und
 
 export function toastsFor(events, firmId) {
   return events.map((e) => {
+    if (e.type === "raidIncoming" && e.targetKind === RAID_ON_POST) return { key: "toast.raidOnPost", alarm: true, event: e };
     if (tookPrisoner(e, firmId)) return { key: "toast.tookPrisoner", event: e };
     // Q72: his weapon answered for him. A button he pressed himself needs no telling.
     if (e.type === "standoffChoice" && e.byHand) return { key: "toast.choseByHand", alarm: true, event: e };

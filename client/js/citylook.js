@@ -60,12 +60,21 @@ const raw = (hex) => {
   return new THREE.Vector3(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
 };
 
+// Less colour and the same light: what a wall loses by day (D83). The shader's cityByDay
+// is this, with these weights.
+const LIGHT = [0.2126, 0.7152, 0.0722];
+export function paler(rgb, pale) {
+  const grey = rgb.reduce((sum, c, i) => sum + c * LIGHT[i], 0);
+  return rgb.map((c) => c + (grey - c) * pale);
+}
+
 // One set of values for the whole city, changed once a frame.
 export function createCityLook(look) {
   const uniforms = {
     cityNoise: { value: noiseTexture() },
     cityTime: { value: 0 },                          // seconds, from the world tick
     cityNight: { value: 1 },
+    cityDaylight: { value: 0 },                      // full day only: 0 at night and at dusk
     cityWet: { value: 0 },
     cityRain: { value: 0 },
     cityFine: { value: 1 },                          // 1: a course of bricks can be seen, 0: it would shimmer
@@ -82,9 +91,10 @@ export function createCityLook(look) {
   const mixed = new THREE.Vector3();
   return {
     uniforms,
-    frame({ time, dark, wet, rain, focus, toward, span, pixel }) {
+    frame({ time, dark, dusk = 0, wet, rain, focus, toward, span, pixel }) {
       uniforms.cityTime.value = time;
       uniforms.cityNight.value = dark;
+      uniforms.cityDaylight.value = (1 - dark) * (1 - dusk);
       uniforms.cityWet.value = wet;
       uniforms.cityRain.value = rain;
       uniforms.cityFocus.value.set(focus.x, focus.z, toward.x, toward.z);
@@ -96,16 +106,19 @@ export function createCityLook(look) {
       uniforms.citySky.value.copy(skyDay).lerp(skyNight, dark);
     },
     // `surface`: "mass" (walls and roofs), "ground" (road, paving, open ground) or
-    // "thing" (everything that stands about). `kind`: a WALL_KINDS number.
-    patch(material, surface, { kind = 0 } = {}) {
+    // "thing" (everything that stands about). `kind`: a WALL_KINDS number. `pale`: the
+    // share of its colour a building loses by day (1 - dayChroma); what is painted like
+    // a wall and stands among things says so corner by corner, in the attribute `pale`.
+    patch(material, surface, { kind = 0, pale = 0 } = {}) {
       const before = material.onBeforeCompile;
       material.onBeforeCompile = function (shader, renderer) {
         before?.call(this, shader, renderer);
-        Object.assign(shader.uniforms, uniforms, { cityKind: { value: kind } });
+        Object.assign(shader.uniforms, uniforms, { cityKind: { value: kind }, cityPale: { value: pale } });
         shader.vertexShader = shader.vertexShader
           .replace("#include <common>", `#include <common>
             varying vec3 vCityAt, vCityUp;
-            ${surface === "ground" ? "attribute float paving; varying float vPaving;" : ""}`)
+            ${surface === "ground" ? "attribute float paving; varying float vPaving;" : ""}
+            ${surface === "thing" ? "attribute float pale; varying float vPale;" : ""}`)
           .replace("#include <project_vertex>", `#include <project_vertex>
             vec4 cityAt = vec4(transformed, 1.0);
             vCityUp = normal;
@@ -113,9 +126,10 @@ export function createCityLook(look) {
               cityAt = instanceMatrix * cityAt;
             #endif
             vCityAt = (modelMatrix * cityAt).xyz;
-            ${surface === "ground" ? "vPaving = paving;" : ""}`);
+            ${surface === "ground" ? "vPaving = paving;" : ""}
+            ${surface === "thing" ? "vPale = pale;" : ""}`);
         shader.fragmentShader = shader.fragmentShader
-          .replace("#include <common>", `#include <common>\n${COMMON}${surface === "ground" ? "varying float vPaving;" : ""}`)
+          .replace("#include <common>", `#include <common>\n${COMMON}${surface === "ground" ? "varying float vPaving;" : surface === "thing" ? "varying float vPale;" : ""}`)
           .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\n${DETAIL[surface]}`)
           .replace("#include <opaque_fragment>", `${FINISH[surface]}\n#include <opaque_fragment>`);
       };
@@ -130,11 +144,13 @@ export function createCityLook(look) {
 const COMMON = `
   varying vec3 vCityAt, vCityUp;
   uniform sampler2D cityNoise;
-  uniform float cityTime, cityNight, cityWet, cityRain, cityFine, citySpan, cityKind;
+  uniform float cityTime, cityNight, cityWet, cityRain, cityFine, citySpan, cityKind, cityPale, cityDaylight;
   uniform vec4 cityFocus, cityHaze, cityStrength, cityWater;
   uniform vec3 citySky, cityStreet;
   uniform vec2 cityLife;
   float cityHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  // What paler() does, by day.
+  vec3 cityByDay(vec3 c, float pale) { return mix(c, vec3(dot(c, vec3(${LIGHT.join()}))), pale * cityDaylight); }
   // 1 on a line at every whole number of v, "wide" as a share of the pitch.
   float cityLine(float v, float wide) { float d = abs(fract(v + 0.5) - 0.5); return 1.0 - smoothstep(wide * 0.5, wide, d); }
   // Rings of falling drops: one drop per tile, each with a start of its own.
@@ -157,6 +173,7 @@ const HAZE = `
 const DETAIL = {
   mass: `
   {
+    diffuseColor.rgb = cityByDay(diffuseColor.rgb, cityPale);
     vec4 cityFineNoise = texture2D(cityNoise, vCityAt.xz * 1.7 + vCityAt.y * vec2(0.9, 1.3));
     if (vCityUp.y > 0.5) {
       // Roofs: felt in sheets, stains, and water in the hollows.
@@ -262,6 +279,7 @@ const DETAIL = {
 
   thing: `
   {
+    diffuseColor.rgb = cityByDay(diffuseColor.rgb, vPale);
     vec4 n = texture2D(cityNoise, vCityAt.xz * 2.1 + vCityAt.y * 1.3);
     diffuseColor.rgb *= (1.0 + cityStrength.x * (n.b - 0.5) + cityStrength.z * (n.g - 0.5)) * (1.0 - 0.12 * cityWet);
     totalEmissiveRadiance += citySky * 0.10 * cityWet * max(0.0, vCityUp.y);

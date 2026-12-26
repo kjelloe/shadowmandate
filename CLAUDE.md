@@ -4,7 +4,7 @@ Drop-in/drop-out covert-ops game. Sibling of Fireline Command
 (`~/GIT/firepower` — the fork source, never modified from here).
 
 **Status: M0–M6 complete; M7 done as far as it can go solo, and PLAYABLE in a
-browser. `npm test` = 1013 green, era `sm-era-12`** (2026-12-26), plus four browser
+browser. `npm test` = 1019 green, era `sm-era-12`** (2026-12-26), plus four browser
 gates (`smoke`, `ui`, `mobile`, `gallery`). Batch lane runs through GIT now
 (`batch/README.md`). **What is next: `specs/10`, section 12.**
 **Remaining in M7**:
@@ -334,7 +334,7 @@ is undeclared. A missed mirror field silently invalidates every future battery.
 - **The look is pinned as PICTURES** (Q56): `debugging/look/`, a street per district
   by night and day, drawn on the CPU so every machine draws the same. Compare after
   any change to tokens, lights or meshes; re-pin only on purpose, and say so in the
-  dev-log. The owner has not yet approved the present set.
+  dev-log. The owner approved the present set on 2026-12-26 (D83), after the day wall colours were toned down.
 - **Signals and decoration keep apart.** A new mark, sign or lamp colour must pass
   `test/look_order.test.js`: people 40 steps darker than paving, no sign near a mark.
 - **Look at `npm run gallery`.** Every visual, every portrait, real renderer,

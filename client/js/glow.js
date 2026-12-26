@@ -11,6 +11,7 @@
 // each frame by whoever draws the thing that shines, so nothing out of view can shine.
 
 import * as THREE from "three";
+import { createCutaway, CUT_LEFT } from "./cutaway.js";
 
 // How an emitter behaves in time. "faulty" and the two blinks keep the pace of the
 // lamp heads, which the scene switches by the world tick.
@@ -49,9 +50,13 @@ const instanced = (data, width) => new THREE.InstancedBufferAttribute(new Float3
 
 // `emitters`: [{ x, y, z, tall, radius, color, strength, mode, phase, wall: [nx, nz] | null, floor }]
 //   tall: half its height; floor: height of the ground under it; wall: which way the
-//   wall it hangs on faces. `look`: tokens.look.glow. `noise`: citylook's texture.
-export function createGlow(emitters, look, noise) {
+//   wall it hangs on faces; post: it is the head of a lamp post. `look`: tokens.look.glow.
+// `noise`: citylook's texture. `things`, `posts`: the scene's cut-aways for what stands
+// about and for lamp posts (cutaway.js): A LIGHT IS OPENED WITH WHAT SHINES.
+export function createGlow(emitters, look, noise, { things = null, posts = null } = {}) {
+  const shut = createCutaway({ clear: 0, dither: 0 });
   const uniforms = {
+    ...(things ?? shut).uniforms, cutPostRadii: (posts ?? shut).uniforms.cutRadii,
     glowTick: { value: 0 }, glowNight: { value: 1 }, glowWet: { value: 0 }, glowStrength: { value: 1 },
     glowToward: { value: new THREE.Vector2(0, 1) }, glowClimb: { value: 1 }, glowNoise: { value: noise },
     glowDay: { value: look.day },
@@ -65,21 +70,21 @@ export function createGlow(emitters, look, noise) {
       at.push(e.x, e.y, e.z, e.floor ?? 0);
       shine.push(color.r * e.strength, color.g * e.strength, color.b * e.strength);
       shape.push(e.radius, e.tall ?? 0, GLOW_MODES[e.mode ?? "steady"], e.phase ?? 0);
-      wall.push(e.wall?.[0] ?? 0, e.wall?.[1] ?? 0, e.width ?? 0);
+      wall.push(e.wall?.[0] ?? 0, e.wall?.[1] ?? 0, e.width ?? 0, e.post ? 1 : 0);
     }
     g.setAttribute("glowAt", instanced(at, 4));
     g.setAttribute("glowShine", instanced(shine, 3));
     g.setAttribute("glowShape", instanced(shape, 4));
-    g.setAttribute("glowWall", instanced(wall, 3));
+    g.setAttribute("glowWall", instanced(wall, 4));
     g.instanceCount = list.length;
     return g;
   };
   const HEAD = `
-    attribute vec4 glowAt, glowShape; attribute vec3 glowShine, glowWall;
+    attribute vec4 glowAt, glowShape, glowWall; attribute vec3 glowShine;
     uniform vec2 glowToward; uniform float glowClimb, glowDay;
-    ${PULSE}
+    ${PULSE}${CUT_LEFT}
     varying vec2 vAt; varying vec3 vShine; varying float vShare; varying vec3 vWorld;
-    float shine() { return glowPulse(glowShape.z, glowShape.w) * mix(glowDay, 1.0, glowNight) * glowStrength; }`;
+    float shine() { return glowPulse(glowShape.z, glowShape.w) * mix(glowDay, 1.0, glowNight) * glowStrength * cutLeft(glowAt.xyz, glowWall.w, dot(glowWall.xy, glowToward) < 0.0 ? 1.6 : 1.0); }`;
   const add = (name, list, vertex, fragment, extra) => {
     if (!list.length) return null;
     const mesh = new THREE.Mesh(geometry(list), material({ ...uniforms, glowStrength: { value: look[name] } }, HEAD + vertex, fragment, extra));

@@ -59,7 +59,7 @@ export function buildCity({ tiles, size, seed, districts = null, tokens, manifes
     for (const mesh of blocks.children.filter((o) => o.userData.role === "mass")) {
       const { material } = mesh, style = material.userData.style;
       cutWalls?.patch(material);
-      look.patch(material, "mass", { kind: WALL_KINDS[terrain.districtStyles[style]?.facade] ?? 0 });
+      look.patch(material, "mass", { kind: WALL_KINDS[terrain.districtStyles[style]?.facade] ?? 0, pale: 1 - (terrain.districtStyles[style]?.dayChroma ?? 1) });
       if (material.userData.windows) windowed.push(material);
       splitMesh(mesh);
     }
@@ -84,7 +84,7 @@ export function buildCity({ tiles, size, seed, districts = null, tokens, manifes
   const foot = buildFoot(boxes, tiles, size, groundAt, tokens.look.foot_shade);
   if (foot) group.add(foot);
 
-  const glow = createGlow(dressed.emitters, tokens.look.glow, noise);
+  const glow = createGlow(dressed.emitters, tokens.look.glow, noise, { things: cutThings, posts: cutPosts });
   group.add(glow.group);
   const air = createAtmosphere(tokens.look, noise);
   group.add(air.group);
@@ -111,10 +111,10 @@ export function buildCity({ tiles, size, seed, districts = null, tokens, manifes
     },
     // Before the people of this frame are drawn: sprites start empty.
     begin() { light.clear(); shade.clear(); },
-    // After them. `state`: { tick, dt, dark, wet, rain, focus, toward, tilt, span, pixel, near, people, air (Color) }.
+    // After them. `state`: { tick, dt, dark, dusk, wet, rain, focus, toward, tilt, span, pixel, near, people, air (Color) }.
     frame(s) {
       const time = (s.tick % 36000) / 10;
-      look.frame({ time, dark: s.dark, wet: s.wet, rain: s.rain, focus: s.focus, toward: s.toward, span: s.span, pixel: s.pixel });
+      look.frame({ time, dark: s.dark, dusk: s.dusk, wet: s.wet, rain: s.rain, focus: s.focus, toward: s.toward, span: s.span, pixel: s.pixel });
       glow.frame({ tick: Math.max(0, s.tick % 36000), dark: s.dark, wet: s.wet, toward: s.toward, tilt: s.tilt });
       glowClock.glowTick.value = s.tick % 36000; glowClock.glowNight.value = s.dark;
       air.frame({ time, rain: s.rain, focus: s.focus, span: s.span, pixel: s.pixel, light: s.air });

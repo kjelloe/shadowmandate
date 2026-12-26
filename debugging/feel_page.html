@@ -42,6 +42,8 @@ window.setup = ({ tiles, size, seed, districts, classes, tileClass }) => {
   mapSize.value = size;
 };
 
+// The district a building belongs to, in the engine's order of traits.
+const { TRAIT_STYLES: STYLES } = await import("/js/terrain3d.js");
 const tileMap = { value: null }, mapSize = { value: 64 };
 const PEOPLE = new Set(["rival", "patrol", "patrolAlert", "civilian", "guard", "guardAlert", "guardDown"]);
 
@@ -79,7 +81,8 @@ function codedMaterial(original, cls, whole) {
         #endif
         vFeelAt = (modelMatrix * feelAt).xyz;`);
     const out = cls === "mass"
-      ? `float feelCode = ${code("wall").toFixed(6)};
+      ? `feelStyle = ${((STYLES.indexOf(original.userData.style) + 1) / 255).toFixed(6)};
+         float feelCode = ${code("wall").toFixed(6)};
          if (vFeelUp > 0.5) feelCode = ${code("roof").toFixed(6)};
          else { vec4 pane = texture2D(emissiveMap, vEmissiveMapUv);
            if (pane.r + pane.g > 0.3) feelCode = ${code("window").toFixed(6)}; }`
@@ -89,9 +92,9 @@ function codedMaterial(original, cls, whole) {
       .replace("#include <common>",
         "#include <common>\nvarying float vFeelUp; varying vec3 vFeelAt; uniform sampler2D feelTiles; uniform float feelSize;")
       .replace("#include <dithering_fragment>",
-        `#include <dithering_fragment>\n${out}\ngl_FragColor = vec4(feelCode, 0.0, 0.0, 1.0);`);
+        `#include <dithering_fragment>\nfloat feelStyle = 0.0;\n${out}\ngl_FragColor = vec4(feelCode, feelStyle, 0.0, 1.0);`);
   };
-  m.customProgramCacheKey = () => `feel-${cls}-${whole}-${original.customProgramCacheKey()}`;
+  m.customProgramCacheKey = () => `feel-${cls}-${whole}-${original.userData.style}-${original.customProgramCacheKey()}`;
   return m;
 }
 
@@ -125,12 +128,13 @@ function grab() {
   return buf;
 }
 
-function countClasses(into = null) {
+function countClasses(into = null, styles = null) {
   const pixels = grab(), counts = Array(CLASSES.length).fill(0);
   for (let i = 0; i < W * H; i++) {
     const c = Math.round((pixels[i * 4] - 5) / 10);
     counts[c]++;
     if (into) into[i] = c;
+    if (styles) styles[i] = pixels[i * 4 + 1];
   }
   return counts;
 }
@@ -305,8 +309,8 @@ window.shot = ({ view, quarter, picture = false, png = false }) => {
   });
   const alone = countClasses()[operative];
   for (const o of others) o.visible = true;
-  const classes = new Uint8Array(W * H);
-  out.counts = countClasses(classes);
+  const classes = new Uint8Array(W * H), styles = new Uint8Array(W * H);
+  out.counts = countClasses(classes, styles);
   out.alone = alone;
   out.visible = alone ? out.counts[operative] / alone : 0;
   out.withOutline = alone ? Math.min(1, (out.counts[operative] + out.counts[outline]) / alone) : 0;
@@ -318,17 +322,21 @@ window.shot = ({ view, quarter, picture = false, png = false }) => {
   if (picture) {
     hideHud();
     const pixels = grab(), lum = Array(CLASSES.length).fill(0);
+    // Walls by district: pixels, and the sum of each part of their colour.
+    const walls = STYLES.map(() => [0, 0, 0, 0]), WALL = CLASSES.indexOf("wall");
     let black = 0, dark = 0, bright = 0, strong = 0;
     for (let i = 0; i < W * H; i++) {
       const r = pixels[i * 4], g = pixels[i * 4 + 1], b = pixels[i * 4 + 2];
       const l = 0.299 * r + 0.587 * g + 0.114 * b;
       lum[classes[i]] += l;
+      if (classes[i] === WALL && styles[i]) { const w = walls[styles[i] - 1]; w[0]++; w[1] += r; w[2] += g; w[3] += b; }
       if (r + g + b === 0) black++;
       if (l < 32) dark++;
       if (l >= 192) bright++;
       if (Math.max(r, g, b) - Math.min(r, g, b) > 110) strong++;
     }
     out.lum = lum;
+    out.walls = Object.fromEntries(STYLES.map((s, i) => [s, walls[i]]));
     out.figure = againstGround(pixels, classes);
     out.tones = { black, dark, bright, strong };
     out.calls = seam.renderer.info.render.calls;

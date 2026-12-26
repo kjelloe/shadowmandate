@@ -9,6 +9,7 @@
 //   FRAMES=60 SM_GPU=1 …                             # also time real frames
 //   LABEL=before …                                   # names the output files
 //   ONLY=smooth …                                    # only the walk with turns: jumps and frame times
+//   ONLY=colour …                                    # only the four views: brightness, wall colour, strong colour
 //   CLIENT_DIR=/path/to/old/client …                 # measure another client
 //
 // SAMPLE: SPOTS kerb-side places per seed (pictures, day and night), WALKS
@@ -34,7 +35,7 @@ import { spawnAiFirms, stepAiFirms } from "../engine/ai_firms.js";
 import { refillPool, rebuildOffers } from "../engine/contracts.js";
 import {
   CLASSES, TILE_CLASS, seededRandom, roadCells, roadAxis, pickSpots, pickWalks,
-  percentile, pictureShares, hiddenStats, wallToWall, jumpStats, walkWithTurns, arrivalTimes,
+  percentile, chromaOf, colourApart, pictureShares, hiddenStats, wallToWall, jumpStats, walkWithTurns, arrivalTimes,
 } from "./feel_lib.mjs";
 
 const env = (name, fallback) => Number(process.env[name] ?? fallback);
@@ -91,12 +92,13 @@ function living(seed) {
 // The same places in each of the four views: brightness by surface, the operative
 // against the ground round him, and strong colour by district.
 async function turnedTable(spots, shot, state) {
-  const views = [], strong = {};
+  const views = [], strong = {}, walls = {};
   for (let quarter = 0; quarter < 4; quarter++) {
     const frames = [];
     for (const s of spots) {
       const r = await shot({ ...s, quarter });
       frames.push(r);
+      for (const [style, sums] of Object.entries(r.walls)) sums.forEach((v, i) => { (walls[style] ??= [0, 0, 0, 0])[i] += v; });
       const trait = state.districts[state.districtOwner[Math.floor(s.y) * SIZE + Math.floor(s.x)]]?.trait;
       (strong[TRAITS[trait] ?? "none"] ??= []).push((100 * r.tones.strong) / (640 * 360));
     }
@@ -112,7 +114,9 @@ async function turnedTable(spots, shot, state) {
       mean: mean(frames.map((r) => r.lum.reduce((a, b) => a + b, 0) / (640 * 360))),
     });
   }
-  return { views, strong: Object.fromEntries(Object.entries(strong).map(([k, v]) => [k, { mean: mean(v), most: Math.max(...v), n: v.length }])) };
+  const seen = Object.entries(walls).filter(([, [n]]) => n > 5000).map(([style, [n, ...sum]]) => [style, sum.map((v) => v / n)]);
+  const pairs = seen.flatMap(([a, p], i) => seen.slice(i + 1).map(([b, q]) => ({ pair: `${a}-${b}`, apart: colourApart(p, q) }))).sort((p, q) => p.apart - q.apart);
+  return { views, wallColour: Object.fromEntries(seen.map(([style, c]) => [style, { chroma: chromaOf(c), shown: c }])), nearest: pairs[0], strong: Object.fromEntries(Object.entries(strong).map(([k, v]) => [k, { mean: mean(v), most: Math.max(...v), n: v.length }])) };
 }
 
 // A walk with turns played by the engine at 10 Hz: MOVE for the first half, HURRY for
@@ -167,8 +171,8 @@ async function measureSeed(page, seed) {
     tiles, size: SIZE, seed, classes: CLASSES, tileClass: TILE_CLASS,
     districts: { owner: Array.from(still.districtOwner ?? []), traits: still.districts.map((d) => d.trait) },
   });
-  const smooth = await measureSmooth(page, seed);
-  printSmooth(seed, smooth);
+  const colourOnly = process.env.ONLY === "colour", smooth = colourOnly ? null : await measureSmooth(page, seed);
+  if (smooth) printSmooth(seed, smooth);
   if (process.env.ONLY === "smooth") return { seed, smooth };
   const shot = (spot, more = {}, night = true) => page.evaluate((o) => window.shot(o),
     { view: { ...viewFrom(still, spot), night }, quarter: spot.quarter, ...more });
@@ -178,6 +182,10 @@ async function measureSeed(page, seed) {
   const result = { seed, size: SIZE, smooth, light: {} };
   for (const light of ["night", "day"]) {
     await page.evaluate((v) => window.settleLight(v), { ...viewFrom(still, spots[0]), night: light === "night" });
+    if (colourOnly) {
+      result.light[light] = { turned: await turnedTable(spots.slice(0, TURNED), (s) => shot(s, { picture: true }, light === "night"), still) };
+      continue;
+    }
     const frames = [];
     for (const [i, s] of spots.entries()) {
       const r = await shot(s, { picture: true, png: i < SHOTS }, light === "night");
@@ -202,6 +210,8 @@ async function measureSeed(page, seed) {
     result.figureHeight ??= frames[0].figureHeight;
     result.light[light].turned = await turnedTable(spots.slice(0, TURNED), (s) => shot(s, { picture: true }, light === "night"), still);
   }
+
+  if (colourOnly) return result;
 
   await page.evaluate((v) => window.settleLight(v), { ...viewFrom(still, spots[0]), night: true });
   const walks = pickWalks(tiles, SIZE, WALKS, random,
@@ -299,10 +309,21 @@ const PLAN = {
   90210: { walk: 61, road: 11, pave: 5.5, wall: 32.5, roof: 43.0, mean: 50.9 },
 };
 
+const row = (name, now, plan) => console.log(`  ${name.padEnd(40)}${String(now).padStart(18)}${plan === undefined ? "" : `   plan ${plan}`}`);
+function printTurned(light, t) {
+  const across = (key) => t.views.map((v) => f(v.brightness[key], 0)).join(" ");
+  row(`${light}, four views: whole picture`, t.views.map((v) => f(v.mean, 0)).join(" "), light === "night" ? "60-70" : undefined);
+  for (const [c, want] of [["pavement", 95], ["road", 65], ["wall", 60], ["roof", 42]]) row(`  ${c}`, across(c), light === "night" ? want : undefined);
+  row("  operative / coat / ground beside him", t.views.map((v) => `${f(v.operative, 0)}/${f(v.coat, 0)}/${f(v.ground, 0)}`).join(" "));
+  row("  wall chroma by district (Oklab x 1000)", Object.entries(t.wallColour).map(([k, v]) => `${k} ${f(1000 * v.chroma, 0)}`).join(", "));
+  if (t.nearest) row("  the two walls nearest in colour", `${t.nearest.pair} ${f(t.nearest.apart, 3)}`);
+  row("  strong colour % by district, mean (most)", Object.entries(t.strong).map(([k, v]) => `${k} ${f(v.mean, 2)} (${f(v.most)})`).join(", "), "commercial 1-1.5, else 0.5, max 2");
+}
+
 function print(r) {
   const p = PLAN[r.seed] ?? {}, n = r.light.night, d = r.light.day;
-  const row = (name, now, plan) => console.log(`  ${name.padEnd(40)}${String(now).padStart(18)}${plan === undefined ? "" : `   plan ${plan}`}`);
   console.log(`\nseed ${r.seed}, size ${r.size}`);
+  if (process.env.ONLY === "colour") { printTurned("night", n.turned); printTurned("day", d.turned); return; }
   row("ground %, of which road / pavement", `${f(n.shares.ground)} (${f(n.shares.road)} / ${f(n.shares.pavement)})`, p.road && `road ${p.road}, pavement ${p.pave}`);
   row("wall % / lit window %", `${f(n.shares.wall)} / ${f(n.shares.window)}`, p.wall);
   row("roof %", f(n.shares.roof), p.roof);
@@ -312,13 +333,7 @@ function print(r) {
   for (const c of ["pavement", "road", "wall", "roof", "operative"]) {
     row(`  ${c}, night / day`, `${f(n.brightness[c], 0)} / ${f(d.brightness[c], 0)}`);
   }
-  for (const [light, t] of [["night", n.turned], ["day", d.turned]]) {
-    const across = (key) => t.views.map((v) => f(v.brightness[key], 0)).join(" ");
-    row(`${light}, four views: whole picture`, t.views.map((v) => f(v.mean, 0)).join(" "), light === "night" ? "60-70" : undefined);
-    for (const [c, want] of [["pavement", 95], ["road", 65], ["wall", 60], ["roof", 42]]) row(`  ${c}`, across(c), light === "night" ? want : undefined);
-    row("  operative / coat / ground beside him", t.views.map((v) => `${f(v.operative, 0)}/${f(v.coat, 0)}/${f(v.ground, 0)}`).join(" "));
-    row("  strong colour % by district, mean (most)", Object.entries(t.strong).map(([k, v]) => `${k} ${f(v.mean, 2)} (${f(v.most)})`).join(", "), "commercial 1-1.5, else 0.5, max 2");
-  }
+  printTurned("night", n.turned); printTurned("day", d.turned);
   row(`walk: under a fifth visible % (n=${r.walk.n})`, f(r.walk.underFifth), p.walk);
   row("walk: same, buildings not cut away %", f(r.walk.underFifthUncut), "CF-2 wants at most 33");
   row("walk: same, outline counted %", f(r.walk.underFifthWithOutline));

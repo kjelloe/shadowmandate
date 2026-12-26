@@ -181,11 +181,16 @@
   "ownHq": {
    "procedural": "fieldHq",
    "class": "structure",
+   "scale": 0.6,
+   "opens": true,
+   "note_scale": "As the premises: the tent is two people high (specs/10, 4.2). opens: it is cut away in front of the operative.",
    "tint": "ownHq"
   },
   "rivalHq": {
    "procedural": "fieldHq",
    "class": "structure",
+   "scale": 0.6,
+   "opens": true,
    "tint": "rivalHq"
   },
   "dropship": {

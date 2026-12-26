@@ -95,10 +95,10 @@ export function dressingPlan({ tiles, size, seed, districts, blocks, roads, grou
     };
     if (d.kind === "neon" && hue(0x7e02)) {
       const blade = d.variant < 0.6, n = 3 + Math.floor(h(0x7e03, d.x, d.y) * 4);
-      const cell = 0.1, tall = blade ? Math.min(n * cell, d.top - 0.42) : cell;
+      const cell = cfg.styles[d.style].signCell ?? 0.1, tall = blade ? Math.min(n * cell, d.top - 0.42) : cell;
       if (tall < cell * 2 && blade) continue;
       const y = blade ? Math.max(0.36 + tall / 2, Math.min(d.top - tall / 2 - 0.06, 0.45 + tall / 2 + d.variant * 0.4)) : Math.min(d.top - 0.12, 0.42 + d.variant * 0.5);
-      out.signs.push({ kind: blade ? "blade" : "banner", ...at(y, blade ? 0.075 : 0.022), nx: d.dirX, nz: d.dirZ, cell, count: blade ? Math.floor(tall / cell) : 4 + Math.floor(h(0x7e04, d.x, d.y) * 3),
+      out.signs.push({ kind: blade ? "blade" : "banner", ...at(y, blade ? cell / 2 + 0.025 : 0.022), nx: d.dirX, nz: d.dirZ, cell, count: blade ? Math.floor(tall / cell) : 4 + Math.floor(h(0x7e04, d.x, d.y) * 3),
         hex: hue(0x7e02), picture: DISTRICT_PICTURES[d.style][Math.floor(h(0x7e05, d.x, d.y) * 2)], v: h(0x7e06, d.x, d.y), mode: h(0x7e07, d.x, d.y) < cfg.faulty ? "neon" : "steady" });
     } else if (d.kind === "shopfront") {
       out.signs.push({ kind: "shop", ...at(0.29, 0.012), nx: d.dirX, nz: d.dirZ, cell: 0.062, count: 4 + Math.floor(h(0x5a10, d.x, d.y) * 2), hex: cfg.styles[d.style].shopfront,
@@ -175,7 +175,7 @@ export function dressingPlan({ tiles, size, seed, districts, blocks, roads, grou
   for (const l of roads.lamps) {
     if (l.state === "off") continue;
     const { ax, az } = lampReach(l);
-    out.lamps.push({ x: l.x + 0.5 + l.dx + ax, y: LAMP_H, z: l.y + 0.5 + l.dz + az, hex: l.warm ? cfg.lampWarm : cfg.lampCool, radius: 0.15, strength: 0.55, mode: l.state === "lit" ? "steady" : l.state, phase: 0, floor: 0.03 });
+    out.lamps.push({ x: l.x + 0.5 + l.dx + ax, y: LAMP_H, z: l.y + 0.5 + l.dz + az, hex: l.warm ? cfg.lampWarm : cfg.lampCool, radius: 0.15, strength: 0.55, mode: l.state === "lit" ? "steady" : l.state, phase: 0, floor: 0.03, post: true });
   }
   return out;
 }
@@ -192,11 +192,11 @@ const BALL = new THREE.IcosahedronGeometry(1, 1), DOME = new THREE.SphereGeometr
 function createKit() {
   const piles = createPiles(CHUNK), frame = new THREE.Matrix4(), part = new THREE.Matrix4(), color = new THREE.Color();
   const pos = new THREE.Vector3(), scl = new THREE.Vector3(), quat = new THREE.Quaternion(), turn = new THREE.Euler();
-  const add = (geometry) => (x, y, z, w, h, d, hex, { rx = 0, ry = 0, rz = 0, k = 1 } = {}) => {
+  const add = (geometry) => (x, y, z, w, h, d, hex, { rx = 0, ry = 0, rz = 0, k = 1, pale = 0 } = {}) => {
     quat.setFromEuler(turn.set(rx, ry, rz));
     part.compose(pos.set(x, y, z), quat, scl.set(w, h, d)).premultiply(frame);
     const [r, g, b] = hexRgb(hex);
-    pour(piles, geometry, part, color.setRGB(r * k, g * k, b * k), 0);
+    pour(piles, geometry, part, color.setRGB(r * k, g * k, b * k), pale);
   };
   return {
     piles,
@@ -270,7 +270,7 @@ export function buildDressing(plan, cfg, { storey, uniforms, look, patchThing, p
       const { b, side } = t, [dx, dz] = FACES[side], w = 0.024, hi = 0.034;
       const cx = dx ? (dx > 0 ? b.x1 - w / 2 : b.x0 + w / 2) : (b.x0 + b.x1) / 2, cz = dz ? (dz > 0 ? b.z1 - w / 2 : b.z0 + w / 2) : (b.z0 + b.z1) / 2;
       kit.at(cx, b.h + hi / 2 - 0.004, cz);
-      kit.box(0, 0, 0, dx ? w : b.x1 - b.x0, hi, dz ? w : b.z1 - b.z0, wallHex(b), { k: cfg.rimShade });
+      kit.box(0, 0, 0, dx ? w : b.x1 - b.x0, hi, dz ? w : b.z1 - b.z0, wallHex(b), { k: cfg.rimShade, pale: 1 - (cfg.styles?.[b.style]?.dayChroma ?? 1) });
       continue;
     }
     kit.at(t.x, t.y, t.z, t.turn);
@@ -352,12 +352,12 @@ export function buildDressing(plan, cfg, { storey, uniforms, look, patchThing, p
       if (!dull) shine(s.x, s.y, s.z, s.hex, { tall: s.cell / 2, width: wide / 2, radius: 0.09, strength: s.kind === "shop" ? 0.5 : 0.45, wall: [s.nx, s.nz], ...more });
     }
   }
-  for (const l of plan.lamps) emitters.push({ x: l.x, y: l.y, z: l.z, color: l.hex, radius: l.radius, strength: l.strength, mode: l.mode, phase: l.phase, floor: l.floor });
+  for (const l of plan.lamps) emitters.push({ x: l.x, y: l.y, z: l.z, color: l.hex, radius: l.radius, strength: l.strength, mode: l.mode, phase: l.phase, floor: l.floor, post: l.post });
 
   const group = new THREE.Group();
   const paint = new THREE.MeshLambertMaterial({ vertexColors: true });
   patchThing?.(paint);
-  for (const geometry of kit.piles.geometries()) {
+  for (const geometry of kit.piles.geometries({ extra: "pale" })) {
     const mesh = new THREE.Mesh(geometry, paint);
     mesh.userData.role = "fitting"; mesh.userData.dressing = true; mesh.userData.live = true;
     group.add(mesh);

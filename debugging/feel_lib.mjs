@@ -195,14 +195,16 @@ export function hueOf([r, g, b]) {
 }
 export function hueApart(a, b) { const d = Math.abs(a - b) % 360; return Math.min(d, 360 - d); }
 
+function lab(parts) {
+  const [r, g, c] = parts.map((v) => decode(v / 255));
+  const l = Math.cbrt(0.4122 * r + 0.5363 * g + 0.0515 * c), m = Math.cbrt(0.2119 * r + 0.6807 * g + 0.1074 * c);
+  const s = Math.cbrt(0.0883 * r + 0.2817 * g + 0.6300 * c);
+  return [0.2105 * l + 0.7936 * m - 0.0041 * s, 1.978 * l - 2.4286 * m + 0.4506 * s, 0.0259 * l + 0.7828 * m - 0.8087 * s];
+}
+// How strongly coloured, 0 for a grey (Oklab).
+export const chromaOf = (parts) => Math.hypot(...lab(parts).slice(1));
 // Difference as the eye takes it (Oklab); 0.02 is just visible side by side.
 export function colourApart(a, b) {
-  const lab = (parts) => {
-    const [r, g, c] = parts.map((v) => decode(v / 255));
-    const l = Math.cbrt(0.4122 * r + 0.5363 * g + 0.0515 * c), m = Math.cbrt(0.2119 * r + 0.6807 * g + 0.1074 * c);
-    const s = Math.cbrt(0.0883 * r + 0.2817 * g + 0.6300 * c);
-    return [0.2105 * l + 0.7936 * m - 0.0041 * s, 1.978 * l - 2.4286 * m + 0.4506 * s, 0.0259 * l + 0.7828 * m - 0.8087 * s];
-  };
   const [p, q] = [lab(a), lab(b)];
   return Math.hypot(...p.map((v, i) => v - q[i]));
 }

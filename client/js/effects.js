@@ -42,20 +42,20 @@ export function createEffects(cfg, { still = false } = {}) {
       }
     },
     // Crooked little lines that jump about a body, for as long as it is out of action.
-    arcs({ x, y, z }, now, light, { spread = 0.09, strength = 1 } = {}) {
-      const c = cfg.arcs, turn = still ? 0 : Math.floor(now / c.everyMs);
+    arcs({ x, y, z }, now, light, { strength = 1 } = {}) {
+      const c = cfg.arcs, { spread } = c, turn = still ? 0 : Math.floor(now / c.everyMs);
       for (let i = 0; i < c.count; i++) {
         const seed = turn * 7 + i * 131 + Math.round(x * 50) * 3;
         if (!still && h(seed, 0) < 0.35) continue;
         let px = (h(seed, 1) - 0.5) * 2 * spread, pz = (h(seed, 2) - 0.5) * 2 * spread, py = 0.02 + 0.07 * h(seed, 3), a = h(seed, 4) * TAU;
         for (let k = 0; k < 3; k++) {
           a += (h(seed, 5 + k) - 0.5) * 2.6;
-          const len = 0.018 + 0.016 * h(seed, 9 + k), dx = Math.sin(a) * len, dy = Math.cos(a) * len;
-          light.push(x + px, y + py, z + pz, c.color, c.opacity * strength, 0.0035, len, -a, { hard: true });
+          const len = c.length * (0.7 + 0.6 * h(seed, 9 + k)), dx = Math.sin(a) * len, dy = Math.cos(a) * len;
+          light.push(x + px, y + py, z + pz, c.color, c.opacity * strength, c.width, len, -a, { hard: true });
           px += dx; pz -= dx * 0.4; py = Math.max(0.01, py + dy * 1.4);
         }
       }
-      light.push(x, y + 0.04, z, c.color, 0.16 * strength * (still ? 1 : 0.6 + 0.4 * h(turn, 3)), spread * 1.5);
+      light.push(x, y + 0.02, z, c.color, c.halo * strength * (still ? 1 : 0.6 + 0.4 * h(turn, 3)), spread * 1.5, spread * 1.5, 0, { flat: true });
     },
     // The dropship at `height` over the ground `floor`: its shade, its lamps, and what
     // its engines blow away. `turn`: the way its nose points; scale: cells per model unit.
