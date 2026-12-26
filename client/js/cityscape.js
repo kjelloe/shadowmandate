@@ -1,0 +1,138 @@
+// client/js/cityscape.js — the whole standing city as one thing (S12, S15): ground,
+// buildings, dressing, signs, light, air and traffic, built from tiles, seed and
+// districts, and driven by a clock, an hour, a weather and a place to look at. The
+// diorama and the title picture both use it, so the title cannot promise another city.
+//
+// IT IS NEVER HANDED A VIEW. The one thing it learns of people is where this frame has
+// drawn them (`people`), so that cars climb over them.
+
+import * as THREE from "three";
+import { buildGround, buildBlocks, buildClutter, buildRoads, buildParks, createSurface, surfaceHeightAt, roadFeatures } from "./terrain3d.js";
+import { bakeStill, splitMesh } from "./bake.js";
+import { createCityLook, WALL_KINDS } from "./citylook.js";
+import { dressingPlan, buildDressing, buildFoot } from "./dressing.js";
+import { createGlow, createSprites } from "./glow.js";
+import { createAtmosphere } from "./atmosphere.js";
+import { createTrafficView, vehicleGeometry, VEHICLES } from "./trafficview.js";
+import { massIndex } from "./cutaway.js";
+
+const painted = (geometry, hex) => {
+  const c = new THREE.Color(hex), g = geometry.clone(), { color, coach } = g.attributes;
+  for (let i = 0; i < color.count; i++) if (coach.getX(i) > 0.5) color.setXYZ(i, c.r, c.g, c.b);
+  return g;
+};
+
+// What dressing.js needs of the tokens, in one place.
+function dressingTokens({ terrain, dressing, traffic }) {
+  return { ...dressing, styles: terrain.districtStyles, walls: terrain.walls, beacon: terrain.roofDecor.beacon,
+    lampWarm: terrain.road.lampWarm, lampCool: terrain.road.lampCool, storey: terrain.facade.storey, paints: traffic.paints };
+}
+
+// `cutWalls` opens buildings when one hides him, `cutThings` opens everything else
+// round him at all times, `cutPosts` a lamp post only right in front of him (cutaway.js).
+export function buildCity({ tiles, size, seed, districts = null, tokens, manifest, cutWalls = null, cutThings = null, cutPosts = null, cutSmoke = cutThings }) {
+  const { terrain } = tokens, look = createCityLook(tokens.look), noise = look.uniforms.cityNoise.value;
+  const group = new THREE.Group(), surface = createSurface(tiles, size, seed, districts);
+  const groundAt = (x, z) => surfaceHeightAt(surface, x, z);
+  const windowed = [];
+
+  const thing = (material) => { cutThings?.patch(material); return look.patch(material, "thing"); };
+  const surfaceOf = { paint: "ground", park: "thing" };
+  const bake = (part) => bakeStill(part, (kind) => {
+    if (kind === "sign") { const m = new THREE.MeshBasicMaterial({ vertexColors: true }); cutThings?.patch(m); return m; }
+    const m = new THREE.MeshLambertMaterial({ vertexColors: true });
+    if (kind === "post") { cutPosts?.patch(m); return look.patch(m, "thing"); }
+    return surfaceOf[kind] === "ground" ? look.patch(m, "ground") : thing(m);
+  });
+
+  const ground = buildGround(tiles, size, seed);
+  look.patch(ground.material, "ground");
+  group.add(ground);
+  splitMesh(ground);
+
+  const blocks = buildBlocks(tiles, size, seed, districts), boxes = blocks?.userData.boxes ?? [], decor = blocks?.userData.decor ?? [];
+  // Whatever only stands there is poured into a few meshes at the end, all together.
+  const standing = new THREE.Group();
+  group.add(standing);
+  if (blocks) {
+    standing.add(blocks);
+    for (const mesh of blocks.children.filter((o) => o.userData.role === "mass")) {
+      const { material } = mesh, style = material.userData.style;
+      cutWalls?.patch(material);
+      look.patch(material, "mass", { kind: WALL_KINDS[terrain.districtStyles[style]?.facade] ?? 0 });
+      if (material.userData.windows) windowed.push(material);
+      splitMesh(mesh);
+    }
+  }
+  const parks = buildParks(tiles, size, seed, districts), clutter = buildClutter(tiles, size, seed);
+  if (parks) standing.add(parks);
+  if (clutter) standing.add(clutter);
+  const roads = buildRoads(tiles, size, seed, districts);
+  if (roads) {
+    standing.add(roads);
+    for (const mesh of roads.children.filter((o) => ["pavement", "frontage"].includes(o.userData.role))) { look.patch(mesh.material, "ground"); splitMesh(mesh); }
+  }
+  bake(standing);
+
+  const cfg = dressingTokens(tokens);
+  const features = roadFeatures(tiles, size, seed, terrain.road);
+  const plan = dressingPlan({ tiles, size, seed, districts, blocks: { instances: boxes, decor }, roads: features, groundAt }, cfg);
+  const glowClock = { glowTick: { value: 0 }, glowNight: { value: 1 } };
+  const dressed = buildDressing(plan, cfg, { storey: terrain.facade.storey, uniforms: glowClock, look: tokens.look,
+    patchThing: thing, patchSign: (m) => cutThings?.patch(m), vehicle: (shape, hex) => painted(vehicleGeometry(manifest, VEHICLES[shape]), hex) });
+  group.add(dressed.group);
+  const foot = buildFoot(boxes, tiles, size, groundAt, tokens.look.foot_shade);
+  if (foot) group.add(foot);
+
+  const glow = createGlow(dressed.emitters, tokens.look.glow, noise);
+  group.add(glow.group);
+  const air = createAtmosphere(tokens.look, noise);
+  group.add(air.group);
+  air.setPlumes([
+    ...plan.vents.map((v) => ({ ...v, stack: 0 })),
+    ...(blocks?.userData.smoke ?? []).map((s) => ({ ...s, stack: 1 })),
+  ], (m) => cutSmoke?.patch(m));
+  const traffic = createTrafficView({ tiles, size, seed, tokens, manifest, patch: thing, patchStill: (m, kind) => (kind === "sign" ? cutThings?.patch(m) : thing(m)) });
+  group.add(traffic.group);
+  const light = createSprites(320), shade = createSprites(96, { additive: false });
+  group.add(light.mesh, shade.mesh);
+
+  let level = { lamps: true };
+  return {
+    group, surface, look, glow, air, traffic, plan, windowed, light, shade, groundAt,
+    mass: boxes.length ? massIndex(boxes, size) : null,
+    roads: roads?.userData ?? {}, emitters: dressed.emitters,
+    // How much of it is drawn: 0, 1 or 2 (quality.js).
+    setLevel(l, { rain = true } = {}) {
+      level = { lamps: l > 0 };
+      glow.show({ halos: l > 0, mirrors: l > 0 });
+      air.show({ rainShare: rain ? [0.3, 0.55, 1][l] : 0, litters: l > 0 });
+      if (air.plumes) air.plumes.visible = l > 0;
+    },
+    // Before the people of this frame are drawn: sprites start empty.
+    begin() { light.clear(); shade.clear(); },
+    // After them. `state`: { tick, dt, dark, wet, rain, focus, toward, tilt, span, pixel, near, people, air (Color) }.
+    frame(s) {
+      const time = (s.tick % 36000) / 10;
+      look.frame({ time, dark: s.dark, wet: s.wet, rain: s.rain, focus: s.focus, toward: s.toward, span: s.span, pixel: s.pixel });
+      glow.frame({ tick: Math.max(0, s.tick % 36000), dark: s.dark, wet: s.wet, toward: s.toward, tilt: s.tilt });
+      glowClock.glowTick.value = s.tick % 36000; glowClock.glowNight.value = s.dark;
+      air.frame({ time, rain: s.rain, focus: s.focus, span: s.span, pixel: s.pixel, light: s.air });
+      traffic.frame({ tick: s.tick, dt: s.dt, dark: s.dark, focus: s.focus, near: s.near, people: s.people, groundAt, glow: light, shade, lamps: level.lamps });
+      light.send(); shade.send();
+    },
+    free() {
+      const once = new Set();
+      group.traverse((o) => {
+        if (!o.isMesh) return;
+        o.geometry.dispose();
+        if (o.isInstancedMesh) o.dispose();
+        if (once.has(o.material)) return;
+        once.add(o.material);
+        for (const v of Object.values(o.material)) if (v?.isTexture) v.dispose();
+        o.material.dispose();
+      });
+      group.removeFromParent();
+    },
+  };
+}

@@ -27,7 +27,7 @@ import * as THREE from "three";
 import { makeWorld } from "./helpers.js";
 import {
   setTerrainTokens, blockRegions, blockMassing, buildBlocks, buildWindowData,
-  BLOCK_TILE, MASSING_MAX_H, MASSING_JOIN, SETBACK, SHEET_SLOTS, PARCEL_MAX, WIN_TEX,
+  BLOCK_TILE, MASSING_MAX_H, MASSING_JOIN, SETBACK, SHEET_SLOTS, PARCEL_MAX, WIN_TEX, SLOT_TEX,
 } from "../client/js/terrain3d.js";
 import { clampMargin, clampCamera } from "../client/js/scene.js";
 
@@ -466,8 +466,8 @@ test("bigger factory windows: scale actually widens the lit panes", () => {
     }
     return best;
   };
-  assert.ok(maxRun(one) <= 4, "scale-1 panes should be half a bay wide");
-  assert.ok(maxRun(two) >= 6, "scale-2 panes never got wider — factory glazing silently did nothing");
+  assert.ok(maxRun(one) <= SLOT_TEX / 2, "scale-1 panes should be half a bay wide");
+  assert.ok(maxRun(two) >= SLOT_TEX * 0.75, "scale-2 panes never got wider — factory glazing silently did nothing");
 });
 
 test("buildBlocks with districts yields one window sheet per style present", () => {

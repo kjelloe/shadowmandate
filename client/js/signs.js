@@ -1,0 +1,167 @@
+// client/js/signs.js — the city's signs (CF-6, specs/10 5.4; S15).
+//
+// THE WRITING IS INVENTED. Every glyph is a few strokes between the points of a small
+// grid, picked by a hash: it says nothing in any language and copies no alphabet, no
+// brand and no name. What can be read is the DISTRICT: each has pictures and shapes of
+// its own, so that a street is known with the HUD hidden.
+//
+// All signs are one mesh per piece of ground, lit by themselves, with one picture
+// sheet. Which picture, how a tube flickers and which frame a screen shows are worked
+// out in the shader.
+
+import * as THREE from "three";
+import { hash2 } from "./terrain3d.js";
+import { CHUNK } from "./bake.js";
+import { GLOW_MODES } from "./glow.js";
+
+export const ATLAS = 512, TILE = 64;
+export const GLYPHS = 32;                 // rows 0 to 3, eight to a row
+export const PICTURES = ["ring", "bowl", "moon", "leaf", "gear", "bolt", "hook", "waves", "shield", "columns", "flask", "cells"];
+const SOLID = 32 + PICTURES.length;       // a plain lit tile
+const SCREENS = 8;                        // rows 6 and 7, two tiles wide
+
+const soft = (d, w) => Math.max(0, Math.min(1, (w - d) / 1.6 + 0.5));
+function stroke(px, py, [ax, ay, bx, by]) {
+  const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(px - ax - dx * t, py - ay - dy * t);
+}
+
+// The strokes of glyph `g`: neighbours on a grid of 3 x 4 points, no stroke twice.
+export function glyphStrokes(g) {
+  const at = (c, r) => [14 + c * 18, 9 + r * 15.3], out = [], used = new Set();
+  const n = 4 + Math.floor(hash2(0x617, g, 0) * 3);
+  let c = Math.floor(hash2(0x617, g, 1) * 3), r = Math.floor(hash2(0x617, g, 2) * 4);
+  for (let k = 0; out.length < n && k < 30; k++) {
+    const nc = c + Math.floor(hash2(0x618, g, k) * 3) - 1, nr = r + Math.floor(hash2(0x619, g, k) * 3) - 1;
+    if (nc < 0 || nr < 0 || nc > 2 || nr > 3 || (nc === c && nr === r)) continue;
+    const key = [c + r * 3, nc + nr * 3].sort((p, q) => p - q).join();
+    if (!used.has(key)) { used.add(key); out.push([...at(c, r), ...at(nc, nr)]); }
+    // Now and then the pen is lifted.
+    if (hash2(0x61a, g, k) < 0.25) { c = Math.floor(hash2(0x61b, g, k) * 3); r = Math.floor(hash2(0x61c, g, k) * 4); } else { c = nc; r = nr; }
+  }
+  return out;
+}
+
+const ringOf = (x, y, cx, cy, r, w) => soft(Math.abs(Math.hypot(x - cx, y - cy) - r), w);
+const disc = (x, y, cx, cy, r) => soft(Math.hypot(x - cx, y - cy) - r, 0);
+const lines = (x, y, w, list) => Math.max(...list.map((l) => soft(stroke(x, y, l), w)));
+const boxed = (x, y, cx, cy, hx, hy) => soft(Math.max(Math.abs(x - cx) - hx, Math.abs(y - cy) - hy), 0);
+const DRAWN = {
+  ring: (x, y) => Math.max(ringOf(x, y, 32, 32, 21, 3), disc(x, y, 32, 32, 8)),
+  bowl: (x, y) => Math.max(y < 30 ? disc(x, y, 32, 30, 20) : 0, lines(x, y, 2, [[10, 31, 54, 31], [22, 37, 25, 44], [25, 44, 22, 52], [32, 37, 35, 44], [35, 44, 32, 52], [42, 37, 45, 44], [45, 44, 42, 52]])),
+  moon: (x, y) => Math.min(disc(x, y, 30, 32, 21), 1 - disc(x, y, 40, 38, 18)),
+  leaf: (x, y) => Math.max(Math.min(disc(x, y, 22, 32, 24), disc(x, y, 42, 32, 24)) * (1 - lines(x, y, 1.2, [[32, 12, 32, 50]])), lines(x, y, 2, [[32, 6, 32, 14]])),
+  gear: (x, y) => { const a = Math.atan2(y - 32, x - 32); return Math.min(disc(x, y, 32, 32, 18 + (Math.cos(a * 8) > 0 ? 5 : 0)), 1 - disc(x, y, 32, 32, 8)); },
+  bolt: (x, y) => lines(x, y, 4, [[38, 56, 22, 33], [22, 33, 40, 31], [40, 31, 26, 8]]),
+  hook: (x, y) => Math.max(lines(x, y, 3, [[32, 58, 32, 34], [24, 50, 40, 50]]), y < 26 || x < 32 ? ringOf(x, y, 32, 22, 13, 3) : 0),
+  waves: (x, y) => Math.max(...[16, 32, 48].map((h) => soft(Math.abs(y - h - 5 * Math.sin((x + h) / 5.5)), 3))),
+  shield: (x, y) => { const w = y > 26 ? 20 : 20 * Math.sqrt(Math.max(0, (y - 6) / 20)); return Math.min(boxed(x, y, 32, 32, w, 26), 1 - lines(x, y, 2.4, [[32, 14, 32, 52], [16, 38, 48, 38]])); },
+  columns: (x, y) => Math.max(...[16, 27, 38, 49].map((c) => boxed(x, y, c - 0.5, 30, 3, 16)), boxed(x, y, 32, 52, 25, 3), boxed(x, y, 32, 10, 25, 3)),
+  flask: (x, y) => { const w = y > 38 ? 6 : 6 + (38 - y) * 0.55; return Math.min(boxed(x, y, 32, 32, w, 24), 1 - boxed(x, y, 32, 32, Math.max(0, w - 4), y < 26 ? 0 : 24)); },
+  cells: (x, y) => Math.max(...[[32, 32], [32, 50], [32, 14], [48, 41], [48, 23], [16, 41], [16, 23]].map(([cx, cy], i) => (i % 2 ? ringOf(x, y, cx, cy, 7, 1.6) : disc(x, y, cx, cy, 7)))),
+};
+// Moving pictures that sell nothing: a sun, bars, rain, a face without features.
+function screenAt(f, u, v) {
+  const t = f / SCREENS;
+  switch (f % 4) {
+    case 0: { const d = Math.hypot((u - 0.5) * 2, v - 0.45 - t * 0.2); return d < 0.3 ? 1 : 0.15 + 0.4 * Math.max(0, 1 - d) + (v < 0.4 && Math.floor(v * 20) % 2 ? 0.3 : 0); }
+    case 1: { const b = Math.floor(u * 10), top = 0.2 + 0.7 * hash2(0x5c1, b, f); return v < top && u * 10 - b < 0.75 ? 0.35 + 0.65 * v / top : 0.12; }
+    case 2: { const b = Math.floor(v * 7), l = hash2(0x5c2, b, f); return v * 7 - b < 0.55 && u > 0.08 && u < 0.2 + l * 0.7 ? 0.85 : 0.14; }
+    default: { const head = Math.hypot((u - 0.35) * 2.1, (v - 0.62) * 1.15), body = Math.hypot((u - 0.35) * 1.3, v - 0.02); return head < 0.21 || body < 0.36 ? 0.95 : 0.2 + 0.35 * u + (u > 0.66 && Math.floor(v * 9 + f) % 2 ? 0.3 : 0); }
+  }
+}
+
+let sheet = null;                         // the same for every city and the title
+export function buildSignData() {
+  if (sheet) return sheet;
+  const data = new Uint8Array(ATLAS * ATLAS * 4).fill(255);
+  const strokes = Array.from({ length: GLYPHS }, (_, g) => glyphStrokes(g));
+  for (let y = 0; y < ATLAS; y++) {
+    for (let x = 0; x < ATLAS; x++) {
+      const col = Math.floor(x / TILE), row = Math.floor(y / TILE), tile = row * 8 + col, px = x % TILE + 0.5, py = y % TILE + 0.5;
+      let k = 0;
+      if (tile < GLYPHS) k = Math.max(0, ...strokes[tile].map((l) => soft(stroke(px, py, l), 4.4)));
+      else if (tile < SOLID) k = Math.max(0, DRAWN[PICTURES[tile - GLYPHS]](px, py));
+      else if (row >= 6) k = screenAt((row - 6) * 4 + Math.floor(col / 2), ((col % 2) * TILE + px) / (2 * TILE), py / TILE);
+      else k = 1;
+      const v = Math.round(255 * Math.min(1, k));
+      data[(y * ATLAS + x) * 4] = v; data[(y * ATLAS + x) * 4 + 1] = v; data[(y * ATLAS + x) * 4 + 2] = v;
+    }
+  }
+  sheet = data;
+  return data;
+}
+
+const tileUv = (tile) => { const c = tile % 8, r = Math.floor(tile / 8), e = 0.5 / TILE; return [(c + e) / 8, (r + e) / 8, (c + 1 - e) / 8, (r + 1 - e) / 8]; };
+export const glyphTile = (h) => Math.floor(h * GLYPHS) % GLYPHS;
+export const pictureTile = (name) => GLYPHS + PICTURES.indexOf(name);
+
+// Collects lit faces and becomes meshes.
+export function createSignPile(look) {
+  const piles = new Map(), color = new THREE.Color();
+  const face = (corners, uv, hex, k, mode, phase, frames = 0) => {
+    const key = `${Math.floor(corners[0][0] / CHUNK)},${Math.floor(corners[0][2] / CHUNK)}`;
+    if (!piles.has(key)) piles.set(key, { position: [], color: [], uv: [], pulse: [], index: [] });
+    const p = piles.get(key), base = p.position.length / 3;
+    color.set(hex).multiplyScalar(k);
+    const [u0, v0, u1, v1] = uv;
+    [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].forEach(([u, v], i) => {
+      p.position.push(...corners[i]); p.color.push(color.r, color.g, color.b); p.uv.push(u, v); p.pulse.push(mode, phase, frames);
+    });
+    p.index.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  };
+  // A face `wide` by `high` round (x, y, z), looking along (nx, nz).
+  const panel = (x, y, z, nx, nz, wide, high, uv, hex, { k = 1, mode = "steady", phase = 0, frames = 0 } = {}) => {
+    const ax = nz * wide / 2, az = -nx * wide / 2, h = high / 2;
+    face([[x - ax, y - h, z - az], [x + ax, y - h, z + az], [x + ax, y + h, z + az], [x - ax, y + h, z - az]], uv, hex, k, GLOW_MODES[mode], phase, frames);
+  };
+  return {
+    panel,
+    glyph: (x, y, z, nx, nz, size, tile, hex, more) => panel(x, y, z, nx, nz, size, size, tileUv(tile), hex, more),
+    solid: (x, y, z, nx, nz, wide, high, hex, more) => panel(x, y, z, nx, nz, wide, high, tileUv(SOLID), hex, more),
+    screen: (x, y, z, nx, nz, wide, high, hex, phase) => panel(x, y, z, nx, nz, wide, high, [0.5 / ATLAS, 0.75 + 0.5 / ATLAS, 0.25 - 0.5 / ATLAS, 0.875 - 0.5 / ATLAS], hex, { phase, frames: SCREENS }),
+    build(uniforms, patch) {
+      if (!piles.size) return null;
+      const map = new THREE.DataTexture(buildSignData(), ATLAS, ATLAS);
+      map.magFilter = THREE.LinearFilter; map.minFilter = THREE.LinearMipmapLinearFilter;
+      map.generateMipmaps = true; map.anisotropy = 4; map.needsUpdate = true;
+      const mat = new THREE.MeshBasicMaterial({ map, vertexColors: true });
+      const { glowTick, glowNight } = uniforms, cfg = { value: new THREE.Vector3(look.panel, look.day, look.frameSeconds) };
+      mat.onBeforeCompile = (shader) => {
+        Object.assign(shader.uniforms, { glowTick, glowNight, signLook: cfg });
+        shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>
+          attribute vec3 pulse; uniform float glowTick; uniform vec3 signLook; varying float vPulse, vScreen; varying vec2 vPanel;`)
+          .replace("#include <uv_vertex>", `#include <uv_vertex>
+            float signT = glowTick / 10.0 + pulse.y * 40.0;
+            float signAt = mod(signT, 9.0 + 14.0 * pulse.y);
+            vPulse = pulse.x > 2.5 && signAt < 1.3 && mod(signAt, 0.55) > 0.33 ? 0.5 : 1.0;
+            vScreen = pulse.z;
+            vPanel = position.xy * 90.0;
+            if (pulse.z > 0.5) {
+              float frame = mod(floor(signT / signLook.z), pulse.z);
+              vMapUv += vec2(mod(frame, 4.0) * 0.25, floor(frame / 4.0) * 0.125);
+            }`);
+        shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>
+          uniform float glowTick, glowNight; uniform vec3 signLook; varying float vPulse, vScreen; varying vec2 vPanel;`)
+          .replace("#include <map_fragment>", `
+            float signLit = texture2D(map, vMapUv).r;
+            // A screen has lines, and one that crawls.
+            if (vScreen > 0.5) signLit *= 0.82 + 0.18 * step(0.4, fract(vPanel.y)) + 0.1 * smoothstep(0.1, 0.0, abs(fract(vPanel.y / 24.0 - glowTick * 0.02) - 0.5));
+            diffuseColor.rgb *= (signLook.x + (1.0 - signLook.x) * signLit) * vPulse * mix(signLook.y, 1.0, glowNight);`);
+      };
+      mat.customProgramCacheKey = () => "sign";
+      patch?.(mat);
+      const group = new THREE.Group();
+      for (const p of piles.values()) {
+        const geo = new THREE.BufferGeometry();
+        for (const [name, width] of [["position", 3], ["color", 3], ["uv", 2], ["pulse", 3]]) geo.setAttribute(name, new THREE.Float32BufferAttribute(p[name], width));
+        geo.setIndex(p.index);
+        geo.computeBoundingSphere();
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.userData.role = "sign"; mesh.userData.live = true;
+        group.add(mesh);
+      }
+      return group;
+    },
+  };
+}

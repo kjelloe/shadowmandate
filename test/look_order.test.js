@@ -30,20 +30,21 @@ const VIEWS = [0, 1, 2, 3].flatMap((quarter) => [["night", lighting], ["day", li
 // The two walls a camera on a diagonal sees.
 const facing = ({ azimuth }) => [[Math.sign(Math.sin(azimuth)), 0, 0], [0, 0, Math.sign(Math.cos(azimuth))]];
 
-function shades(view, style) {
+// `ground`, `wall_`, `roof`: what weather leaves of each surface's colour.
+function shades(view, style, ground = 1, wall_ = 1, roof = 1) {
   const up = (hex, k) => brightnessOf(shownColour(rawColour(hex, k), UP, view));
   const [near, far] = facing(view);
-  const wall = (hex, n) => brightnessOf(shownColour(rawColour(hex), n, view));
+  const wall = (hex, n) => brightnessOf(shownColour(rawColour(hex, wall_), n, view));
   // A street is one cell wide, so its ground is mixed half and half with the
   // tile under the buildings.
   const asphalt = hexParts(terrain.tiles["1"]).map((c, i) => (c + hexParts(terrain.tiles["4"])[i]) / 2);
   const coat = (hex) => Math.max(...[near, far].map((n) => brightnessOf(shownColour(paintColour(hex), n, view))));
   return {
-    paving: up(style.paving[0], mean(terrain.road.slabTones)),
-    road: brightnessOf(shownColour(asphalt, UP, view)),
+    paving: up(style.paving[0], ground * mean(terrain.road.slabTones)),
+    road: brightnessOf(shownColour(asphalt.map((c) => c * ground), UP, view)),
     walls: style.walls.map((w) => mean([wall(w, near), wall(w, far)])),
     faces: style.walls.map((w) => [wall(w, near), wall(w, far)].sort((a, b) => b - a)),
-    roofs: style.walls.map((w) => up(w, terrain.facade.roofShade)),
+    roofs: style.walls.map((w) => up(w, roof * terrain.facade.roofShade)),
     people: Math.max(coat(body.coat), coat(body.coatDark)),
   };
 }
@@ -65,6 +66,40 @@ test("a person is at least 40 steps darker than the paving, day and night", () =
     for (const [name, style] of districts) {
       const { paving, people } = shades(view, style);
       assert.ok(paving - people >= 40, `${name}, ${view.name}: paving ${paving.toFixed(0)}, coat ${people.toFixed(0)}`);
+    }
+  }
+});
+
+// What the surface shaders do on top (citylook.js): water darkens all ground alike and
+// walls and roofs less, haze lies over everything by the same share.
+test("the order and the person's contrast hold at dusk, in the rain and in the haze", () => {
+  const { wet, haze } = tokens.look, dusk = tokens.lightingDusk;
+  for (const quarter of [0, 1, 2, 3]) {
+    for (const [hour, light, mist] of [["dusk", dusk, haze.night], ["night", lighting, haze.night], ["day", lightingDay, haze.day]]) {
+      const view = { light, angles: lighting, azimuth: azimuthFor(quarter), place: lightFrom };
+      for (const [name, style] of districts) {
+        for (const rain of [0, 1]) {
+          const ground = 1 - wet.darker * rain * 0.75, fog = haze.most * (rain ? haze.inRain : 1), veil = hexParts(mist).map((c) => 255 * c);
+          const s = shades(view, style, ground, 1 - 0.14 * rain, 1 - 0.3 * rain), where = `${name}, ${hour}, view ${quarter}, rain ${rain}: ${JSON.stringify(s)}`;
+          const mean3 = (v) => v * (1 - fog) + brightnessOf(veil) * fog;
+          assert.ok(mean3(s.paving) > mean3(s.road) + 10, where);
+          assert.ok(mean3(s.paving) > mean3(Math.max(...s.walls)) + 5, where);
+          s.walls.forEach((w, i) => assert.ok(mean3(w) > mean3(s.roofs[i]) + 6, where));
+          assert.ok(mean3(s.paving) - mean3(s.people) >= 28 && (rain || mean3(s.paving) - s.people >= 40), `paving ${mean3(s.paving).toFixed(0)}, coat ${mean3(s.people).toFixed(0)} — ${where}`);
+        }
+      }
+    }
+  }
+});
+
+test("everybody's clothes are as dark as a coat, by day and night", () => {
+  for (const view of VIEWS) {
+    for (const [name, style] of districts) {
+      const { paving } = shades(view, style);
+      for (const hex of body.streetwear) {
+        const shown = Math.max(...facing(view).map((n) => brightnessOf(shownColour(paintColour(hex), n, view))));
+        assert.ok(paving - shown >= 40, `${hex} at ${shown.toFixed(0)} on ${paving.toFixed(0)}, ${name}, ${view.name}`);
+      }
     }
   }
 });
@@ -128,14 +163,22 @@ test("any two districts can be told apart by their walls alone, day and night", 
 // that has a hue. Lamps and windows are pale and mean nothing; they must differ
 // from every mark by 0.06 in Oklab, three times what the eye can just tell apart.
 // (The nearest is always the bone white of an unseen operative.)
-const SIGN_HUE = 20, GLOW_APART = 0.06;
+const SIGN_HUE = 20, GLOW_APART = 0.06, PALE_APART = 0.03;
 const SIGNS = [
   ...districts.flatMap(([name, s]) => [...(s.neon ?? []), s.shopfront].filter(Boolean).map((hex) => [`${name} sign`, hex])),
   ["roof beacon", terrain.roofDecor.beacon],
+  ["tail light", body.taillight], ["port lamp", tokens.effects.ship.port], ["starboard lamp", tokens.effects.ship.starboard],
+  ...tokens.dressing.vending.concat(tokens.dressing.lanterns).filter((hex) => hueOf(hexParts(hex)).saturation >= 0.3).map((hex) => ["dressing", hex]),
+  ["compound screen", tokens.areaPalette.screen],
 ];
 const GLOWS = [
   ["lit window", terrain.windows.lit], ["cool window", terrain.windows.cool],
   ["warm lamp", terrain.road.lampWarm], ["cool lamp", terrain.road.lampCool],
+];
+// Pale lights that show their hex: head lights, stalls, lit columns, painted numbers.
+const PALE = [
+  ["head light", body.headlight], ["stall", tokens.dressing.stallLight], ["column", tokens.dressing.columnLight],
+  ["badge", tokens.dressing.badge], ["train window", tokens.traffic.train.window], ["behind a door", body.indoors],
 ];
 
 test("no sign or light is close to a colour that means something", () => {
@@ -152,6 +195,10 @@ test("no sign or light is close to a colour that means something", () => {
     for (const [what, glow] of GLOWS) {
       const d = colourApart(shownRaw(glow), shownPaint(hex));
       assert.ok(d >= GLOW_APART, `${what} is ${d.toFixed(3)} from the mark ${mark}`);
+    }
+    for (const [what, pale] of PALE) {
+      const d = colourApart(shownPaint(pale), shownPaint(hex));
+      assert.ok(d >= PALE_APART, `${what} is ${d.toFixed(3)} from the mark ${mark}`);
     }
   }
 });
@@ -264,7 +311,7 @@ test("SCENE: smoke is cut away round the operative even where no building hides 
   const radii = (role) => {
     let out = null;
     stage.scene.traverse((o) => {
-      const smoke = o.isInstancedMesh && o.geometry.type === "SphereGeometry" && o.material.transparent;
+      const smoke = !!o.userData.plumes;
       if (role === "smoke" ? !smoke : o.userData.role !== "mass") return;
       const shader = { ...THREE.ShaderLib.lambert, uniforms: {} };
       o.material.onBeforeCompile(shader);
@@ -300,7 +347,7 @@ test("SCENE: smoke fades out round the operative; only what is solid is cut grai
     });
     return shader.fragmentShader;
   };
-  const smoke = cutOf((o) => o.isInstancedMesh && o.geometry.type === "SphereGeometry" && o.material.transparent);
+  const smoke = cutOf((o) => o.userData.plumes);
   const wall = cutOf((o) => o.userData.role === "mass");
   assert.match(smoke, /diffuseColor\.a \*= 1\.0 - cutShare/);
   assert.doesNotMatch(smoke, /discard/, "a grainy rim on something that could simply be thinner");

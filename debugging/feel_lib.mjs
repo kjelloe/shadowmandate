@@ -86,6 +86,39 @@ export function percentile(values, p = 0.5) {
   return s[Math.floor(p * (s.length - 1))];
 }
 
+// ── Smoothness ─────────────────────────────────────────────────────────────
+
+// A route of the engine's path finder with several corners in it.
+export function walkWithTurns(tiles, size, random, route) {
+  const cells = roadCells(tiles, size, 6);
+  for (;;) {
+    const from = cells[Math.floor(random() * cells.length)], to = cells[Math.floor(random() * cells.length)];
+    const path = [{ x: from[0], y: from[1] }, ...route(from, to)];
+    let corners = 0;
+    for (let i = 2; i < path.length; i++) {
+      if ((path[i].x - path[i - 1].x) !== (path[i - 1].x - path[i - 2].x)) corners++;
+    }
+    if (corners >= 3 && path.length >= 18 && path.length <= 40) return { from, to };
+  }
+}
+
+// When each view of a 10 Hz server is there, in ms: up to 12 ms early or late, and
+// one in thirty held up by 60 ms, as on a real line.
+export function arrivalTimes(n, random) {
+  return Array.from({ length: n }, (_, k) => k * 100 + (random() - 0.5) * 24 + (random() < 1 / 30 ? 60 : 0)).sort((a, b) => a - b);
+}
+
+// Per-frame movements -> what the eye minds. `uneven`: how much one frame's movement
+// differs from the next one's, as a share of the average movement; 0 is a glide.
+export function jumpStats(values) {
+  if (values.length < 2) throw new Error("feel: no movement was measured");
+  const mean = values.reduce((a, b) => a + b, 0) / values.length;
+  let change = 0;
+  for (let i = 1; i < values.length; i++) change += Math.abs(values[i] - values[i - 1]);
+  return { p50: percentile(values), p95: percentile(values, 0.95), worst: Math.max(...values), mean,
+    uneven: mean ? change / (values.length - 1) / mean : 0 };
+}
+
 // Pixel counts per class -> percent of the picture, plus the plan's groups.
 export function pictureShares(counts) {
   const total = Object.values(counts).reduce((a, b) => a + b, 0);

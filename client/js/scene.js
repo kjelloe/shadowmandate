@@ -17,23 +17,30 @@
 // half the screen showing nothing — which is exactly what playtest 2 saw and
 // reasonably read as "off centre".
 //
-// MOTION IS SMOOTHED HERE, not in the engine. Snapshots arrive at 10Hz and the
-// engine is cell-granular indoors, so drawing raw positions renders as the
-// "completely jerky, lag skip" playtest 13 saw. Every mover is eased toward its
-// reported position by `smoothTo`, and the frame loop runs on rAF instead of on
-// arrival — the simulation stays exactly as discrete as it was.
+// MOTION IS SMOOTHED HERE, not in the engine: views arrive at 10 Hz and the frame
+// loop runs on rAF. smooth.js plays the views back a little behind the newest one,
+// so that everybody walks at an even pace, and the camera glides after the operative
+// AS DRAWN. It used to follow the reported place, which jumped 23 pixels ten times a
+// second under a figure that was smooth.
 
 import * as THREE from "three";
-import { buildGround, buildBlocks, buildClutter, buildRoads, buildParks, setTerrainTokens, createSurface, surfaceHeightAt, softDisc } from "./terrain3d.js";
+import { setTerrainTokens, surfaceHeightAt, softDisc, hash2 } from "./terrain3d.js";
+import { buildCity } from "./cityscape.js";
+import { weatherAt, hourAt } from "./atmosphere.js";
+import { createQuality, startLevel, LEVELS } from "./quality.js";
+import { bodyPose, applyPose } from "./figure.js";
+import { createSprites } from "./glow.js";
+import { createEffects } from "./effects.js";
 import { buildArea, setAreaTokens } from "./area3d.js";
-import { siteRoles, objectiveCell, buildingRole, siteVisual, burnedGuidance, coverShops, pinnedCells, hqInBuilding, moveTarget, walkOffset, pavementOffset, doorFront, ARRIVE_CLAMP, areaView, transitLanes, hoverCarsAt } from "./models.js";
+import { siteRoles, objectiveCell, buildingRole, siteVisual, burnedGuidance, coverShops, pinnedCells, hqInBuilding, moveTarget, walkOffset, pavementOffset, doorFront, ARRIVE_CLAMP, areaView, evacDisplay } from "./models.js";
 import { buildProcedural, applyTint, buildOutline, setHeld, FIGURE_HIP, FIGURE_HEIGHT } from "./asset_factory.js";
 import { slewAlpha, smoothTo, startGait, advanceGait, gaitPose } from "./motion.js";
+import { createPlayback, createFollow, springTo, startTrack, noteTrack, playTrack, startStrider, stride } from "./smooth.js";
 import { createPixelPass } from "./pixelpass.js";
 import { lightFrom } from "./lighting.js";
 import { createHandLayer } from "./handlayer.js";
 import { aimMarks, armedAgent, insidePicture } from "./hand.js";
-import { createCutaway, massIndex, figureBehindMass } from "./cutaway.js";
+import { createCutaway, figureBehindMass } from "./cutaway.js";
 import { resolveVisual, tintFor, detectionMark } from "./asset_resolver.js";
 import { art } from "./assets.js";
 
@@ -181,7 +188,37 @@ export function createScene(canvas) {
     bounce: [new THREE.Color(L.bounce.color), new THREE.Color(DAY.bounce.color), L.bounce.intensity, DAY.bounce.intensity],
     clear: [new THREE.Color(L.clear), new THREE.Color(DAY.clear)],
   } : null;
+  const D = tokens.lightingDusk;
+  const dusk = { key: new THREE.Color(D.key.color), ambient: new THREE.Color(D.ambient.color), bounce: new THREE.Color(D.bounce.color), clear: new THREE.Color(D.clear) };
   let dayMix = 0;   // 0 = night look, 1 = day look
+  let duskMix = 0;  // how much of the light between the two lies over it
+  const backdrop = new THREE.Color(), air = new THREE.Color();
+  // The hour of this frame, from the view alone (D63a).
+  function light(view, dt) {
+    const hour = forced.hour ?? hourAt(view, tokens.look.dusk);
+    // With the phase known the light is where it has to be; without it, dawn takes two seconds.
+    dayMix += (1 - hour.dark - dayMix) * slewAlpha(dt, hour.known ? 0.5 : 2.0);
+    duskMix += (hour.dusk - duskMix) * slewAlpha(dt, 0.5);
+    const m = Math.max(0, Math.min(1, dayMix)), d = duskMix * 0.85, dim = 1 - 0.12 * weather.rain;
+    for (const [lamp, ends, to, more] of [[key, lightEnds.key, dusk.key, D.key.intensity], [ambient, lightEnds.ambient, dusk.ambient, D.ambient.intensity], [bounce, lightEnds.bounce, dusk.bounce, D.bounce.intensity]]) {
+      lamp.color.lerpColors(ends[0], ends[1], m).lerp(to, d);
+      const plain = ends[2] + (ends[3] - ends[2]) * m;
+      lamp.intensity = (plain + (more - plain) * d) * dim;
+    }
+    backdrop.lerpColors(lightEnds.clear[0], lightEnds.clear[1], m).lerp(dusk.clear, d);
+    renderer.setClearColor(backdrop);
+    // What falls on something loose in the air.
+    air.copy(ambient.color).multiplyScalar(ambient.intensity / Math.PI);
+    air.r += (key.color.r * key.intensity) / 5; air.g += (key.color.g * key.intensity) / 5; air.b += (key.color.b * key.intensity) / 5;
+    const { road, windows } = tokens.terrain, lit = 1 - (1 - road.dayGlow) * m;
+    for (const g of city?.roads.glow ?? []) g.material.opacity = g.opacity * lit;
+    for (const h of city?.roads.heads ?? []) h.material.color.lerpColors(h.off, h.lit, lit);
+    for (const w of city?.windowed ?? []) w.emissiveIntensity = 1 - (1 - windows.dayGlow) * m;
+    return 1 - m;
+  }
+  // Only for photographs and probes: an hour or a weather that the city does not have.
+  const forced = { hour: null, rain: null };
+  let weather = { rain: 0, wet: 0 };
   function turnLights(azimuth) {
     key.position.set(...lightFrom(L.key, azimuth));
     bounce.position.set(...lightFrom(L.bounce, azimuth));
@@ -194,27 +231,19 @@ export function createScene(canvas) {
                                // screen; overview is a zoom-out or the minimap
   let shownCells = zoomCells;  // what is drawn: the zoom, eased out while a weapon is drawn
   let drawnShare = 0;          // how far that ease has gone, 0..1
-  let surface = null;          // what a foot stands on (specs/10, 3.1)
-  let mass = null;             // the building boxes, for "does one hide him?"
   let pixelPass = null;        // built the first time the pixel look is asked for
   let pixelLook = false;
   const show = () => (pixelLook ? pixelPass.render(scene, camera) : renderer.render(scene, camera));
   let cutOpen = 0;             // how far the hole round the operative is open
   const cutaway = createCutaway(tokens.cutaway);
   const smokeCut = createCutaway(tokens.cutaway);   // smoke never covers him, building or not
+  const thingCut = createCutaway(tokens.cutaway);   // nor do signs, cars and what stands about
+  const postCut = createCutaway({ clear: tokens.cutaway.post * 0.7, dither: tokens.cutaway.post });
   const stillLegs = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
   let terrainTiles = null;     // kept for the walking-position decision (D61)
   const lane = { x: 0, z: 0 }; // the slewed lateral walk offset (D61)
-  let lampGlow = [];           // cones and pools of the street lamps, dimmed by day
-  let lampHeads = [];          // their heads, which go most of the way to a dead lamp's grey
-  let windowed = [];           // building materials with lit windows, dimmed by day
-  let blinkGroups = null;      // faulty street lamps (playtest 5), toggled by tick
-  let smokeGroups = null;      // chimney plumes (playtest 13), drifted by tick
-  const smokeMat = new THREE.Matrix4();
-  const smokePos = new THREE.Vector3(), smokeScl = new THREE.Vector3();
-  const smokeQuat = new THREE.Quaternion();
+  let city = null;             // everything that stands, shines and drives (cityscape.js)
   let mapSize = 64;
-  let terrain = null;
   const markers = new THREE.Group();
   scene.add(markers);
 
@@ -248,13 +277,15 @@ export function createScene(canvas) {
   // Ask the resolver WHAT to show; the manifest and factory decide HOW. A role
   // the manifest does not know draws nothing and says so, rather than quietly
   // rendering as something else.
-  function takeVisual(role, stateMark = null, zoomScale = 1) {
-    const resolved = resolveVisual(manifest, role);
+  // `look`: the manifest entry to draw, where one role has several; `tone`: a colour of
+  // its own instead of the mark the manifest names.
+  function takeVisual(role, stateMark = null, zoomScale = 1, look = role, tone = null) {
+    const resolved = resolveVisual(manifest, look);
     if (resolved.kind !== "procedural") {
       if (!warned.has(role)) { warned.add(role); console.warn(`no visual for role "${role}"`); }
       return null;
     }
-    let m = pool.find((x) => !x.inUse && x.role === role);
+    let m = pool.find((x) => !x.inUse && x.role === look);
     if (!m) {
       const group = buildProcedural(resolved.key);
       if (!group) return null;
@@ -265,7 +296,7 @@ export function createScene(canvas) {
       group.scale.setScalar(baseScale);
       group.userData.role = role;
       if (resolved.entry.outline) group.userData.outline = buildOutline(group);
-      m = { role, group, inUse: false, baseScale };
+      m = { role: look, group, inUse: false, baseScale, tint: null };
       pool.push(m);
       markers.add(group);
     }
@@ -274,8 +305,8 @@ export function createScene(canvas) {
     // Markers that are INFORMATION (sites, the pin) shrink as you close in
     // (playtest 9: "4 times too big at max zoom"); world objects pass 1.
     m.group.scale.setScalar(m.baseScale * zoomScale);
-    const tint = tintFor(tokens, resolved.entry, stateMark);
-    if (tint) applyTint(m.group, tint);
+    const tint = tone ?? tintFor(tokens, resolved.entry, stateMark);
+    if (tint && tint !== m.tint) { applyTint(m.group, tint); m.tint = tint; }
     return m.group;
   }
 
@@ -291,38 +322,54 @@ export function createScene(canvas) {
   // Where everybody was drawn this frame, by the same keys as the easing.
   const placed = new Map();
   const placeOf = (key) => placed.get(key) ?? null;
-  const hand = createHandLayer(scene, tokens, { still: stillLegs });
-  function drawPerson(key, role, x, z, { mark = null, posture = null, facing = null,
-    heading = 0, ground = () => 0, down = false, drawn = 0 } = {}) {
-    const p = smoothPos(key, x, z);
+  // Momentary light and dust, in the street and indoors alike.
+  const fx = createSprites(420), dust = createSprites(160, { additive: false });
+  fx.mesh.renderOrder = 7; dust.mesh.renderOrder = 2;
+  scene.add(fx.mesh, dust.mesh);
+  const effects = createEffects(tokens.effects, { still: stillLegs });
+  const hand = createHandLayer(scene, tokens, { still: stillLegs, light: fx, effects });
+  function drawPerson(key, role, x, z, { mark = null, posture = null, facing = null, looks = true,
+    heading = 0, ground = () => 0, down = false, drawn = 0, cells = false, look = role, tone = null, seed = 0 } = {}) {
+    const p = cells ? stridePos(key, x, z) : { x, z };
     const walk = tokens.walk;
     const before = gaits.get(key);
     facing = hand.facing(key, frameAt, placeOf) ?? facing;
     const gait = advanceGait(before ?? startGait(p.x, p.z, facing ?? heading),
       p.x, p.z, frameDt, walk, { snap: SNAP_CELLS, facing });
     gait.crouch = smoothTo(before?.crouch, posture === "sneak" ? 1 : 0, frameAlpha, 2);
+    gait.hurry = smoothTo(before?.hurry, posture === "hurry" ? 1 : 0, frameAlpha, 2);
     gait.level = smoothTo(before?.level, ground(p.x, p.z), slewAlpha(frameDt, 0.04), 1);
+    // Going down and getting up take a moment; whoever is first seen lying, lies.
+    const fell = before?.fallen ?? (down ? 1 : 0), step = stillLegs ? 1 : frameDt / walk.fallSeconds;
+    gait.fallen = down ? Math.min(1, fell + step) : Math.max(0, fell - step);
     gaits.set(key, gait);
-    const g = takeVisual(role, mark);
+    const g = takeVisual(role, mark, 1, look, tone);
     placed.set(key, { x: p.x, y: gait.level, z: p.z });
     if (!g) return { ...p, y: gait.level };
     setHeld(g, down ? 0 : drawn);
-    const pose = stillLegs ? { leg: 0, lift: 0 } : gaitPose(gait, walk, FIGURE_HIP * figureScale);
-    const lean = (posture === "sneak" ? walk.leanSneak : posture === "hurry" ? walk.leanHurry : 0)
-      * DEG * gait.going;
-    g.position.set(p.x, gait.level + (down ? 0 : pose.lift), p.z);
+    const legs = stillLegs ? NO_LEGS : gaitPose(gait, walk, FIGURE_HIP * figureScale);
+    const fall = 1 - (1 - gait.fallen) ** 2, hit = FLINCH * hand.flinch(key, frameAt);
+    const pose = bodyPose({ going: gait.going, crouch: gait.crouch, hurry: gait.hurry, swing: legs.leg, phase: gait.phase, fall,
+      time: clockSeconds, seed: seed || hashOf(key), cfg: walk, still: stillLegs, looks, armed: drawn > 0 }, poseNow);
+    pose.lean -= hit;
+    g.position.set(p.x, gait.level + (1 - fall) * legs.lift + fall * 0.012, p.z);
     g.rotation.order = "YXZ";
-    g.rotation.set(down ? -Math.PI / 2 : lean - FLINCH * hand.flinch(key, frameAt), gait.heading, 0);
+    g.rotation.set(fall ? -fall * Math.PI / 2 : 0, gait.heading, 0);
     g.scale.y *= 1 - (1 - walk.sneakHeight) * gait.crouch;
-    // The lean is the body's: a leg that leaned too would push its foot into the ground.
-    for (const [name, side] of [["legL", 1], ["legR", -1]]) {
-      g.traverse((o) => { if (o.name === name) o.rotation.x = down ? 0 : side * pose.leg - lean; });
-    }
+    applyPose(g, pose, legs.leg, fall);
     if (g.userData.outline) g.userData.outline.color.set(tokens.marks[mark ?? role]);
     takeDisc(tokens.ground.shade, p.x, gait.level, p.z);
     return { ...p, y: gait.level, heading: gait.heading };
   }
-  const onStreet = (x, z) => (surface ? surfaceHeightAt(surface, x, z) : 0);
+  const PASSERSBY = ["civilian", "civilianHood", "civilianHat"];
+  const NO_LEGS = { leg: 0, lift: 0 }, poseNow = {};
+  let clockSeconds = 0;            // for what moves by itself; stands still in a frozen picture
+  const seeds = new Map();
+  function hashOf(key) {
+    if (!seeds.has(key)) { let h = 7; for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0; seeds.set(key, 1 + (h % 9973)); }
+    return seeds.get(key);
+  }
+  const onStreet = (x, z) => (city ? surfaceHeightAt(city.surface, x, z) : 0);
 
   const spotOf = (cellX, cellY) => {
     const x = cellX + 0.5, z = cellY + 0.5;
@@ -330,7 +377,7 @@ export function createScene(canvas) {
   };
   // Standing with a weapon drawn, he looks at the first one he could hit.
   function facingAim(key, aims) {
-    const me = eased.get(key), target = aims.find((a) => !a.blocked);
+    const me = placeOf(key) ?? tracks.get(key), target = aims.find((a) => !a.blocked);
     if (!me || !target || (gaits.get(key)?.going ?? 0) > 0.3) return null;
     const p = placeOf(target.at) ?? target.spot;
     return Math.atan2(p.x - me.x, p.z - me.z);
@@ -340,13 +387,16 @@ export function createScene(canvas) {
   // Open the buildings in front of the operative while one hides him.
   function drawCutaway(at) {
     const height = FIGURE_HEIGHT * figureScale;
-    const hidden = !!at && !!mass
-      && figureBehindMass(mass, at.x, at.y, at.z, height, drawnAzimuth, PITCH);
+    const hidden = !!at && !!city?.mass
+      && figureBehindMass(city.mass, at.x, at.y, at.z, height, drawnAzimuth, PITCH);
     cutOpen += ((hidden ? 1 : 0) - cutOpen) * slewAlpha(frameDt, tokens.cutaway.fadeSeconds / 3);
     if (cutOpen < 0.01) cutOpen = 0;
     cutaway.open(cutOpen);
+    // As wide as the hole in the houses while that is open, else no wider than he needs.
+    thingCut.open(at ? Math.max(0.5, cutOpen) : 0);
+    postCut.open(at ? 1 : 0);
     smokeCut.open(at ? 1 : 0);
-    if (at) for (const cut of [cutaway, smokeCut]) cut.aim(at.x, at.y + height / 2, at.z, drawnAzimuth, PITCH);
+    if (at) for (const cut of [cutaway, smokeCut, thingCut, postCut]) cut.aim(at.x, at.y + height / 2, at.z, drawnAzimuth, PITCH);
   }
 
   // A beam is a variable-length line rather than a fixed model, so it is drawn
@@ -428,6 +478,21 @@ export function createScene(canvas) {
     m.group.position.set(x, y + 0.004, z);
   }
 
+  const doorLight = { ...tokens.ground.doorLight };   // fades by day
+  // The doors of premises slide open for the player's own people and for nobody else
+  // (specs/10, 3.6): a door that opened by itself would say that somebody stands there.
+  const doorsOpen = new Map();
+  function openDoor(id, premises, x, z, dt) {
+    let near = 0;
+    for (const at of ownPlaces) if (Math.hypot(at.x - x, at.z - z) < tokens.walk.doorOpens) near = 1;
+    const was = doorsOpen.get(id) ?? 0, open = was + (near - was) * (stillLegs ? 1 : slewAlpha(dt, 0.1));
+    doorsOpen.set(id, open);
+    premises.userData.leaves ??= [premises.getObjectByName("leafL"), premises.getObjectByName("leafR")];
+    premises.userData.leaves.forEach((leaf, side) => { if (leaf) leaf.position.x = (side ? 1 : -1) * (0.065 + 0.115 * open); });
+    if (open > 0.02) fx.push(x + (x - premises.position.x) * 0.35, onStreet(x, z) + 0.02, z + (z - premises.position.z) * 0.35, tokens.body.indoors, 0.45 * open, 0.2, 0.26, premises.rotation.y, { flat: true });
+  }
+  const ownPlaces = [];            // where the player's own people were drawn last frame
+
   function ensureBeacon() {
     if (beacon) return;
     beacon = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({
@@ -443,8 +508,9 @@ export function createScene(canvas) {
   // S05 dropship choreography. Presentation only: it is driven by a wall clock
   // the caller owns, never by the tick, because it is not simulation and must
   // not depend on the world's pacing.
-  let dropship = null;
+  let dropship = null, flying = null;
   function drawDropship(flight, hqCell) {
+    flying = null;
     if (!flight || !hqCell) {
       if (dropship) dropship.visible = false;
       return;
@@ -470,7 +536,13 @@ export function createScene(canvas) {
       hqCell.x + 0.5 + ax * flight.offsetCells,
       flight.height,
       hqCell.y + 0.5 + az * flight.offsetCells);
-    dropship.rotation.y = flight.offsetCells <= 0 ? Math.atan2(ax, az) : Math.atan2(-ax, -az);
+    // It leans into its way, and rocks a little on its engines.
+    const t = performance.now() / 1000, away = Math.max(-1, Math.min(1, flight.offsetCells / 3));
+    dropship.rotation.order = "YXZ";
+    dropship.rotation.set(-0.22 * Math.abs(away), flight.offsetCells <= 0 ? Math.atan2(ax, az) : Math.atan2(-ax, -az), stillLegs ? 0 : 0.03 * Math.sin(t * 2.1));
+    if (!stillLegs) dropship.position.y += 0.012 * Math.sin(t * 2.7);
+    flying = { x: dropship.position.x, z: dropship.position.z, height: dropship.position.y, turn: dropship.rotation.y, hover: flight.phase === "hover",
+      floor: onStreet(dropship.position.x, dropship.position.z) };
   }
 
   // Takes geometry, materials and textures off the graphics card; three.js frees
@@ -493,58 +565,51 @@ export function createScene(canvas) {
     if (shown && shown.size === size && shown.seed === seed && sameList(shown.tiles, tiles)
       && sameList(shown.owner, districts?.owner) && sameList(shown.traits, districts?.traits)) return false;
     shown = { tiles, size, seed, owner: districts?.owner, traits: districts?.traits };
-    if (terrain) { free(terrain); terrain = null; }
+    if (city) { city.free(); city = null; }
     if (areaGroup) { free(areaGroup); areaGroup = null; areaGroupId = -1; }
-    lanes = null;
-    eased.clear(); gaits.clear();
+    tracks.clear(); gaits.clear(); follow.restart(); lying.clear(); doorsOpen.clear(); ownPlaces.length = 0;
     mapSize = size;
     terrainTiles = tiles;
-    terrain = new THREE.Group();
-    terrain.add(buildGround(tiles, size, seed));
-    const blocks = buildBlocks(tiles, size, seed, districts);
-    surface = createSurface(tiles, size, seed, districts);
-    mass = blocks ? massIndex(blocks.userData.boxes, size) : null;
-    if (blocks) {
-      terrain.add(blocks);
-      const smoke = blocks.userData?.smoke?.mesh;
-      windowed = [];
-      blocks.traverse((o) => {
-        if (!o.isMesh) return;
-        (o === smoke ? smokeCut : cutaway).patch(o.material);
-        if (o.material.userData.windows) windowed.push(o.material);
-      });
-      // Chimney smoke rides on the block group (playtest 13, finding 7); it is
-      // drifted per frame from the world tick, like the faulty street lamps.
-      smokeGroups = blocks.userData?.smoke ?? null;
-    } else smokeGroups = null;
-    // Parks: residential ground cover. Districts are required, so a terrain
-    // built before the district map arrives simply has none rather than
-    // scattering trees across the whole city.
-    const parks = buildParks(tiles, size, seed, districts);
-    if (parks) terrain.add(parks);
-    const clutter = buildClutter(tiles, size, seed);
-    if (clutter) terrain.add(clutter);
-    const roads = buildRoads(tiles, size, seed, districts);
-    if (roads) terrain.add(roads);
-    blinkGroups = roads?.userData.blink ?? null;
-    lampGlow = roads?.userData.glow ?? [];
-    lampHeads = roads?.userData.heads ?? [];
-    scene.add(terrain);
+    city = buildCity({ tiles, size, seed, districts, tokens, manifest, cutWalls: cutaway, cutThings: thingCut, cutPosts: postCut, cutSmoke: smokeCut });
+    scene.add(city.group);
+    dressLevel();
     return true;
   }
 
-  function resize() {
-    const w = canvas.clientWidth, h = canvas.clientHeight;
-    if (!w || !h) return false;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    renderer.setPixelRatio(dpr);
-    renderer.setSize(w, h, false);
+  // ── How much is drawn (quality.js) ───────────────────────────────────────
+  const small = globalThis.matchMedia?.("(pointer: coarse)")?.matches ?? false;
+  const quality = createQuality(startLevel({ coarse: small }));
+  let rainWanted = !small;         // Q74: rain is a setting, off on phones until asked for
+  function dressLevel() {
+    city?.setLevel(quality.level, { rain: rainWanted });
+    ratio = 0; sizeKnown = false;  // the canvas has fewer pixels at a lower level
+  }
+
+  // Asking for clientWidth makes the browser lay the page out if the HUD has just
+  // changed, and setSize clears the canvas: both only when the size is news.
+  let width = 1, height = 1, ratio = 0, sizeKnown = false;
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => { sizeKnown = false; }).observe(canvas);
+  function resize(asked = true) {
+    if (asked || !sizeKnown) {
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      sizeKnown = typeof ResizeObserver !== "undefined" && !!w && !!h;
+      if (!w || !h) return false;
+      const wanted = Math.min(window.devicePixelRatio || 1, [1, 1.5, 2][quality.level]);
+      if (w !== width || h !== height || wanted !== ratio) {
+        width = w; height = h; ratio = wanted;
+        renderer.setPixelRatio(ratio);
+        renderer.setSize(w, h, false);
+      }
+    }
     fitCamera();
     return true;
   }
+  // `shownCells` is where the zoom is going; the picture eases there, so that a notch
+  // of the wheel is a movement and not a cut.
+  let pictureCells = shownCells;
   function fitCamera() {
-    const aspect = (canvas.clientWidth || 1) / (canvas.clientHeight || 1);
-    const halfX = shownCells / 2;
+    const aspect = width / height;
+    const halfX = pictureCells / 2;
     const halfY = halfX / aspect;
     camera.left = -halfX; camera.right = halfX;
     camera.top = halfY; camera.bottom = -halfY;
@@ -557,9 +622,11 @@ export function createScene(canvas) {
     const cfg = tokens.camera.drawn, want = armedAgent(view)?.drawn && !zoomIsHis ? 1 : 0;
     drawnShare += (want - drawnShare) * (stillLegs ? 1 : slewAlpha(dt, cfg.easeSeconds / 3));
     if (Math.abs(want - drawnShare) < 0.002) drawnShare = want;
-    const out = drawnZoom(zoomCells, cfg, (canvas.clientWidth || 1) / (canvas.clientHeight || 1));
+    const out = drawnZoom(zoomCells, cfg, width / height);
     shownCells = zoomCells + (out - zoomCells) * drawnShare;
     if (!armedAgent(view)?.drawn) zoomIsHis = false;
+    pictureCells += (shownCells - pictureCells) * (stillLegs ? 1 : slewAlpha(dt, 0.06));
+    if (Math.abs(shownCells / pictureCells - 1) < 0.001) pictureCells = shownCells;
     fitCamera();
   }
   // THE PLAYER'S OWN ZOOM WINS. It starts from what he sees, ends the camera's help
@@ -588,14 +655,16 @@ export function createScene(canvas) {
   // real distance instead of a constant somebody guessed.
   const CAMERA_DISTANCE = Math.sqrt(HEIGHT ** 2 + (HEIGHT / Math.tan(PITCH)) ** 2);
 
+  const looksAt = { x: 0, z: 0 };        // the middle of the picture, on the ground
   function place(target) {
-    const aspect = (canvas.clientWidth || 1) / (canvas.clientHeight || 1);
-    const halfX = shownCells / 2;
+    const aspect = width / height;
+    const halfX = pictureCells / 2;
     const halfY = halfX / aspect;
     // With a weapon drawn the camera goes a little past the edge of the map: whoever
     // he can hit there must be in the picture, from his boots to his head.
     const margin = Math.max(0, clampMargin(halfX, halfY, PITCH, drawnAzimuth) - tokens.camera.drawn.overscroll * drawnShare);
     const c = clampCamera(target, mapSize, margin, margin);
+    looksAt.x = c.x; looksAt.z = c.y;
     const back = HEIGHT / Math.tan(PITCH);
     camera.position.set(c.x + back * Math.sin(drawnAzimuth), HEIGHT, c.y + back * Math.cos(drawnAzimuth));
     camera.lookAt(c.x, 0, c.y);
@@ -603,44 +672,94 @@ export function createScene(canvas) {
   }
 
   // ── Smoothing (playtest 13, finding 6: "movement was completely jerky") ────
-  // One eased position per mover, keyed by a stable id. The engine still moves
-  // in whole cells on a 10Hz tick; this is presentation, exactly like the walk
-  // offset and the dropship — nothing here can desync anything.
-  const eased = new Map();
+  // One track per mover, keyed by a stable id. Presentation only: nothing here can
+  // desync anything.
+  const playback = createPlayback({ behind: tokens.walk.behindTicks });
+  const tracks = new Map();
   let frameAlpha = 1;              // recomputed per frame from real elapsed time
   const SNAP_CELLS = 4;            // beyond this it is a teleport, not a walk
+  function trackOf(key, make) {
+    let t = tracks.get(key);
+    if (!t) { t = make(); t.isNew = true; tracks.set(key, t); } else t.isNew = false;
+    t.kept = true;
+    return t;
+  }
+  // Reported in 256ths of a cell: agents and rivals on the street.
   function smoothPos(key, x, z) {
-    const prev = eased.get(key);
-    const next = {
-      x: smoothTo(prev?.x, x, frameAlpha, SNAP_CELLS),
-      z: smoothTo(prev?.z, z, frameAlpha, SNAP_CELLS),
-      seen: true,
-    };
-    eased.set(key, next);
-    return next;
+    const t = trackOf(key, startTrack);
+    noteTrack(t, playback.count, x, z, SNAP_CELLS);
+    return playTrack(t, playback.at);
+  }
+  // Reported in whole cells: patrols, passers-by, everybody in a compound.
+  const pacing = { count: 0, pace: 0, dt: 0, snap: SNAP_CELLS };
+  function stridePos(key, x, z) {
+    pacing.count = playback.count; pacing.pace = playback.pace; pacing.dt = frameDt;
+    return stride(trackOf(key, () => startStrider(x, z)), x, z, pacing);
   }
   // Movers that vanish (a rival leaving view, a compound emptying) must not
   // keep stale entries forever, or a returning id resumes from where it was
   // last drawn — which after a sortie is a different city.
-  function sweepEased() {
-    for (const [k, v] of eased) {
-      if (!v.seen) { eased.delete(k); gaits.delete(k); } else v.seen = false;
+  function sweepTracks() {
+    for (const [k, v] of tracks) {
+      if (!v.kept) { tracks.delete(k); gaits.delete(k); } else v.kept = false;
     }
   }
 
+  // The camera glides after whoever it follows; indoors and outdoors are two places.
+  const follow = createFollow(tokens.camera.follow);
+  const ahead = { x: 0, z: 0 };
+  // Where somebody is going, as far as he is really going.
+  function wayOf(key) {
+    const g = gaits.get(key), going = stillLegs ? 0 : g?.going ?? 0;
+    ahead.x = g ? Math.sin(g.heading) * going : 0;
+    ahead.z = g ? Math.cos(g.heading) * going : 0;
+    return ahead;
+  }
+
+  const me = { x: 0, z: 0 }, NOWHERE = { x: 0, z: 0 };
+  let indoors = false;
+  function lookAt(x, z, way, dt) { return follow.step(x, z, way.x, way.z, dt, SNAP_CELLS); }
+
+  // The walking position (D61): slew the drawn offset toward the pure decision, so
+  // kerb-hops and street crossings are visible movement. A null decision means
+  // "standing — hold the position you have".
+  function easeLane(view, own, dt) {
+    const dest = moveTarget(view);
+    if (moveHint && dest) moveHint = { ...moveHint, ...dest };
+    const wanted = walkOffset(view, terrainTiles, mapSize, moveHint);
+    if (!wanted) return;
+    // First sight of the operative: he is already standing there.
+    if (!own || tracks.get(`agent:${own.id}`)?.isNew || !laneKnown) {
+      lane.x = wanted.dx; lane.z = wanted.dz; laneMove.vx = laneMove.vz = 0;
+      laneKnown = !!own;
+      return;
+    }
+    laneMove.x = lane.x; laneMove.z = lane.z;
+    springTo(laneMove, wanted.dx, wanted.dz, tokens.walk.laneSeconds, dt);
+    lane.x = laneMove.x; lane.z = laneMove.z;
+  }
+  const laneMove = { x: 0, z: 0, vx: 0, vz: 0 };
+  let laneKnown = false;
+
   let lastFrameAt = 0;
   function draw(view, pinnedIds = null) {
-    if (!view || !resize()) return;
+    if (!view || !resize(false)) return;
     // Real elapsed time, so easing is the same speed on a 144Hz laptop and a
     // 30Hz phone. Clamped: a backgrounded tab returns with a multi-second gap,
     // and easing "the rest of the way" over one frame is the snap this exists
     // to avoid.
     const now = (typeof performance !== "undefined" ? performance.now() : Date.now());
-    const dt = lastFrameAt ? Math.min(0.25, (now - lastFrameAt) / 1000) : 0.1;
+    const dt = lastFrameAt ? Math.max(0, Math.min(0.25, (now - lastFrameAt) / 1000)) : 0.1;
     lastFrameAt = now;
     frameAlpha = slewAlpha(dt, 0.07);
     frameDt = dt;
     frameAt = now;
+    playback.frame(view, now / 1000, dt);
+    if (quality.frame(dt)) dressLevel();
+    // The world's tick, running on between two views: what is animated by it glides too.
+    const tick = (view.tick ?? 0) - (playback.count - playback.at);
+    clockSeconds = (((tick % 36000) + 36000) % 36000) / 10;
+    weather = forced.rain !== null ? { rain: forced.rain, wet: forced.rain } : weatherAt(tick, shown?.seed ?? 0, tokens.look.weather);
     easeZoom(view, dt);
     placed.clear();
     // The quarter turn eases; going the short way round matters, or turning
@@ -661,57 +780,46 @@ export function createScene(canvas) {
     // Information markers shrink to a quarter at full close-up (playtest 9).
     const markerZoom = Math.max(0.25, Math.min(1, shownCells / 12));
 
-    // D63a: ease the lights toward the phase the VIEW reports (engine truth,
-    // no client cycle maths). Runs before the mode branch: the compound is
-    // the same night the street is having.
-    if (lightEnds) {
-      const target = view.night ? 0 : 1;
-      // Was a flat 0.05 per snapshot; on rAF that would fade dawn six times
-      // faster. Same ~2s constant, expressed in seconds.
-      dayMix += (target - dayMix) * slewAlpha(dt, 2.0);
-      const m = Math.max(0, Math.min(1, dayMix));
-      key.color.lerpColors(lightEnds.key[0], lightEnds.key[1], m);
-      key.intensity = lightEnds.key[2] + (lightEnds.key[3] - lightEnds.key[2]) * m;
-      ambient.color.lerpColors(lightEnds.ambient[0], lightEnds.ambient[1], m);
-      ambient.intensity = lightEnds.ambient[2] + (lightEnds.ambient[3] - lightEnds.ambient[2]) * m;
-      bounce.color.lerpColors(lightEnds.bounce[0], lightEnds.bounce[1], m);
-      bounce.intensity = lightEnds.bounce[2] + (lightEnds.bounce[3] - lightEnds.bounce[2]) * m;
-      renderer.setClearColor(new THREE.Color().lerpColors(lightEnds.clear[0], lightEnds.clear[1], m));
-      const lit = 1 - (1 - tokens.terrain.road.dayGlow) * m;
-      for (const g of lampGlow) g.material.opacity = g.opacity * lit;
-      for (const h of lampHeads) h.material.color.lerpColors(h.off, h.lit, lit);
-      for (const w of windowed) w.emissiveIntensity = 1 - (1 - tokens.terrain.windows.dayGlow) * m;
-    }
-
+    const dark = light(view, dt);
+    city?.begin(); fx.clear(); dust.clear();
+    doorLight.opacity = tokens.ground.doorLight.opacity * (0.3 + 0.7 * dark);
     // S17: inside a mission area the diorama IS the compound. The street
     // stays loaded and hidden — exit is a visibility flip, not a rebuild.
     const av = areaView(view);
     if (av) {
       aimed = [];
       hand.draw(now, { me: null, aims: [], placeOf });
-      drawAreaMode(av, view.tick);
-      sweepEased();
+      drawAreaMode(av, tick);
+      sweepTracks();
+      effects.draw(now, fx, dust);
+      fx.send(); dust.send();
       show();
       return;
     }
+    if (indoors) { indoors = false; follow.restart(); }
     if (areaGroup) areaGroup.visible = false;
-    if (terrain) terrain.visible = true;
+    if (city) city.group.visible = true;
 
     const own = view.agents?.find((a) => a.state === 1) ?? view.agents?.[0];
-    const follow = own
-      ? { x: own.x / CELL, y: own.y / CELL }
-      : view.hq ? { x: view.hq.cellX + 0.5, y: view.hq.cellY + 0.5 }
-        : { x: view.size / 2, y: view.size / 2 };
+    // The operative as he will be drawn: the played-back place and his side of the street.
+    if (own) {
+      const p = smoothPos(`agent:${own.id}`, own.x / CELL, own.y / CELL);
+      me.x = p.x; me.z = p.z;
+    }
+    easeLane(view, own, dt);
+    const eye = own ? lookAt(me.x + lane.x, me.z + lane.z, wayOf(`agent:${own.id}`), dt)
+      : view.hq ? lookAt(view.hq.cellX + 0.5, view.hq.cellY + 0.5, NOWHERE, dt)
+        : lookAt(view.size / 2, view.size / 2, NOWHERE, dt);
     // Free look: while panned the camera holds the player's chosen ground
     // instead of the operative. The offset is stored rather than an absolute
     // position, so the view still travels with the operative — looking two
     // streets ahead should not become looking at a fixed patch of city.
-    const target = pan ? { x: follow.x + pan.dx, y: follow.y + pan.dy } : follow;
-    place(target);
+    place({ x: eye.x + (pan?.dx ?? 0), y: eye.z + (pan?.dy ?? 0) });
 
     // Procedural visuals stand ON the ground; their own geometry carries the
     // height, so the renderer no longer guesses a lift per marker type.
-    const at = (obj, cx, cy, h = 0) => { if (obj) obj.position.set(cx, h, cy); return obj; };
+    const put = (obj, cx, cy, h = 0) => { if (obj) obj.position.set(cx, h, cy); return obj; };
+    const at = put;
 
     // What a site MEANS to this player — the job you took, something on your
     // board, or scenery — is carried by shape and tint together (7a).
@@ -726,9 +834,12 @@ export function createScene(canvas) {
       const front = doorFront(terrainTiles, mapSize, b.cellX, b.cellY) ?? { dx: 0, dz: 0 };
       const premises = at(takeVisual(buildingRole(b.kind)),
         b.cellX + 0.5 - front.dx * 0.26, b.cellY + 0.5 - front.dz * 0.26);
-      if (premises) premises.rotation.y = Math.atan2(front.dx, front.dz);
+      if (premises) {
+        premises.rotation.y = Math.atan2(front.dx, front.dz);
+        openDoor(b.id, premises, b.cellX + 0.5 + front.dx * 0.1, b.cellY + 0.5 + front.dz * 0.1, dt);
+      }
       const [px, pz] = [b.cellX + 0.5 + front.dx * 0.14, b.cellY + 0.5 + front.dz * 0.14];
-      takeDisc(tokens.ground.doorLight, px, onStreet(px, pz), pz);
+      takeDisc(doorLight, px, onStreet(px, pz), pz);
     }
     for (const h of view.holdingSites) at(takeVisual("holding"), h.cellX + 0.5, h.cellY + 0.5);
     if (view.hq) {
@@ -760,13 +871,13 @@ export function createScene(canvas) {
       const role = p.disabled ? "guardDown" : p.alerted ? "patrolAlert" : "patrol";
       const kerb = pavementOffset(terrainTiles, mapSize, p.x, p.y, p.id);
       const sp = drawPerson(`patrol:${p.id}`, role, p.x + 0.5 + kerb.dx, p.y + 0.5 + kerb.dz,
-        { posture: p.alerted ? "hurry" : null, ground: onStreet, down: !!p.disabled });
+        { posture: p.alerted ? "hurry" : null, ground: onStreet, down: !!p.disabled, cells: true });
       // An alerted patrol PULSES and wears a bigger ring (playtest 13, finding
       // 4: "patrols when spotted should be red-marked in game"). The tint alone
       // was doing the work, and at 1/8 figure scale a recoloured figure the
       // size of a thumbnail is not a warning.
       const ring = p.alerted
-        ? npcRing * 1.55 * (1 + 0.14 * Math.sin(view.tick / 2))
+        ? npcRing * 1.55 * (1 + 0.14 * Math.sin(tick / 2))
         : npcRing;
       at(takeRing(tokens.marks[role], ring), sp.x, sp.z, sp.y);
     }
@@ -798,7 +909,8 @@ export function createScene(canvas) {
       obj.rotation.y = octantToRadians(c.facing);
     }
     for (const r of view.rivals) {
-      const sr = drawPerson(`rival:${r.id}`, "rival", r.x / CELL, r.y / CELL,
+      const seen = smoothPos(`rival:${r.id}`, r.x / CELL, r.y / CELL);
+      const sr = drawPerson(`rival:${r.id}`, "rival", seen.x, seen.z,
         { heading: octantToRadians(r.facing), ground: onStreet, drawn: r.drawn, down: r.state === 2 });
       at(takeRing(tokens.marks.rival, npcRing), sr.x, sr.z, sr.y);
       if (r.protected) at(takeRing(tokens.marks.protected, npcRing * 1.45, true), sr.x, sr.z, sr.y);
@@ -806,33 +918,19 @@ export function createScene(canvas) {
     // S17 ambient life: the crowd. No rings — rings are for things that
     // matter, and a bystander's whole message is that they do not.
     for (const c of view.civilians ?? []) {
-      const kerb = pavementOffset(terrainTiles, mapSize, c.x, c.y, c.id);
-      drawPerson(`civ:${c.id}`, "civilian", c.x + 0.5 + kerb.dx, c.y + 0.5 + kerb.dz,
-        { posture: c.fleeing ? "hurry" : null, heading: octantToRadians(c.facing), ground: onStreet });
+      const kerb = pavementOffset(terrainTiles, mapSize, c.x, c.y, c.id), key = `civ:${c.id}`;
+      const h = hash2(0x5ee7, c.id, 1), wear = tokens.body.streetwear;
+      drawPerson(key, "civilian", c.x + 0.5 + kerb.dx, c.y + 0.5 + kerb.dz,
+        { posture: c.fleeing ? "hurry" : null, heading: octantToRadians(c.facing), ground: onStreet, cells: true,
+          look: PASSERSBY[c.id % PASSERSBY.length], tone: wear[Math.floor(h * wear.length) % wear.length], seed: c.id + 1 });
+      // Whoever has an umbrella opens it, unless he is running for his life.
+      const at_ = placed.get(key);
+      if (at_ && weather.rain > 0.25 && !c.fleeing && h < 0.6) {
+        const u = put(takeVisual("umbrella", null, Math.min(1, (weather.rain - 0.2) * 4), "umbrella", tokens.look.umbrellas[c.id % tokens.look.umbrellas.length]), at_.x, at_.z, at_.y);
+        if (u) u.rotation.y = c.id;
+      }
     }
-    // Hover cars: client-side theatre on the transit lanes, derived from the
-    // tick so every client shows the same traffic. Lanes computed once per
-    // terrain.
-    if (!lanes && terrainTiles) lanes = transitLanes(terrainTiles, mapSize);
-    const carCount = 2 * Math.max(1, view.districts?.length ?? 3);
-    for (const car of hoverCarsAt(view.tick, lanes ?? [], carCount)) {
-      const fig = at(takeVisual("hoverCar"), car.x + 0.5, car.y + 0.5);
-      if (!fig) continue;
-      fig.rotation.y = Math.atan2(car.dx, car.dy);
-      takeDisc(tokens.ground.carShade, car.x + 0.5, onStreet(car.x + 0.5, car.y + 0.5), car.y + 0.5);
-    }
-    // The walking position (D61): slew the drawn offset toward the pure
-    // decision, so kerb-hops and street crossings are visible movement. A
-    // null decision means "standing — hold the position you have".
     const dest = moveTarget(view);
-    if (moveHint && dest) moveHint = { ...moveHint, ...dest };
-    const laneTarget = walkOffset(view, terrainTiles, mapSize, moveHint);
-    if (laneTarget) {
-      // First sight of the operative: he is already standing there.
-      const laneEase = own && eased.has(`agent:${own.id}`) ? slewAlpha(dt, 1.25) : 1;
-      lane.x += (laneTarget.dx - lane.x) * laneEase;
-      lane.z += (laneTarget.dz - lane.z) * laneEase;
-    }
     let hero = null;
     const aims = aimMarks(view).map((a) => ({
       ...a, at: a.kind === "agent" ? `rival:${a.id}` : `patrol:${a.id}`,
@@ -842,15 +940,16 @@ export function createScene(canvas) {
       // The agent's tint is its DETECTION state — gameplay information, so it
       // comes from the resolver rather than being decided here.
       const stateMark = detectionMark(a.detection);
-      const p = drawPerson(`agent:${a.id}`, "agent", a.x / CELL + lane.x, a.y / CELL + lane.z,
+      const at = a === own ? me : smoothPos(`agent:${a.id}`, a.x / CELL, a.y / CELL);
+      const p = drawPerson(`agent:${a.id}`, "agent", at.x + lane.x, at.z + lane.z,
         { mark: stateMark, posture: POSTURE[a.stance], heading: octantToRadians(a.facing), ground: onStreet,
           facing: a === own ? facingAim(`agent:${a.id}`, aims) : null, drawn: a.drawn, down: a.state === 2 });
       if (a === own) hero = p;
-      if (a.protectedTicks > 0) at(takeRing(tokens.marks.protected, figureRing * 1.35, true), p.x, p.z, p.y);
+      if (a.protectedTicks > 0) put(takeRing(tokens.marks.protected, figureRing * 1.35, true), p.x, p.z, p.y);
       // The ring is how you find your own operative in a busy street. It is a
       // HUD affordance rather than a thing in the world, so it is not a
       // manifest visual.
-      at(takeRing(tokens.marks[stateMark], figureRing), p.x, p.z, p.y);
+      put(takeRing(tokens.marks[stateMark], figureRing), p.x, p.z, p.y);
     }
     drawCutaway(hero);
     for (const a of aims) {
@@ -858,7 +957,7 @@ export function createScene(canvas) {
       at(takeRing(tokens.marks[a.blocked ? "aimBlocked" : "aimClear"], npcRing * 1.8, true), p.x, p.z, p.y);
     }
     hand.draw(now, { me: aims.length ? hero : null, heading: hero?.heading, aims, placeOf,
-      pixel: shownCells / (canvas.clientWidth || 1) });
+      pixel: pictureCells / width });
     aimed = aims;
     // Pinned contracts (playtest 3): a steady watched-ring at each pinned
     // objective, in the pinned mark — the pulse stays reserved for the
@@ -881,7 +980,7 @@ export function createScene(canvas) {
       const ring = takeRing(tokens.marks.coverShop, ringZoom);
       if (ring) {
         at(ring, respray.cellX + 0.5, respray.cellY + 0.5, 0.12);
-        ring.scale.setScalar(ringZoom * (1 + 0.35 * (0.5 + 0.5 * Math.sin(view.tick / 3))));
+        ring.scale.setScalar(ringZoom * (1 + 0.35 * (0.5 + 0.5 * Math.sin(tick / 3))));
       }
     }
     // The destination pin: a bobbing cone over the cell the move order is
@@ -902,7 +1001,7 @@ export function createScene(canvas) {
         movePinRing.rotation.x = -Math.PI / 2;
         scene.add(movePinRing);
       }
-      const bob = 0.06 * Math.sin(view.tick / 2);
+      const bob = 0.06 * Math.sin(tick / 2);
       // The pin stands on the SPOT the player tapped (playtest 11), not the
       // cell centre — the same clamp the arrival offset uses, so the pin and
       // the operative's final position agree.
@@ -919,38 +1018,18 @@ export function createScene(canvas) {
 
     // Faulty street lamps blink in two opposite phases off the world tick —
     // decorative, so it keys off the same clock as everything else animated.
-    if (blinkGroups) {
-      const phase = Math.floor(view.tick / 6) % 2 === 0;
-      for (const p of blinkGroups.A) p.visible = phase;
-      for (const p of blinkGroups.B) p.visible = !phase;
-    }
-
-    // Smoke drift. Each puff rises and leans away on its own phase, so a row of
-    // stacks does not pulse in unison — keyed off the world tick like every
-    // other animated thing here, so two clients watching the same works see the
-    // same weather.
-    if (smokeGroups) {
-      const t = view.tick / 22;
-      for (const d of smokeGroups.drift) {
-        const climb = (t + d.phase) % 1;
-        const lean = 0.15 + climb * 0.7 + d.k * 0.08;
-        const grow = d.r * (1 + climb * 1.3);
-        // Reused temporaries: this runs for every puff on every frame now that
-        // drawing is on rAF, and allocating three objects per puff per frame
-        // would make the GC the most expensive thing in the plume.
-        smokePos.set(d.x + lean * 0.55, d.base + climb * 1.1, d.z + lean * 0.35);
-        smokeScl.set(grow, grow * 0.8, grow);
-        smokeMat.compose(smokePos, smokeQuat, smokeScl);
-        smokeGroups.mesh.setMatrixAt(d.idx, smokeMat);
-      }
-      smokeGroups.mesh.instanceMatrix.needsUpdate = true;
+    const blink = city?.roads.blink;
+    if (blink) {
+      const phase = Math.floor(tick / 6) % 2 === 0;
+      for (const p of blink.A) p.visible = phase;
+      for (const p of blink.B) p.visible = !phase;
     }
 
     // The objective beacon, pulsing so it reads as live rather than painted on.
     const objective = objectiveCell(view);
     if (objective) {
       ensureBeacon();
-      const pulse = 0.5 + 0.35 * Math.sin(view.tick / 4);
+      const pulse = 0.5 + 0.35 * Math.sin(tick / 4);
       beacon.visible = true; halo.visible = true;
       beacon.scale.set(markerZoom, 1, markerZoom);
       beacon.position.set(objective.cellX + 0.5, 4.5, objective.cellY + 0.5);
@@ -962,8 +1041,49 @@ export function createScene(canvas) {
       beacon.visible = false; halo.visible = false;
     }
 
-    sweepEased();
+    sweepTracks();
+    drawMoments(view, now);
+    drawCity(tick, dt, dark);
+    fx.send(); dust.send();
     show();
+  }
+
+  // What happens to whom, at the places they have just been drawn.
+  const lying = new Map();         // rivals who lay there last frame
+  function drawMoments(view, now) {
+    ownPlaces.length = 0;
+    for (const a of view.agents) { const at = placeOf(`agent:${a.id}`); if (at) ownPlaces.push(at); }
+    for (const p of view.patrols) {
+      const at = p.disabled && placeOf(`patrol:${p.id}`);
+      if (at) effects.arcs(at, now, fx);
+    }
+    // Taken away from under his eyes: he lay there a frame ago, beside one of yours, and is gone.
+    const near = (a) => view.agents.some((o) => { const p = o.state === 1 && placeOf(`agent:${o.id}`); return p && Math.hypot(p.x - a.x, p.z - a.z) < 1.3; });
+    for (const [id, at] of lying) {
+      if (!view.rivals.some((r) => r.id === id) && near(at)) { effects.burst("taken", { x: at.x, y: at.y + 0.06, z: at.z }, now); effects.burst("puff", at, now); }
+    }
+    lying.clear();
+    for (const r of view.rivals) { const at = r.state === 2 && placeOf(`rival:${r.id}`); if (at) lying.set(r.id, at); }
+    const evac = evacDisplay(view);
+    if (evac) {
+      const x = view.hq.cellX + 0.5, z = view.hq.cellY + 0.5;
+      effects.evac({ x, y: onStreet(x, z), z }, now, fx, { color: tokens.marks.ownHq, paused: evac.paused });
+    }
+    if (flying) effects.ship(flying, now, fx, dust, city?.shade ?? dust);
+    effects.draw(now, fx, dust);
+  }
+
+  // Everything that belongs to no one, after the people: cars look where they are.
+  const toward = { x: 0, z: 1 };
+  // Cells along the longer side of the picture: a phone sees twice as far up the street
+  // as it is wide, and rain and haze have to reach that far.
+  const longSide = () => pictureCells * Math.max(1, height / width);
+  function drawCity(tick, dt, dark) {
+    if (!city) return;
+    toward.x = Math.sin(drawnAzimuth); toward.z = Math.cos(drawnAzimuth);
+    const damp = tokens.look.wet.night * dark;
+    city.frame({ tick, dt, dark, rain: weather.rain, wet: Math.max(weather.wet, damp), focus: looksAt, toward, tilt: PITCH,
+      span: longSide(), pixel: pictureCells / width, near: pictureCells * 1.15 + 0.5, people: placed, air });
   }
 
   // ── S17: the compound diorama ────────────────────────────────────────────
@@ -972,6 +1092,7 @@ export function createScene(canvas) {
   const AREA_ORIGIN = { x: -60, z: -60 };
   let areaGroup = null, areaGroupId = -1;
 
+  const inArea = (gx, gy) => [AREA_ORIGIN.x + gx + 0.5, AREA_ORIGIN.z + gy + 0.5];
   function drawAreaMode(av, tick) {
     const { area, self } = av;
     // THE COMPOUND IS PLAYED AT STREET SCALE (playtest 13, finding 6: "size of
@@ -992,11 +1113,11 @@ export function createScene(canvas) {
       rings: figureRings(figureScale, shownCells),
       markerZoom: Math.max(0.25, Math.min(1, shownCells / 12)),
     };
-    if (terrain) terrain.visible = false;
+    if (city) city.group.visible = false;
     if (movePin) { movePin.visible = false; movePinRing.visible = false; }
     if (areaGroupId !== area.id) {
       if (areaGroup) free(areaGroup);
-      areaGroup = buildArea(area, AREA_ORIGIN.x, AREA_ORIGIN.z);
+      areaGroup = buildArea(area, AREA_ORIGIN.x, AREA_ORIGIN.z, { look: tokens.look, patch: (m) => thingCut.patch(m) });
       areaGroupId = area.id;
       scene.add(areaGroup);
     }
@@ -1009,13 +1130,13 @@ export function createScene(canvas) {
     // reason `clampCameraRect` exists: a compound is 24x16, not square, and
     // clamping both axes against one size would either crop the long axis or
     // let the short one show black.
-    const aspect = (canvas.clientWidth || 1) / (canvas.clientHeight || 1);
-    const halfX = shownCells / 2, halfY = halfX / aspect;
+    const aspect = width / height;
+    const halfX = pictureCells / 2, halfY = halfX / aspect;
     const margin = clampMargin(halfX, halfY, PITCH, drawnAzimuth);
-    const follow = smoothPos(`acam:${area.id}`, self.areaCol + 0.5, self.areaRow + 0.5);
-    const want = pan
-      ? { x: follow.x + pan.dx, y: follow.z + pan.dy }
-      : { x: follow.x, y: follow.z };
+    if (!indoors) { indoors = true; follow.restart(); }
+    const selfKey = `aself:${area.id}`, walked = stridePos(selfKey, ...inArea(self.areaCol, self.areaRow));
+    const eye = lookAt(walked.x - AREA_ORIGIN.x, walked.z - AREA_ORIGIN.z, wayOf(selfKey), frameDt);
+    const want = { x: eye.x + (pan?.dx ?? 0), y: eye.z + (pan?.dy ?? 0) };
     const c = clampCameraRect(want, area.width, area.height, margin, margin);
     const cx = AREA_ORIGIN.x + c.x, cz = AREA_ORIGIN.z + c.y;
     const back = HEIGHT / Math.tan(PITCH);
@@ -1027,7 +1148,6 @@ export function createScene(canvas) {
       return obj;
     };
 
-    const inArea = (gx, gy) => [AREA_ORIGIN.x + gx + 0.5, AREA_ORIGIN.z + gy + 0.5];
     const ring = (colour, scale, p) => takeRing(colour, scale).position.set(p.x, 0.04, p.z);
 
     // Guards: role carries the state (manifest tints), ring matches the radarless
@@ -1039,17 +1159,22 @@ export function createScene(canvas) {
       // A downed guard lies down — the one pose change that must be legible.
       // Compounds count quarter turns where the street counts eighths.
       const p = drawPerson(`aguard:${area.id}:${g.id}`, role, ...inArea(g.x, g.y),
-        { facing: octantToRadians(g.facing * 2), down: !!g.down, posture: g.alerted ? "hurry" : null });
+        { facing: octantToRadians(g.facing * 2), looks: false, down: !!g.down, posture: g.alerted ? "hurry" : null, cells: true });
       ring(tokens.marks[role], s.rings.npc, p);
     }
     for (const t of area.terminals) at(takeVisual("terminal"), t.x, t.y);
     for (const o of area.occupants ?? []) {
-      const p = drawPerson(`aocc:${area.id}:${o.id}`, "rival", ...inArea(o.x, o.y), { down: o.state === 2 });
+      const p = drawPerson(`aocc:${area.id}:${o.id}`, "rival", ...inArea(o.x, o.y), { down: o.state === 2, cells: true });
       ring(tokens.marks.rival, s.rings.npc, p);
     }
     const stateMark = detectionMark(self.detection);
-    const sp = drawPerson(`aself:${area.id}`, "agent", ...inArea(self.areaCol, self.areaRow),
+    const sp = drawPerson(selfKey, "agent", walked.x, walked.z,
       { mark: stateMark, posture: POSTURE[self.stance] });
+    thingCut.open(1);
+    thingCut.aim(sp.x, sp.y + (FIGURE_HEIGHT * figureScale) / 2, sp.z, drawnAzimuth, PITCH);
+    toward.x = Math.sin(drawnAzimuth); toward.z = Math.cos(drawnAzimuth);
+    looksAt.x = cx; looksAt.z = cz;
+    areaGroup.userData.frame({ tick, focus: looksAt, toward, span: longSide(), pixel: pictureCells / width, tilt: PITCH });
     ring(tokens.marks[stateMark], s.rings.own, sp);
 
     // Exit affordance: a steady ring on each entry door, in the landing mark —
@@ -1104,7 +1229,7 @@ export function createScene(canvas) {
   // Where a place in the world is on the screen, in the canvas's own pixels.
   function onScreen({ x, y, z }, up = 0) {
     const v = new THREE.Vector3(x, y + up, z).project(camera);
-    return { sx: ((v.x + 1) / 2) * canvas.clientWidth, sy: ((1 - v.y) / 2) * canvas.clientHeight };
+    return { sx: ((v.x + 1) / 2) * width, sy: ((1 - v.y) / 2) * height };
   }
   const shotKeys = (e, own) => {
     const keyOf = (id) => (id < 0 ? null : own.has(id) ? `agent:${id}` : `rival:${id}`);
@@ -1113,8 +1238,6 @@ export function createScene(canvas) {
 
   // The lateral the player ASKED for, remembered per move order (D61).
   let moveHint = null;
-  // S17: transit lanes for the hover-car theatre, computed once per terrain.
-  let lanes = null;
   function setMoveHint(hint) { moveHint = hint; }
 
   return {
@@ -1138,8 +1261,16 @@ export function createScene(canvas) {
       const d = panDelta(dxPx, dyPx, drawnAzimuth, PITCH, shownCells / w);
       pan = { dx: (pan?.dx ?? 0) + d.dx, dy: (pan?.dy ?? 0) + d.dy };
     },
-    recentre() { pan = null; },
+    // The camera glides back from where he had pushed it.
+    recentre() { if (pan) follow.nudge(pan.dx, pan.dy); pan = null; },
     isPanned: () => pan !== null,
+    // ── Quality and settings ───────────────────────────────────────────────
+    quality: () => LEVELS[quality.level],
+    setQuality(name) { quality.fix(name); dressLevel(); },     // null: chosen by itself again
+    setRain(on) { rainWanted = !!on; dressLevel(); },
+    rainShown: () => rainWanted,
+    // For a photograph or a probe: an hour { dark, dusk } or a rain (0 to 1) of its own; null ends it.
+    stage({ hour = null, rain = null } = {}) { forced.hour = hour ? { known: true, ...hour } : null; forced.rain = rain; },
     setPixelLook(on) {
       pixelLook = !!on;
       if (on) pixelPass ??= createPixelPass(renderer, tokens.pixelPass);
@@ -1165,12 +1296,12 @@ export function createScene(canvas) {
     // What the page writes over the picture: aim marks and words, in pixels.
     overlay(buttons = []) {
       return {
-        aims: aimed.map((a) => ({ ...a, ...insidePicture(onScreen(placeOf(a.at) ?? a.spot, 0.1), canvas.clientWidth, canvas.clientHeight, buttons) })),
-        words: hand.words(performance.now(), placeOf).map((w) => ({ ...w, ...insidePicture(onScreen(w.place, 0.26 + 0.08 * w.age), canvas.clientWidth, canvas.clientHeight) })),
+        aims: aimed.map((a) => ({ ...a, ...insidePicture(onScreen(placeOf(a.at) ?? a.spot, 0.1), width, height, buttons) })),
+        words: hand.words(performance.now(), placeOf).map((w) => ({ ...w, ...insidePicture(onScreen(w.place, 0.26 + 0.08 * w.age), width, height) })),
       };
     },
     // Read by debugging/dbg_feel.mjs, which measures THIS renderer's picture
     // instead of rebuilding a scene of its own that could drift from it.
-    inspect: () => ({ scene, camera, renderer, shownCells }),
+    inspect: () => ({ scene, camera, renderer, shownCells, city, weather, looksAt }),
   };
 }

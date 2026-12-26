@@ -421,3 +421,39 @@ The operative and a rival have a second right arm, raised, with the item in it
 about twice life size and pale; at true size they are two pixels. New marks:
 `protected`, `aimClear`, `aimBlocked`. `tokens.shot` holds the colours and times of a
 shot. A patrol that has been put out, and a rival who is down, lie on the ground.
+
+## The street close to, the air, and even movement (LS-1, 2026-12-26; specs/10 CF-4, most of CF-6, CF-7, CF-8)
+
+**The owner has not approved this look or any before it.** Every number and colour named here is in
+`style_tokens.json`: `look`, `dressing`, `traffic`, `effects`, `lightingDusk`, `walk`, `camera.follow`.
+
+| File | What |
+|---|---|
+| `smooth.js` | Movement between two views; the camera's glide |
+| `cityscape.js` | The standing city as one thing, for the diorama and the title alike. It is never handed a view |
+| `bake.js` | What stands still, poured into one mesh per surface and 24-cell chunk |
+| `citylook.js` | Grain, courses, grime, water, glass and haze, in the shaders of surfaces that were there |
+| `signs.js`, `dressing.js` | Signs in invented glyphs; roofs, fronts, kerbs, cables, parked cars |
+| `glow.js` | Halo, colour on wall and paving, reflection; moving sprites. No real light, no blur pass |
+| `traffic.js`, `trafficview.js` | Where every car and train is; how they are drawn |
+| `atmosphere.js`, `effects.js`, `figure.js` | Hour, rain, steam, litter; sparks, arcs, dropship, way out; how bodies move |
+| `quality.js` | How much is drawn |
+
+- **Movement.** Everybody is drawn 1.25 ticks behind the newest view, on the line between two places the
+  server sent, never ahead of it. The camera follows the operative as DRAWN. It looks 0.4 cell ahead of him.
+- **Traffic is scenery** and a function of tiles, seed and tick. Lanes form closed rounds that share no lane; every
+  junction arm has its own green; cars of a round are whole signal cycles apart. So two never meet, and no car
+  looks at another. A car climbs over a person only if this frame has drawn him.
+- **Fog.** Doors open for the player's own people only. Arcs, umbrellas and the light of a capture belong to
+  somebody drawn. Lamps in a compound neither move nor point: a sweeping beam would read as something that sees,
+  so the searchlights that were asked for are fixed lamps.
+- **What stands about** is on the frontage or the kerb line, outside the 0.2 ring; overhead things begin half a cell
+  up. Smoke, signs, cars and furniture open round the operative at all times, a lamp post only as wide as he is.
+- **Weather** (Q74): a shower of 4 minutes in every 20, from tick and seed. No rule reads it. A setting in City Info,
+  off on phones.
+- **Hour.** Dusk takes the last 9% of the day, so the street is dark when the engine's night begins.
+- **Quality rule.** Phones (coarse pointer) begin at medium, others at high. Every 2 s the 75th percentile of the
+  frame time is judged: over 24 ms twice running is a step down, under 18.5 ms six times a step up. A level left
+  twice for being slow is not tried again. Low: fewer pixels and drops; no halo, reflection, steam or litter.
+- **Colours of vertices are four bytes.** Three to a corner cost 38 ms a frame where four cost 3 (guarded).
+- **Not built:** the crowd (CE-2), sound (CF-5), a drone, shutters, going inside seen as one movement.

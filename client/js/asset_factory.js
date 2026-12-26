@@ -90,44 +90,71 @@ function tilt(mesh, rx = 0, ry = 0, rz = 0) { mesh.rotation.set(rx, ry, rz); ret
 // 0.00-0.08, legs 0.08-0.44, coat skirt 0.30-0.72 (overlapping the thigh),
 // coat body 0.70-1.04, head crown at 1.45.
 //
-// The legs are two named groups hung from the hip, so the scene can swing them.
+// A FIGURE HAS JOINTS (S15): legs that hang from the hip, and an `upper` body that
+// leans and shifts its weight, with a skirt, two arms and a head of its own. figure.js
+// says how they stand; the scene only passes it on.
 export const FIGURE_HIP = 0.44;
 export const FIGURE_HEIGHT = 1.455;
+const WAIST = 0.72, SHOULDER = 1.05, NECK = 1.19;
 
-function leg(name, x) {
-  const C = body();
+function joint(name, x, y, z, ...parts) {
   const g = new THREE.Group();
   g.name = name;
-  g.position.set(x, FIGURE_HIP, 0);
-  g.add(place(box(0.11, 0.08, 0.16, C.visor), 0, 0.04 - FIGURE_HIP, 0.01));
-  g.add(place(box(0.10, 0.36, 0.13, C.trouser), 0, 0.26 - FIGURE_HIP, 0));
+  g.position.set(x, y, z);
+  for (const p of parts) { p.position.x -= x; p.position.y -= y; p.position.z -= z; }
+  g.add(...parts);
   return g;
 }
 
-function personCore(coatHex) {
-  const g = new THREE.Group();
+function leg(name, x) {
   const C = body();
-  // Boots, then long narrow legs. Narrower than before: "sleeker" is mostly a
-  // width decision, and the legs are the part a coat does not hide.
+  return joint(name, x, FIGURE_HIP, 0,
+    place(box(0.105, 0.075, 0.17, C.visor), x, 0.0375, 0.015),
+    place(box(0.09, 0.17, 0.115, C.trouser), x, 0.155, 0),
+    place(box(0.105, 0.21, 0.135, C.trouser), x, 0.335, 0));
+}
+
+// Rounder than a box and cheaper than a sphere: a ring of eight sides, flat front to back.
+function drum(rTop, rBottom, h, flat, hex, token) {
+  const m = cyl(rTop, rBottom, h, 8, hex, token);
+  m.geometry.rotateY(Math.PI / 8).scale(1, 1, flat);
+  return m;
+}
+
+// `long`: the operatives' coat. Everybody else wears a jacket, so the coat stays their mark.
+function personCore(coatHex, { long = true, sleeve = coatHex } = {}) {
+  const g = new THREE.Group(), C = body();
   g.add(leg("legL", -0.075), leg("legR", 0.075));
-  // The coat: a long flared skirt below, a fitted body above. Two masses
-  // rather than one box — that break at the waist is what stops a tall figure
-  // reading as a plank.
-  g.add(place(box(0.34, 0.42, 0.26, coatHex), 0, 0.51, 0));       // skirt, to the knee
-  g.add(place(box(0.30, 0.34, 0.22, coatHex), 0, 0.87, 0));       // coat body
-  // Arms hang long and CLOSE. The old figure splayed them to +/-0.25 with a
-  // 0.09 tilt, which put the hands 0.58 apart — wider than the figure was
-  // anything else, and the real reason it read as stocky. Measure the whole
-  // bounding box, not the coat: sleekness is decided by the widest thing.
-  // His right arm is named, because a drawn weapon raises it (holding, below).
-  const right = [
-    place(tilt(box(0.085, 0.44, 0.115, coatHex), 0, 0, 0.05), -0.175, 0.85, 0),
-    place(box(0.07, 0.07, 0.09, C.skin), -0.19, 0.62, 0.02),
-  ];
-  for (const part of right) { part.name = "armDown"; g.add(part); }
-  g.add(place(tilt(box(0.085, 0.44, 0.115, coatHex), 0, 0, -0.05), 0.175, 0.85, 0));
-  g.add(place(box(0.07, 0.07, 0.09, C.skin), 0.19, 0.62, 0.02));
-  return g;
+  const skirt = long
+    ? joint("skirt", 0, WAIST, 0,
+      place(drum(0.155, 0.212, 0.44, 0.76, coatHex), 0, 0.5, 0),
+      place(box(0.012, 0.40, 0.02, C.trouser), 0, 0.49, 0.158),
+      place(box(0.05, 0.05, 0.02, C.coatDark), 0, WAIST, 0.118))
+    : joint("skirt", 0, WAIST, 0, place(drum(0.155, 0.165, 0.18, 0.74, coatHex), 0, 0.64, 0));
+  const arm = (name, x) => joint(name, x, SHOULDER, 0,
+    place(tilt(box(0.088, 0.24, 0.115, sleeve), 0, 0, x < 0 ? 0.05 : -0.05), x * 1.0, 0.95, 0),
+    place(tilt(box(0.078, 0.22, 0.10, sleeve), -0.16, 0, 0), x * 1.04, 0.745, 0.016),
+    place(box(0.062, 0.075, 0.08, C.skin), x * 1.04, 0.605, 0.036));
+  const upper = joint("upper", 0, WAIST, 0,
+    skirt,
+    place(drum(0.17, 0.148, 0.34, 0.68, coatHex), 0, 0.87, 0),
+    place(drum(0.156, 0.156, 0.035, 0.74, C.trouser), 0, WAIST + 0.005, 0),        // belt
+    arm("armL", 0.185),
+    // His right arm goes away when a drawn weapon raises the other one (holding, below).
+    arm("armDown", -0.185));
+  g.add(upper);
+  return { figure: g, upper };
+}
+// Adds to the upper body at the height the part has on the whole figure.
+function wear(upper, ...parts) {
+  for (const p of parts) p.position.y -= WAIST;
+  upper.add(...parts);
+}
+function headOf(...parts) {
+  const C = body();
+  return joint("head", 0, NECK, 0,
+    place(cyl(0.045, 0.05, 0.08, 3, C.skin), 0, 1.21, 0),
+    place(sphere(0.1, 8, 6, C.skin), 0, 1.318, 0.006), ...parts);
 }
 
 // The same arm raised, with each item that can be in the hand (WH-1). A hand's
@@ -136,82 +163,118 @@ function personCore(coatHex) {
 // Keyed as `drawn` counts: the item's slot + 1.
 const HELD = {
   2: (C) => [
-    place(box(0.10, 0.12, 0.30, C.disruptor, "wornMetal"), -0.17, 0.98, 0.56),
-    place(box(0.13, 0.15, 0.07, C.disruptorTip, "signal"), -0.17, 0.98, 0.74),
+    place(box(0.10, 0.12, 0.26, C.disruptor, "wornMetal"), -0.17, 0.98, 0.54),
+    place(box(0.05, 0.05, 0.16, C.visor), -0.17, 1.06, 0.52),
+    place(tilt(torus(0.075, 0.018, 5, 8, C.disruptorTip, "signal"), 0, 0, 0), -0.17, 0.98, 0.68),
+    place(box(0.13, 0.15, 0.05, C.disruptorTip, "signal"), -0.17, 0.98, 0.75),
   ],
   3: (C) => [
     place(box(0.07, 0.09, 0.40, C.sidearm, "wornMetal"), -0.17, 1.0, 0.62),
-    place(box(0.06, 0.15, 0.08, C.visor), -0.17, 0.90, 0.48),
+    place(box(0.03, 0.025, 0.05, C.visor), -0.17, 1.056, 0.79),
+    place(tilt(box(0.06, 0.15, 0.08, C.visor), 0.25), -0.17, 0.90, 0.47),
   ],
 };
-function holding(g, coatHex) {
+function holding({ figure, upper }, coatHex) {
   const C = body();
-  const raised = new THREE.Group();
-  raised.name = "armRaised";
+  const raised = joint("armRaised", 0, WAIST, 0,
+    place(tilt(box(0.09, 0.10, 0.22, coatHex), 0.12), -0.175, 1.0, 0.13),
+    place(box(0.085, 0.09, 0.18, coatHex), -0.17, 0.98, 0.31),
+    place(box(0.08, 0.08, 0.08, C.skin), -0.17, 0.97, 0.43));
+  raised.position.y = 0;
   raised.visible = false;
-  raised.add(place(box(0.09, 0.10, 0.34, coatHex), -0.17, 0.98, 0.24));
-  raised.add(place(box(0.08, 0.08, 0.08, C.skin), -0.17, 0.97, 0.43));
   for (const [drawn, parts] of Object.entries(HELD)) {
-    const held = new THREE.Group();
-    held.name = `held${drawn}`;
-    held.add(...parts(C));
+    const held = joint(`held${drawn}`, 0, 0, 0, ...parts(C));
+    held.position.y = -WAIST;
     raised.add(held);
   }
-  g.add(raised);
-  return g;
+  upper.add(raised);
+  return figure;
 }
 
 // `drawn` as the engine reports it: 0, or the item's slot + 1. A figure without
 // a raised arm (a patrol, a passer-by's shape) is left alone.
 export function setHeld(figure, drawn) {
+  if (figure.userData?.held === drawn) return;
   const raised = figure.getObjectByName("armRaised");
   if (!raised) return;
+  figure.userData.held = drawn;
   raised.visible = drawn > 0;
-  for (const o of figure.children) if (o.name === "armDown") o.visible = !(drawn > 0);
+  figure.getObjectByName("armDown").visible = !(drawn > 0);
   for (const o of raised.children) if (o.name.startsWith("held")) o.visible = o.name === `held${drawn}`;
 }
 
-// An upright person. The tintable band sits at the shoulders where it reads
-// from a 45-degree camera without being the whole figure.
-function buildAgent() {
-  const C = body();
-  const g = personCore(C.coat);
-  // A full shoulder yoke, not a pinstripe: this is the detection readout.
-  g.add(place(tintable(box(0.36, 0.18, 0.25, "#ffffff", "firmPanel")), 0, 1.08, 0));
-  // A POPPED collar, standing proud of the shoulders. On a long coat this is
-  // the single detail that says trench rather than overcoat.
-  g.add(place(box(0.24, 0.11, 0.20, C.coatDark), 0, 1.21, -0.015));
-  g.add(place(sphere(0.115, 12, 9, C.skin), 0, 1.31, 0));
-  g.add(place(sphere(0.105, 10, 6, C.visor), 0, 1.35, -0.025));     // hair cap
-  return holding(g, C.coat);
+// The tintable band sits at the shoulders where it reads from a 45-degree camera
+// without being the whole figure: a full yoke, not a pinstripe, because it is the
+// detection readout.
+const yoke = (y = 1.085) => place(tintable(drum(0.16, 0.203, 0.17, 0.74, "#ffffff", "firmPanel")), 0, y, 0);
+
+// An upright person in a long coat with a POPPED collar: on a long coat this is the
+// single detail that says trench rather than overcoat.
+function operative(coatHex, collarHex) {
+  const C = body(), core = personCore(coatHex);
+  wear(core.upper, yoke(),
+    place(tilt(box(0.03, 0.10, 0.12, collarHex), 0, 0, 0.18), -0.082, 1.2, 0),
+    place(tilt(box(0.03, 0.10, 0.12, collarHex), 0, 0, -0.18), 0.082, 1.2, 0),
+    place(box(0.15, 0.10, 0.03, collarHex), 0, 1.2, -0.062),
+    // The state again on belt and hem: from behind and above, the head covers half the yoke.
+    place(tintable(drum(0.16, 0.16, 0.03, 0.76, "#ffffff", "firmPanel")), 0, WAIST + 0.015, 0),
+    headOf(place(sphere(0.108, 7, 4, C.visor), 0, 1.338, -0.02),                   // hair
+      place(box(0.17, 0.035, 0.05, C.visor), 0, 1.325, 0.09)));                    // glasses
+  return holding(core, coatHex);
 }
+function buildAgent() { const C = body(); return operative(C.coat, C.coatDark); }
 
 // A rival reads as a person too — the shape is the same because they ARE the
 // same kind of thing; the tint and the darker coat carry the difference.
-function buildRival() {
-  const C = body();
-  const g = personCore(C.coatDark);
-  g.add(place(tintable(box(0.36, 0.18, 0.25, "#ffffff", "firmPanel")), 0, 1.08, 0));
-  g.add(place(box(0.24, 0.11, 0.20, C.trouser), 0, 1.21, -0.015));
-  g.add(place(sphere(0.115, 12, 9, C.skin), 0, 1.31, 0));
-  g.add(place(sphere(0.105, 10, 6, C.visor), 0, 1.35, -0.025));
-  return holding(g, C.coatDark);
-}
+function buildRival() { const C = body(); return operative(C.coatDark, C.trouser); }
 
 // A patrol is a thing that is LOOKING. The peaked cap and visor give it a
 // direction-reading silhouette that a person figure does not have.
 function buildPatrol() {
-  const C = body();
-  const g = personCore(C.coatDark);
+  const C = body(), core = personCore(C.coatDark, { long: false });
   // Tinted torso AND cap: an alerted patrol has to be unmissable across a
   // street, which a hat brim alone is not.
-  g.add(place(tintable(box(0.36, 0.18, 0.27, "#ffffff", "firmPanel")), 0, 1.05, 0));
-  g.add(place(sphere(0.115, 12, 9, C.skin), 0, 1.26, 0));
-  g.add(place(tintable(cone(0.18, 0.20, 10, "#ffffff", "firmPanel")), 0, 1.43, 0));
-  g.add(place(box(0.24, 0.05, 0.10, C.visor), 0, 1.30, 0.12));
-  // A shoulder lamp: the working-kit detail that separates uniform from coat.
-  g.add(place(box(0.07, 0.06, 0.07, C.bars), -0.18, 1.16, 0.06));
-  g.add(place(cyl(0.02, 0.02, 0.05, 6, C.visor), -0.18, 1.20, 0.06));
+  wear(core.upper, yoke(1.06),
+    place(box(0.2, 0.2, 0.05, C.visor), 0, 0.92, 0.1),                             // vest
+    place(tintable(box(0.2, 0.03, 0.02, "#ffffff", "firmPanel")), 0, 0.9, 0.128),
+    place(box(0.07, 0.06, 0.07, C.bars), -0.16, 1.16, 0.05),                       // shoulder lamp
+    place(cyl(0.02, 0.02, 0.05, 6, C.visor), -0.16, 1.2, 0.05),
+    place(box(0.05, 0.12, 0.06, C.bars), 0.16, 0.76, 0.02),                        // radio
+    headOf(place(tintable(cyl(0.15, 0.115, 0.085, 10, "#ffffff", "firmPanel")), 0, 1.405, 0),
+      place(box(0.2, 0.022, 0.12, C.visor), 0, 1.362, 0.12)));
+  return core.figure;
+}
+
+// People who live here. No long coat, that is the operatives' mark; three shapes, and
+// the scene gives each a colour of tokens.body.streetwear. What they carry or wear on
+// the head has the colour of their mark in the legend.
+const carried = () => TOKENS?.marks?.civilian;
+function passerby(extra) {
+  const C = body(), core = personCore(C.coatDark, { long: false });
+  const jacket = tintable(drum(0.178, 0.17, 0.37, 0.72, "#ffffff"));
+  wear(core.upper, place(jacket, 0, 0.93, 0), ...extra(C));
+  return core.figure;
+}
+function buildCivilian() {
+  return passerby((C) => [place(drum(0.10, 0.15, 0.06, 0.8, C.trouser), 0, 1.14, 0),
+    place(box(0.07, 0.13, 0.05, carried()), 0.19, 0.66, 0.06),                       // a bag
+    headOf(place(sphere(0.117, 9, 6, C.hair), 0, 1.34, -0.024))]);
+}
+function buildCivilianHood() {
+  return passerby((C) => [place(tintable(sphere(0.135, 9, 7, "#ffffff")), 0, 1.33, -0.03),
+    place(box(0.17, 0.2, 0.07, carried()), 0, 0.96, -0.14),                         // a rucksack
+    headOf()]);
+}
+function buildCivilianHat() {
+  return passerby((C) => [place(tilt(drum(0.09, 0.14, 0.05, 0.8, C.skin), 0), 0, 1.13, 0),
+    headOf(place(cyl(0.09, 0.105, 0.09, 9, carried()), 0, 1.405, 0), place(cyl(0.165, 0.165, 0.018, 10, carried()), 0, 1.365, 0.004))]);
+}
+// Opened when it rains, over whoever carries one.
+function buildUmbrella() {
+  const g = new THREE.Group(), C = body();
+  g.add(place(tintable(cone(0.42, 0.17, 8, "#ffffff")), 0, 1.66, 0), place(cyl(0.012, 0.012, 0.75, 5, C.bars), 0, 1.3, 0));
+  g.add(place(sphere(0.02, 5, 4, C.bars), 0, 1.755, 0), place(cone(0.40, 0.15, 8, C.visor), 0, 1.645, 0));
+  g.add(place(tilt(torus(0.03, 0.009, 4, 6, C.bars), 0, Math.PI / 2), 0, 0.93, 0));
   return g;
 }
 
@@ -307,7 +370,15 @@ function kiosk(roofBuilder) {
   for (const [x, z] of [[-0.36, -0.36], [0.36, -0.36], [-0.36, 0.36], [0.36, 0.36]]) {
     g.add(place(cyl(0.03, 0.035, 0.56, 6, C.post), x, 0.28, z));
   }
-  g.add(place(box(0.26, 0.34, 0.04, C.visor), 0, 0.17, 0.37));          // doorway
+  // A doorway with somebody at home: light behind two leaves that slide apart when
+  // the operative comes (scene.js moves them).
+  g.add(place(new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.34, 0.02), new THREE.MeshBasicMaterial({ color: new THREE.Color(C.indoors) })), 0, 0.17, 0.362));
+  for (const side of [-1, 1]) {
+    const leaf = place(box(0.13, 0.34, 0.03, C.visor), side * 0.065, 0.17, 0.385);
+    leaf.name = side < 0 ? "leafL" : "leafR";
+    leaf.add(place(box(0.012, 0.09, 0.012, C.bars), -side * 0.045, 0, 0.02));
+    g.add(leaf);
+  }
   g.add(place(box(0.32, 0.04, 0.05, C.post), 0, 0.36, 0.37));           // lintel
   g.add(place(box(0.04, 0.34, 0.05, C.post), -0.15, 0.17, 0.37));       // jambs
   g.add(place(box(0.04, 0.34, 0.05, C.post), 0.15, 0.17, 0.37));
@@ -489,30 +560,73 @@ function buildDropship() {
 }
 
 
-// S17 ambient life: the sci-fi hover car. A low slab riding a glow, canopy
-// forward, headlight cone leading — pure street theatre on the transit
-// lanes. The tintable spine varies the coachwork per car.
+// Traffic (CF-4): three bodies on a cushion of air. The coachwork is the tint slot;
+// traffic takes its colour from tokens.traffic.paints. The model's nose is +Z.
+// A body is a box whose top is smaller than its floor: `front` and `back` say by how much.
+function wedge(w, h, l, front, back, side, hex, token) {
+  const g = new THREE.BoxGeometry(w, h, l), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    if (p.getY(i) < 0) continue;
+    p.setX(i, p.getX(i) * (1 - side));
+    p.setZ(i, p.getZ(i) > 0 ? p.getZ(i) - front : p.getZ(i) + back);
+  }
+  g.computeVertexNormals();
+  const flat = g.toNonIndexed();
+  flat.computeVertexNormals();
+  return new THREE.Mesh(flat, mat(hex, token));
+}
+function chassis(C, length) {
+  return [
+    place(box(0.38, 0.05, length - 0.08, C.visor), 0, 0.075, 0),
+    place(box(0.07, 0.07, 0.3, C.bars), -0.17, 0.07, length * 0.27), place(box(0.07, 0.07, 0.3, C.bars), 0.17, 0.07, length * 0.27),
+    place(box(0.07, 0.07, 0.3, C.bars), -0.17, 0.07, -length * 0.27), place(box(0.07, 0.07, 0.3, C.bars), 0.17, 0.07, -length * 0.27),
+  ];
+}
+function lampsOf(C, length, y) {
+  return [-0.13, 0.13].flatMap((x) => [
+    place(box(0.08, 0.035, 0.02, C.headlight), x, y, length / 2 - 0.005),
+    place(box(0.09, 0.03, 0.02, C.taillight), x, y + 0.02, -length / 2 + 0.005)]);
+}
 function buildHoverCar() {
-  const g = new THREE.Group();
-  const C = body();
-  g.add(place(box(0.34, 0.10, 0.78, C.kioskRoof), 0, 0.16, 0));           // hull
-  g.add(place(tilt(cone(0.17, 0.22, 6, C.kioskRoof), Math.PI / 2), 0, 0.16, 0.48)); // nose
-  g.add(place(box(0.26, 0.10, 0.26, C.visor), 0, 0.24, 0.10));            // canopy
-  g.add(place(box(0.30, 0.04, 0.20, C.post), 0, 0.14, -0.42));            // tail
-  g.add(place(box(0.10, 0.03, 0.55, C.bars), -0.17, 0.10, 0));            // skirts
-  g.add(place(box(0.10, 0.03, 0.55, C.bars), 0.17, 0.10, 0));
-  // The headlight: a translucent cone thrown forward at kerb height.
-  const beam = cone(0.13, 0.75, 6, "#ffffff");
-  beam.material.transparent = true; beam.material.opacity = 0.18;
-  beam.rotation.x = -Math.PI / 2;
-  beam.position.set(0, 0.13, 0.95);
-  g.add(beam);
-  g.add(place(tintable(box(0.22, 0.05, 0.60, "#ffffff", "signal")), 0, 0.235, -0.05));
+  const g = new THREE.Group(), C = body();
+  g.add(...chassis(C, 1.38));
+  g.add(place(tintable(wedge(0.42, 0.13, 1.38, 0.10, 0.03, 0.06, "#ffffff", "firmPanel")), 0, 0.165, 0));
+  g.add(place(wedge(0.37, 0.14, 0.72, 0.20, 0.13, 0.16, C.carGlass, "glass"), 0, 0.30, -0.08));
+  g.add(place(tintable(box(0.29, 0.02, 0.36, "#ffffff", "firmPanel")), 0, 0.376, -0.11));
+  g.add(place(box(0.36, 0.02, 0.07, C.visor), 0, 0.235, -0.62));
+  g.add(...lampsOf(C, 1.38, 0.16));
+  return g;
+}
+function buildHoverVan() {
+  const g = new THREE.Group(), C = body();
+  g.add(...chassis(C, 1.44));
+  g.add(place(tintable(wedge(0.43, 0.33, 1.02, 0.0, 0.0, 0.03, "#ffffff", "firmPanel")), 0, 0.265, -0.2));
+  g.add(place(tintable(wedge(0.42, 0.16, 0.42, 0.05, 0.0, 0.03, "#ffffff", "firmPanel")), 0, 0.18, 0.5));
+  g.add(place(wedge(0.4, 0.15, 0.34, 0.17, 0.0, 0.08, C.carGlass, "glass"), 0, 0.33, 0.46));
+  for (const z of [-0.5, -0.2, 0.1]) g.add(place(box(0.445, 0.02, 0.03, C.visor), 0, 0.3, z));
+  g.add(place(box(0.2, 0.05, 0.16, C.bars), 0.05, 0.45, -0.35));
+  g.add(...lampsOf(C, 1.44, 0.16));
+  return g;
+}
+function buildHoverPod() {
+  const g = new THREE.Group(), C = body();
+  g.add(...chassis(C, 1.02));
+  g.add(place(tintable(wedge(0.40, 0.14, 1.02, 0.06, 0.06, 0.05, "#ffffff", "firmPanel")), 0, 0.17, 0));
+  g.add(place(wedge(0.37, 0.19, 0.74, 0.16, 0.12, 0.14, C.carGlass, "glass"), 0, 0.33, -0.02));
+  g.add(place(tintable(box(0.3, 0.025, 0.42, "#ffffff", "firmPanel")), 0, 0.43, -0.04));
+  g.add(place(box(0.14, 0.05, 0.07, C.headlight), 0, 0.465, 0.0));                 // a sign on the roof: for hire
+  g.add(...lampsOf(C, 1.02, 0.17));
   return g;
 }
 
 const BUILDERS = {
   hoverCar: buildHoverCar,
+  hoverVan: buildHoverVan,
+  hoverPod: buildHoverPod,
+  civilian: buildCivilian,
+  civilianHood: buildCivilianHood,
+  civilianHat: buildCivilianHat,
+  umbrella: buildUmbrella,
   camera: buildCamera,
   dropship: buildDropship,
   junction: buildJunction,
@@ -539,9 +653,42 @@ export function proceduralKeys() {
 export function buildProcedural(key) {
   const builder = BUILDERS[key];
   if (!builder) return null;
-  const g = builder();
+  const g = compact(builder());
   g.userData.proceduralKey = key;
   return g;
+}
+
+// A model is written as many small parts and drawn as few: within each joint, every
+// part without a name becomes one mesh that carries the colours of its corners. A
+// figure was sixteen draw calls and is eight. Tints, leaves of doors and joints stay.
+const shared = new Map();
+function paintFor(material) {
+  const key = `${material.roughness.toFixed(2)}`;
+  if (!shared.has(key)) shared.set(key, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: material.roughness, metalness: 0 }));
+  return shared.get(key);
+}
+function compact(group) {
+  for (const o of [...group.children]) if (o.isGroup) compact(o);
+  const parts = group.children.filter((o) => o.isMesh && !o.name && !o.children.length && o.material.isMeshStandardMaterial && !o.material.transparent);
+  if (parts.length < 2) return group;
+  const position = [], normal = [], color = [], v = new THREE.Vector3(), turn = new THREE.Matrix3();
+  for (const o of parts) {
+    o.updateMatrix();
+    turn.getNormalMatrix(o.matrix);
+    const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, { r, g, b } = o.material.color;
+    for (let i = 0; i < geo.attributes.position.count; i++) {
+      v.fromBufferAttribute(geo.attributes.position, i).applyMatrix4(o.matrix); position.push(v.x, v.y, v.z);
+      v.fromBufferAttribute(geo.attributes.normal, i).applyMatrix3(turn).normalize(); normal.push(v.x, v.y, v.z);
+      color.push(r, g, b);
+    }
+    group.remove(o);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
+  geo.setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3));
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
+  group.add(new THREE.Mesh(geo, paintFor(parts[0].material)));
+  return group;
 }
 
 // Recolour only the meshes the tint rule allows. Returns how many it touched,
@@ -574,10 +721,14 @@ export function buildOutline(figure) {
       gl_Position = projectionMatrix * (mvPosition + vec4(0.0, 0.0, ${OUTLINE_BIAS}, 0.0));`);
   };
   figure.updateMatrixWorld(true);
-  for (const part of [figure, ...figure.children.filter((o) => o.isGroup)]) {
+  // One for each leg, one for a raised arm, and one for all the rest at rest.
+  const own = (o) => /^leg[LR]$|^armRaised$/.test(o.name), upper = figure.getObjectByName("upper") ?? figure;
+  const parts = [upper];
+  figure.traverse((o) => { if (own(o)) parts.push(o); });
+  for (const part of parts) {
     const inverse = part.matrixWorld.clone().invert(), positions = [];
     const collect = (o) => {
-      if (o !== part && o.isGroup) return;
+      if (o !== part && own(o)) return;
       if (o.isMesh) {
         o.renderOrder = 4;
         const geo = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone())

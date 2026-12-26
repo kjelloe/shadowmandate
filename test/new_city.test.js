@@ -58,8 +58,8 @@ test("SCENE: the traffic drives in the new city's streets", async () => {
   const rows = () => {
     const z = new Set();
     for (let tick = 0; tick < 300; tick += 20) {
-      stage.draw(streetView(SIZE, { tick }));
-      for (const c of stage.people("hoverCar")) z.add(Math.floor(c.position.z));
+      stage.draw(streetView(SIZE, { tick, agents: [operative(8, 8)] }));
+      for (const c of stage.cars()) z.add(Math.floor(c.z));
     }
     return z;
   };

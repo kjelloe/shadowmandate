@@ -8,7 +8,7 @@
 // second copy in terrain3d.js. It is a style token now (D46): the radar and the
 // diorama read the SAME table, so they cannot drift apart, and a Q41c look
 // candidate changes both at once.
-const CELL = 256;
+const CELL = 256, BLOCK = 4;
 
 import { siteRoles, objectiveCell, siteRole, burnedGuidance, pinnedCells, coverShops } from "./models.js";
 import { mark, terrain } from "./assets.js";
@@ -20,19 +20,41 @@ export function createMinimap(canvas) {
 
   // The terrain never changes, so bake it once to an offscreen canvas and blit
   // it each frame. Re-drawing 4096 rects per tick for a 160px widget would be
-  // absurd.
+  // absurd. Several pixels a cell, so that a street is a line and a block has an edge.
+  const FINE = 6;
   function bake(size) {
     baked = document.createElement("canvas");
-    baked.width = size; baked.height = size;
+    baked.width = size * FINE; baked.height = size * FINE;
     const b = baked.getContext("2d");
     const T = terrain();
+    const at = (x, y) => (x < 0 || y < 0 || x >= size || y >= size ? BLOCK : tiles[y * size + x]);
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
         b.fillStyle = T.tiles[tiles[y * size + x]] ?? T.unknown;
-        b.fillRect(x, y, 1, 1);
+        b.fillRect(x * FINE, y * FINE, FINE, FINE);
+        if (at(x, y) !== BLOCK) continue;
+        // The side the light comes from.
+        b.globalAlpha = 0.5;
+        b.fillStyle = T.radarEdge;
+        if (at(x, y - 1) !== BLOCK) b.fillRect(x * FINE, y * FINE, FINE, 1);
+        if (at(x - 1, y) !== BLOCK) b.fillRect(x * FINE, y * FINE, 1, FINE);
+        b.globalAlpha = 1;
       }
     }
     bakedSize = size;
+  }
+
+  // As many pixels as the screen has: on a phone the radar was drawn at half of them.
+  // Asked twice a second, because asking has the browser lay out the page.
+  let shown = 0, dots = 1, askedAt = -1e9;
+  function fit() {
+    const now = Date.now();
+    if (now - askedAt < 500) return;
+    askedAt = now;
+    const css = canvas.clientWidth || canvas.width, ratio = Math.min(globalThis.devicePixelRatio || 1, 3);
+    if (css === shown && ratio === dots) return;
+    shown = css; dots = ratio;
+    canvas.width = canvas.height = Math.round(css * ratio);
   }
 
   return {
@@ -40,10 +62,12 @@ export function createMinimap(canvas) {
     hasTiles() { return tiles !== null; },
     draw(view, pinnedIds = null) {
       if (!view) return;
-      const w = canvas.width, h = canvas.height;
+      fit();
+      const w = shown, h = shown;
+      ctx.setTransform(dots, 0, 0, dots, 0, 0);
       ctx.fillStyle = terrain().backdrop;
       ctx.fillRect(0, 0, w, h);
-      if (baked) ctx.drawImage(baked, 0, 0, bakedSize, bakedSize, 0, 0, w, h);
+      if (baked) ctx.drawImage(baked, 0, 0, bakedSize * FINE, bakedSize * FINE, 0, 0, w, h);
       const s = w / view.size;
       const dot = (cx, cy, colour, r = 1.6) => {
         ctx.fillStyle = colour;

@@ -305,7 +305,7 @@ test("SCENE: a shot is seen for its moment, lights the street, and is gone", asy
   assert.ok(count().light > 0);
   assert.equal(stage.client.overlay().words[0].key, "shot.hit");
   stage.draw(view, 0.15);
-  assert.ok(stage.people("rival")[0].rotation.x < -0.1, "whoever is hit leans back");
+  assert.ok(stage.people("rival")[0].getObjectByName("upper").rotation.x < -0.1, "whoever is hit leans back");
   assert.equal(count().meshes, 1, "only the spark is left");
   for (let i = 0; i < 10; i++) stage.draw(view, 0.2);
   assert.deepEqual(count(), { meshes: 0, light: 0 });
@@ -325,6 +325,7 @@ test("SCENE: under reduced motion a shot has no flash and nobody jerks", async (
     assert.equal(light, 0);
     stage.draw(view, 0.1);
     assert.equal(stage.people("rival")[0].rotation.x, 0);
+    assert.ok(Math.abs(stage.people("rival")[0].getObjectByName("upper").rotation.x) < 1e-9);
   } finally { delete globalThis.matchMedia; }
 });
 

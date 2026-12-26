@@ -4,6 +4,14 @@
   --ink: #E8E6E0; --dim: #8A867E; --bg: #14161A; --panel: #1D2026;
   --line: #2C3038; --slate: #5A6472; --amber: #D9A441; --teal: #3E8E8C;
   --alarm: #B5613C; --burn: #C2452F; --shield: #86D07C;
+  /* Everything over the picture is the same piece of dark glass (S15): square, one
+     thin edge, a brighter one on top where the light comes from. No backdrop blur on
+     the HUD: it would have the browser read the diorama back on every frame. */
+  --glass: linear-gradient(180deg, rgba(34,38,48,.93), rgba(20,22,29,.93));
+  --glass-solid: linear-gradient(180deg, #232732, #181B22);
+  --edge: inset 0 1px 0 rgba(207,232,255,.09), 0 2px 10px rgba(0,0,0,.35);
+  --cut: 3px;
+  --quick: .16s cubic-bezier(.2,.7,.3,1);
 }
 /* TYPOGRAPHY (playtest 13, finding 8): "a cyberpunk font and colouring for all
    menus, whereas dialog text needs to prioritize readability and keep the plain
@@ -104,15 +112,22 @@ button:disabled { color: var(--type-menu-dim); text-shadow: none; }
 #attract { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
 #splash > :not(#attract) { position: relative; z-index: 1; }
 #splash-terminal { font-size: clamp(11px, 2.6vw, 15px); line-height: 1.6;
-  color: var(--ink); background: rgba(16,14,26,.62); border: 1px solid var(--line);
-  padding: 1.2rem 1.6rem; border-radius: 6px; white-space: pre;
+  color: var(--ink); background: linear-gradient(180deg, rgba(20,17,34,.74), rgba(12,11,20,.70)); border: 1px solid var(--line);
+  border-top-color: color-mix(in srgb, var(--type-menu-glow) 45%, var(--line));
+  box-shadow: 0 0 34px rgba(8,6,20,.55), inset 0 0 40px rgba(63,232,255,.035);
+  padding: 1.2rem 1.6rem; border-radius: var(--cut); white-space: pre;
   backdrop-filter: blur(2px); }
 button { font: inherit; min-height: 44px; padding: 0 1.1rem; cursor: pointer;
-  background: var(--panel); color: var(--ink); border: 1px solid var(--line);
-  border-radius: 5px; }
-button:hover { border-color: var(--slate); }
-button.primary { background: var(--slate); border-color: var(--slate); }
-button[aria-pressed="true"] { background: var(--teal); border-color: var(--teal); color: #10131A; }
+  background: var(--glass-solid); color: var(--ink); border: 1px solid var(--line);
+  border-radius: var(--cut); box-shadow: var(--edge);
+  transition: border-color var(--quick), box-shadow var(--quick), filter var(--quick), transform var(--quick); }
+button:hover { border-color: var(--slate); filter: brightness(1.12); }
+button:active { transform: translateY(1px); filter: brightness(.92); }
+button:focus-visible { outline: 2px solid var(--type-menu-glow); outline-offset: 2px; }
+button.primary { background: linear-gradient(180deg, #66727F, #47505D); border-color: var(--slate); }
+button.primary:hover { box-shadow: var(--edge), 0 0 14px color-mix(in srgb, var(--type-menu-glow) 28%, transparent); }
+button[aria-pressed="true"] { background: linear-gradient(180deg, #48A3A1, #34807E); border-color: var(--teal); color: #10131A; }
+button:disabled { filter: none; cursor: default; }
 #elsewhere { text-align: center; }
 #elsewhere h2, #elsewhere p { margin: 0; max-width: 34rem; }
 #elsewhere p { line-height: 1.5; }
@@ -161,12 +176,15 @@ button[aria-pressed="true"] { background: var(--teal); border-color: var(--teal)
 #hud button { pointer-events: auto; }
 #hud-left, #hud-right { display: flex; flex-direction: column; gap: .45rem; align-items: flex-start; }
 #hud-right { align-items: flex-end; }
-.pill { background: rgba(29,32,38,.9); border: 1px solid var(--line);
-  border-radius: 20px; padding: .3rem .8rem; font-size: .82rem; }
+.pill { background: var(--glass); border: 1px solid var(--line); box-shadow: var(--edge);
+  border-radius: var(--cut); padding: .3rem .8rem .3rem .65rem; font-size: .82rem;
+  border-left: 3px solid var(--slate); transition: border-color .3s, color .3s; }
+#hud-right .pill { border-left-width: 1px; border-right: 3px solid var(--slate); padding: .3rem .65rem .3rem .8rem; }
 /* The mission banner (playtest 7): what am I doing, top-centre, always. */
 #mission-banner { position: absolute; top: .6rem; left: 50%; transform: translateX(-50%);
   display: flex; gap: .6rem; align-items: baseline; padding: .35rem 1rem;
-  background: rgba(29,32,38,.92); border: 1px solid var(--line); border-radius: 20px;
+  background: var(--glass); border: 1px solid var(--line); border-radius: var(--cut);
+  border-bottom: 2px solid var(--slate); box-shadow: var(--edge); transition: border-color .3s;
   white-space: nowrap; }
 #mission-kind { font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 #mission-stage { color: var(--dim); font-size: .85rem; }
@@ -177,15 +195,15 @@ button[aria-pressed="true"] { background: var(--teal); border-color: var(--teal)
 
 /* Zoom (playtest 6). 44px minimum: the mobile gate measures thumb targets. */
 #zoom { display: flex; gap: .45rem; }
-#zoom button { min-width: 44px; min-height: 44px; border-radius: 10px;
-  background: rgba(29,32,38,.9); border: 1px solid var(--line);
+#zoom button { min-width: 44px; min-height: 44px; border-radius: var(--cut);
+  background: var(--glass); border: 1px solid var(--line);
   color: inherit; font-size: 1.3rem; }
 /* Camera controls (playtest 13): quarter-turn rotation and the recentre that
    appears once a right-drag has stopped the camera following. Same 44px thumb
    target as zoom — the mobile gate measures these too. */
 #camera-controls { display: flex; gap: .45rem; }
-#camera-controls button { min-width: 44px; min-height: 44px; border-radius: 10px;
-  background: rgba(29,32,38,.9); border: 1px solid var(--line);
+#camera-controls button { min-width: 44px; min-height: 44px; border-radius: var(--cut);
+  background: var(--glass); border: 1px solid var(--line);
   color: inherit; font-size: 1.2rem; }
 #recentre { border-color: var(--amber); color: var(--amber); }
 .chips { display: flex; gap: .3rem; pointer-events: auto; }
@@ -216,17 +234,27 @@ button[aria-pressed="true"] { background: var(--teal); border-color: var(--teal)
 #over-view .word { font-size: .95rem; font-weight: 700; background: none; text-shadow: 0 0 4px #000, 0 1px 2px #000; }
 #over-view .word.good { color: #FFF2C8; } #over-view .word.bad { color: #FF8A70; }
 
-.pill.unseen { color: var(--teal); } .pill.noticed { color: var(--amber); }
-.pill.burned { color: var(--burn); border-color: var(--burn); }
-.pill.calm { color: var(--teal); } .pill.tense { color: var(--amber); }
+.pill.unseen { color: #58B3B0; border-left-color: var(--teal); } .pill.noticed { color: var(--amber); border-left-color: var(--amber); }
+.pill.burned { color: #EE7A64; border-color: var(--burn); }
+.pill.calm { color: #58B3B0; border-left-color: var(--teal); } .pill.tense { color: var(--amber); border-left-color: var(--amber); }
 .pill.lockdown { color: var(--alarm); border-color: var(--alarm); }
-#phase.night { color: var(--slate); }
+#phase.night { color: #8FA7C4; border-left-color: #6060FF; }
 
 .overlay { position: absolute; inset: auto 0 0 0; margin: auto; max-width: 34rem;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 8px 8px 0 0;
+  background: var(--glass-solid); border: 1px solid var(--line); border-radius: var(--cut) var(--cut) 0 0;
+  border-top: 2px solid var(--slate); box-shadow: 0 0 40px rgba(0,0,0,.55);
   padding: 1rem; pointer-events: auto; max-height: 70%; overflow-y: auto; }
 @media (min-width: 700px) { .overlay { inset: 50% 0 auto 0; transform: translateY(-50%);
-  border-radius: 8px; } }
+  border-radius: var(--cut); } }
+/* Panes come in, they do not jump in. Only `opacity` and `translate` move: neither
+   lays the page out again, and `translate` leaves the centring transform alone. */
+.overlay, .toast, #mission-banner, .pill { animation: come .18s ease-out; }
+.screen { animation: come-screen .28s ease-out; }
+@keyframes come { from { opacity: 0; translate: 0 6px; } }
+@keyframes come-screen { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
 .overlay h2 { margin: 0 0 .6rem; font-size: 1rem; letter-spacing: .08em;
   padding-right: 52px; }
 /* The standard dismiss (playtest 8): every VOLUNTARY dialog closes from an X
@@ -244,15 +272,16 @@ button[aria-pressed="true"] { background: var(--teal); border-color: var(--teal)
 #standoff-timer span { display: block; height: 100%; background: var(--amber); border-radius: 3px; }
 #toasts { position: absolute; left: 50%; bottom: 1rem; transform: translateX(-50%);
   display: flex; flex-direction: column; gap: .35rem; align-items: center; }
-.toast { background: rgba(29,32,38,.95); border: 1px solid var(--line);
-  border-left: 3px solid var(--amber); padding: .45rem .8rem; border-radius: 4px; font-size: .82rem; }
+.toast { background: var(--glass); border: 1px solid var(--line); box-shadow: var(--edge);
+  border-left: 3px solid var(--amber); padding: .45rem .8rem; border-radius: var(--cut); font-size: .82rem; }
 .toast.alarm { border-left-color: var(--alarm); }
 
 /* The minimap: the old full-screen 2D view, doing the job it was always
    better at. Bottom-left so it never fights the HUD's right column. */
 #minimap { position: absolute; left: .6rem; bottom: .6rem; width: 180px; height: 180px;
-  border: 1px solid var(--line); border-radius: 4px; background: #0F1114;
-  opacity: .9; pointer-events: none; }
+  border: 1px solid var(--line); border-radius: var(--cut); background: #0F1114;
+  box-shadow: var(--edge), 0 0 0 3px rgba(20,22,29,.8), 0 0 0 4px var(--line);
+  opacity: .95; pointer-events: none; }
 @media (max-width: 600px) { #minimap { width: 116px; height: 116px; } }
 /* With a weapon drawn a target at full range can stand where the radar is. It
    gives way by size, so that nothing is hidden and nothing is hard to read. */
@@ -360,15 +389,16 @@ button[aria-pressed="true"] { background: var(--teal); border-color: var(--teal)
   background: rgba(10,12,15,.72); pointer-events: auto; }
 .intro-note { position: absolute; max-width: 15rem; margin: 0;
   color: var(--ink); font-size: .8rem; line-height: 1.35;
-  background: rgba(29,32,38,.95); border: 1px solid var(--teal);
-  border-radius: 6px; padding: .5rem .65rem; }
+  background: var(--glass); border: 1px solid var(--teal);
+  border-radius: var(--cut); padding: .5rem .65rem; }
 .intro-tl { top: 7.5rem; left: .8rem; }
 .intro-tr { top: 5.2rem; right: .8rem; text-align: right; }
 .intro-tr2 { top: 11.5rem; right: .8rem; text-align: right; }
 .intro-bl { bottom: 13.5rem; left: .8rem; }
 #intro-card { position: absolute; left: 50%; top: 46%;
   transform: translate(-50%, -50%); width: min(22rem, 84vw);
-  background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  background: var(--glass-solid); border: 1px solid var(--line); border-radius: var(--cut);
+  border-top: 2px solid var(--teal); box-shadow: 0 0 40px rgba(0,0,0,.55);
   padding: 1rem 1.2rem; text-align: center; }
 #intro-card h2 { margin: 0 0 .6rem; letter-spacing: .12em; }
 #intro-card p { margin: .4rem 0; font-size: .85rem; line-height: 1.4; }

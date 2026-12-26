@@ -115,6 +115,10 @@ function blendedColour(tiles, size, x, y) {
   return [r / 4, g / 4, b / 4];
 }
 
+// What a piece of ground is paved with, for citylook.js: a number per vertex.
+export const BARE = -1;                  // asphalt and open ground
+const PAVING_KINDS = ["slabs", "brick", "plates", "concrete", "wide", "grid"];
+
 // The ground: one indexed mesh over the whole map.
 // Two triangles per cell, split from the north-east corner to the south-west.
 // groundHeightAt below reads the same split.
@@ -122,6 +126,7 @@ export function buildGround(tiles, size, seed) {
   const verts = (size + 1) * (size + 1);
   const positions = new Float32Array(verts * 3);
   const colours = new Float32Array(verts * 3);
+  const paving = new Float32Array(verts).fill(BARE);
   let p = 0, c = 0;
   for (let y = 0; y <= size; y++) {
     for (let x = 0; x <= size; x++) {
@@ -143,6 +148,7 @@ export function buildGround(tiles, size, seed) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
   geo.setAttribute("color", new THREE.BufferAttribute(colours, 3));
+  geo.setAttribute("paving", new THREE.BufferAttribute(paving, 1));
   geo.setIndex(indices);
   geo.computeVertexNormals();
   const ground = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
@@ -163,35 +169,53 @@ export function buildGround(tiles, size, seed) {
 // them (DARK_UV) — a glowing roof under the tilted camera would read as a lit
 // plaza, which is a gameplay lie. A slot is lit with probability `density`, warm
 // or cool by a second draw.
-export const SHEET_SLOTS = 16, SLOT_TEX = 8;
+export const SHEET_SLOTS = 16, SLOT_TEX = 32;
 export const WIN_TEX = SHEET_SLOTS * SLOT_TEX;
 export const DARK_UV = 0.5 / WIN_TEX;
 // `scale` above 1 is factory glazing (playtest 5: a WALL of glass, not an
 // apartment grid): the pane fills its slot, and the slot itself is drawn that
 // much wider. `warmShare` splits sodium interiors from screen glow, so a
 // research district can read as monitors.
+//
+// Every slot holds a pane. Alpha says which: 255 is lit, UNLIT is dark glass (it
+// emits nothing; citylook.js darkens the wall there), 0 is wall. A lit pane is a
+// room and not a yellow square: brightest under the ceiling, a frame across it,
+// here a blind half down, there somebody standing at it.
+export const UNLIT = 128;
 export function buildWindowData(seed, windows, scale = 1) {
   const data = new Uint8Array(WIN_TEX * WIN_TEX * 4);
-  const warm = hexRgb(windows.lit).map((c) => Math.round(c * 255));
-  const cool = hexRgb(windows.cool).map((c) => Math.round(c * 255));
+  const warm = hexRgb(windows.lit).map((c) => c * 255);
+  const cool = hexRgb(windows.cool).map((c) => c * 255);
   const density = windows.density ?? 0.16;
   const warmShare = windows.warmShare ?? 0.72;
-  const pane = scale > 1 ? { x: 1, y: 2, w: 6, h: 4 } : { x: 2, y: 3, w: 4, h: 3 };
+  const wideGlass = scale > 1;
+  const pane = wideGlass ? { x: 3, y: 9, w: 26, h: 15 } : { x: 8, y: 9, w: 16, h: 15 };
   for (let wy = 0; wy < SHEET_SLOTS; wy++) {
     for (let wx = 0; wx < SHEET_SLOTS; wx++) {
-      if (hash2(seed ^ 0x33b1, wx, wy) >= density) continue;
-      const c = hash2(seed ^ 0x77aa, wx, wy) < warmShare ? warm : cool;
+      const h = (salt) => hash2(seed ^ salt, wx, wy);
+      const lit = h(0x33b1) < density;
+      const c = h(0x77aa) < warmShare ? warm : cool;
       // A lit window differs in brightness a little from its neighbours, so a
       // facade reads as many rooms rather than one printed pattern.
-      const dim = 0.6 + hash2(seed ^ 0x1234, wx, wy) * 0.4;
+      const dim = 0.6 + h(0x1234) * 0.4;
+      const blind = h(0x2b11) < 0.4 ? Math.floor(3 + h(0x2b12) * 8) : 0;
+      const somebody = !wideGlass && h(0x3c0d) < 0.12 ? 3 + Math.floor(h(0x3c0e) * 9) : -1;
+      const bars = wideGlass ? 6 : 8;
       for (let py = 0; py < pane.h; py++) {
         for (let px = 0; px < pane.w; px++) {
-          const x = wx * SLOT_TEX + pane.x + px, y = wy * SLOT_TEX + pane.y + py;
-          const i = (y * WIN_TEX + x) * 4;
-          data[i] = Math.round(c[0] * dim);
-          data[i + 1] = Math.round(c[1] * dim);
-          data[i + 2] = Math.round(c[2] * dim);
-          data[i + 3] = 255;
+          const i = ((wy * SLOT_TEX + pane.y + py) * WIN_TEX + wx * SLOT_TEX + pane.x + px) * 4;
+          data[i + 3] = lit ? 255 : UNLIT;
+          if (!lit) continue;
+          // Rows run upward: py = 0 is the sill.
+          let k = dim * (0.72 + (0.28 * py) / pane.h);
+          if (px % bars === bars - 1 || (wideGlass && py === 7)) k *= 0.45;
+          const down = pane.h - 1 - py;
+          if (down < blind) k *= down % 3 === 2 ? 0.5 : 0.8;
+          if (somebody >= 0) {
+            const off = Math.abs(px - somebody - 1.5);
+            if ((py < 7 && off < 2.6) || (py >= 7 && py < 10 && off < 1.6)) k *= 0.3;
+          }
+          for (let ch = 0; ch < 3; ch++) data[i + ch] = Math.round(Math.min(255, c[ch] * k));
         }
       }
     }
@@ -576,25 +600,27 @@ function blockMaterialFor(seed, styleKey, styleIdx) {
       buildWindowData(seed ^ (styleIdx * 0x0101), windows, windows.scale ?? 1),
       WIN_TEX, WIN_TEX);
     tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
-    tex.magFilter = THREE.NearestFilter;
-    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.generateMipmaps = true;
     tex.needsUpdate = true;
     mat.emissive = new THREE.Color(1, 1, 1);
     mat.emissiveMap = tex;
   }
   const walls = (styleCfg?.walls ?? WALLS).map(hexRgb);
   mat.userData.windows = !!WINDOWS;
+  mat.userData.style = styleKey;
   return { mat, walls, bay: FACADE.bay * (windows.scale ?? 1) };
 }
 
 // A pile of quads becoming one mesh.
 function quadPile() {
-  const position = [], normal = [], uv = [], color = [], index = [];
+  const position = [], normal = [], uv = [], color = [], paving = [], index = [];
   return {
     // Corners run anticlockwise seen from outside; uvs follow them.
-    quad(corners, n, uvs, rgb) {
+    quad(corners, n, uvs, rgb, kind = null) {
       const base = position.length / 3;
-      corners.forEach((c, i) => { position.push(...c); normal.push(...n); uv.push(...uvs[i]); color.push(...rgb); });
+      corners.forEach((c, i) => { position.push(...c); normal.push(...n); uv.push(...uvs[i]); color.push(...rgb); if (kind !== null) paving.push(kind); });
       index.push(base, base + 1, base + 2, base, base + 2, base + 3);
     },
     geometry() {
@@ -603,6 +629,7 @@ function quadPile() {
       geo.setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3));
       geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
       geo.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
+      if (paving.length) geo.setAttribute("paving", new THREE.Float32BufferAttribute(paving, 1));
       geo.setIndex(index);
       return geo;
     },
@@ -669,6 +696,7 @@ export function buildBlocks(tiles, size, seed, districts = null) {
   if (!instances.length) return null;
   const group = new THREE.Group();
   group.userData.boxes = instances;
+  group.userData.decor = decor;
 
   const byStyle = new Map(), baseAt = new Map();
   for (const inst of instances) {
@@ -770,42 +798,7 @@ export function buildBlocks(tiles, size, seed, districts = null) {
       group.add(slab);
     }
   }
-  // DC-2: neon signs. Vertical strips and small marquees, emissive-flat and
-  // bucketed by colour like the shopfronts; the variant hash picks colour,
-  // shape and mounting height so the street never repeats a rhythm.
-  const neons = kinds.get("neon") ?? [];
-  if (neons.length) {
-    const byHex = new Map();
-    for (const d of neons) {
-      const palette = DISTRICT_STYLES?.[d.style]?.neon;
-      if (!palette?.length) continue;
-      const hex = palette[Math.trunc(d.variant * 997) % palette.length];
-      if (!byHex.has(hex)) byHex.set(hex, []);
-      byHex.get(hex).push(d);
-    }
-    for (const [hex, list] of byHex) {
-      const mesh = new THREE.InstancedMesh(
-        new THREE.BoxGeometry(1, 1, 1),
-        lamplike(hex),
-        list.length);
-      for (let i = 0; i < list.length; i++) {
-        const d = list[i];
-        const vertical = d.variant < 0.6;   // the reference skews vertical
-        const len = vertical
-          ? Math.min(d.top * 0.55, 0.45 + d.variant * 0.5)
-          : 0.09;
-        const wide = vertical ? 0.07 : 0.38 + d.variant * 0.2;
-        const mountY = vertical
-          ? Math.min(d.top - len / 2 - 0.1, 0.55 + d.variant * 0.9)
-          : Math.min(d.top - 0.15, 0.5 + d.variant * 1.1);
-        put(mesh, i,
-          ...onWall(d, mountY, 0.04),
-          d.dirX ? 0.045 : wide, len, d.dirZ ? 0.045 : wide);
-      }
-      mesh.instanceMatrix.needsUpdate = true;
-      group.add(mesh);
-    }
-  }
+  // DC-2's neon is emitted by the massing and drawn by dressing.js, as signs.
   // DC-2: industrial pipe runs — a vertical line up the facade with a stub
   // elbow near the top. Utility, not decoration: the works worn outside.
   const pipes = kinds.get("pipes") ?? [];
@@ -832,44 +825,13 @@ export function buildBlocks(tiles, size, seed, districts = null) {
       group.add(run, stub);
     }
   }
-  // SMOKE (playtest 13, finding 7). Four soft puffs climbing off each works
-  // stack, widening and fading as they rise. Handed back through userData so
-  // scene.js can DRIFT them off the world tick — like the faulty street lamps,
-  // the animation keys off the same clock as everything else, and a still
-  // plume would read as a grey lump rather than as a working chimney.
+  // SMOKE (playtest 13, finding 7). Where each plume starts; atmosphere.js draws
+  // them, off the world tick.
   const smokes = kinds.get("smoke") ?? [];
   if (smokes.length) {
     const hex = DISTRICT_STYLES?.industrial?.smoke;
     if (hex) {
-      const PUFFS = 4;
-      const mat = new THREE.MeshLambertMaterial({
-        color: new THREE.Color().setRGB(...hexRgb(hex)),
-        transparent: true, opacity: 0.42, depthWrite: false,
-      });
-      const puffs = new THREE.InstancedMesh(
-        new THREE.SphereGeometry(1, 7, 5), mat, smokes.length * PUFFS);
-      const drift = [];
-      for (let i = 0; i < smokes.length; i++) {
-        const d = smokes[i];
-        for (let k = 0; k < PUFFS; k++) {
-          const idx = i * PUFFS + k;
-          // SIZED AGAINST THE CAMERA, not against the stack. The first cut used
-          // radii of 0.07-0.22 cells, which at street-planning zoom is about two
-          // pixels — geometry that exists, renders, passes its emission test and
-          // is completely invisible. A plume has to read as a plume from where
-          // the district is actually looked at.
-          const rise = 0.3 + k * 0.42;
-          const r = 0.2 + k * 0.12;
-          put(puffs, idx, d.x + 0.5, d.top + rise, d.y + 0.5, r, r * 0.8, r);
-          // Every puff remembers its own anchor so the drift can be recomputed
-          // per frame without re-deriving the layout.
-          drift.push({ idx, x: d.x + 0.5, z: d.y + 0.5, base: d.top + rise, r,
-            phase: d.variant * 6.28 + k * 1.1, k });
-        }
-      }
-      puffs.instanceMatrix.needsUpdate = true;
-      group.add(puffs);
-      group.userData.smoke = { mesh: puffs, drift };
+      group.userData.smoke = smokes.map((d) => ({ x: d.x + 0.5, y: d.top, z: d.y + 0.5, phase: d.variant, hex }));
     }
   }
 
@@ -883,22 +845,20 @@ export function buildBlocks(tiles, size, seed, districts = null) {
       if (!byStyle.has(d.style)) byStyle.set(d.style, []);
       byStyle.get(d.style).push(d);
     }
-    // Three parts, sized to a person: a dim window at street level, an awning
-    // over the frontage, and the lit sign above head height.
+    // Sized to a person: a dim window at street level and an awning over the
+    // frontage. The lit sign above head height is dressing.js's.
     const wide = (d, w) => (d.dirX ? [0.02, w] : [w, 0.02]);
     for (const list of byStyle.values()) {
       const hex = styleHex(list[0], "shopfront", null);
       const glass = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.12, 1), lamplike(hex, FACADE.shopGlass), list.length);
-      const sign = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.06, 1), lamplike(hex), list.length);
       const awning = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.012, 1), lambert(styleHex(list[0], "accent", FACADE.awning)), list.length);
       for (let i = 0; i < list.length; i++) {
         const d = list[i];
-        const [gx, gz] = wide(d, 0.5), [sx, sz] = wide(d, 0.4);
+        const [gx, gz] = wide(d, 0.5);
         put(glass, i, ...onWall(d, 0.12, 0), gx, 1, gz);
-        put(sign, i, ...onWall(d, 0.29, 0.01), sx, 1, sz);
         put(awning, i, ...onWall(d, 0.215, 0.055), d.dirX ? 0.11 : 0.56, 1, d.dirX ? 0.56 : 0.11);
       }
-      for (const m of [glass, sign, awning]) { m.instanceMatrix.needsUpdate = true; group.add(m); }
+      for (const m of [glass, awning]) { m.instanceMatrix.needsUpdate = true; group.add(m); }
     }
   }
 
@@ -1272,7 +1232,13 @@ const KERB_THICK = 0.012, PAINT_THICK = 0.008, PAINT_WIDTH = 0.045;
 
 // Proportioned for 1/8-cell figures (playtest 12): a lamp is ~5 figure
 // heights, which is what a street light actually is.
-const LAMP_H = 0.5;
+export const LAMP_H = 0.5;
+// How far the head hangs out over the road from its post.
+const LAMP_ARM = 0.09;
+export function lampReach(l) {
+  return Math.abs(l.dx) >= Math.abs(l.dz) && Math.abs(Math.abs(l.dx) - LAMP_KERB) < 1e-9
+    ? { ax: -Math.sign(l.dx) * LAMP_ARM, az: 0 } : { ax: 0, az: -Math.sign(l.dz) * LAMP_ARM };
+}
 
 // The meshes. One instanced mesh per material; the blinking lamps' glowing
 // parts land in two groups (A and B, opposite phases) that the scene toggles
@@ -1298,44 +1264,45 @@ export function buildPavingData(seed) {
 
 function buildPaving(tiles, size, sidewalks, corners, districts) {
   const walked = quadPile(), front = quadPile();
-  const flat = (pile, x0, x1, z0, z1, y, rgb) => {
+  const flat = (pile, x0, x1, z0, z1, y, rgb, kind) => {
     const at = (x, z) => [x / (SLAB * PAVING_SLABS), z / (SLAB * PAVING_SLABS)];
     pile.quad([[x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0]], [0, 1, 0],
-      [at(x0, z1), at(x1, z1), at(x1, z0), at(x0, z0)], rgb);
+      [at(x0, z1), at(x1, z1), at(x1, z0), at(x0, z0)], rgb, kind);
   };
-  const toneOf = (hexes) => {
+  const toneOf = (hexes, laid = "slabs") => {
     const [paving, frontage] = hexes.map(hexRgb);
-    return { paving, frontage, edge: paving.map((c) => Math.min(1, c * ROAD.kerbShade)) };
+    return { kind: PAVING_KINDS.indexOf(laid), paving, frontage, edge: paving.map((c) => Math.min(1, c * ROAD.kerbShade)) };
   };
   const plain = toneOf([ROAD.sidewalk, ROAD.frontage]);
-  const byStyle = new Map(Object.entries(DISTRICT_STYLES ?? {}).map(([k, v]) => [k, toneOf(v.paving)]));
+  const byStyle = new Map(Object.entries(DISTRICT_STYLES ?? {}).map(([k, v]) => [k, toneOf(v.paving, v.laid)]));
   const toneAt = (x, y) => byStyle.get(styleAt(districts, size, x, y)) ?? plain;
   // One strip along a cell edge, from `near` to `far` cells off its centre.
-  const strip = (pile, s, near, far, y, rgb) => {
+  const strip = (pile, s, near, far, y, rgb, kind) => {
     const cx = s.x + 0.5, cz = s.y + 0.5;
     const [a, b] = [near, far].map((d) => (s.dx ? cx + s.dx * d : cz + s.dy * d)).sort((m, n) => m - n);
-    if (s.dx) flat(pile, a, b, cz - 0.5, cz + 0.5, y, rgb); else flat(pile, cx - 0.5, cx + 0.5, a, b, y, rgb);
+    if (s.dx) flat(pile, a, b, cz - 0.5, cz + 0.5, y, rgb, kind); else flat(pile, cx - 0.5, cx + 0.5, a, b, y, rgb, kind);
   };
   for (const s of sidewalks) {
-    const top = s.h + KERB_THICK / 2, { paving, frontage, edge } = toneAt(s.x, s.y);
-    strip(walked, s, 0.5 - SIDEWALK_W, 0.5, top, paving);
+    const top = s.h + KERB_THICK / 2, { paving, frontage, edge, kind } = toneAt(s.x, s.y);
+    strip(walked, s, 0.5 - SIDEWALK_W, 0.5, top, paving, kind);
     // The kerb stone: the street side of the pavement, a light edge going down.
     const k = 0.5 - SIDEWALK_W, cx = s.x + 0.5 + s.dx * k, cz = s.y + 0.5 + s.dy * k;
     const [px, pz] = [Math.abs(s.dy) * 0.5, Math.abs(s.dx) * 0.5];
     const ends = wallEnds({ x0: cx - px, x1: cx + px, z0: cz - pz, z1: cz + pz }, [-s.dx, -s.dy]);
     const uv = [0.5 / (PAVING_SLABS * SLAB_TEX) * 5, 0.5 / (PAVING_SLABS * SLAB_TEX) * 5];
     const [[ax, az], [bx, bz]] = ends;
-    walked.quad([[ax, 0, az], [bx, 0, bz], [bx, top, bz], [ax, top, az]], [-s.dx, 0, -s.dy], [uv, uv, uv, uv], edge);
+    walked.quad([[ax, 0, az], [bx, 0, bz], [bx, top, bz], [ax, top, az]], [-s.dx, 0, -s.dy], [uv, uv, uv, uv], edge, kind);
     const nx = s.x + s.dx, ny = s.y + s.dy;
     if (nx >= 0 && ny >= 0 && nx < size && ny < size && tiles[ny * size + nx] === BLOCK_TILE) {
-      strip(front, s, 0.5, 0.5 + SETBACK + 0.01, top, frontage);
+      strip(front, s, 0.5, 0.5 + SETBACK + 0.01, top, frontage, kind);
     }
   }
   for (const c of corners) {
     const cx = c.x + 0.5, cz = c.y + 0.5, inner = 0.5 - SIDEWALK_W;
     const [x0, x1] = [cx + c.dx * inner, cx + c.dx * 0.5].sort((m, n) => m - n);
     const [z0, z1] = [cz + c.dy * inner, cz + c.dy * 0.5].sort((m, n) => m - n);
-    flat(walked, x0, x1, z0, z1, c.h + KERB_THICK / 2, toneAt(c.x, c.y).paving);
+    const { paving, kind } = toneAt(c.x, c.y);
+    flat(walked, x0, x1, z0, z1, c.h + KERB_THICK / 2, paving, kind);
   }
   const { data, size: n } = buildPavingData(0x51ab);
   const map = new THREE.DataTexture(data, n, n);
@@ -1387,7 +1354,7 @@ export function buildRoads(tiles, size, seed, districts = null) {
   }
 
   if (lamps.length) {
-    const postGeo = new THREE.CylinderGeometry(0.016, 0.02, LAMP_H, 5);
+    const postGeo = new THREE.CylinderGeometry(0.009, 0.016, LAMP_H, 6);
     const posts = new THREE.InstancedMesh(
       postGeo,
       new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(...hexRgb(ROAD.lampPost)) }),
@@ -1400,7 +1367,16 @@ export function buildRoads(tiles, size, seed, districts = null) {
       posts.setMatrixAt(i, m);
     }
     posts.instanceMatrix.needsUpdate = true;
-    group.add(posts);
+    // A bracket reaches over the kerb, with the head at its end.
+    const arms = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.014, 1), posts.material.clone(), lamps.length);
+    lamps.forEach((l, i) => {
+      const { ax, az } = lampReach(l);
+      put(arms, i, l.x + 0.5 + l.dx + ax / 2, LAMP_H - 0.004, l.y + 0.5 + l.dz + az / 2, Math.abs(ax) || 0.012, 1, Math.abs(az) || 0.012);
+    });
+    arms.instanceMatrix.needsUpdate = true;
+    // Opened no further than a man is wide, or the lamp would hang in the air.
+    posts.userData.bake = arms.userData.bake = "post";
+    group.add(posts, arms);
 
     // Heads, cones and light pools, bucketed by (state, warmth).
     const buckets = new Map();
@@ -1410,7 +1386,7 @@ export function buildRoads(tiles, size, seed, districts = null) {
       buckets.get(key).push(l);
     }
     const blink = { A: [], B: [] };
-    const headGeo = new THREE.BoxGeometry(0.055, 0.035, 0.055);
+    const headGeo = new THREE.BoxGeometry(0.055, 0.016, 0.055);
     const coneGeo = new THREE.ConeGeometry(0.3, LAMP_H - 0.06, 16, 1, true);
     const poolGeo = new THREE.CircleGeometry(0.42, 20);
     // Light has no rim: the pool fades outward and the cone fades downward.
@@ -1440,7 +1416,8 @@ export function buildRoads(tiles, size, seed, districts = null) {
       }
       for (let i = 0; i < list.length; i++) {
         const l = list[i];
-        const cx = l.x + 0.5 + l.dx, cz = l.y + 0.5 + l.dz;
+        const { ax, az } = lampReach(l);
+        const cx = l.x + 0.5 + l.dx + ax, cz = l.y + 0.5 + l.dz + az;
         quat.identity(); scl.set(1, 1, 1);
         pos.set(cx, LAMP_H, cz);
         m.compose(pos, quat, scl);
@@ -1467,6 +1444,8 @@ export function buildRoads(tiles, size, seed, districts = null) {
     group.userData.blink = blink;
     group.userData.glow = glow;
     group.userData.heads = heads;
+    group.userData.lamps = lamps;
+    for (const o of group.children) if (glow.some((g) => g.material === o.material) || heads.some((h) => h.material === o.material)) o.userData.live = true;
   }
   return group;
 }

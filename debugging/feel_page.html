@@ -31,6 +31,8 @@ const code = (name) => (CLASSES.indexOf(name) * 10 + 5) / 255;
 window.setup = ({ tiles, size, seed, districts, classes, tileClass }) => {
   CLASSES = classes;
   client ??= createScene(canvas);
+  client.setQuality?.("high");
+  client.stage?.({ rain: 0 });                       // measured dry, unless a picture asks for rain
   seam ??= client.inspect();
   realRender ??= seam.renderer.render.bind(seam.renderer);
   client.setTerrain(tiles, size, seed, districts);
@@ -48,11 +50,11 @@ function classOf(mesh) {
     const role = o.userData.role;
     if (!role) continue;
     if (role === "mass" || role === "ground") return role;
-    if (role === "hud") return null;
+    if (role === "hud" || role === "glow" || role === "shade") return null;
     if (role === "paint") return "road";
     if (role === "frontage") return "pavement";
     if (role === "agent") return "operative";
-    if (role === "hoverCar") return "vehicle";
+    if (role.startsWith("hover")) return "vehicle";
     if (PEOPLE.has(role)) return "person";
     return CLASSES.includes(role) ? role : "structure";
   }
@@ -63,7 +65,8 @@ function classOf(mesh) {
 function codedMaterial(original, cls, whole) {
   const m = original.clone();
   m.onBeforeCompile = (shader, renderer) => {
-    if (!whole) original.onBeforeCompile.call(original, shader, renderer);
+    // "Whole" means the buildings: what stands about is opened round him at all times.
+    if (!whole || cls !== "mass") original.onBeforeCompile.call(original, shader, renderer);
     shader.uniforms.feelTiles = tileMap;
     shader.uniforms.feelSize = mapSize;
     shader.vertexShader = shader.vertexShader
@@ -139,7 +142,9 @@ const drawnGroups = () => {
 };
 
 // Draw a view until everything eased has arrived, without paying for the frames.
-function pose(view, quarter, frames = 8) {
+// `night` is what the probe asks for; the phase of a world at tick 0 is a dawn.
+function pose(given, quarter, frames = 8) {
+  const view = { ...given, phaseMille: null };
   client.rotateBy(quarter - client.quarter());
   seam.renderer.render = () => {};
   for (let i = 0; i < frames; i++) { clock += 250; client.draw(view); }
@@ -167,6 +172,97 @@ window.frameTimes = ({ views, frames, pixelLook }) => {
   client.setPixelLook?.(false);
   return out;
 };
+// A photograph at any size: hour { dark, dusk }, rain 0 to 1, cells across, frames of
+// 1/20 s before it, so that what moves has moved.
+window.photo = ({ view, views = null, quarter = 0, w = 960, h = 540, hour = null, rain = 0, zoom = null, frames = 24, pixelLook = false, moment = null }) => {
+  canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
+  client.resize();
+  client.stage?.({ hour, rain });
+  client.setPixelLook?.(pixelLook);
+  if (zoom) client.zoomBy(zoom / client.inspect().shownCells);
+  const first = hour && !client.stage ? { ...view, night: hour.dark > 0.5 ? 1 : 0 } : view;
+  pose(first, quarter, 60);
+  seam.renderer.render = () => {};
+  client.drawDropship(null, null);
+  const list = views ?? Array(frames).fill(first);
+  const ship = moment?.ship ? () => client.drawDropship(moment.ship, moment.at) : () => {};
+  for (const v of list) { clock += 50; client.draw(v); ship(); }
+  if (moment?.shot) { client.shot(moment.shot, first); clock += moment.after ?? 20; }
+  seam.renderer.render = realRender;
+  clock += 16; client.draw(list.at(-1));
+  const png = canvas.toDataURL();
+  const info = { calls: seam.renderer.info.render.calls, triangles: seam.renderer.info.render.triangles };
+  if (zoom) client.zoomBy(3.5 / client.inspect().shownCells);
+  client.setPixelLook?.(false);
+  client.stage?.({ rain: 0 });
+  canvas.style.width = `${W}px`; canvas.style.height = `${H}px`;
+  client.resize();
+  return { png, ...info };
+};
+
+// ── Smoothness ─────────────────────────────────────────────────────────────
+// `arrivals`: [{ at (ms), view }] as a socket would deliver them. Frames come every
+// 1/60 s on a clock of their own, so this says nothing about the machine: it is what
+// the client's own easing does with the views. In screen pixels at 1280 x 720: how far
+// the operative moves over the picture from one frame to the next, and how far the
+// picture itself does (a fixed point on the ground).
+window.smoothWalk = ({ arrivals, quarter = 0 }) => {
+  client.setQuality?.("high");
+  canvas.style.width = "1280px"; canvas.style.height = "720px";
+  pose(arrivals[0].view, quarter, 40);
+  seam.renderer.render = () => {};
+  const start = clock, end = arrivals.at(-1).at, out = { figure: [], camera: [], ground: [] };
+  const spot = new THREE.Vector3(), px = (v) => { v.project(seam.camera); return [(v.x * 1280) / 2, (v.y * 720) / 2]; };
+  let k = 0, last = null, turned = 0;
+  for (let t = 1000 / 60; t < end; t += 1000 / 60) {
+    while (k + 1 < arrivals.length && arrivals[k + 1].at <= t) k++;
+    clock = start + t;
+    client.draw(arrivals[k].view);
+    seam.camera.updateMatrixWorld();
+    const own = drawnGroups().find((g) => g.userData.role === "agent");
+    const fixed = last?.ground ?? own.position.clone();
+    const now = { me: px(spot.copy(own.position)), fixed: px(spot.copy(fixed)), ground: own.position.clone(), at: own.position.clone() };
+    if (last) {
+      // Where the point he stood on a frame ago is now, against where it was then.
+      out.camera.push(Math.hypot(now.fixed[0] - last.me[0], now.fixed[1] - last.me[1]));
+      out.figure.push(Math.hypot(now.me[0] - last.me[0], now.me[1] - last.me[1]));
+      out.ground.push(own.position.distanceTo(last.at));
+    }
+    last = now;
+  }
+  seam.renderer.render = realRender;
+  canvas.style.width = `${W}px`; canvas.style.height = `${H}px`;
+  client.resize();
+  return out;
+};
+// The same walk on the browser's own frames and the real clock: the time from one
+// frame to the next, and the time the client itself took for each.
+window.realFrames = ({ arrivals, quality = null }) => new Promise((resolve, reject) => {
+  if (quality) client.setQuality?.(quality);
+  canvas.style.width = "1280px"; canvas.style.height = "720px";
+  // The page's own clock is far ahead of the wall's by now, and time never runs back.
+  const ahead = clock - wallClock();
+  performance.now = () => wallClock() + ahead;
+  const start = wallClock(), end = arrivals.at(-1).at, gaps = [], work = [];
+  let k = 0, last = null;
+  const step = () => {
+    const t = wallClock() - start;
+    while (k + 1 < arrivals.length && arrivals[k + 1].at <= t) k++;
+    const before = wallClock();
+    try { client.draw(arrivals[k].view); } catch (err) { reject(err); return; }
+    work.push(wallClock() - before);
+    if (last !== null) gaps.push(before - last);
+    last = before;
+    if (t < end) { requestAnimationFrame(step); return; }
+    clock = wallClock() + ahead;
+    performance.now = () => clock;
+    canvas.style.width = `${W}px`; canvas.style.height = `${H}px`;
+    client.resize();
+    resolve({ gaps: gaps.slice(20), work: work.slice(20), calls: seam.renderer.info.render.calls, triangles: seam.renderer.info.render.triangles });
+  };
+  requestAnimationFrame(step);
+});
+
 // The operative beside the ground round him: mean brightness of his own pixels,
 // of his coat and legs alone (the darkest two thirds), and of the ground within 14 pixels.
 function againstGround(pixels, classes) {
@@ -249,7 +345,15 @@ window.shot = ({ view, quarter, picture = false, png = false }) => {
 window.census = ({ view, quarter }) => {
   pose(view, quarter, 4);
   seam.camera.updateMatrixWorld();
-  const seen = { civilian: 0, patrol: 0, vehicle: 0 };
+  const seen = { civilian: 0, patrol: 0, vehicle: 0 }, place = new THREE.Matrix4(), where = new THREE.Vector3();
+  eachMesh((o) => {
+    if (!o.isInstancedMesh || !o.visible || !o.userData.role?.startsWith("hover")) return;
+    for (let i = 0; i < o.count; i++) {
+      o.getMatrixAt(i, place);
+      where.setFromMatrixPosition(place).project(seam.camera);
+      if (Math.abs(where.x) <= 1 && Math.abs(where.y) <= 1) seen.vehicle++;
+    }
+  });
   for (const g of drawnGroups()) {
     const p = g.position.clone().project(seam.camera);
     if (Math.abs(p.x) > 1 || Math.abs(p.y) > 1) continue;

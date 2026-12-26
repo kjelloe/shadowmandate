@@ -338,6 +338,7 @@ function paint(s, events) {
   if (!renderer) {
     renderer = createScene($("#view"));
     renderer.setPixelLook(pixelLook());
+    if (localStorage.getItem("sm_rain")) renderer.setRain(rainLook());
   }
   if (!minimap) minimap = createMinimap($("#minimap"));
   // The city comes with every welcome and every drop-zone reply, and is another
@@ -1361,6 +1362,18 @@ $("#pixel-look").addEventListener("click", () => {
   localStorage.setItem("sm_pixel_look", pixelLook() ? "0" : "1");
   renderer?.setPixelLook(pixelLook());
   labelPixelLook();
+});
+// Q74: rain is a setting, on by default but for phones. It changes the picture only.
+const rainLook = () => (localStorage.getItem("sm_rain") ?? (matchMedia("(pointer: coarse)").matches ? "0" : "1")) === "1";
+function labelRain() {
+  $("#rain-look").textContent = t(rainLook() ? "settings.rainOn" : "settings.rainOff");
+  $("#rain-look").setAttribute("aria-pressed", String(rainLook()));
+}
+labelRain();
+$("#rain-look").addEventListener("click", () => {
+  localStorage.setItem("sm_rain", rainLook() ? "0" : "1");
+  renderer?.setRain(rainLook());
+  labelRain();
 });
 $("#rot-left").addEventListener("click", () => renderer?.rotateBy(-1));
 $("#rot-right").addEventListener("click", () => renderer?.rotateBy(1));

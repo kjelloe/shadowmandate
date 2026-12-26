@@ -8,6 +8,7 @@
 //   TURNED=24 …                                      # places photographed in all four views
 //   FRAMES=60 SM_GPU=1 …                             # also time real frames
 //   LABEL=before …                                   # names the output files
+//   ONLY=smooth …                                    # only the walk with turns: jumps and frame times
 //   CLIENT_DIR=/path/to/old/client …                 # measure another client
 //
 // SAMPLE: SPOTS kerb-side places per seed (pictures, day and night), WALKS
@@ -28,12 +29,12 @@ import { makeWorld, placeAgent } from "../test/helpers.js";
 import { buildView } from "../engine/view.js";
 import { findPath } from "../engine/pathfind.js";
 import { apply } from "../engine/reducer.js";
-import { CMD_ADVANCE_TICK } from "../engine/commands.js";
+import { CMD_ADVANCE_TICK, CMD_MOVE, CMD_SET_STANCE } from "../engine/commands.js";
 import { spawnAiFirms, stepAiFirms } from "../engine/ai_firms.js";
 import { refillPool, rebuildOffers } from "../engine/contracts.js";
 import {
   CLASSES, TILE_CLASS, seededRandom, roadCells, roadAxis, pickSpots, pickWalks,
-  percentile, pictureShares, hiddenStats, wallToWall,
+  percentile, pictureShares, hiddenStats, wallToWall, jumpStats, walkWithTurns, arrivalTimes,
 } from "./feel_lib.mjs";
 
 const env = (name, fallback) => Number(process.env[name] ?? fallback);
@@ -114,6 +115,50 @@ async function turnedTable(spots, shot, state) {
   return { views, strong: Object.fromEntries(Object.entries(strong).map(([k, v]) => [k, { mean: mean(v), most: Math.max(...v), n: v.length }])) };
 }
 
+// A walk with turns played by the engine at 10 Hz: MOVE for the first half, HURRY for
+// the second, each view with the time a socket would have delivered it.
+function scriptedWalk(seed, ticks = 260) {
+  let state = makeWorld({ seed, size: SIZE });
+  const route = walkWithTurns(Array.from(state.map.cells), SIZE, seededRandom(97),
+    (a, b) => findPath(state.map, a[0], a[1], b[0], b[1]));
+  const a = placeAgent(state, { cellX: route.from[0], cellY: route.from[1] });
+  state = apply(state, { type: CMD_MOVE, firmId: 0, agentId: a.id, cellX: route.to[0], cellY: route.to[1] });
+  const views = [];
+  for (let k = 0; k < ticks; k++) {
+    if (k === ticks / 2) state = apply(state, { type: CMD_SET_STANCE, firmId: 0, agentId: a.id, stance: 2 });
+    state = apply(state, { type: CMD_ADVANCE_TICK });
+    views.push({ ...buildView(state, 0, state.rules.detection), night: 1 });
+  }
+  const at = arrivalTimes(ticks, seededRandom(5));
+  return views.map((view, k) => ({ at: at[k], view }));
+}
+
+async function measureSmooth(page, seed) {
+  const arrivals = scriptedWalk(seed), jumps = { figure: [], camera: [], ground: [] };
+  for (const quarter of [0, 1]) {
+    const r = await page.evaluate((o) => window.smoothWalk(o), { arrivals, quarter });
+    for (const k of Object.keys(jumps)) jumps[k].push(...r[k]);
+  }
+  const real = await page.evaluate((o) => window.realFrames(o), { arrivals, quality: process.env.QUALITY ?? "high" });
+  return {
+    camera: jumpStats(jumps.camera), figure: jumpStats(jumps.figure), ground: jumpStats(jumps.ground),
+    frames: { p50: percentile(real.gaps), p95: percentile(real.gaps, 0.95), p99: percentile(real.gaps, 0.99), worst: Math.max(...real.gaps),
+      long: real.gaps.filter((g) => g > 33.4).length, n: real.gaps.length },
+    work: { p50: percentile(real.work), p95: percentile(real.work, 0.95), p99: percentile(real.work, 0.99) },
+    calls: real.calls, triangles: real.triangles,
+  };
+}
+function printSmooth(seed, s) {
+  const line = (j, d = 1) => `${f(j.p50, d)} / ${f(j.p95, d)} / ${f(j.worst, d)}, uneven ${f(j.uneven, 2)}`;
+  console.log(`\nseed ${seed}: a walk with turns, 1280 x 720, screen pixels from one frame to the next, middle / p95 / worst`);
+  console.log(`  the picture moves    ${line(s.camera)}`);
+  console.log(`  he moves over it     ${line(s.figure)}`);
+  console.log(`  his step in cells    ${line(s.ground, 4)}`);
+  console.log(`  frame to frame ms    p50 ${f(s.frames.p50)}  p95 ${f(s.frames.p95)}  p99 ${f(s.frames.p99)}  worst ${f(s.frames.worst)}  longer than 33 ms: ${s.frames.long} of ${s.frames.n}`);
+  console.log(`  the client's own ms  p50 ${f(s.work.p50, 2)}  p95 ${f(s.work.p95, 2)}  p99 ${f(s.work.p99, 2)}`);
+  console.log(`  draw calls / triangles of the last frame  ${s.calls} / ${s.triangles}`);
+}
+
 async function measureSeed(page, seed) {
   const still = makeWorld({ seed, size: SIZE });
   const tiles = Array.from(still.map.cells);
@@ -122,12 +167,15 @@ async function measureSeed(page, seed) {
     tiles, size: SIZE, seed, classes: CLASSES, tileClass: TILE_CLASS,
     districts: { owner: Array.from(still.districtOwner ?? []), traits: still.districts.map((d) => d.trait) },
   });
+  const smooth = await measureSmooth(page, seed);
+  printSmooth(seed, smooth);
+  if (process.env.ONLY === "smooth") return { seed, smooth };
   const shot = (spot, more = {}, night = true) => page.evaluate((o) => window.shot(o),
     { view: { ...viewFrom(still, spot), night }, quarter: spot.quarter, ...more });
   const random = seededRandom();
 
   const spots = pickSpots(tiles, SIZE, SPOTS, random);
-  const result = { seed, size: SIZE, light: {} };
+  const result = { seed, size: SIZE, smooth, light: {} };
   for (const light of ["night", "day"]) {
     await page.evaluate((v) => window.settleLight(v), { ...viewFrom(still, spots[0]), night: light === "night" });
     const frames = [];
@@ -302,7 +350,7 @@ try {
   browser = await launchBrowser(chromium);
   const page = await browser.newPage({ viewport: { width: 700, height: 420 } });
   let failure = null;
-  page.on("pageerror", (e) => { failure ??= e.message; });
+  page.on("pageerror", (e) => { failure ??= e.message; console.error(`page: ${e.message}`); });
   page.on("console", (m) => { if (m.type() === "error") failure ??= m.text().slice(0, 600); });
   if (CLIENT_DIR) {
     await page.route(/\/(js|assets)\//, (route) => {
@@ -322,7 +370,7 @@ try {
     const r = await measureSeed(page, seed);
     if (failure) throw new Error(`feel: the page reported: ${failure}`);
     results.push(r);
-    print(r);
+    if (r.light) print(r);
   }
   writeFileSync(join(OUT, `${LABEL}.json`), JSON.stringify({ label: LABEL, renderer, spots: SPOTS, walks: WALKS, results }, null, 1));
   console.log(`\nwritten: reports/feel/${LABEL}.json`);

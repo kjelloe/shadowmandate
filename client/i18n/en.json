@@ -241,6 +241,8 @@
   "city.log.empty": "Nothing logged yet this sortie.",
   "settings.pixelOn": "Pixel look: on",
   "settings.pixelOff": "Pixel look: off",
+  "settings.rainOn": "Rain: on",
+  "settings.rainOff": "Rain: off",
   "city.note.session": "Sortie and encounter figures cover this deployment only.",
   "city.tab.board": "BOARD",
   "city.tab.legend": "LEGEND",

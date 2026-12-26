@@ -88,7 +88,9 @@ export function createCutaway(cfg) {
     patch(material) {
       const cut = material.transparent
         ? "diffuseColor.a *= 1.0 - cutShare;" : "if (cutShare > cutGrain(gl_FragCoord.xy)) discard;";
-      material.onBeforeCompile = (shader) => {
+      const before = material.onBeforeCompile;
+      material.onBeforeCompile = function (shader, renderer) {
+        before?.call(this, shader, renderer);
         Object.assign(shader.uniforms, uniforms);
         shader.vertexShader = shader.vertexShader
           .replace("#include <common>", "#include <common>\nvarying vec3 vCutPos;")

@@ -13,8 +13,14 @@
 
 import * as THREE from "three";
 import { lightFrom } from "./lighting.js";
-import { buildGround, buildBlocks, buildRoads, setTerrainTokens } from "./terrain3d.js";
-import { buildProcedural, applyTint } from "./asset_factory.js";
+import { setTerrainTokens, hash2 } from "./terrain3d.js";
+import { buildCity } from "./cityscape.js";
+import { createQuality, startLevel } from "./quality.js";
+import { bodyPose, applyPose } from "./figure.js";
+import { createSprites } from "./glow.js";
+import { createSignPile, glyphTile, pictureTile } from "./signs.js";
+import { startGait, advanceGait, gaitPose } from "./motion.js";
+import { buildProcedural, applyTint, FIGURE_HIP } from "./asset_factory.js";
 import { art } from "./assets.js";
 
 export const ATTRACT_PERIOD = 24;   // seconds per loop
@@ -78,7 +84,29 @@ export function stageTiles() {
   return tiles;
 }
 
+// The stage as buildCity wants it: square, and a shopping street.
+function stageCity() {
+  const tiles = new Array(STAGE_W * STAGE_W).fill(8);
+  stageTiles().forEach((t, i) => { tiles[i] = t; });
+  return { tiles, size: STAGE_W, districts: { owner: new Array(STAGE_W * STAGE_W).fill(0), traits: [2] } };
+}
+
+// The page is usable first and pretty second: the city behind it is built half a second
+// after the splash is up, when the socket has had its turn. Built at once, it kept a
+// machine without a graphics card from answering for four seconds more.
+const AFTER_MS = 500;
 export function createAttract(canvas) {
+  let stage = null, waiting = null;
+  return {
+    start() {
+      if (stage) { stage.start(); return; }
+      waiting ??= setTimeout(() => { waiting = null; stage = buildStage(canvas); stage.start(); }, AFTER_MS);
+    },
+    stop() { clearTimeout(waiting); waiting = null; stage?.stop(); },
+  };
+}
+
+function buildStage(canvas) {
   const { tokens, manifest } = art();
   setTerrainTokens(tokens.terrain);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -127,6 +155,8 @@ export function createAttract(canvas) {
       x += w + 2 + Math.trunc(rnd() * 10);
     }
     const tex = new THREE.CanvasTexture(c);
+    // The tokens are what the screen should show; without this they came out washed.
+    tex.colorSpace = THREE.SRGBColorSpace;
     tex.magFilter = THREE.NearestFilter;   // crisp pixel windows, per the ref
     return tex;
   };
@@ -144,10 +174,13 @@ export function createAttract(canvas) {
     const g = c.getContext("2d");
     const grad = g.createLinearGradient(0, 0, 0, 256);
     grad.addColorStop(0, SP.skyTop);
+    grad.addColorStop(0.42, SP.skyMid);
     grad.addColorStop(0.72, SP.skyGlow);
     grad.addColorStop(1, SP.skyGlow);
     g.fillStyle = grad; g.fillRect(0, 0, 4, 256);
-    layer(new THREE.CanvasTexture(c), 60, 26, 6, -12);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    layer(tex, 60, 26, 6, -12);
   }
   layer(skylineTexture(SP.skylineFar, 0xfa7, 0.5), 44, 9.6, 3.4, -8);
   layer(skylineTexture(SP.skylineNear, 0xb33, 0.35), 34, 7.2, 2.4, -4.5);
@@ -169,43 +202,39 @@ export function createAttract(canvas) {
   fill.position.set(5, 3, 12);
   scene.add(fill);
 
-  const tiles = stageTiles();
-  const SEED = 20260823;
-  scene.add(buildGround(tiles, STAGE_W, SEED));
-  const blocks = buildBlocks(tiles, STAGE_W, SEED);
-  if (blocks) scene.add(blocks);
-  const roads = buildRoads(tiles, STAGE_W, SEED);
-  if (roads) scene.add(roads);
+  // The game's own city, in the game's own rain: whatever the street gains, the title
+  // has. Its rain is this scene's to choose, like the hour.
+  const city = buildCity({ ...stageCity(), seed: 20260823, tokens, manifest });
+  scene.add(city.group);
+  const small = globalThis.matchMedia?.("(pointer: coarse)")?.matches ?? false;
+  // The title gives way like the diorama does (quality.js), and further: buttons lie over it.
+  const quality = createQuality(startLevel({ coarse: small }));
+  city.setLevel(quality.level);
+  const air = new THREE.Color(SP.rain.light), toward = { x: 0, z: 1 }, middle = { x: 4.6, z: 5.2 }, nobody = new Map();
 
-  // Neon signage on the north facades (the mass front sits at z = 5): two
-  // vertical sign strips, one marquee, in the reference's proportions —
-  // pink dominant, cyan second, amber sparse. Emissive-flat quads; the
-  // flicker runs in the frame loop off wall-clock, like everything else on
-  // this stage.
-  const neonSigns = [];
-  const sign = (hex, wq, hq, x, y, phase) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(wq, hq),
-      new THREE.MeshBasicMaterial({
-        color: new THREE.Color(hex), transparent: true, opacity: 0.92, fog: false,
-      }));
-    m.position.set(x, y, 5.015);
-    m.userData.phase = phase;
-    scene.add(m);
-    neonSigns.push(m);
-    // The glow halo: a bigger, fainter twin right behind.
-    const halo = new THREE.Mesh(new THREE.PlaneGeometry(wq * 1.9, hq * 1.35),
-      new THREE.MeshBasicMaterial({
-        color: new THREE.Color(hex), transparent: true, opacity: 0.22, fog: false,
-      }));
-    halo.position.set(x, y, 5.008);
-    scene.add(halo);
+  // Neon signage on the north facades (the mass front sits at z = 5), in the
+  // reference's proportions: pink dominant, cyan second, amber sparse. The same signs
+  // as in the street, several times as big, and at the FRAME EDGES: the splash terminal
+  // owns the centre of the screen, and a sign behind frosted glass does not exist.
+  const signClock = { glowTick: { value: 0 }, glowNight: { value: 1 } };
+  const signs = createSignPile({ ...tokens.look.signs, panel: 0.10 }), halos = createSprites(64), hung = [];
+  const hang = (hex, x, y, cell, count, upright, picture) => {
+    const wide = upright ? cell : cell * count, tall = upright ? cell * count : cell;
+    for (let i = 0; i < count; i++) {
+      const along = (i - (count - 1) / 2) * cell;
+      signs.glyph(x + (upright ? 0 : along), y - (upright ? along : 0), 5.06, 0, 1, cell * 0.96,
+        i ? glyphTile(hash2(0x51a, i, Math.round(x * 10))) : pictureTile(picture), hex, { mode: "neon", phase: (x * 0.37) % 1 });
+    }
+    const back = new THREE.Mesh(new THREE.BoxGeometry(wide + 0.07, tall + 0.07, 0.05), new THREE.MeshLambertMaterial({ color: new THREE.Color(tokens.dressing.colors.signBox) }));
+    back.position.set(x, y, 5.025);
+    scene.add(back);
+    hung.push({ hex, x, y, wide, tall });
   };
-  // Placed at the FRAME EDGES: the splash terminal owns the centre of the
-  // screen, and a sign behind frosted glass is a sign that does not exist.
-  sign(tokens.splash.neonPink, 0.26, 1.7, 1.0, 1.75, 0.0);
-  sign(tokens.splash.neonCyan, 0.22, 1.25, 8.25, 1.6, 1.7);
-  sign(tokens.splash.neonPink, 1.25, 0.3, 1.05, 2.85, 3.1);
-  sign(tokens.splash.neonAmber, 0.62, 0.24, 8.2, 0.7, 4.6);
+  hang(SP.neonPink, 0.95, 1.75, 0.34, 5, true, "bowl");
+  hang(SP.neonCyan, 8.3, 1.65, 0.3, 4, true, "waves");
+  hang(SP.neonPink, 7.1, 0.92, 0.2, 5, false, "ring");
+  hang(SP.neonAmber, 2.35, 0.98, 0.19, 4, false, "bolt");
+  scene.add(signs.build(signClock), halos.mesh);
 
   // The crates the operative hides behind — placed FOR the choreography, in
   // the clutter tokens' paint.
@@ -265,33 +294,63 @@ export function createAttract(canvas) {
   // Accessibility: a reduced-motion browser gets one composed still of the
   // city instead of the looping vignette.
   const still = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
-  let raf = null, t0 = null;
+  let raf = null, t0 = null, last = 0, width = 0, height = 0, restUntil = 0;
+  const gaits = new Map(), pose = {};
+  // Everybody on the stage walks with the game's own legs.
+  function walk(who, key, x, z, dt, now, { crouch = 0, facing = null } = {}) {
+    const slow = { ...tokens.walk, steps: tokens.walk.steps.map(([s, l]) => [s * 2, l * 2]), bob: tokens.walk.bob * 2 };
+    const gait = advanceGait(gaits.get(key) ?? startGait(x, z, facing ?? Math.PI / 2), x, z, dt, slow, { snap: 1, facing });
+    gaits.set(key, gait);
+    const legs = still ? { leg: 0, lift: 0 } : gaitPose(gait, slow, FIGURE_HIP * figScale);
+    bodyPose({ going: gait.going, crouch, hurry: 0, swing: legs.leg, phase: gait.phase, fall: 0, time: now / 1000, seed: key.length, cfg: tokens.walk, still }, pose);
+    who.position.set(x, legs.lift + 0.045, z);
+    who.rotation.y = gait.heading;
+    applyPose(who, pose, legs.leg, 0);
+  }
   function frame(now) {
-    raf = still ? null : requestAnimationFrame(frame);
+    if (!still) {
+      raf = requestAnimationFrame(frame);
+      // Never more than half of the page's time: a slow machine still has to answer a click.
+      if (now < restUntil) return;
+    }
+    const began = performance.now();
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
-    renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-    // Neon flicker: mostly steady, one sign stuttering at a time — the
-    // faulty-lamp register the streets already speak.
-    for (const m of neonSigns) {
-      const tt = now / 1000 + m.userData.phase;
-      const stutter = Math.sin(tt * 13) > 0.92 && Math.sin(tt * 0.7) > 0.3;
-      m.material.opacity = stutter ? 0.35 : 0.92;
+    if (last && quality.frame((now - last) / 1000)) { city.setLevel(quality.level); width = 0; }
+    if (w !== width || h !== height) {
+      width = w; height = h;
+      renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, [0.6, 1.5, 2][quality.level]));
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
     }
+    const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
+    last = now;
+    const tick = still ? 40 : now / 100;
+    city.begin();
+    city.frame({ tick, dt, dark: 1, rain: still ? 0 : SP.rain.rain, wet: SP.rain.wet, focus: middle, toward, tilt: SP.rain.tilt, span: 8, pixel: 6 / w, near: 9, people: nobody, air });
+    const blink = city.roads.blink, odd = Math.floor(tick / 6) % 2 === 1;
+    for (const p of blink?.A ?? []) p.visible = !odd;
+    for (const p of blink?.B ?? []) p.visible = odd;
+    signClock.glowTick.value = tick % 36000;
+    halos.clear();
+    for (const h of hung) {
+      halos.push(h.x, h.y, 5.1, h.hex, 0.38, h.wide * 0.8 + 0.4, h.tall * 0.62 + 0.4);
+      // And in the wet street, drawn out toward whoever looks.
+      halos.push(h.x, 0.056, 6.15, h.hex, 0.42, 0.16 + h.wide * 0.35, 0.75, 0, { flat: true });
+    }
+    halos.send();
 
     if (t0 === null) t0 = now;
     const s = attractScript((now - t0) / 1000);
     agent.visible = !!s.agent.present;
-    agent.position.set(s.agent.x, 0, s.agent.z);
+    walk(agent, "agent", s.agent.x, s.agent.z, dt, now, { crouch: s.agent.hidden ? 1 : 0.4 });
     // Hiding reads as a crouch: the figure drops, tucked at the crates.
-    agent.scale.setScalar(figScale * (s.agent.hidden ? 0.72 : 1));
+    const low = s.agent.hidden ? 0.72 : 1;
+    agent.scale.setScalar(agent.scale.x + (figScale * low - agent.scale.x) * Math.min(1, dt * 9));
     rival.visible = !!s.rival.present;
-    rival.position.set(s.rival.x, 0, s.rival.z);
-    if (s.rival.captive) rival.rotation.y = Math.PI / 2;
-    patrol.position.set(s.patrol.x, 0, s.patrol.z);
-    patrol.rotation.y = s.patrol.face + Math.PI;
+    walk(rival, "rival", s.rival.x, s.rival.z, dt, now, { facing: s.rival.captive ? Math.PI / 2 : 0.4 });
+    walk(patrol, "patrol", s.patrol.x, s.patrol.z, dt, now, { facing: s.patrol.face + Math.PI });
     const fx = s.patrol.x + Math.sin(s.patrol.face + Math.PI) * coneLen / 2;
     const fz = s.patrol.z + Math.cos(s.patrol.face + Math.PI) * coneLen / 2;
     cone.position.set(fx, 0.03, fz);
@@ -300,6 +359,8 @@ export function createAttract(canvas) {
     flashRing.position.set(s.rival.x, 0.05, s.rival.z);
     flashRing.scale.setScalar(1 + (1 - s.flash) * 1.5);
     renderer.render(scene, camera);
+    const took = performance.now() - began;
+    restUntil = took > 12 ? performance.now() + took : 0;
   }
 
   return {

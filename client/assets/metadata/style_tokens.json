@@ -76,7 +76,13 @@
   "plinth": "#2A2E36",
   "sidearm": "#D3D8DE",
   "disruptor": "#8FA2B8",
-  "disruptorTip": "#7FD4FF"
+  "disruptorTip": "#7FD4FF",
+  "hair": "#2A2622",
+  "indoors": "#C9A04E",
+  "carGlass": "#141A22",
+  "headlight": "#F4E2B4",
+  "taillight": "#FF2F5A",
+  "streetwear": ["#2E3440", "#3A2E33", "#30382E", "#40352A", "#2B2B30"]
  },
  "note_firms": "S15 palettes. Firm identity is carried by COLOUR AND SYMBOL together — colour alone fails for a colourblind player, which is the same reason the 7a silhouette pass exists.",
  "firms": [
@@ -124,6 +130,7 @@
   "walls": ["#20242A", "#282D34", "#31373F"],
   "unknown": "#222222",
   "backdrop": "#0B0E14",
+  "radarEdge": "#4A5264",
   "note_windows": "The lit windows are what make a dark tower read as a TOWER rather than a hole in the render (the reference image is mostly windows). Deterministic per seed; density is the fraction of sockets lit. Warm is interior sodium, cool is screen-glow — two temperatures is what makes a facade look inhabited rather than printed. dayGlow: the share of their light left by day.",
   "windows": {
    "dayGlow": 0.35,
@@ -182,6 +189,8 @@
    "industrial": {
     "walls": ["#352015", "#43281A", "#533120"],
     "paving": ["#606B59", "#3E443A"],
+    "laid": "plates",
+    "facade": "ribs",
     "accent": "#6E5A34",
     "storeys": { "front": [2, 3], "back": [2, 3] },
     "windows": {
@@ -197,6 +206,8 @@
    "residential": {
     "walls": ["#381B2D", "#472138", "#582946"],
     "paving": ["#6E6552", "#474135"],
+    "laid": "brick",
+    "facade": "brick",
     "accent": "#4E5A6E",
     "storeys": { "front": [3, 4], "back": [3, 6] },
     "windows": {
@@ -204,11 +215,11 @@
      "scale": 1,
      "warmShare": 0.85
     },
-    "shopfront": "#D6DA5A",
+    "shopfront": "#E8E8A4",
     "garden": "#33472F",
     "balcony": "#1A1D22",
     "neon": [
-     "#D6DA5A"
+     "#E8E8A4"
     ],
     "neonDensity": 0.08,
     "park": {
@@ -223,6 +234,8 @@
    "commercial": {
     "walls": ["#231F47", "#2C275A", "#373070"],
     "paving": ["#73605F", "#4A3E3D"],
+    "laid": "slabs",
+    "facade": "curtain",
     "accent": "#6E3A62",
     "storeys": { "front": [4, 5], "back": [4, 9] },
     "windows": {
@@ -236,11 +249,13 @@
      "#6060FF",
      "#7FCB3E"
     ],
-    "neonDensity": 0.45
+    "neonDensity": 0.62
    },
    "government": {
     "walls": ["#262324", "#302C2E", "#3B3638"],
     "paving": ["#69665A", "#43423A"],
+    "laid": "wide",
+    "facade": "panels",
     "accent": "#5E5A44",
     "storeys": { "front": [4, 5], "back": [4, 7] },
     "windows": {
@@ -252,6 +267,8 @@
    "research": {
     "walls": ["#112E30", "#153B3C", "#1A494B"],
     "paving": ["#706065", "#483E41"],
+    "laid": "grid",
+    "facade": "curtain",
     "accent": "#3C4E72",
     "storeys": { "front": [3, 5], "back": [3, 8] },
     "windows": {
@@ -268,6 +285,8 @@
    "port": {
     "walls": ["#1A2E15", "#213A1A", "#28471F"],
     "paving": ["#746254", "#4A3F36"],
+    "laid": "concrete",
+    "facade": "ribs",
     "accent": "#6A4630",
     "storeys": { "front": [2, 3], "back": [2, 3] },
     "windows": {
@@ -276,7 +295,7 @@
      "warmShare": 0.55
     },
     "neon": [
-     "#D6DA5A",
+     "#E8E8A4",
      "#FF3FA4"
     ],
     "neonDensity": 0.15
@@ -291,11 +310,75 @@
   "note_districtRound2": "DC-2 (2026-08-27, ref cyperpunk-example.png): facade NEON per district - commercial pink-dominant and dense, research cool cyan, port/residential sparse and warm; INDUSTRIAL grows external pipe runs. Densities are look judgements refined against screenshots, like the massing weights.",
   "note_park": "District character round three (playtest 13, finding 7): 'industrial area needs piping with smoke coming out, residential areas should have some parks'. Smoke is a drifting plume above the works stacks, keyed off the world tick like the faulty lamps. A park is a lawn patch with trees and a path, grown on OPEN and YARD ground inside residential districts only — the one district whose identity was still carried entirely by window temperature. density is the share of eligible open cells that become parkland."
  },
- "note_shot": "A shot as it is seen (specs/10, 6.6). Times in milliseconds: the line from muzzle to target, the flash with its light on the ground, the spark where it lands, and how long whoever was hit leans back. light: strength and reach in cells of a real light, one of two in the scene. Under prefers-reduced-motion there is no flash, no light and no leaning; the line stands for stillMs instead.",
+ "note_dressing": "What stands about (dressing.js). Colours are written raw, like the tiles. Shares are per cell: screens per commercial street wall, parked per street cell, vents and overhead per road cell; faulty: share of signs that flicker. rimShade: the edge of a roof against its own wall. No neon near a mark's hue (test/look_order.test.js).",
+ "dressing": {
+  "rimShade": 0.92,
+  "faulty": 0.16,
+  "screens": 0.12,
+  "parked": 0.17,
+  "vents": 0.045,
+  "overhead": 0.12,
+  "stencil": "#B8B4A6",
+  "badge": "#C8C2AA",
+  "stallLight": "#F2E2B2",
+  "columnLight": "#A8C4F0",
+  "vending": ["#FF3FA4", "#6060FF", "#B8CEF0", "#7FCB3E"],
+  "lanterns": ["#F2E2B2", "#FF6FB4", "#F2E2B2", "#8A8AFF"],
+  "colors": {
+   "roofSteel": "#262B32", "roofPale": "#31363D", "dark": "#15181C", "steel": "#3E444C", "pale": "#77766E", "white": "#8A8C8C",
+   "rust": "#5A3A28", "wood": "#4A3A2C", "concrete": "#55544F", "green": "#35522E", "green2": "#284024", "iron": "#1E2126",
+   "bin": "#2F3A38", "hydrant": "#7A3A52", "hazard": "#8A7A3E", "manhole": "#22262C", "signBox": "#14161B", "wallUnit": "#3A3E46",
+   "cloth": "#6E3A52", "cloth2": "#7C776C", "cloth3": "#3E4A78", "crate": "#3F4B2E", "crate2": "#3A4152", "crate3": "#5A3A3A",
+   "rope": "#6A5C44", "flag": "#5E5A7A", "glass": "#3A4C5E", "solar": "#1A2238"
+  }
+ },
+ "note_traffic": "Vehicles on the street (traffic.js, specs/10 3.5): share of the places in the timetable that are taken; paints written raw; hover: how high they ride, climb: how much higher over somebody in the way. Head and tail lights are tokens.body.headlight and taillight.",
+ "traffic": {
+  "share": 0.85,
+  "paints": ["#39404A", "#3A2A30", "#2C3830", "#55524A", "#2E3048", "#1E2126"],
+  "shade": "#000000",
+  "hover": 0.03,
+  "climb": 0.24,
+  "head": { "radius": 0.055, "strength": 0.5, "pool": 0.13, "reach": 0.36 },
+  "tail": { "radius": 0.05, "strength": 0.6, "brake": 1.7 },
+  "train": { "body": "#4A5260", "band": "#D8E2F4", "beam": "#2A2F37", "window": "#F2E2B2" }
+ },
+ "note_look": "The surfaces close to (citylook.js), light that is drawn (glow.js) and the air (atmosphere.js). grain, courses, grime: how strongly noise, joints and dirt show, around a mean of 1. foot: how much darker the foot of a wall is. streetGlow: what the street throws up the walls at night. windowLife: share of lit rooms that are dark just now, and how often a room may change. haze: at the far edge of the picture, at most; it never lies over the operative. wet: darker, puddles, sheen and ripples are shares; night: how damp a dry night is. glow: strength of the halo, the colour on wall and paving, the reflection; day: what is left of all of it by day; mirrorBelow: nothing higher than this is reflected. weather: ticks; one shower in each period. dusk: the light between the two, and the share of a phase it takes.",
+ "look": {
+  "grain": 0.34, "courses": 0.26, "grime": 0.30, "foot": 0.30,
+  "streetGlow": { "color": "#9C86A8", "strength": 0.40 },
+  "windowLife": { "share": 0.10, "seconds": 23 },
+  "haze": { "night": "#2A2C44", "day": "#8E9498", "most": 0.20, "inRain": 1.7 },
+  "wet": { "darker": 0.34, "puddles": 1.0, "sheen": 0.075, "ripples": 0.16, "night": 0.30, "skyNight": "#5E6C94", "skyDay": "#A8B0B8" },
+  "glow": { "halo": 0.40, "wash": 0.36, "spill": 0.24, "mirror": 0.8, "day": 0.05, "mirrorBelow": 1.7 },
+  "signs": { "panel": 0.05, "day": 0.62, "frameSeconds": 0.45 },
+  "foot_shade": { "reach": 0.15, "opacity": 0.42, "color": "#000000" },
+  "wind": [0.34, 0.14],
+  "umbrellas": ["#33364A", "#4A3244", "#3A4636", "#52483A"],
+  "rain": { "streaks": 900, "splashes": 420, "color": "#C2CEE4", "opacity": 0.34, "splash": 0.55, "speed": 6.5, "length": 0.24 },
+  "litter": { "count": 46, "colors": ["#9A968A", "#6E5A34"], "opacity": 0.85 },
+  "steam": { "steam": "#C4CAD6", "smoke": "#9498A2", "steamOpacity": 0.30, "smokeOpacity": 0.62 },
+  "weather": { "everyTicks": 12000, "rainTicks": 2400, "easeTicks": 150, "dryTicks": 1500 },
+  "dusk": { "evening": 0.09, "dawn": 0.10 }
+ },
+ "note_shot": "A shot as it is seen (specs/10, 6.6). Times in milliseconds: the line from muzzle to target, the flash with its light on the ground, the spark where it lands, and how long whoever was hit leans back. light: strength and reach in cells of a real light, one of two in the scene. halo: the soft light round the muzzle, on the ground and along the line; more than this and the flash hides whoever fired. Under prefers-reduced-motion there is no flash, no light and no leaning; the line stands for stillMs instead.",
  "shot": {
   "line": "#FFF2C8", "flash": "#FFE9A8", "spark": "#FFFFFF",
   "lineMs": 80, "flashMs": 100, "sparkMs": 500, "flinchMs": 300, "stillMs": 600, "wordMs": 1400,
-  "light": { "intensity": 1.4, "reach": 1.6 }
+  "light": { "intensity": 0.5, "reach": 1.4 },
+  "halo": { "muzzle": 0.55, "radius": 0.08, "ground": 0.22, "line": 0.14 }
+ },
+ "note_effects": "What happens for a moment (effects.js). bursts: count of grains, seconds, speed and up in cells a second, size in cells; dust ones spread and fade, the others fall. arcs: over somebody stunned. ship: engine, position lamps, belly lamp and the dust it raises. evac: rings of light that climb from the HQ.",
+ "effects": {
+  "bursts": {
+   "hit": { "color": "#FFE9C8", "count": 12, "seconds": 0.38, "speed": 0.75, "up": 0.7, "size": 0.009, "opacity": 1, "flash": 0.35 },
+   "miss": { "color": "#C8C2B4", "count": 7, "seconds": 0.32, "speed": 0.5, "up": 0.55, "size": 0.007, "opacity": 0.8, "flash": 0.3 },
+   "puff": { "color": "#9A968C", "count": 7, "seconds": 0.8, "speed": 0.16, "up": 0.05, "size": 0.035, "opacity": 0.3, "dust": true },
+   "taken": { "color": "#E8E6E0", "count": 10, "seconds": 0.7, "speed": 0.22, "up": 0.5, "size": 0.008, "opacity": 0.8, "flash": 0.5 }
+  },
+  "arcs": { "color": "#9ADCFF", "count": 5, "everyMs": 85, "opacity": 0.9 },
+  "ship": { "engine": "#F2E2B2", "port": "#FF2F5A", "starboard": "#7FCB3E", "lamp": "#D8E2F4", "shade": "#000000", "dustColor": "#8E8A80", "dust": 26 },
+  "evac": { "rings": 4, "speed": 0.55, "high": 1.0, "opacity": 0.55 }
  },
  "note_scale": "World scale (playtest 7, D60): the engine grid is untouched — cells are cells — but FIGURES render at 1/8 of a cell (playtest 12: 1/16 figures were a few pixels — the ruled ratio is figures 8x taller on screen with roads 4x wider, i.e. figures 2x relative plus a much closer camera; the closest zoom delivers the full 8x). Applied by manifest CLASS at build time in the scene; a per-entry `scale` in the manifest overrides the class (the dropship is a vehicle, not a person). Rings that mark a CELL (HQ, pins, re-spray) stay cell-scale; the ring under a figure follows the figure.",
  "note_ground": "Soft patches on the ground (specs/10, 5.2): shade under a figure, carShade under a car, doorLight before a door that opens. radius in cells.",
@@ -309,18 +392,31 @@
   "marker": 0.5,
   "structure": 1.0
  },
- "note_walk": "How figures move (specs/10, 3.1). turnSeconds: time to face a new direction. steps: [speed in cells a second, step in cells] for SNEAK, MOVE and HURRY; steps follow distance, never time. maxSwing: the furthest a leg swings, radians. bob: lift of the body in cells. leanHurry and leanSneak: degrees forward. sneakHeight: how far a sneaking figure keeps down, as a share of its height.",
+ "note_walk": "How figures move (specs/10, 3.1). turnSeconds: time to face a new direction. steps: [speed in cells a second, step in cells] for SNEAK, MOVE and HURRY; steps follow distance, never time. maxSwing: the furthest a leg swings, radians. bob: lift of the body in cells. leanHurry and leanSneak: degrees forward. sneakHeight: how far a sneaking figure keeps down, as a share of its height. sway, breathe, glance: radians, of somebody who stands about. fallSeconds: going down and getting up. doorOpens: how near, in cells, the player's own people have to come for a door to open. behindTicks: how far behind the newest view everybody is drawn, so that they walk at an even pace. laneSeconds: about how long a change of pavement takes.",
  "walk": {
   "turnSeconds": 0.1,
+  "behindTicks": 1.25,
+  "laneSeconds": 1.6,
   "steps": [[0.2, 0.07], [0.47, 0.13], [0.74, 0.18]],
   "maxSwing": 0.7,
   "bob": 0.004,
   "leanHurry": 6,
   "leanSneak": 10,
-  "sneakHeight": 0.92
+  "sneakHeight": 0.92,
+  "sway": 0.03,
+  "breathe": 0.02,
+  "glance": 0.85,
+  "fallSeconds": 0.6,
+  "doorOpens": 0.45
  },
- "note_camera": "Q93. drawn: the least the picture shows while a weapon is drawn, in cells: across on a narrow screen, down on a wide one (measured on the screen, not along the ground). A target at full range (2 cells) stands 1.0 to 1.2 cells up or down the picture, and a head is 0.13 more. overscroll: how far past its usual stop at the edge of the map the camera may go meanwhile, in cells. easeSeconds: time to get there and back. The player's own zoom is never overruled (S12).",
+ "note_camera": "follow: how the camera goes after the operative (specs/10, 4.3): steps shorter than deadZone cells do not move it, it looks lead cells ahead of him while he walks, and both glide. Q93. drawn: the least the picture shows while a weapon is drawn, in cells: across on a narrow screen, down on a wide one (measured on the screen, not along the ground). A target at full range (2 cells) stands 1.0 to 1.2 cells up or down the picture, and a head is 0.13 more. overscroll: how far past its usual stop at the edge of the map the camera may go meanwhile, in cells. easeSeconds: time to get there and back. The player's own zoom is never overruled (S12).",
  "camera": {
+  "follow": {
+   "deadZone": 0.03,
+   "lead": 0.4,
+   "leadSeconds": 1.1,
+   "followSeconds": 0.3
+  },
   "drawn": {
    "across": 4.5,
    "down": 2.9,
@@ -328,10 +424,11 @@
    "easeSeconds": 0.35
   }
  },
- "note_cutaway": "Seeing your own operative behind a building (specs/10, 3.1). Building fragments between him and the camera are dropped within `clear` cells of him on the screen, and ever fewer of them out to `dither`, so the hole has no edge. fadeSeconds: time to open and close.",
+ "note_cutaway": "Seeing your own operative behind a building (specs/10, 3.1). Building fragments between him and the camera are dropped within `clear` cells of him on the screen, and ever fewer of them out to `dither`, so the hole has no edge. post: the same for a lamp post, which opens no further than he is wide. fadeSeconds: time to open and close.",
  "cutaway": {
   "clear": 0.22,
   "dither": 0.62,
+  "post": 0.13,
   "fadeSeconds": 0.15
  },
  "note_pixelPass": "The pixel look, a setting that is off by default (D75). pixel: screen pixels per drawn one. steps: colour steps per channel, with an ordered dither between them.",
@@ -349,6 +446,13 @@
   "figure": 320,
   "marker": 100,
   "structure": 220
+ },
+ "note_lightingDusk": "The light between day and night: a low violet sky and a warm key. Mixed in by atmosphere.js, elevation and offset as at night, so the order of brightness holds here too.",
+ "lightingDusk": {
+  "clear": "#1C1626",
+  "key": { "color": "#E8B48E", "intensity": 2.5 },
+  "ambient": { "color": "#74688E", "intensity": 1.9 },
+  "bounce": { "color": "#6E5E9A", "intensity": 0.34 }
  },
  "note_light": "Lighting IS art direction, not renderer plumbing. `lighting` is the night look, the dystopia as authored: a cold skyglow, warmth only from windows and doorways. Since CF-3 (specs/10, 5.2) the lights TURN WITH THE CAMERA: elevation is degrees above the ground, offset is degrees round from the camera's own side (client/js/lighting.js). The key stands 14 degrees to one side, so the two visible walls show at about 1.0 and 0.83. The bounce is a teal rim from behind. The ambient is cool and low, but not lower: the 7a lesson was figures reading as dark blobs.",
  "lighting": {
@@ -385,19 +489,32 @@
  "note_area": "S17 mission areas: the indoor palette, keyed by AREA tile id (0 court, 1 corridor, 4 wall, 5 door, 8 cover crate). Same dark register as the street so entering reads as the same night, one stop warmer indoors; the door is the brightest floor tile because it is the exit and the player must always be able to find it. wallTop/crate are the 3D accents area3d.js extrudes.",
  "areaPalette": {
   "tiles": {
-   "0": "#23252C",
-   "1": "#2E2B33",
+   "0": "#3E424C",
+   "1": "#4C4854",
    "4": "#131720",
    "5": "#6A5B3E",
-   "8": "#2A2D28"
+   "8": "#44473E"
   },
-  "wallTop": "#1B2029",
-  "crate": "#3A4034",
+  "wallTop": "#2A3040",
+  "crate": "#4A4636",
+  "crateEdge": "#2E2C26",
+  "crateSmall": "#5A5444",
+  "sheet": "#39414D",
+  "topShade": 0.42,
+  "cap": "#4A5264",
+  "skirting": "#15181E",
+  "fixture": "#3C434E",
+  "pipe": "#3A3230",
+  "hatch": "#8A7A3E",
+  "lampWarm": "#F0C878",
+  "lampCool": "#A8C4F0",
+  "screen": "#6060FF",
   "backdrop": "#0B0E14"
  },
  "note_splash": "SP-1 (owner-directed, ref debugging/cyperpunk-example.png): the loadscreen's cyberpunk-dystopia grade. Street-level perspective camera; three depth layers (foreground street stage, tower skyline silhouettes, haze sky); neon signage on the facades. skyTop->skyGlow is the vertical haze gradient; skyline holds the two parallax silhouette layers (near darker, far pinker); neon is the sign palette - pink, cyan, amber, in the reference's proportions (pink dominant, cyan secondary, amber sparse).",
  "splash": {
   "skyTop": "#12102E",
+  "skyMid": "#4A1C62",
   "skyGlow": "#B0298C",
   "skylineNear": "#221E44",
   "skylineFar": "#4A2560",
@@ -407,7 +524,8 @@
   "neonCyan": "#3FE8FF",
   "neonAmber": "#FFB13F",
   "hazeFog": "#3A1A4E",
-  "rim": "#C24BFF"
+  "rim": "#C24BFF",
+  "rain": { "rain": 0.8, "wet": 0.9, "tilt": 0.62, "light": "#8A8AB0" }
  },
  "note_type": "Typography (playtest 13, finding 8): 'a cyberpunk font and colouring for all menus, whereas dialog text needs to prioritize readability and keep the plain white colour'. TWO stacks, and the split is the whole point. `display` dresses CHROME - titles, buttons, chips, board rows, the splash terminal - where character matters and the text is short and known. `body` carries anything a player READS: what the informant says, journal entries, option labels. Menu colour comes from the same neon the splash uses, so the UI and the city agree; dialogue stays plain ink on purpose, because a glowing serif is a worse informant than a legible one. No webfont ships - these are stacks of faces that already exist on the target platforms, so there is no network fetch and nothing to license.",
  "typography": {

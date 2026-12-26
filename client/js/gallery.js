@@ -27,7 +27,8 @@ const fail = (where, err) => {
 // Same role list the pipeline test walks, so the gallery cannot quietly show
 // fewer things than the game can draw.
 const ROLES = [
-  "agent", "rival", "patrol", "patrolAlert", "civilian", "hoverCar",
+  "agent", "rival", "patrol", "patrolAlert", "civilian", "civilianHood", "civilianHat", "umbrella",
+  "hoverCar", "hoverVan", "hoverPod",
   "guard", "guardAlert", "guardDown", "terminal",
   "siteCache", "siteVault", "siteLab", "siteRelay", "siteTransit", "siteWarehouse",
   "camera", "cameraDisabled", "junction", "junctionCut",
@@ -79,7 +80,7 @@ async function main() {
   // Row pitch had to grow with the figures (playtest 13, finding 5): at 1.455
   // model units a standing figure now overlaps the row behind it at the old
   // 2.4, and a gallery where the art collides with itself cannot be reviewed.
-  const COLS = 7, SPACING = 1.9, ROW_DEPTH = 3.1;
+  const COLS = 9, SPACING = 1.9, ROW_DEPTH = 3.1;
   STAGE.forEach(([role, drawn], i) => {
     try {
       const resolved = resolveVisual(manifest, role);

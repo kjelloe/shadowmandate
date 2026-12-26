@@ -241,6 +241,8 @@
   "city.log.empty": "Ingenting logget så langt dette oppdraget.",
   "settings.pixelOn": "Pikselutseende: på",
   "settings.pixelOff": "Pikselutseende: av",
+  "settings.rainOn": "Regn: på",
+  "settings.rainOff": "Regn: av",
   "city.note.session": "Oppdrags- og møtetall gjelder kun denne utplasseringen.",
   "city.tab.board": "TAVLE",
   "city.tab.legend": "TEGNFORKLARING",

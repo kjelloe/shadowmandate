@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   CLASSES, TILE_CLASS, GROUND_CLASSES, seededRandom, roadAxis, pickSpots, pickWalks,
-  percentile, pictureShares, hiddenStats, wallToWall,
+  percentile, pictureShares, hiddenStats, wallToWall, jumpStats, arrivalTimes,
 } from "../debugging/feel_lib.mjs";
 import { TILE_COUNT } from "../engine/terrain.js";
 import { findPath } from "../engine/pathfind.js";
@@ -52,4 +52,16 @@ test("spots stand at the kerb of a street and walks step three-quarters of a cel
   const [route] = pickWalks(tiles, size, 1, seededRandom(), (a, b) => findPath(world.map, a[0], a[1], b[0], b[1]));
   const along = Math.hypot(route[1].x - route[0].x, route[1].y - route[0].y);
   assert.ok(Math.abs(along - 0.75) < 1e-9, `first step ${along}`);
+});
+
+test("a glide is even, and a slideshow of the same length is not", () => {
+  const glide = jumpStats(Array(60).fill(2)), steps = jumpStats(Array.from({ length: 60 }, (_, i) => (i % 6 ? 0 : 12)));
+  assert.equal(glide.uneven, 0);
+  assert.equal(glide.mean, steps.mean);
+  assert.ok(steps.uneven > 1.5, `uneven ${steps.uneven}`);
+  assert.equal(steps.worst, 12);
+  assert.throws(() => jumpStats([]));
+  const at = arrivalTimes(400, seededRandom(5));
+  assert.ok(at.every((t, i) => !i || t >= at[i - 1]), "views in order");
+  assert.ok(at.some((t, i) => i && t - at[i - 1] > 140), "no view was ever late");
 });

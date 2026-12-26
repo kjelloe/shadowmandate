@@ -824,15 +824,16 @@ export function dropshipFlight(elapsed, dir = 1, cfg = {}) {
   let height;
   if (phase === "inbound") {
     const k = t / 0.4;
-    along = -(1 - k);
-    height = cruise * (1 - 0.75 * k);
+    // It comes in fast and settles; leaving, it gathers speed.
+    along = -((1 - k) ** 2);
+    height = cruise * (1 - 0.75 * (1 - (1 - k) ** 2));
   } else if (phase === "hover") {
     along = 0;
     height = cruise * 0.25;
   } else {
     const k = (t - 0.6) / 0.4;
-    along = k;
-    height = cruise * (0.25 + 0.75 * k);
+    along = k * k;
+    height = cruise * (0.25 + 0.75 * k * k);
   }
 
   return {
@@ -926,31 +927,6 @@ export function transitLanes(tiles, size, minLen = 12) {
     }
   }
   return lanes;
-}
-
-// Where every car is RIGHT NOW. Cars ride a lane end to end, vanish off the
-// edge for a gap, and come back — the wrap is the respawn. Odd cars drive
-// the other way so a two-lane avenue reads as two-way traffic.
-export function hoverCarsAt(tick, lanes, count) {
-  const out = [];
-  if (!lanes?.length || count <= 0) return out;
-  const SPEED = 0.12, GAP = 18;
-  for (let i = 0; i < count; i++) {
-    const lane = lanes[i % lanes.length];
-    const period = lane.len + GAP;
-    const phase = (i * 7919) % period;
-    const t = (tick * SPEED + phase) % period;
-    if (t >= lane.len) continue;   // in the gap: off the map edge
-    const dir = i % 2 === 0 ? 1 : -1;
-    // Clamped to the run: the fractional param can poke one cell past either
-    // end, and a car one cell off a map-edge avenue is a car in the void.
-    const d = Math.max(0, Math.min(lane.len - 1, dir > 0 ? t : lane.len - 1 - t));
-    out.push({
-      x: lane.x + lane.dx * d, y: lane.y + lane.dy * d,
-      dx: lane.dx * dir, dy: lane.dy * dir,
-    });
-  }
-  return out;
 }
 
 // ── City Info (owner-ruled 2026-08-28) ─────────────────────────────────────

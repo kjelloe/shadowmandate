@@ -48,10 +48,20 @@
    "tint": "guardDown"
   },
   "civilian": {
-   "procedural": "rival",
+   "procedural": "civilian",
    "class": "figure",
    "tint": "civilian",
-   "note": "S17 ambient life: the bystander. The rival body in a putty mark - unmistakably a person, unmistakably nobody."
+   "note": "S17 ambient life: the bystander. A jacket and never the long coat, which is the operatives' mark. In the street the scene gives each his own colour of tokens.body.streetwear."
+  },
+  "civilianHood": {
+   "procedural": "civilianHood",
+   "class": "figure",
+   "tint": "civilian"
+  },
+  "civilianHat": {
+   "procedural": "civilianHat",
+   "class": "figure",
+   "tint": "civilian"
   }
  },
  "markers": {
@@ -116,7 +126,26 @@
    "class": "marker",
    "tint": "hoverCar",
    "scale": 0.25,
-   "note": "S17 ambient life: client-side transit-lane theatre. Marker class (it is set dressing, not a person - the figure detail floor has no claim on it); explicit scale so a vehicle dwarfs a pedestrian."
+   "note": "CF-4: traffic, scenery and nothing else. 0.25 makes it 0.35 cell long, 1.9 people. Marker class: the figure detail floor has no claim on it. client/js/traffic.js drives it; terrain.traffic.paints colours it."
+  },
+  "hoverVan": {
+   "procedural": "hoverVan",
+   "class": "marker",
+   "tint": "hoverCar",
+   "scale": 0.25
+  },
+  "hoverPod": {
+   "procedural": "hoverPod",
+   "class": "marker",
+   "tint": "hoverCar",
+   "scale": 0.25
+  },
+  "umbrella": {
+   "procedural": "umbrella",
+   "class": "marker",
+   "tint": "civilian",
+   "scale": 0.125,
+   "note": "Over passers-by the view shows, while it rains."
   },
   "cubby": {
    "procedural": "kioskPeak",

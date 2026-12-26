@@ -13,7 +13,8 @@ const MUZZLE = { out: 0.105, up: 0.124, right: 0.021 }, BODY = 0.1;
 const DASH = 0.09;                         // cells from one dash to the next
 const ANSWER_MS = 1000;                    // how long a shot of your own waits for the server's word
 
-export function createHandLayer(scene, tokens, { still = false } = {}) {
+// `light`: a batch of glow.js sprites; `effects`: effects.js, for the sparks.
+export function createHandLayer(scene, tokens, { still = false, light = null, effects = null } = {}) {
   const cfg = tokens.shot;
   const box = new THREE.BoxGeometry(1, 1, 1), ball = new THREE.IcosahedronGeometry(1, 1);
   const dashes = fadeTexture((u) => (u < 0.55 ? 1 : 0), 16);
@@ -114,14 +115,29 @@ export function createHandLayer(scene, tokens, { still = false } = {}) {
         if (!placeOf(s.by) && !s.from) continue;
         const by = placeOf(s.by) ?? s.from, to = placeOf(s.target) ?? s.spot;
         const from = muzzle(by, Math.atan2(to.x - by.x, to.z - by.z));
-        if (!s.asked && age < (still ? cfg.stillMs : cfg.lineMs)) line(from, chest(to), cfg.line, pixel * 3);
+        if (!s.asked && age < (still ? cfg.stillMs : cfg.lineMs)) {
+          line(from, chest(to), cfg.line, pixel * 3);
+          // The shot leaves some light along its way.
+          for (let k = 0; light && !still && k < 5; k++) {
+            const share = (k + 0.5) / 5, c = chest(to);
+            light.push(from.x + (c.x - from.x) * share, from.y + (c.y - from.y) * share, from.z + (c.z - from.z) * share, cfg.line, cfg.halo.line * (1 - age / cfg.lineMs), 0.06);
+          }
+        }
         if (!still && !s.flashed && age < cfg.flashMs) {
-          glow(from, cfg.flash, 0.035, 1);
+          glow(from, cfg.flash, 0.022, 1);
+          const share = 1 - age / cfg.flashMs, turn = Math.atan2(to.x - by.x, to.z - by.z);
+          light?.push(from.x, from.y, from.z, cfg.flash, cfg.halo.muzzle * share, cfg.halo.radius);
+          light?.push(from.x + Math.sin(turn) * 0.06, by.y + 0.012, from.z + Math.cos(turn) * 0.06, cfg.flash, cfg.halo.ground * share, 0.22, 0.32, turn, { flat: true });
           if (lit < lights.length) {
             const l = lights[lit++];
             l.position.set(from.x, from.y + 0.12, from.z);
             l.intensity = cfg.light.intensity;
           }
+        }
+        if (!s.asked && !s.landed) {
+          s.landed = true;
+          effects?.burst(s.event.hit ? "hit" : "miss", chest(to), now);
+          if (!s.event.hit) effects?.burst("puff", { x: to.x, y: to.y + 0.03, z: to.z }, now);
         }
         if (!s.asked && age < cfg.sparkMs) {
           const share = age / cfg.sparkMs;

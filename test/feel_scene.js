@@ -7,6 +7,7 @@
 // debugging/dbg_feel.mjs, in a browser.
 
 import { readFileSync } from "node:fs";
+import { Matrix4, Vector3 } from "three";
 
 const root = new URL("../", import.meta.url);
 export const json = (path) => JSON.parse(readFileSync(new URL(path, root), "utf8"));
@@ -50,6 +51,15 @@ export async function openScene({ tiles, size, seed = 4711, districts = null, wi
   return {
     client, scene,
     draw(view, seconds = 1 / 60) { clock += seconds * 1000; client.draw(view); },
+    // Where every vehicle of this frame stands.
+    cars() {
+      const out = [], m = new Matrix4();
+      scene.traverseVisible((o) => {
+        if (!o.isInstancedMesh || !o.userData.role?.startsWith("hover")) return;
+        for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); out.push(new Vector3().setFromMatrixPosition(m)); }
+      });
+      return out;
+    },
     people(role) {
       const out = [];
       scene.traverse((o) => { if (o.isGroup && o.visible && o.userData.role === role) out.push(o); });
