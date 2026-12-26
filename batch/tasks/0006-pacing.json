@@ -1,0 +1,8 @@
+{
+  "id": "0006-pacing",
+  "kind": "pacing",
+  "queuedForEra": "sm-era-12",
+  "queuedAtCommit": "94ca9b1",
+  "count": 300,
+  "ticks": 60000
+}
