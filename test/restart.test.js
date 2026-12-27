@@ -111,15 +111,16 @@ test("Q120: a season that ran out in the city's sleep is over for whoever reads 
 // The server closes a connection, and until the other end answers it is neither open nor
 // gone: he has his seat still, and nothing can be sent to him any more.
 test("a dropship that lands while his connection is being closed: he is told when he is back", async (t) => {
-  const { port } = await hostedServer(t), he = await connect(port), firmId = await land(he);
+  const dir = tempDir(t), { port } = await hostedServer(t, {}, dir), he = await connect(port), firmId = await land(he);
   he.send({ type: "command", command: { type: CMD_ACTIVATE_EVAC, firmId } });
   await until("the beacon", () => views(he).at(-1).hq?.evacActive);
   // From here on he hears nothing, the good-bye included.
   he.socket.pause();
   const burst = RULES.server.frameBurst;
   for (let i = 0; i < burst * 60; i++) he.socket.send("{}");
-  const { evacTicks } = views(he).at(-1).hq;
-  await new Promise((r) => setTimeout(r, (evacTicks + 40) * 20));
+  // He cannot be asked. The ledger says it, in the same tick.
+  await until("the dropship to be home", () => Object.values(JSON.parse(readFileSync(join(dir, "ledger.json"), "utf8")).people)
+    .some((p) => p.sorties === 1));
 
   const back = await connect(port, he.welcome.token);
   assert.equal(back.welcome.view.agents.length, 0, "the test needs him at home by now");

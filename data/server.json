@@ -15,5 +15,18 @@
   "claimWaitSeconds": 1,
   "claimWaitMaxSeconds": 3600,
   "claimMemoryHours": 24,
+  "behindBytes": 65536,
+  "behindSeconds": 15,
+  "sendBufferBytes": 1048576,
+  "sendBufferPerAddress": 4194304,
+  "note_behind": "What a connection has not read yet waits in the server's memory. With more than behindBytes waiting it is sent no more views, only the newest once it has room; after behindSeconds of that (BEHIND_SECONDS overrides it), or at sendBufferBytes, it is cut. sendBufferPerAddress is for all the connections of one address together. Measured: a welcome 28 kB, a view 7 kB, a drop-zone reply 28 kB in a city of 64; 78, 8 and 80 kB in one of 128.",
+  "pingSeconds": 5,
+  "pingsMissed": 3,
+  "note_ping": "A connection that answers this many pings in a row with nothing at all is dead: its seat is given up like any other that closes, 15 to 20 seconds after it died. Browsers answer by themselves. PING_SECONDS overrides the first, 0 switches it off.",
+  "firmKeptDays": 7,
+  "note_firmKeptDays": "D86/Q143. A Firm is kept for its player this many days after he was last connected; then a newcomer may have it, but only when no other is free. 0 keeps it until the season ends. FIRM_KEPT_DAYS overrides it.",
+  "clockJumpMinutes": 60,
+  "clockConfirmSeconds": 60,
+  "note_clock": "S10. A clock that is suddenly more than clockJumpMinutes ahead is believed when it has stayed so for clockConfirmSeconds: a season that has ended does not come back. CLOCK_CONFIRM_SECONDS overrides the second.",
   "note_claims": "After each recovery code tried, right or wrong, the address waits: claimWaitSeconds, then twice as long each time, up to claimWaitMaxSeconds. Forgotten claimMemoryHours after the last one."
 }

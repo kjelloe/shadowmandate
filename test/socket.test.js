@@ -261,7 +261,7 @@ const CLOCK = `--import=data:text/javascript,${encodeURIComponent(`let on = 0; c
 
 test("Q106, Q112: a new season while he plays: another Firm, the same career, and a stranger has none of it", async (t) => {
   // To shortly before the end, so that it comes while he is connected.
-  const { port, get, server } = await hostedServer(t, { NODE_OPTIONS: CLOCK, SKIP: String(RULES.season.days - 70 / 86400), TICK_MS: "10" });
+  const { port, get, server } = await hostedServer(t, { NODE_OPTIONS: CLOCK, SKIP: String(RULES.season.days - 70 / 86400), TICK_MS: "10", CLOCK_CONFIRM_SECONDS: "1" });
   const land = async (tab) => {
     const { firmId } = tab.got.findLast((m) => m.type === "welcome"), from = tab.got.length;
     tab.send({ type: "dropZones" });
@@ -278,6 +278,7 @@ test("Q106, Q112: a new season while he plays: another Firm, the same career, an
   await until("the world to sleep", async () => (await get("/health")).worlds[0].sleeping);
 
   server.kill("SIGUSR2");
+  await until("the clock to be believed", async () => (await get("/worlds")).worlds[0].day === RULES.season.days - 1);
   const he = await connect(port, token);
   assert.equal(he.welcome.briefing.standing.season, 1);
   assert.equal(he.welcome.firmId, firmId);

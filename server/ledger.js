@@ -9,13 +9,17 @@
 // Identity is per-SERVER (D32): one token and one recovery code cover all of a
 // player's Firms across that server's worlds.
 
-import { copyFileSync, readFileSync, readdirSync, existsSync, mkdirSync } from "node:fs";
+import { copyFileSync, readFileSync, readdirSync, mkdirSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { CodeKey } from "./code_key.js";
-import { writeWhole } from "./files.js";
+import { readIfThere, writeWhole } from "./files.js";
 
 const VERSION = 5;
+const isTable = (value) => !!value && typeof value === "object" && !Array.isArray(value);
 const isHash = (text) => /^[0-9a-f]{64}$/.test(text);      // a token itself has 32
+
+const WITHOUT_KEY = "Put the right file back. If it is lost, no browser and no code opens a Firm any more. "
+  + 'Take "codeKey" out of the ledger and the server starts, for newcomers only';
 
 const emptyFirm = (startingBank) => ({
   reputation: 0,
@@ -61,17 +65,24 @@ export class LedgerStore {
   constructor(path, opts = {}) {
     this.path = path;
     this.startingBank = opts.startingBank | 0;
+    this.say = opts.say ?? ((line) => console.error(line));
+    this.isOpen = false;
+    this.isFailing = false;
     this.data = { firms: {}, people: {}, tokens: {}, worlds: {} };
     mkdirSync(dirname(path), { recursive: true });
     this.load();
     this.keyCodes(opts.codeKeyPath ?? `${path}.key`);
     this.hideTokens();
+    this.isOpen = true;
   }
 
   load() {
-    if (existsSync(this.path)) {
+    const text = readIfThere(this.path);
+    if (text !== null) {
       try {
-        this.data = JSON.parse(readFileSync(this.path, "utf8"));
+        this.data = JSON.parse(text);
+        const missing = ["firms", "tokens"].filter((table) => !isTable(this.data?.[table]));
+        if (missing.length) throw new Error(`it has no "${missing.join('" and no "')}"`);
         // Ledgers written before 7d have no `worlds` section. Defaulted rather
         // than migrated: an existing world is season 1 by definition, and a
         // missing key must never read as season `undefined`.
@@ -134,11 +145,13 @@ export class LedgerStore {
   // Before version 4 a person was the plain hash of his code. Now it is that hash keyed
   // with a secret kept beside the ledger, everywhere he is named.
   keyCodes(keyPath) {
+    if (this.data.codeKey && readIfThere(keyPath) === null) {
+      throw new Error(`${keyPath} is missing, and the tokens and recovery codes in ${this.path} belong to that key. ${WITHOUT_KEY}`);
+    }
     const codeKey = this.codeKey = new CodeKey(keyPath);
     if (this.data.codeKey === codeKey.name) return;
     if (this.data.codeKey) {
-      throw new Error(`the tokens and recovery codes in ${this.path} belong to another key than ${keyPath}. Put the right file back. `
-        + `If it is lost, no browser and no code opens a Firm any more. Take "codeKey" out of the ledger and the server starts, for newcomers only`);
+      throw new Error(`the tokens and recovery codes in ${this.path} belong to another key than ${keyPath}. ${WITHOUT_KEY}`);
     }
     const isNew = !Object.keys(this.data.tokens).length;
     const anew = (person) => (person ? codeKey.personOf(person) : person);
@@ -174,8 +187,17 @@ export class LedgerStore {
     }).sort();
   }
 
+  // While a world is running a disk that fails stops nothing: what is in memory counts, and
+  // the next save that works writes all of it. Said once, until then.
   save() {
-    writeWhole(this.path, JSON.stringify(this.data, null, 2));
+    try {
+      writeWhole(this.path, JSON.stringify(this.data, null, 2));
+      this.isFailing = false;
+    } catch (err) {
+      if (!this.isOpen) throw err;
+      if (!this.isFailing) this.say(`the ledger is not saved: ${err.message}`);
+      this.isFailing = true;
+    }
   }
 
   key(worldId, firmId) { return `${worldId}:${firmId}`; }
@@ -230,6 +252,14 @@ export class LedgerStore {
     this.data.firms[this.key(worldId, firmId)] = led;
     this.save();
     return true;
+  }
+
+  // A price paid in standing. The debrief brings what the sortie earned, not what it cost.
+  spendStanding(worldId, firmId, amount) {
+    const led = this.firmRecord(worldId, firmId);
+    led.reputation -= amount;
+    this.data.firms[this.key(worldId, firmId)] = led;
+    this.save();
   }
 
   // Which season a world is on. Survives a restart, so a host that reboots
@@ -308,6 +338,32 @@ export class LedgerStore {
   keep(worldId, firmId, person) {
     this.data.worlds[worldId] = { ...this.data.worlds[worldId], kept: { ...this.keptIn(worldId), [firmId]: person } };
     this.save();
+  }
+
+  // Since when each kept Firm's player is away (D86/Q143): firmId -> wall clock. Written
+  // with whatever is saved next.
+  awayIn(worldId) {
+    return this.data.worlds[worldId]?.away ?? {};
+  }
+
+  away(worldId, firmId, since) {
+    const { [firmId]: before, ...others } = this.awayIn(worldId);
+    this.data.worlds[worldId] = { ...this.data.worlds[worldId], kept: this.keptIn(worldId),
+      away: since === null ? others : { ...others, [firmId]: since } };
+  }
+
+  // Kept for nobody any more. The record stays: bank and tier are the Firm's (D80).
+  letGo(worldId, firmId) {
+    const world = this.data.worlds[worldId] ?? {};
+    const without = (table = {}) => Object.fromEntries(Object.entries(table).filter(([id]) => Number(id) !== firmId));
+    this.data.worlds[worldId] = { ...world, kept: without(this.keptIn(worldId)), away: without(world.away), waiting: without(world.waiting) };
+    this.save();
+  }
+
+  // When a server last went by the calendar here.
+  lastSeen() {
+    const seen = Object.values(this.data.worlds).map((w) => w.carried?.seen ?? w.carried?.at ?? 0);
+    return Math.max(0, ...seen) || null;
   }
 
   // Whose Firm is another than the one on his token.

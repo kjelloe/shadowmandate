@@ -112,8 +112,10 @@ test("another key, or none, stops the server instead of making every code useles
   const { path, open } = place(t), { recoveryCode, token } = issueIdentity(open(), 4);
   const key = text(`${path}.key`);
   rmSync(`${path}.key`);
+  assert.throws(open, /is missing[^]*no browser and no code/);
+  assert.throws(open, /is missing/, "not at the second try either");
+  writeFileSync(`${path}.key`, "0".repeat(64));
   assert.throws(open, /another key[^]*no browser and no code/);
-  assert.throws(open, /another key/, "not at the second try either");
   writeFileSync(`${path}.key`, "short");
   assert.throws(open, /not a key/);
   writeFileSync(`${path}.key`, key);

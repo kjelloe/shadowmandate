@@ -99,7 +99,7 @@ test("sites seeded near a new HQ are news for that Firm only", () => {
 test("D20: an event does not carry the exact heat to a Firm without intel", () => {
   const { world, got } = seated();
   grantHeatIntel(world.state, world.state.firms[B], 0, 1000);
-  world.broadcast([{ type: "heatChanged", districtId: 0, heat: 3, delta: 1 }]);
+  world.broadcast([{ type: "heatChanged", districtId: 0, heat: 3, delta: 2 }]);
   assert.deepEqual(got[A].at(-1), { type: "heatChanged", districtId: 0, heatBand: 1 });
-  assert.deepEqual(got[B].at(-1), { type: "heatChanged", districtId: 0, heat: 3, delta: 1 });
+  assert.deepEqual(got[B].at(-1), { type: "heatChanged", districtId: 0, heat: 3, delta: 2 });
 });

@@ -14,6 +14,10 @@ import { claimWithCode } from "./identity.js";
 import { addressOf, Allowance, ClaimWait, NewIdentities, serverLimits } from "./limits.js";
 import { seatSecret } from "./seating.js";
 import { SaveFile } from "./save.js";
+import { serverSettings } from "./settings.js";
+import { takeLock } from "./lock.js";
+import { Calendar, steady } from "./clock.js";
+import { Line, Lines } from "./line.js";
 import { World } from "./world.js";
 import { admitCommand } from "./admit.js";
 import { commitName } from "./version.js";
@@ -22,11 +26,7 @@ import { hashState } from "../engine/snapshot.js";
 const ROOT = new URL("..", import.meta.url).pathname;
 const CLIENT = join(ROOT, "client");
 const VENDOR = join(ROOT, "node_modules");
-const PORT = Number(process.env.PORT ?? 8080);
-const SEED = Number(process.env.SEED ?? 4711);
-const SIZE = Number(process.env.SIZE ?? 64);
 const WORLD_ID = process.env.WORLD ?? "sample";
-const COMMIT = commitName(process.env, ROOT);
 
 const MIME = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
@@ -34,27 +34,43 @@ const MIME = {
   ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon",
 };
 
+// Whatever stops a start is said in words, before anything is changed.
+function orStop(begin) {
+  try { return begin(); } catch (err) {
+    console.error(`the server does not start: ${err.message}`);
+    process.exit(1);
+  }
+}
+
 const rules = loadRuleset();
+const { port: PORT, seed: SEED, size: SIZE, tickMs: TICK_MS } = orStop(() => serverSettings(process.env));
+const COMMIT = orStop(() => commitName(process.env, ROOT));
+const LIMITS = orStop(() => serverLimits(rules, process.env));
+const STREET_ATTACKS = orStop(() => streetAttacksSetting(rules, process.env.STREET_ATTACKS));
+const SEAT_SECRET = orStop(() => seatSecret(process.env));
 // LEDGER_PATH exists for the browser gates: the ui gate BUYS things through
 // the real socket (playtest 6), and against the shared ledger every run
 // would debit the same persisted firm until the gate went red from poverty.
 const LEDGER = process.env.LEDGER_PATH || join(ROOT, "reports", "ledger.json");
-const ledger = new LedgerStore(LEDGER, { startingBank: rules.hq.startingBank ?? 0, codeKeyPath: process.env.CODE_KEY_PATH || undefined });
+const giveBack = orStop(() => takeLock(LEDGER));
+process.on("exit", giveBack);
+const ledger = orStop(() => new LedgerStore(LEDGER, { startingBank: rules.hq.startingBank ?? 0, codeKeyPath: process.env.CODE_KEY_PATH || undefined }));
 for (const name of ledger.exposedCopies()) {
   console.warn(`${name}, beside the ledger, is an older one that anybody who reads it can play from. `
     + "Delete it, or keep it where you keep passwords (RUNNING.md)");
 }
 // Beside the ledger and named after it, so whoever has a ledger of his own has a world of his own.
 const savePath = (id) => process.env.SAVE_PATH || `${LEDGER.replace(/\.json$/, "")}.world-${encodeURIComponent(id)}.json`;
-const LIMITS = serverLimits(rules, process.env);
-const STREET_ATTACKS = streetAttacksSetting(rules, process.env.STREET_ATTACKS);
-const SEAT_SECRET = seatSecret(process.env);
+const calendar = new Calendar({ seen: ledger.lastSeen(), jumpMs: LIMITS.clockJumpMinutes * 60_000, confirmMs: LIMITS.clockConfirmSeconds * 1000 });
+// A city that sleeps asks for no date, and a jump has to be seen to be waited out.
+setInterval(() => calendar.now(), 1000).unref();
 const worlds = new Map();
 
 function getWorld(id) {
   if (!worlds.has(id)) {
     const world = new World({ id, seed: SEED, size: SIZE, rules, ledger, streetAttacks: STREET_ATTACKS, seatSecret: SEAT_SECRET,
-      saves: new SaveFile(savePath(id)), saveSeconds: LIMITS.saveSeconds });
+      saves: new SaveFile(savePath(id)), saveSeconds: LIMITS.saveSeconds, keptDays: LIMITS.firmKeptDays, tickMs: TICK_MS,
+      calendar, now: () => calendar.now(), steady });
     worlds.set(id, world);
     if (world.sleepingSince === null) world.start();      // somebody's agent is in the city
   }
@@ -145,6 +161,8 @@ const http = createServer((req, res) => {
 const wss = new WebSocketServer({ server: http, path: "/ws", maxPayload: LIMITS.frameBytes * 16 });
 const newIdentities = new NewIdentities(LIMITS), claims = new ClaimWait(LIMITS);
 const connections = new Map();             // address -> how many are open
+const lines = new Lines(LIMITS);
+if (LIMITS.pingSeconds > 0) setInterval(() => lines.round(), LIMITS.pingSeconds * 1000).unref();
 const FLOOD = 50;                          // bursts refused before a connection is closed
 
 wss.on("connection", (socket, req) => {
@@ -154,27 +172,26 @@ wss.on("connection", (socket, req) => {
   const address = addressOf(req, LIMITS.addressHeader);
   if (req.headers["x-forwarded-for"] && !LIMITS.addressHeader) warnOfProxy();
   let world = null;                        // set once he has been given a seat
-  const send = (msg) => {
-    if (socket.readyState !== socket.OPEN) return false;
-    socket.send(JSON.stringify(msg));
-    return true;
-  };
   if (LIMITS.connectionsPerAddress > 0 && (connections.get(address) ?? 0) >= LIMITS.connectionsPerAddress) {
-    send({ type: "error", reason: "too_many_connections" });
+    socket.send(JSON.stringify({ type: "error", reason: "too_many_connections" }));
     return socket.close();
   }
+  const line = new Line(socket, address, lines);
+  const send = (msg) => line.send(msg);
+  socket.on("pong", (n) => line.heard(n.toString()));
   connections.set(address, (connections.get(address) ?? 0) + 1);
   const frames = new Allowance(LIMITS.framesPerSecond, LIMITS.frameBurst);
-  let refused = 0, toldAt = 0;
+  let refused = 0, toldAt = -Infinity;
 
   socket.on("message", (raw) => {
+    line.heard();
     // What arrives while it is being closed gets no answer, and no seat.
     if (socket.readyState !== socket.OPEN) return;
     if (!frames.take()) {
       refused += 1;
       if (refused > LIMITS.frameBurst * FLOOD) return socket.close(1008, "too_fast");
-      if (Date.now() - toldAt < 1000) return;
-      toldAt = Date.now();
+      if (steady() - toldAt < 1000) return;
+      toldAt = steady();
       return send({ type: "error", reason: "too_fast" });
     }
     if (LIMITS.frameBytes > 0 && raw.length > LIMITS.frameBytes) return send({ type: "error", reason: "frame_too_long" });
@@ -193,6 +210,7 @@ wss.on("connection", (socket, req) => {
     switch (frame.type) {
       case "hello": {
         if (frame.world !== undefined && frame.world !== WORLD_ID) return send({ type: "error", reason: "unknown_world" });
+        if (line.isBehind) return;
         const joined = getWorld(WORLD_ID);
         const { firmId, issued, error } = joined.join(frame.token, send, () => socket.close(),
           { room: () => newIdentities.room(address), count: () => newIdentities.count(address) });
@@ -218,7 +236,7 @@ wss.on("connection", (socket, req) => {
         if (firmId === null) return send({ type: "error", reason: "seat_taken" });
         // Admission is its own step (server/admit.js): well-formed is not
         // the same as allowed, and the bank and ledger come from OUR store.
-        const admitted = admitCommand(frame.command, firmId, world, ledger);
+        const admitted = admitCommand(frame.command, firmId, world);
         if (admitted.error) return send({ type: "error", reason: admitted.error });
         world.submit(admitted.command);
         return;
@@ -227,22 +245,8 @@ wss.on("connection", (socket, req) => {
         if (!world) return send({ type: "error", reason: "not_seated" });
         const firmId = world.firmOf(send);
         if (firmId === null) return send({ type: "error", reason: "seat_taken" });
-        // Cap what crosses the wire: a 64-world has hundreds of valid zones and
-        // the client only needs enough to choose between.
-        const zones = world.dropZones().slice(0, 400);
-        const auto = world.autoDropZone(firmId);
-        return send({
-          type: "dropZones", zones, auto, tiles: world.clientTiles(),
-          districtMap: world.clientDistricts(),
-          // Playtest 10: the picker shows WHERE a drop actually lands (the
-          // safehouse), predicted by the engine's own landing rule.
-          picks: world.zonePicks(),
-          autoLanding: auto ? world.predictLanding(auto.cellX, auto.cellY) : null,
-          // Districts with their trait, heat band and how much tier-appropriate
-          // work is in them: a choice between 240 identical squares is not a
-          // choice (D37 picks well, but the player should see WHY).
-          districts: world.districtSummary(firmId),
-        });
+        if (!line.isBehind) send(world.dropZoneReply(firmId));
+        return;
       }
       default:
         return send({ type: "error", reason: "unknown_frame" });
@@ -252,7 +256,10 @@ wss.on("connection", (socket, req) => {
   socket.on("close", () => {
     const open = connections.get(address) - 1;
     if (open > 0) connections.set(address, open); else connections.delete(address);
-    if (world) world.unseat(world.firmOf(send), send);
+    lines.remove(address, line);
+    if (!world) return;
+    world.unseat(world.firmOf(send), send);
+    if (line.isCut && line.unheard) world.tellAgain(line.unheard.debrief);
   });
 });
 
@@ -307,7 +314,7 @@ http.listen(PORT, () => {
     const world = getWorld(WORLD_ID);
     console.log(`  season ${world.seasonNumber}, tick ${world.base.tick}, hash ${hashState(world.base)}`);
   } catch (err) {
-    console.error(`the world cannot be opened: ${err.stack}`);
+    console.error(`the world cannot be opened: ${err.message}`);
     process.exit(1);
   }
 });

@@ -3,21 +3,21 @@
 // says where somebody lives, and it is not written down.
 
 import { isIP } from "node:net";
+import { steady } from "./clock.js";
+import { wholeNumber } from "./settings.js";
 
 const FROM_ENV = {
   identitiesPerAddress: "IDENTITIES_PER_ADDRESS", connectionsPerAddress: "CONNECTIONS_PER_ADDRESS",
   framesPerSecond: "FRAMES_PER_SECOND", frameBytes: "FRAME_BYTES", saveSeconds: "SAVE_SECONDS",
+  behindSeconds: "BEHIND_SECONDS", pingSeconds: "PING_SECONDS", firmKeptDays: "FIRM_KEPT_DAYS", clockConfirmSeconds: "CLOCK_CONFIRM_SECONDS",
 };
 
 // A misspelt override stops the server instead of picking a limit.
 export function serverLimits(rules, env) {
   const limits = { ...rules.server, addressHeader: env.ADDRESS_HEADER?.toLowerCase() || null };
   for (const [key, name] of Object.entries(FROM_ENV)) {
-    if (!env[name]) continue;
-    if (!/^\d+$/.test(env[name])) throw new Error(`${name} must be a whole number, or 0 for no limit, not "${env[name]}"`);
-    limits[key] = Number(env[name]);
+    limits[key] = wholeNumber(env, name, limits[key], { least: ["saveSeconds", "behindSeconds"].includes(key) ? 1 : 0, most: 1_000_000 });
   }
-  if (!limits.saveSeconds) throw new Error("SAVE_SECONDS must be at least 1");
   return limits;
 }
 
@@ -39,7 +39,7 @@ function networkOf(address) {
 }
 
 export class NewIdentities {
-  constructor({ identitiesPerAddress, identityHours }, now = Date.now) {
+  constructor({ identitiesPerAddress, identityHours }, now = steady) {
     this.most = identitiesPerAddress;
     this.keepMs = identityHours * 3_600_000;
     this.now = now;
@@ -63,7 +63,7 @@ export class NewIdentities {
 // Recovery codes tried. A right one counts like a wrong one, or whoever has one code
 // could search for others without waiting.
 export class ClaimWait {
-  constructor({ claimsPerConnection, claimWaitSeconds, claimWaitMaxSeconds, claimMemoryHours }, now = Date.now) {
+  constructor({ claimsPerConnection, claimWaitSeconds, claimWaitMaxSeconds, claimMemoryHours }, now = steady) {
     this.perConnection = claimsPerConnection;
     this.firstMs = claimWaitSeconds * 1000;
     this.mostMs = claimWaitMaxSeconds * 1000;
@@ -90,7 +90,7 @@ export class ClaimWait {
 
 // So many a second, and a burst saved up.
 export class Allowance {
-  constructor(perSecond, burst, now = Date.now) {
+  constructor(perSecond, burst, now = steady) {
     this.perSecond = perSecond;
     this.burst = this.left = burst;
     this.now = now;

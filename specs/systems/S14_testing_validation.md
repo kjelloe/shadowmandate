@@ -467,6 +467,12 @@ a clock of the test's own. `ui` restarts its server twice and ends a season in t
 page. **Every tool that starts a server gives it a `LEDGER_PATH` of its own**, or it would
 play in the owner's saved city; guarded in `version_ports.test.js`.
 
+**Before strangers (SV-3, 2026-12-27).** `money` (prices, through admission, a world and a socket) · `before_he_lands` (the drop-zone reply
+compared to the letter over eight hidden things, the landing, heat bands) · `line` and `silent_line` (connections that do not read or have died;
+whether the server still holds one is asked of the kernel, `/proc/net/tcp`, because the server tells nobody how many are connected) ·
+`kept_a_week` (D86, by a clock of the test's own) · `clock` (the calendar) · `one_server` (lock, files that cannot be read, settings, standings) · `hostile` (paths, more
+connections than descriptors). The socket files run on Linux only for that reason. `until` in `test/live_server.js` waits 40 seconds: only a test that fails waits it out.
+
 **Browser gates**: on the CPU by default, `SM_GPU=1` for a real GPU, a port of their
 own each (`RUNNING.md`); a gate whose port is taken stops and says by whom
 (`tools/port.mjs`). `npm run gate` is gone, its script never existed here; the headless

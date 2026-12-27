@@ -56,7 +56,8 @@ test("Q112: next season the Firm goes to a stranger without its first player's c
   const zone = world.dropZones()[0];
   const { command } = admitCommand({ type: CMD_DROP_IN, firmId: back.firmId, cellX: zone.cellX, cellY: zone.cellY },
     back.firmId, world, ledger);
-  world.run(command);
+  world.submit(command);
+  world.drain();
   assert.equal(world.state.firms[back.firmId].recognition, 90);
 
   // And in another browser, and after a restart.
@@ -132,7 +133,7 @@ test("Q112: work done in a season that ended is not counted for whoever has the 
   const world = new World({ id: "w", seed: 4711, size: 48, rules: RULES, ledger: place(t).open(), now: () => 1_000_000, ...SEATS(3) });
   world.start = () => {};
   const join = (pick) => { const got = []; world.pick = pick; const { firmId } = world.join(null, (m) => got.push(m)); return { firmId, got }; };
-  const happens = (event) => { const { drain } = world; world.drain = () => [event]; world.tick(); world.drain = drain; };
+  const happens = (event) => { const { drain } = world; world.drain = () => { world.settle([event]); return [event]; }; world.tick(); world.drain = drain; };
   const { firmId } = join(() => 0);
   happens({ type: "contractCompleted", firmId, kind: 2 });
   world.pick = () => 5;

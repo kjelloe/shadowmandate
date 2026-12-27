@@ -1,6 +1,6 @@
 # S10 — Persistence, Ledger, Identity & Seasons
 
-*Feeds: M3 (ledger), M6 (dormancy), M7 (identity/seasons) · Depends on: S05 · Status: **AS BUILT** to SV-2 and `sm-era-11`; the season archive is not on the disk*
+*Feeds: M3 (ledger), M6 (dormancy), M7 (identity/seasons) · Depends on: S05 · Status: **AS BUILT** to SV-3 and `sm-era-12`*
 
 ## Purpose
 
@@ -34,7 +34,7 @@ It is 93 kB for a city of 64 and 162 kB for 128, and takes about 12 ms.
 
 **Not in it:** who is connected; orders that arrived in the last tenth of a second; the
 command log; the population band (it starts anew, S11); standings of past seasons, which
-are in memory only; anything of the ledger's.
+have a file of their own (below); anything of the ledger's.
 
 **Written** beside the old one, `fsync`, then renamed; the one before it stays as `.prev`.
 A disk that fails is said once in the log and stops nothing.
@@ -43,6 +43,11 @@ A disk that fails is said once in the log and stops nothing.
 `.refused`, and `.prev` is tried. Era, season, world, seed or size another, or its Firms
 not the ones this ledger keeps: `.refused`, and `.prev` too, since that one can only be
 older. With nothing left the city begins again. Each step is one line in the log.
+
+**A file that is there and cannot be read is not damaged** (SV-3): wrong owner, wrong rights, a
+disk that fails. The server says which file and stops, and nothing is renamed or made anew. The same
+for the ledger and its key. A ledger that is no ledger (`{}`) stops it in words too, and a missing key
+is named and not replaced by a new one.
 
 **`.prev` is older than the ledger**, so what the ledger was told in between is there and in the
 city once more. It takes a damaged file on the server's own disk to get there; accepted.
@@ -73,7 +78,7 @@ city once more. It takes a damaged file on the server's own disk to get there; a
 | Tier, progress, reputation of the AI Firms, sortie included | |
 
 What must outlive the save is in the ledger, `worlds[id].carried`, written with every save:
-`tick`, `at`, `inCity` (people's Firms), `ai` (how far each has come). The AI Firms keep
+`tick`, `at`, `seen` (the calendar at that moment, below), `inCity` (people's Firms), `ai` (how far each has come). The AI Firms keep
 their tiers because people do: a tier would name them otherwise (D68).
 
 Whoever was in the city reads on the splash that his sortie is lost, until he lands
@@ -126,6 +131,31 @@ Then the world is saved, so a restart during the sleep finds it like that.
   finds the next one. It begins at that moment, on day 0, and sleeps on (**Q124**).
 - Whoever wakes the city finds nobody in it. AI Firms land one to ten minutes later, one by one.
 
+### The clock (SV-3, `server/clock.js`)
+
+A season that has ended does not come back, so a clock that is wrong must not end one. **The date the
+world goes by is `Calendar.now()`, not the machine's clock.** On a machine with a good clock the two are the same.
+
+- **Set back: it never goes back.** It goes on from where it was, at the pace of the steady clock, until
+  the machine's clock has caught up. Also at a start: never earlier than `carried.seen` in the ledger.
+- **More than `clockJumpMinutes` (60) ahead of what it should be: not believed on one reading.** The
+  calendar goes on as before. When the clock has stayed there for `clockConfirmSeconds` (60) it is the
+  date. If it is right again before that, nothing has happened. Less than an hour ahead is believed at once.
+- **After more than an hour off, a server therefore lags for its first minute.** Somebody who comes in
+  that minute finds the city as it was; the days are owed to it, and it ages by them (`dormancyTick`) as soon as no Firm is
+  in it, at the latest when it falls asleep again (`World.ageLate`). Stopped before that, they are lost and the season is that much longer.
+- Each of these is one line in the log. **What this cannot tell**: a clock that is wrong and stays wrong.
+- **Whatever only measures how long something takes** (saves, rate limits, waits, the population band, pings)
+  asks the steady clock and does not notice any of this.
+
+### One ledger, one server (SV-3, `server/lock.js`)
+
+A server takes `ledger.json.lock` before it reads the ledger, and gives it back when it ends. A second one says
+which process has it and exits with 1, having changed nothing. The lock names process, start of that process
+and machine: after a crash or a kill the next server sees that its owner is gone, or that the number belongs to
+another process by now, and takes it. A lock from another machine cannot be judged, so it stops the
+server and the message says which file to delete.
+
 **Connections are in the log too (WH-1c, 2026-12-25).** `disconnect` (61) and
 `reconnect` (62), `{type, firmId}`, issued by the server only. The server used to
 write `graceTicks` into the state directly, so a replay did not know who could not
@@ -151,6 +181,21 @@ the Firm and to whoever played it. `seasonsPlayed` counts seasons in which he la
   connection was down lost the whole sortie. He gets the debrief after his next `welcome`,
   once; it does not outlive the season.
 - Written like the world: beside the old one, `fsync`, rename.
+- **A disk that fails while the world runs stops nothing** (SV-3): the ledger in memory counts, it is said once, and
+  the next write that works writes all of it. At a start a failure stops the server.
+- **Money moves in one place, `World.play`** (SV-3). Orders are played one at a time. Each gets the bank and the
+  ledger as they are then, not as they were when the frame arrived; its price is taken at once; and if the
+  ledger does not pay, the state from before the order stays and the log does not have it. So the log has the bank each order was
+  played with, and a replay refuses what was refused.
+
+| What | Paid from | How |
+|---|---|---|
+| Goods, a new face, an informant, a hiding place | the bank | as above |
+| Bail | the bank (**Q151**) | as above |
+| A replacement operative (Q48) | standing | taken in the ledger too, so it is gone for the season |
+| An extraction | pays in | once for each `firmExtracted`, before the next order: a landing in the same tick has it |
+| A landing | — | carries the ledger as it is when it is played |
+| An AI's purchases | its cache | in the engine; the ledger is not asked |
 - Surfaced to the engine as drop-in input (initial-state injection) — the
   reducer never reads storage.
 - Return-visit briefing composes ledger + world news (headline events since
@@ -191,8 +236,9 @@ the Firm and to whoever played it. `seasonsPlayed` counts seasons in which he la
 ## Seasons (D15)
 
 - Official world: season length 4 weeks (`days` in `data/season.json`); at the end a new city.
-  **The archive of the season is not built as one**: the final standings are kept in the memory of the
-  process (`World.archives`), nobody can read them, and a restart forgets them (slice OP-1). **Ledger policy (D33): bank and tier unlocks reset with the
+  **The final standings are a line in `ledger.world-<name>.seasons.jsonl`** (SV-3): 16 Firms with tier, reputation and
+  ledger, about 5 kB a season. In a file of its own because a save is of one season and one era. It says who is an AI's, so it
+  stays on the server; no page shows it. **Ledger policy (D33): bank and tier unlocks reset with the
   world; recognition carries as a lifetime honor score** (keyed per-server
   identity, D32). Registered V3 requirement: persistent Firm-building across
   seasons — the V3 meta layer designs what else accumulates.
@@ -211,6 +257,7 @@ recovery code, which is the person:
   everybody is given a random Firm at his first `hello` (D80/Q106).
 - `seating`: who is who this season (S11), and how often the city was begun with it.
 - `carried`: what goes on when the city does not (above).
+- `away`: Firm → since when its player is not connected (D86, below). By the calendar.
 - `waiting`: Firm → what its player has still to be told, `sortieLost` and `debrief`.
 
 **A save from before this** has no `kept`. There every Firm with a record counts as kept
@@ -226,6 +273,22 @@ earned what, and nothing may count twice. Somebody with two Firms gets both, add
 (the highest recognition, not the sum). A record that nobody can be found for stays as it
 is. The old file is kept beside the new one as `ledger.json.v2`. Bank and tier stay with
 the Firm.
+
+**How long it is kept (SV-3, D86/Q143).** `firmKeptDays` (7, `data/server.json`, `FIRM_KEPT_DAYS`; 0 keeps it for the season).
+
+- Counted **from when he was last connected**, whether he played or only looked. Coming back ends the count. Time the server was
+  away counts. A Firm that is kept and has no date, in a ledger from before or after a crash, starts to
+  count when the server starts.
+- **Only when a newcomer would be turned away**, and then the one away longest, one Firm for each newcomer. While
+  any other is free nobody loses his.
+- **Bank, tier and progress stay with the Firm** (D80), so whoever gets it has them (**Q150**). What its player had still to be
+  told is deleted. His career is his.
+- He comes back: to the same Firm if nobody has landed with it or sits in it, else to another, else `world_full`.
+- **His operative may stand in the city still**, and then the Firm is no place for anybody. When nothing else is to
+  be had, the server gives the orders he would give (`server/homeward.js`): out of the building or the compound, to
+  the HQ, evac. An ordinary extraction: the cache is banked and the sortie counted. Whoever is in custody stays
+  there (D51); who lies in the street is waited for.
+- `full` and the band count such a Firm as a place.
 
 ### AS BUILT (7d, 2026-08-06)
 
@@ -280,8 +343,8 @@ end-to-end (V1 acceptance: cleared browser + code restores Firm).
 
 ## To pin
 
-Whether a kept Firm is ever given back before the season ends (**Q143**). (Token scope and season-end
-policy ruled: D32, D33; the code has six words, D80.)
+Who gets the bank and the tier of a Firm that is given away (**Q150**). (Token scope and season-end
+policy ruled: D32, D33; the code has six words, D80; seven days, D86.)
 
 ## Playtest 5 — the bank works now (2026-08-22, D57)
 
@@ -289,10 +352,8 @@ policy ruled: D32, D33; the code has six words, D80.)
   rotation resets the bank TO the starting bank, not to zero — a fresh start
   that cannot afford any action is the exact defect this closes.
 - **Purchases and bail debit the ledger.** The reducer stays pure and only
-  checks `command.bank` (D30 bank-only, injected at the socket layer); the
-  settlement lives in `world.tick()`, which spends every priced event
-  (`itemBought`, `dialogueChosen`, `coverBought`, `bailPaid`) against the
-  store. Until this batch nothing subtracted the money — every buy since M4
+  checks `command.bank` (D30 bank-only). Bank and settlement are in `World.play`
+  since SV-3 (above). Until this batch nothing subtracted the money — every buy since M4
   was silently free. A refused buy provably does not debit.
 - **The bank rides on the view** (`viewFor` attaches it) and renders as a HUD
   pill; unaffordable overlay rows grey out and disable.

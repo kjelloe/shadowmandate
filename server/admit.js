@@ -12,8 +12,7 @@
 // reducer later is refused by default instead of trusted by default.
 
 import {
-  validate, CMD_ADVANCE_TICK, CMD_DORMANCY_TICK, CMD_DISCONNECT, CMD_RECONNECT, CMD_SEAT_FIRMS, CMD_RESUME, CMD_FALL_ASLEEP, CMD_DROP_IN,
-  CMD_PAY_BAIL, CMD_DIALOGUE_CHOICE, CMD_BUY_ITEM,
+  validate, CMD_ADVANCE_TICK, CMD_DORMANCY_TICK, CMD_DISCONNECT, CMD_RECONNECT, CMD_SEAT_FIRMS, CMD_RESUME, CMD_FALL_ASLEEP,
 } from "../engine/commands.js";
 
 // Issued by the pump (server/world.js) and by nobody else.
@@ -22,19 +21,18 @@ export const SERVER_ONLY = Object.freeze([
 ]);
 
 // Every field `validate()` checks on a player command. `bank` and `ledger` are
-// absent on purpose — the server attaches those from its own store, below.
+// absent on purpose — the server attaches those from its own store when the
+// command is played (World.play), because what is true now may not be then.
 export const CLIENT_FIELDS = Object.freeze([
   "type", "firmId", "agentId", "cellX", "cellY", "stance", "slot",
   "junctionId", "patrolId", "targetAgentId", "optionIdx", "itemIdx",
   "contractId", "siteId", "standoffId", "choice",
 ]);
 
-const PAID = [CMD_PAY_BAIL, CMD_DIALOGUE_CHOICE, CMD_BUY_ITEM];
-
 /**
  * @returns {{command: object} | {error: string}}
  */
-export function admitCommand(raw, firmId, world, ledger) {
+export function admitCommand(raw, firmId, world) {
   if (!validate(raw)) return { error: "invalid_command" };
   if (SERVER_ONLY.includes(raw.type)) return { error: "server_only" };
 
@@ -51,19 +49,6 @@ export function admitCommand(raw, firmId, world, ledger) {
   if (command.agentId !== undefined) {
     const agent = world.state.agents[command.agentId];
     if (!agent || agent.firmId !== firmId) return { error: "not_your_agent" };
-  }
-
-  // The bank is authoritative here, never taken from the client — and it is
-  // attached by command TYPE, not by field presence (playtest 6: the client
-  // correctly never sends a bank, so a presence check priced every buy at 0).
-  if (PAID.includes(command.type)) {
-    command.bank = ledger ? ledger.get(world.id, firmId).bank | 0 : 0;
-  }
-  // S05 "drop-in with ledger injection". Nothing in the server did the
-  // injecting, so the only ledger a drop-in ever carried was one the client
-  // made up — and a Firm's saved tier never came back after a restart.
-  if (command.type === CMD_DROP_IN) {
-    command.ledger = world.ledgerOf(firmId);
   }
   return { command };
 }

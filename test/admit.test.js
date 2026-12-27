@@ -41,14 +41,17 @@ test("the pump's own commands are refused from a seat", () => {
   done();
 });
 
-test("a drop-in carries the STORED ledger, never the client's", () => {
+test("a drop-in is carried out with the STORED ledger, never the client's", () => {
   const { world, store, seat, done } = hosted();
   const zone = world.dropZones()[0];
   const forged = { type: CMD_DROP_IN, firmId: seat, cellX: zone.cellX, cellY: zone.cellY,
     ledger: { tierUnlocked: 4, reputation: 999, recognition: 999, completedThisTier: 9 } };
   const { command } = admitCommand(forged, seat, world, store);
-  assert.equal(command.ledger.tierUnlocked, 1);
-  assert.equal(command.ledger.reputation, 0);
+  assert.equal(command.ledger, undefined);
+  const { state } = world;
+  world.submit(command); world.drain();
+  assert.deepEqual([world.state.firms[seat].state, world.state.firms[seat].tierUnlocked, world.state.firms[seat].reputation], [1, 1, 0]);
+  world.state = state;
 
   // And the other half: saved progress DOES come back (it never did — nothing
   // injected a ledger, so a restart silently returned every Firm to tier 1).
@@ -74,11 +77,10 @@ test("the bank comes from the store, and unknown fields do not survive", () => {
   const { command } = admitCommand(
     { type: CMD_BUY_ITEM, agentId: agent.id, itemIdx: 0, bank: 1_000_000, smuggled: true },
     seat, world, store);
-  assert.equal(command.bank, 200);
-  assert.equal(command.smuggled, undefined);
-  for (const key of Object.keys(command)) {
-    assert.ok(CLIENT_FIELDS.includes(key) || key === "bank", `unexpected field ${key}`);
-  }
+  for (const key of Object.keys(command)) assert.ok(CLIENT_FIELDS.includes(key), `unexpected field ${key}`);
+  world.submit(command); world.drain();
+  const played = world.commandLog.at(-1);
+  assert.deepEqual([played.type, played.bank, played.smuggled], [CMD_BUY_ITEM, 200, undefined]);
   done();
 });
 

@@ -19,7 +19,7 @@ import { noteFight, protectionTicksLeft } from "../engine/protection.js";
 import { raidableFirms } from "../engine/raids.js";
 import { TICKS_PER_DAY } from "../engine/season.js";
 import {
-  CMD_ACTIVATE_EVAC, CMD_ADVANCE_TICK, CMD_DROP_IN, CMD_MOVE, CMD_RECONNECT, CMD_RESUME, CMD_SEAT_FIRMS,
+  CMD_ACTIVATE_EVAC, CMD_ADVANCE_TICK, CMD_DIALOGUE_CHOICE, CMD_DROP_IN, CMD_ENTER_BUILDING, CMD_EXIT_BUILDING, CMD_MOVE, CMD_RECONNECT, CMD_RESUME, CMD_SEAT_FIRMS,
 } from "../engine/commands.js";
 import { RULES } from "./helpers.js";
 
@@ -118,8 +118,7 @@ test("Q108: jobs done before the restart are in the debrief after it", (t) => {
   world.completedKindFor = new Map([[he.firmId, [0, 2]]]);
   world.save();
   const again = open(), back = hello(again, he.issued.token);
-  again.drain = () => [{ type: "firmExtracted", firmId: he.firmId, banked: 0, emergency: 0 }];
-  again.tick();
+  again.settle([{ type: "firmExtracted", firmId: he.firmId, banked: 0, emergency: 0 }]);
   const { ledger } = back.got.find((m) => m.type === "debrief");
   assert.deepEqual([ledger.contractsCompleted, ledger.completedByKind[1]], [2, 2]);
 });
@@ -146,10 +145,13 @@ test("Q108: every minute, and at once when the ledger was written for a player",
   land(world, he.firmId);
   assert.equal(at(), world.state.tick, "his landing: the ledger keeps the Firm for him");
   run(world, clock, 5);
-  world.drain = () => [{ type: "itemBought", firmId: he.firmId, cost: 30 }];
+  const { id: agentId } = leadAgent(world.state, he.firmId);
+  world.submit({ type: CMD_ENTER_BUILDING, agentId });
+  world.submit({ type: CMD_DIALOGUE_CHOICE, agentId, optionIdx: 1 });
   world.tick();
+  assert.equal(world.viewFor(he.firmId).bank, 170, "the test needs a purchase");
   assert.equal(at(), world.state.tick, "his money is gone, so what he bought is saved too");
-  delete world.drain;
+  world.submit({ type: CMD_EXIT_BUILDING, agentId });
   world.submit({ type: CMD_ACTIVATE_EVAC, firmId: he.firmId });
   run(world, clock, RULES.hq.evacHoldTicks + 5);
   assert.equal(world.state.firms[he.firmId].state, 0);

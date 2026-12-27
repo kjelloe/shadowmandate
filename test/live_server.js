@@ -7,8 +7,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { WebSocket } from "ws";
 
-export async function until(what, ready) {
-  for (let i = 0; i < 500; i++) {
+// Long, because it is only ever waited out by a test that fails, and a machine may be busy.
+export async function until(what, ready, seconds = 40) {
+  for (const end = performance.now() + seconds * 1000; performance.now() < end;) {
     const got = await ready();
     if (got) return got;
     await new Promise((r) => setTimeout(r, 20));
@@ -16,12 +17,17 @@ export async function until(what, ready) {
   throw new Error(`timed out waiting for ${what}`);
 }
 
-export const freePort = () => new Promise((resolve) => {
-  const probe = createServer().listen(0, () => {
-    const { port } = probe.address();
-    probe.close(() => resolve(port));
-  });
-});
+// Below the ports the kernel gives to outgoing connections: one of those may be taken by any
+// test's own socket before the server has it.
+export async function freePort() {
+  for (;;) {
+    const port = 20_000 + Math.floor(Math.random() * 12_000);
+    const isFree = await new Promise((resolve) => {
+      const probe = createServer().once("error", () => resolve(false)).listen(port, () => probe.close(() => resolve(true)));
+    });
+    if (isFree) return port;
+  }
+}
 
 export async function connect(port, token = null, { headers = {}, expect = "welcome" } = {}) {
   const got = [];

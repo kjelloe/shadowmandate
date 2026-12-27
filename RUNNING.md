@@ -2,31 +2,35 @@
 
 ```bash
 npm install          # ws and three; playwright for the browser gates only
-npm test             # about 1090 tests
+npm test             # about 1165 tests
 npm start            # http://localhost:8080
 ```
 
 | Environment | Default | |
 |---|---|---|
 | `PORT` | 8080 | A port that is taken stops the server with an error |
-| `SEED`, `SIZE` | 4711, 64 | The city; 128 is the big one. **Other values than the save was made with end every sortie**, as a new era does. Not checked: a word is no error everywhere |
+| `SEED`, `SIZE` | 4711, 64 | The city: any whole number up to 4294967295, and 64 or 128. **Other values than the save was made with end every sortie**, as a new era does |
 | `WORLD` | sample | The name of the one world this server runs. Nobody can join another. Another name is another world, with a save, Firms and banks of its own |
 | `LEDGER_PATH` | `reports/ledger.json` | Banks, tiers, identities, and whose Firm is whose |
 | `SAVE_PATH` | `<ledger>.world-<WORLD>.json` | The saved world, beside the ledger |
 | `SAVE_SECONDS` | 60 | How often it is saved; at least 1 |
 | `CODE_KEY_PATH` | `<ledger file>.key` | The secret behind the recovery codes, made at the first start |
 | `SEAT_SECRET` | random at each start | Which Firms are an AI's is drawn from it. For tests and gates only; on a public server leave it out, or keep it like a password. At least 16 characters |
-| `TICK_MS` | 100 | Pacing only; the gates run slower. Leave it out on a public server: it is not checked, and what is no number runs the city as fast as it can |
+| `TICK_MS` | 100 | Milliseconds from one tick to the next, 1 to 60000. Pacing only; the gates run slower. Leave it out on a public server |
 | `STREET_ATTACKS` | from `data/season.json`, now on | `on` or `off` |
 | `IDENTITIES_PER_ADDRESS` | 4 | New players from one address in 24 hours |
 | `CONNECTIONS_PER_ADDRESS` | 8 | Open at the same time |
 | `FRAMES_PER_SECOND` | 20 | For each connection, with a burst of 40 |
 | `FRAME_BYTES` | 4096 | The longest message a client may send |
+| `FIRM_KEPT_DAYS` | 7 | How long a Firm is kept for somebody who stays away, once nothing else is free; 0 until the season ends |
+| `PING_SECONDS` | 5 | Three unanswered and a connection is given up; 0 never |
+| `BEHIND_SECONDS` | 15 | A connection that has not read for so long is cut; at least 1 |
+| `CLOCK_CONFIRM_SECONDS` | 60 | How long a clock that jumps ahead by more than an hour has to stay there to be believed |
 | `COMMIT` | what git says | The commit `/version` names. A deploy without `.git` must set it |
 | `ADDRESS_HEADER` | not set | Behind a proxy: the header it writes the player's address in |
 
-The four limits come from `data/server.json`; 0 switches one off, and anything that is
-no whole number stops the server at start. Several players behind one address share
+The limits come from `data/server.json`; 0 switches one of the first four off. **A setting that is no
+number, or none that can be, stops the server at start** and is named. Several players behind one address share
 them, so raise the first two for a classroom or a LAN party.
 
 **Behind a proxy, set `ADDRESS_HEADER`** (for example `x-forwarded-for`). Without it
@@ -82,16 +86,20 @@ first one to come finds it empty for a minute or more.
 | `ledger.json` | Everything that must not be lost |
 | `ledger.json.key` | Without it the server does not start, and **nobody gets back to his Firm**, in no browser and with no code. **Back it up, but apart from the ledger**: it protects tokens and codes only as long as the two are not found together |
 | `ledger.world-sample.json`, `.prev` | The world, and the save before it. Nothing is lost for good without them but the sorties |
+| `ledger.world-sample.seasons.jsonl` | How each season ended, a line for each. It says which Firms were an AI's |
+| `ledger.json.lock` | There while a server runs. After a crash the next one sees that nobody has it |
 | `*.refused` | A save that could not be used, put aside. The log says why |
 | `ledger.json.v2`, or any older copy | Whoever reads it can play as the people in it. The server names such files beside the ledger at every start: delete them when all is well, or keep them where you keep passwords |
 
 The ledger holds hashes of the tokens browsers play with and of the recovery codes. An older one is
 changed when it is first opened, and everybody goes on as before.
-One world has one server: two on the same ledger overwrite each other, and nothing stops the second one.
+One ledger has one server: a second one says so and stops. So stop the old one before you start the new one in a deploy.
+Only a lock from another machine has to be deleted by hand, and the message says which file.
 
-**The clock counts.** The season's day is the calendar's. A machine that starts with a wrong date can end a
-season, and that cannot be taken back; one whose clock is set back does not save until it has caught up. Start
-the server after the time is synchronised.
+**The clock counts.** The season's day is the calendar's. The world's date never goes back, and a clock that is suddenly more
+than an hour ahead is believed after a minute (S10); the log says both. So after a long time off the
+splash shows the old day for a minute. A clock that is wrong and stays wrong still ends a season, and that cannot be taken back:
+start the server after the time is synchronised.
 
 ## Before you let strangers in
 
@@ -104,7 +112,7 @@ What is open is listed in `specs/10`, section 12.3. For the machine:
 - Install with `npm install --omit=dev`: everything in `node_modules` can be fetched under `/vendor/`.
 - Back up `ledger.json` every day and `ledger.json.key` once, elsewhere. A ledger that cannot be read stops the server; nothing
   keeps an older one for you.
-- A save the server may not read counts as damaged and is put aside. Check the owner of the files after copying them.
+- Check the owner of the files after copying them: one the server may not read stops it, and it says which.
 - Watch `/health`: the tick has to move unless `sleeping` is true.
 
 ## Your code and your Firm
@@ -114,7 +122,8 @@ server keeps only a hash, and it is the only way back to your Firm from another
 browser (D10/D32). On the splash, **I HAVE A RECOVERY CODE**
 takes it, with spaces or dashes. After each try you wait, longer each time.
 
-Your Firm is yours from the first landing until the season ends (D79). If you never
+Your Firm is yours from the first landing until the season ends (D79). In a full city, somebody else may have it after
+you have been away for seven days, with its bank and tier; you get another when you come back, and your career is yours (D86). If you never
 dropped in, somebody else may have it when you come back, and you get another.
 
 ## Inspecting a world without playing

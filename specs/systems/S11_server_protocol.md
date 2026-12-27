@@ -1,6 +1,6 @@
 # S11 — Server & Protocol
 
-*Feeds: M3–M7 · Depends on: S05, S10 · Status: **AS BUILT** to `sm-era-12`; what is missing before strangers play is slice SV-3 (`specs/10`, 12.3)*
+*Feeds: M3–M7 · Depends on: S05, S10 · Status: **AS BUILT** to `sm-era-12` and SV-3; what a public server still needs is in `specs/10`, 12.3*
 
 ## Purpose
 
@@ -86,8 +86,9 @@ it (Q89), and never closes the connection.
 - His own Firm, unless it is an AI's, or kept for or in the hands of somebody else.
   Then, and for a newcomer, a **random** free one (`crypto.randomInt`).
 - Free: not in the city, nobody connected, no landing in the queue, and not **kept**.
-  A Firm is kept for its player from the tick it lands until the season ends. It is
-  saved in the ledger (S10), so a restart does not give it away.
+  A Firm is kept for its player from the tick it lands until the season ends, or until he has been
+  away for seven days and nothing else is free (D86, S10). It is
+  saved in the ledger, so a restart does not give it away.
 - The choice is made outside the simulation. The commands carry the Firm's number, so a
   replay needs nothing more.
 - In a new season nobody has a Firm until he is given one again.
@@ -112,6 +113,34 @@ it (Q89), and never closes the connection.
 - Codes: a right one counts like a wrong one and is refused like one during a wait. Text
   that is no code at all costs nothing. After the first hour an address has 24 tries a
   day. What that means for a code is in S10 (six words since D80/Q111).
+
+**A connection that does not read, or has died (SV-3), `server/line.js`.** What a client does not read waits in
+the server's memory, and a cable that is pulled out says nothing.
+
+| | Default | |
+|---|---|---|
+| Behind (`behindBytes`) | 64 kB waiting | No more views. A view is a snapshot, so only the newest is worth sending: he gets the next one when he has room, with the events of those he missed (the last 200). Answers to `hello` and `dropZones` are not made meanwhile; orders count |
+| Behind for `behindSeconds` (`BEHIND_SECONDS`) | 15 s | Cut. Somebody who reads slowly gets below the mark now and then and is not |
+| `sendBufferBytes` | 1 MB | Cut at once |
+| `sendBufferPerAddress` | 4 MB | All connections of an address together: the one furthest behind is cut |
+| Ping every `pingSeconds` (`PING_SECONDS`), `pingsMissed` in a row without anything from him | 5 s, 3 | Cut, 15 to 20 seconds after it died. Browsers answer pings by themselves, in a tab in the background too |
+
+- Cut means without a good-bye: he would not read it.
+- **It is a disconnect like any other**: the grace of D31, none in a fight (Q89). Until it is noticed his operative stands there without it.
+- He is back before that: the new connection takes the seat (Q100), and the late end of the old one takes nothing from it.
+- A debrief that went out on a line that was dead already is given to him again. It counts as told when a ping sent after it is answered.
+- Rounds are counted, not timed, so a server that was held up itself cuts nobody.
+
+**What he is told before he lands (SV-3, D37, D56, D68), `server/ground.js`.** The reply to `dropZones` is made from the
+city's plan and is the same whatever is hidden: it leaves out no ground near an HQ, an operative or a patrol, since a hole shows where
+they are. It offers at most 400 cells all over the city; one place in each district, near its middle and not at the map's edge;
+the door it leads to; and as `auto` the one where the most work is. Jobs are counted taken or not. Only his own tier, the heat bands (D20) and the
+jobs on offer change it.
+
+**Who is in the way is looked at when he lands**, by the engine's own rule, which takes the nearest door in the district that is clear. If there is none and the ground he
+chose is not clear either, he lands on ground that is, drawn at random from the district, then from the city. He is not refused
+and not told. **The price: the door he was shown is where he lands only if nobody is near it**, and he learns by landing that
+something was there, once a sortie (**Q149**). D37's third wish, far from patrols, is left to the landing.
 
 **Who is who (D68, D80/Q106), `server/seating.js`.** Nothing a seat receives says which
 Firms are an AI's.
@@ -138,6 +167,10 @@ Firms are an AI's.
 - A shield after a dropped connection or a restart is not marked (Q113, S04), and an AI Firm
   stays away between two sorties like anybody (Q114, S07). What still differs is how somebody
   plays; D68 accepts that.
+
+**Settings (SV-3), `server/settings.js`.** `PORT`, `SEED`, `SIZE` (64 or 128), `TICK_MS` and every limit are checked before anything is
+opened. One that is no number, or none that can be, stops the server and is named. Every start that fails says why in one line and exits with 1.
+One server for each ledger: S10.
 
 **Start and stop (SV-2, D80/Q108).** The world is opened when the port is ours, not at the
 first request: somebody's agent may be in it. Start and stop each print season, tick and
@@ -196,7 +229,7 @@ is not told about someone else's deployment — asserted.
 | `shotFired` | those, and every Firm that can see the shooter's cell |
 | `agentCaptured` | the Firm that lost him, and `byFirmId`, which has him (PL-0b) |
 | `contractContested` | every Firm racing for the job, without `firmIds`: that there is a rival, never which. It reached nobody before PL-0b |
-| `heatChanged` | everyone, with `heatBand`; exact `heat` and `delta` only with intel (D20) |
+| `heatChanged` | with intel: every change, with exact `heat` and `delta`. Everybody else: `heatBand`, and only when it is another one (D20, SV-3): a change within the band said that something had just happened there |
 
 Before this, four things leaked: every rejection went to every seat, `pactExpired`
 told everybody who had been allied with whom, `sitesSeeded` announced a rival's
@@ -222,8 +255,8 @@ and you must decide whether it belongs; you cannot inherit the decision.
 nor an agent. The view's `alarmStage` says it instead, for a site in sight; the toasts for the first two can never
 appear (slice CF-9).
 
-**NOT implemented** (slice SV-3): what happens to connections that die or stall, HTTP requests, compression and cache
-headers (a first visit is 2.1 MB; a proxy can do both). And the ops deploy, and more than one world in a process.
+**NOT implemented**: a limit on HTTP requests, compression and cache
+headers (a first visit is 2.1 MB; a proxy can do all three); a daily copy of the ledger. And the ops deploy, and more than one world in a process.
 
 ## To pin
 

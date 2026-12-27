@@ -19,9 +19,10 @@ import {
   generateRecoveryCode, hashCode, CODE_WORDS,
 } from "../server/identity.js";
 import { buildView, FORBIDDEN_IN_VIEW } from "../engine/view.js";
-import { CMD_DISCONNECT, CMD_DROP_IN, CMD_EXTRACT } from "../engine/commands.js";
+import { CMD_BUY_ITEM, CMD_DISCONNECT, CMD_DROP_IN, CMD_EXTRACT } from "../engine/commands.js";
 import { AGENT_ACTIVE, AGENT_HELD } from "../engine/state.js";
 import { findDropZones } from "../engine/citygen.js";
+import { hqLandingFor } from "../engine/hq.js";
 import { RULES, SEATS, centralDropZone } from "./helpers.js";
 
 function tempStore() {
@@ -637,9 +638,9 @@ test("purchases and bail actually debit the ledger, and the view shows the bank 
 
 test("zone picks predict the REAL landing with the engine's own rule (playtest 10)", () => {
   const { world } = hostedWorld();
-  const picks = world.zonePicks();
+  const { picks } = world.dropZoneReply(0);
   assert.ok(picks.length >= 2, "a multi-district world should offer several picks");
-  const zones = findDropZones(world.state, RULES.citygen);
+  const zones = findDropZones({ ...world.state, hqs: [], patrols: [] }, RULES.citygen);
   for (const p of picks) {
     assert.ok(zones.some((z) => z.cellX === p.cellX && z.cellY === p.cellY
       && z.districtId === p.districtId),
@@ -649,8 +650,9 @@ test("zone picks predict the REAL landing with the engine's own rule (playtest 1
     const door = world.state.buildings.find((b) => b.kind === 0
       && b.entranceX === p.landingX && b.entranceY === p.landingY);
     assert.ok(door, `pick for district ${p.districtId} predicts a landing off any safehouse door`);
-    // And it IS the promise: submitting the pick lands exactly there.
-    const predicted = world.predictLanding(p.cellX, p.cellY);
+    // And it IS the promise, when nobody is in the way (before_he_lands.test.js).
+    const empty = { ...world.state, hqs: [], patrols: [] };
+    const predicted = hqLandingFor(empty, p.cellX, p.cellY, RULES.hq);
     assert.equal(predicted.cellX, p.landingX);
     assert.equal(predicted.cellY, p.landingY);
   }
@@ -681,7 +683,7 @@ test("the ledger settle skips AI purchases — cache money is not seat money", (
   // settle loop must NOT also bill the ledger seat for that firm id — if a
   // human ever held the same seat, it would be THEIR bank being drained.
   const spent = [];
-  const fakeLedger = { keptIn: () => ({}), seatingOf: () => null, carriedOf: () => null, recordSeating() {}, spendBank: (w, f, a) => { spent.push([f, a]); return true; } };
+  const fakeLedger = { keptIn: () => ({}), seatingOf: () => null, carriedOf: () => null, recordSeating() {}, firmRecord: () => ({ bank: 200 }), spendBank: (w, f, a) => { spent.push([f, a]); return true; } };
   const world = new World({
     id: "settle-test", seed: 4711, size: 64, rules: RULES, ledger: fakeLedger,
     ...SEATS(0), now: () => 1_000_000,
@@ -692,8 +694,9 @@ test("the ledger settle skips AI purchases — cache money is not seat money", (
     { type: "dialogueChosen", firmId: 0, optionKey: "x", cost: 120 },   // AI: skip
     { type: "dialogueChosen", firmId: 1, optionKey: "x", cost: 30 },    // human: settle
   ];
-  world.drain = () => events;
-  world.tick();
+  // What the engine does with either order; only who pays is the server's.
+  world.run = ({ firmId }) => events.filter((e) => e.firmId === firmId);
+  for (const firmId of [0, 1]) world.play({ type: CMD_BUY_ITEM, firmId, agentId: 0, itemIdx: 0 });
   assert.deepEqual(spent, [[1, 30]],
     "exactly the human purchase settles; the AI's cache purchase must not touch the ledger");
   world.stop();
