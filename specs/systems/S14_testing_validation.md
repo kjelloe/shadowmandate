@@ -440,8 +440,8 @@ So the 36% of era 3 is about 28% now, and **era 11 does not move it**: 28 worlds
 25 no longer do. The AI Firms complete 4% less; what fell is the coming and going, four fifths of
 the deployments, most of them a Firm that lost its man and was back a second later.
 
-**To queue for HS-1**: `node tools/batch.mjs queue pacing 300 60000` on the commit of era 12, once that commit
-is in, and again right before CE-1. Then the A/Bs above, on the same worker (**Q132**).
+**Queued for HS-1**: `batch/tasks/0006-pacing.json`, `pacing 300 60000`, at `94ca9b1` (2026-12-26). No response on
+2026-12-27. The same again right before CE-1. Then the A/Bs above, on the same worker (**Q132**).
 
 **Batteries and the random seats (SV-1).** `sm_worldday` and the probes seat their AI Firms
 with `spawnAiFirms`, as before: numbers 0 to 2, from the seed. Nothing in them has to
@@ -453,7 +453,9 @@ name Firms by number say so with `SEATS` from `test/helpers.js`; the rest draw.
 everything after it. The current era has the local reading above and no battery.
 
 **Promises that had no guarding test**, found by mutation: Q56, Q57, Q81, Q91, Q94, Q102.
-They have one now, `test/rulings_guarded.test.js` (PL-0b). The D68 guard tests the difference since SV-1: `test/who_is_who.test.js` swaps an
+They have one now, `test/rulings_guarded.test.js` (PL-0b). So have Q74, Q138 and Q141, found the same way on
+2026-12-27: `test/rulings_page.test.js`. Of 44 mutations of rulings that day the other 40 were red at once (the fourth
+green one, Q123, had been undone in a way that changes nothing). The D68 guard tests the difference since SV-1: `test/who_is_who.test.js` swaps an
 AI's Firm for a person's and compares everything that is sent.
 
 **Over a restart (SV-2).** `test/world_save.test.js` compares the loaded state with the saved

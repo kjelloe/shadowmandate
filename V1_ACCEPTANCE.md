@@ -1,10 +1,10 @@
 # V1 Acceptance Sweep (slice 7g)
 
-*Run 2026-08-05 against `dev_night`. Suite 203/203 double-run green; browser
-gates `smoke`, `ui` and `mobile` green; D26 confirmed at 128.*
+*First run 2026-08-05 (suite 203). Last checked 2026-12-27 against `ea9c93d`, era `sm-era-12`, suite 1089: rows 11, 13
+and 14 changed, and the count below. The sections after the table are the record of August, corrected where they mislead.*
 
 The 14 criteria are from `plan-version1.md`. **Verdicts are honest, including
-the four that do not pass.** A sweep that reports what was hoped for rather
+those that do not pass.** A sweep that reports what was hoped for rather
 than what was measured is worth nothing.
 
 | # | Criterion | Verdict |
@@ -20,18 +20,18 @@ than what was measured is worth nothing.
 | 9 | Returning after a day: changed world, intact ledger, fog reset, persistent building changes | **PASS** |
 | 10a | A sortie fits 15–20 min (D11, battery-verified) | **PASS** (owner-ruled 2026-08-30). Era-3: 13.9–27.8 min human-adjusted — it overlaps rather than sits inside, and the owner accepted that range as correct. The 40–60 min deployment half of the old criterion was **retired by D69** |
 | 10b | Tier 3 is reachable in a sensible time (D19, **unit revised by D71**) | **NOT A FAILURE — awaiting a band, not a measurement.** The long-standing "6.0 against 3–4, FAIL" was an instrument defect (D71): `deploysToTier3` counted every Firm's deployments. Corrected, `0005-pacing` (n=300, era 3) reads **2.0 — below the 3–4 band, not above it.** Progression was never slow. No verdict is drawn from that number either: it is expressed in the unit D71 revised away from. The criterion is **time to tier 3 = 47 min AI / 94–188 min human-adjusted, with 64% of Firms arriving**, and the band is the owner's to set (Q54). `unlockCompletions` untouched throughout |
-| 11 | Vendor sells ≥3 meaningful upgrades; the bank has a purpose | **PASS** |
+| 11 | Vendor sells ≥3 meaningful upgrades; the bank has a purpose | **FAIL** (2026-12-27; it said PASS). Three are sold and none does anything: no rule reads `firm.upgrades`. What each shall do is ruled (D80/Q109), slice UP-1. The bank has a purpose: bail, intel, passes, cover |
 | 12 | Cleared browser + recovery code restores the Firm ledger | **PASS** (through the page, 2026-12-25) |
-| 13 | Replays exact; pinned fixture stable; sim gate + battery pass on shipping ruleset | **PASS** |
-| 14 | Desktop + mobile browser; en/no; painted low-poly; zero "Syndicate" strings | **PASS** (2026-08-07) |
+| 13 | Replays exact; pinned fixture stable; sim gate + battery pass on shipping ruleset | **PARTIAL.** Replays and fixture pass, from the last save on (S10). The last battery ran on era 3; the one for era 12 is queued (`0006-pacing`) |
+| 14 | Desktop + mobile browser; en/no; painted low-poly; zero "Syndicate" strings | **PASS in emulation** (four phone screens in headless Chromium). No real phone and no other browser has been tried |
 
-**10 pass, 3 partial, 1 fail.**
+**Of the 15 rows 12 pass, 1 is partial (13), 1 fails (11) and 1 waits for a band (10b, Q54).**
 
 ---
 
-## The four that do not pass
+## The four that did not pass in August (1, 4, 10, 14; closed since, or restated above)
 
-### 1 — dropship presentation (PARTIAL)
+### 1 — dropship presentation (PARTIAL then; closed by slice B, below)
 
 Join-without-lobby and HQ-at-chosen-zone both pass: `npm run smoke` drops in
 from the splash and reaches a ticking world, and the drop-zone picker names
@@ -49,7 +49,7 @@ machine, reserved permanently to the Firm that owes the debt, and verified
 completing in live worlds. A captured colleague can now be bought back OR
 rescued as a job, which is what the criterion asked for.
 
-### 10 — pacing (FAIL)
+### 10 — pacing (FAIL then; split into 10a and 10b since)
 
 Battery of 24 world-days on the shipping ruleset:
 
@@ -117,7 +117,7 @@ Two things worth saying plainly:
 
 **This criterion should be re-measured after M8, not chased now.**
 
-### 14 — presentation (PARTIAL)
+### 14 — presentation (PARTIAL then; closed by slice B, below)
 
 Desktop and mobile both pass (`npm run mobile`, two viewports, measured).
 `en`/`no` key parity is enforced by test. Zero "Syndicate" strings is
@@ -140,13 +140,13 @@ in this criterion passes.
 | # | How it was verified |
 |---|---|
 | 2 | Contract completion and tier progression measured across 24 world-days; `test/contracts.test.js`, `test/hq.test.js` |
-| 3 | `test/detection.test.js` (sneak-in-cover stays UNSEEN, hurry-in-open BURNS); D20 banding and informant exact-heat in `engine/view.js` + tests |
+| 3 | `test/agent.test.js` (sneak-in-cover stays UNSEEN, hurry-in-open BURNS); D20 banding and informant exact-heat in `engine/view.js` + tests |
 | 5 | `test/hq.test.js` evac hold, interruption, bank-on-clean-extract |
 | 6 | `engine/hq.js` raid path; AI rivals measured operating in every world-day run |
 | 7 | `test/standoff.test.js`; the panel is driven in the browser by `npm run ui` |
 | 8 | `test/contracts.test.js` — written in this slice; four seats, five offers each, disjoint, and still disjoint after 30 ticks. Mutation-verified by removing the `reservedBy` filter |
 | 9 | `test/dormancy.test.js`, `test/server.test.js` ledger persistence |
-| 11 | `data/buildings/payloads.json` — vendor catalogue carries three upgrades (sneak, carry, jammer) plus a heal; D30 makes purchases bank-only, so extracting is what pays for them |
+| 11 | **Fails.** `data/buildings/payloads.json` carries three upgrades (sneak, carry, jammer), `test/dialogue.test.js` shows that they are sold, and `grep upgrades engine/` that nothing reads them but the hash, the copies and the view |
 | 12 | **Through the page** since 2026-12-25 (PL-0b): `npm run ui` opens a browser with nothing stored, types a slip, a wrong code and the right one, and gets the Firm, its place in the city and its bank; `npm run mobile` does the field on three screens. Before that this row tested the server only, and the page had no field. Also `test/claim.test.js`, and `test/server.test.js`: the code is not in the saved file |
 | 13 | `test/fixture.test.js` + `test/fixture_populated.test.js` (added this session — the paired-hash rule had never run against a world containing contracts) |
 

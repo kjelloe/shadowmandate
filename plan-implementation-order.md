@@ -1,15 +1,9 @@
-# Shadow Mandate — Implementation Order (M0–M7)
+# Shadow Mandate — Implementation Order (M0–M8, a record)
 
-**STATUS 2026-08-06: M0–M6 complete (5g lane built and verified). Suite 220/220
-green double-run, plus four browser gates (`smoke`, `ui`, `mobile`, `gallery`),
-pushed to `dev_night`. M7 in progress and PLAYABLE in a browser: views, hosted
-worlds, identity, the 2.5D diorama, objective marking, debrief, building
-overlays, the drop-zone picker, the mobile pass (7b), the browser gates (7h),
-the acceptance sweep (7g) and the procedural art pipeline (7a) have all landed.
-Remaining in M7: the VM deploy itself (7e, needs the box) and native GPU perf
-(7f, needs the gaming PC) — **both need the owner's hardware, so M7 is done as
-far as it can be taken solo.** M8 added for S16 opposition: the difficulty layer D42/D43 say the contract
-balance is waiting on.**
+**STATUS 2026-12-27: this file is the record of how M0–M8 were built. It is not the plan any more.** M0–M6 and M8 are
+done, M7 but for the deploy (7e) and native GPU perf (7f). What was built since September, what is left, in which order,
+and the list before a public deploy: **`specs/10_reference_city_feel_plan.md`, section 12.** V2 (M9–M14) is
+`plan-version2.md`. Suite 1092, era `sm-era-12`. Where a paragraph below says "queued", "in progress" or "next", it says it of its own date.
 
 **STATUS 2026-08-26: suite 482/482.** M8 8a–8k built. Post-playtest-12 the
 plan grew a second floor, all landed on `dev_night`: **DN-1** day-night
@@ -56,7 +50,7 @@ the batch PC (update, pacing 300, patrol 3, patrol 4) is the run that defines
 era 2. Nothing else is blocked on it.
 
 *Written 2026-08-04, for the implementing agent (me). The operational plan is
-`plan-version1.md`; specs are `specs/systems/S01–S15`; this file is HOW the
+`plan-version1.md`; specs are `specs/systems/S01–S17`; this file is HOW the
 milestones execute: slice breakdown, order, dependencies, and the battery/sim
 runbook for the gaming PC. Update this file as slices land; history in
 `dev-log.md`.*
@@ -138,7 +132,7 @@ delete leaf-first, run the suite after each removal, not once at the end.
 **Gate:** the M2 headless probe script (sneak-past / burned-by-hurrying /
 downed→captured / heat rise+decay) + census shows every transition fires.
 
-## M3 — HQ & The Loop 🟡 ENGINE DONE (3a–3d); client 3e–3g OUTSTANDING
+## M3 — HQ & The Loop ✅ DONE
 
 - **3a** HQ state + `requestDropZones`/`dropIn`; drop-zone validity against
   the live world.
@@ -156,7 +150,7 @@ downed→captured / heat rise+decay) + census shows every transition fires.
 
 **Gate:** full loop headless AND in browser; re-drop shows the ledger.
 
-## M4 — Tier 1 Contracts ✅ DONE (4a–4d); 4e board UI is client work, OUTSTANDING
+## M4 — Tier 1 Contracts ✅ DONE
 
 - **4a** Pool generator + **D18 offer assignment** (reservation, disjoint
   boards) — the multi-seat disjointness test is the slice's core test.
@@ -170,7 +164,7 @@ downed→captured / heat rise+decay) + census shows every transition fires.
 **Gate:** scripted agent completes each type; economy census columns
 (offered/accepted/completed/expired) emitting — these become battery columns.
 
-## M5 — AI Rival Firms 🟢 DONE (5g lane built + verified; see ops/BATCH_PC.md)
+## M5 — AI Rival Firms ✅ DONE
 
 - **5a** **Sim harness before doctrine** (instrument-first): `tools/
   sm_worldday.mjs` — runs K Firms through a world-day of deployments on a
@@ -199,7 +193,7 @@ census complete; battery within provisional bands.
 - **6a** Sabotage + Acquisition machines; radius phases 2–3; tier unlock
   counts; risk premium on offers in heat 2–3.
 - **6b** Vehicles (lightTransport/motorbike/cargoVan) + board/exit + noise;
-  AI Firms motorbike-only (D34).
+  AI Firms motorbike-only (D34). **Half done: the rules exist, nothing ever puts a vehicle in the city** (Q147).
 - **6c** Vendor shop + upgrade catalog (bank-only, D30) — the bank sink;
   ≥3 meaningful upgrades.
 - **6d** World sleep/wake in server + `dormancyTick(elapsedMs)` command +
@@ -212,7 +206,7 @@ census complete; battery within provisional bands.
 
 **Gate:** pacing battery inside D11/D19 bands; dormancy replay-exact.
 
-## M7 — Presentation & Ship 🟡 IN PROGRESS (views + world host + identity done; transport, client, art, deploy remain)
+## M7 — Presentation & Ship 🟡 DONE BUT FOR THE DEPLOY (7e) AND NATIVE GPU PERF (7f)
 
 - **7a** 🟢 **DONE (2026-08-05)** — the procedural pipeline is forked and live
   (D46), portraits are feature-layer stacks so a disguise is a diff (D47), and
@@ -261,7 +255,7 @@ census complete; battery within provisional bands.
 
 ---
 
-## NEXT — agreed plan (2026-08-07)
+## The plan agreed on 2026-08-07 (A and B done)
 
 Owner is **playtesting** the post-M8 game (option D) while option **A** is built.
 V1 acceptance stands at **11 PASS / 3 PARTIAL / 0 FAIL**; all owner questions are
@@ -281,10 +275,10 @@ answered.
   cost, returning zero credentials over eight world-days. Turned off for the AI.
   **Criterion 10's sortie AND deployment now both pass.** Only `deploysToTier3`
   remains, and that is the progression question Q42(b) parked.
-- **B (IN PROGRESS) — close the two cosmetic PARTIALs.**
+- **B ✅ DONE — close the two cosmetic PARTIALs.**
   Dropship choreography (specced in S05 since M3, never built) and portrait
   colours into style tokens. Would take acceptance to 13 PASS / 1 PARTIAL.
-- **C — V2 M8 "Humans Online."** Held until V1's pacing thread closes: human
+- **C — V2 "Humans Online" (M9 today).** Held until V1's pacing thread closes: human
   multiplayer on an unstable survivability baseline makes both harder to
   diagnose.
 - **D (owner, now) — playtest.** M8 landed in full without the owner touching
@@ -380,76 +374,33 @@ Ordered so each slice is playable and measurable on its own.
 
 ---
 
-## Battery / sim runbook (the gaming PC lane)
+## Battery / sim runbook
 
-Adapted from firepower's proven pattern; per D25 we share the machine and the
-tooling. **Topology, ports, firewall/portproxy setup and the worker bring-up
-live in the private ops repo** (`ops/BATCH_PC.md`, gitignored here) — one hub
-per project so the sibling queues never cross.
+**The lane goes through git**: `node tools/batch.mjs queue pacing 300 60000`, commit, push; the worker pulls, runs
+`node tools/batch.mjs run` and pushes the response. `batch/README.md` has the whole of it, and what the runner refuses.
+The mail hub of August, its job kinds and `ops/batch_send.sh` are retired.
 
-### Local quick gates (dev machine — NOT the PC)
+Local, before every commit of an engine slice (dev machine, no worker):
 
 ```bash
 npm test                                   # unit + fixture layers
-bash debugging/sim_campaign.sh             # the 5-seed gate (12–16k ticks,
-                                           # outcomes + systems census) —
-                                           # every gameplay slice ends here
-SEED=… node debugging/sm_systems.mjs       # which systems actually FIRED
-node tools/sm_worldday.mjs 20              # small local sweep, CSV to stdout
+SEED=4711 node debugging/sm_systems.mjs    # which systems actually FIRED
+node tools/sm_worldday.mjs 12              # small local sweep, CSV to stdout, compared row by row
+SEED=4711 node debugging/dbg_ai_rejections.mjs 12000   # must be 0
 ```
 
-Five seeds tell you systems fire. **Never tune or convict on them** —
-batteries decide (n=300+).
+Rules that outlived the hub:
 
-### One-time bring-up (at slice 5g)
-
-The full bring-up (hub start, Windows firewall + portproxy, worker clone and
-flag-wait) is machine-specific and lives in `ops/BATCH_PC.md` in the private
-ops repo. The invariant that matters here: **the worker refuses to serve on a
-red suite**, and everything logs to `reports/sweeps/worker.log`.
-
-### Job kinds (implemented in OUR worker at 5g)
-
-Queued from the dev machine with `bash ops/batch_send.sh <kind> …`:
-
-| Kind | Body | Purpose |
-|---|---|---|
-| `sweep N` | world-day sweeps, auto-sharded across cores | balance census (S14 columns) |
-| `mirror N` | same seeds, world mirrored | geometry-vs-doctrine separation |
-| `firmswap N` | AI personalities trade seats | personality strength vs seed geometry |
-| `pacing N` | player-shaped scripted Firm + AI rivals | D11 sortie/deployment length + D19 tier pacing columns |
-| `heat K N` | heat-source multiplier override | heat tuning ladders |
-| `size128 N` | world.size=128 sweep | D26 capability check |
-| `update` / `resync` / `sendresults` / `perf` | as firepower | worker maintenance + GPU |
-
-`ops/batch_send.sh board` shows queue + status; `ops/batch_send.sh collect` settles
-summaries and extracts CSVs into `reports/sweeps/` (gitignored) —
-`.prev`-shelving on same-label collisions, never silent overwrite.
-
-### Rules of the lane (inherited, all earned)
-
-- **Results name their commit** (`/version`-style stamp in every CSV +
-  summary). Era discipline: baselines are re-pinned per ruleset version;
-  numbers from an older era are void. Never mix pacing rows into standard
-  baselines.
-- The worker mails failure as loudly as success: unparsed job bodies, shard
-  non-zero exits, red suites (with failing lines) all mail home. A silent
-  worker is a bug — check `reports/sweeps/worker.log`.
-- After worker-feature slices land here, queue `update` (autostash-safe);
-  after a REBASE upstream, queue `resync` (hard-reset, safe — worker authors
-  nothing and results are gitignored). A stale worker refuses unknown kinds
-  by mail, naming its commit — that's the version check.
-- **PC contention (D25):** before queueing a ≥300 battery, run `board` on
-  BOTH repos (`bash ops/batch_send.sh board` here and in
-  `~/GIT/firepower`). One big battery at a time — both workers shard to all
-  6 cores and will thrash if run together. Overnight: queue one repo's
-  batteries, let them drain, then start the other worker.
-- When a probe and a sweep disagree → **config plumbing first** (print what
-  world-day 1 actually starts with; the sweep has a config self-check).
+- **Results name their commit and era.** Baselines are pinned again for each ruleset version; numbers from an
+  older era are void. **No engine era is pushed while a battery is queued**: the worker runs what it pulls.
+- **Never tune or convict on 5 seeds**, and one run of 300 is one draw (S14). Batteries decide.
+- When a probe and a sweep disagree, look at the configuration first.
+- One big battery at a time on the worker: firepower's shares the cores (D25).
 
 ### Native GPU perf (M7 — NOT a worker job)
 
-The `perf` worker job runs in WSL = SwiftShader = measures a software
+**Not done, and `tools/perf_native.ps1` was never brought over from the sibling.** What follows is the plan for it. Frame
+times so far come from `SM_GPU=1` through WSL (S15). A headless browser by default measures a software
 rasteriser. Real numbers come from the PowerShell runner on the PC:
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\perf_native.ps1 -InstallDeps

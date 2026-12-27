@@ -1,10 +1,10 @@
 # 10 — Plan: a street worth walking down
 
-*Change plan, 2026-12-25, **ruled and partly built**. The rulings are D75–D79; where one of them and this
-text differ, the ruling holds. **Built:** CF-0 to CF-3, WH-0, WH-1 and the street guard WH-1b to WH-1e.
-**Not built:** CF-4 to CF-7, CE-1 to CE-3, WH-2 to WH-4. Sections 1 to 7 are the plan as written, with the
+*Change plan, 2026-12-25, **ruled and partly built**. The rulings are D75–D85; where one of them and this
+text differ, the ruling holds. **Built:** CF-0 to CF-8, WH-0, WH-1 and the street guard WH-1b to WH-1f.
+**Not built:** CE-1 to CE-3, WH-2 to WH-4. Sections 1 to 7 are the plan as written, with the
 numbers of the day before the first slice; **section 8.4 says what was built instead, and section 12 has the
-order of what is left. Next: the playtest of 8.3.** Follows
+rest: what was built since, the order of what is left, and the list before a public deploy.** Follows
 `09_reference_squad_city_lessons.md`, which compared the whole game; this one covers the feel of the
 map, walking, scale, look and weapons handling. Measured against `sm-era-4`, commit `9c57c32`, after
 the wall fix `a9e7443`.*
@@ -823,10 +823,10 @@ Every slice below records its numbers with it.
 | **CF-1** See yourself walk ✅ | 3.1 whole: turn, step, ground height, HQ door, cut-away, outline. Rivals and patrols turn too. Civilians and patrols drawn on the pavement side | 95% of 200 spots show 60% of him; feet test; `npm run ui` | Hidden share | CF-0 |
 | **CF-2** Open the street ✅ | Setback, heights in storeys, fronts capped, towers back, facade sheet, doors, kiosk scale, two lanes, crossings, slabs | Ground at least 38%, hidden without cut-away at most 33%; rows = storeys; massing and road tests rewritten on purpose | Shares, height list | CF-0, Q56, Q67, Q70 |
 | **CF-3** Light and colour ✅ | 5.1–5.3: order, key turns with the camera, district ramps | Order holds in all four views, day and night; people 40 darker; no sign near a mark colour | Brightness table | CF-2 |
-| **CF-4** Traffic | Rounds on all streets, new car, train | A car each 8–12 s at 20 random spots; none overlap; hidden share up by at most 2 | Draw calls | CF-0, Q71 for the rail |
-| **CF-5** Sound | `audio.js`, all of 3.11 | Mixer tests; silence before the first click; mute works; owner's ear | Voices used | Q74 |
-| **CF-6** The street wall | Signs, screens, windows that live, dressing, steam, overhead things | Strong colour 0.5–1.5%; dressing within 20% of 5.5 | Shares, draw calls | CF-2, CF-3, Q71 |
-| **CF-7** Rain and hours | 3.10 | Mean brightness within limits in rain; off on phones | Frame time | CF-3, Q74 |
+| **CF-4** Traffic ✅ | Rounds on all streets, new car, train | A car each 8–12 s at 20 random spots; none overlap; hidden share up by at most 2 | Draw calls | CF-0, Q71 for the rail |
+| **CF-5** Sound ✅, but for the owner's ear | `audio.js`, all of 3.11 | Mixer tests; silence before the first click; mute works; owner's ear | Voices used | Q74 |
+| **CF-6** The street wall ✅ | Signs, screens, windows that live, dressing, steam, overhead things | Strong colour 0.5–1.5%; dressing within 20% of 5.5 | Shares, draw calls | CF-2, CF-3, Q71 |
+| **CF-7** Rain and hours ✅ | 3.10 | Mean brightness within limits in rain; off on phones | Frame time | CF-3, Q74 |
 
 ### 8.2 Engine slices
 
@@ -862,7 +862,7 @@ engine                  WH-0 → WH-1 ────────────→ WH
   tempting the single re-pin. The open 36% question (D74) would become unanswerable.
 - CE-1 may bear on that question. That is a hypothesis; the battery decides, on outcomes.
 - **Stop and playtest after CF-3** with one question: is it pleasant to walk for two minutes without a
-  contract? If not, more signs will not help. **This stop has been reached and not yet held.**
+  contract? If not, more signs will not help. **The look was approved from pictures (D83); the walk itself has not been judged.**
 
 ### 8.4 What was built, and where it left the plan (2026-12-25)
 
@@ -912,8 +912,8 @@ engine                  WH-0 → WH-1 ────────────→ WH
 
 **In the plan, but in no slice's row, and not built:** the look ahead of 0.4 cell and the zoom steps (4.3);
 the door that opens and going inside seen (3.6); rings that fade when the operative stands in them, square
-panels, pills in one row on small screens (5.6); the name of whoever is first in the way (6.6). They are
-collected as **CF-8** in section 12.
+panels, pills in one row on small screens (5.6); the name of whoever is first in the way (6.6). They were
+collected as **CF-8**. Built there: the look ahead, the zoom steps, the panels. The rest is CF-9 in section 12.
 
 ---
 
@@ -1014,79 +1014,79 @@ audit after it Q106–Q110, which are open. The text of all of them is in `dev-q
 
 ---
 
-## 12. Status and order after 2026-12-25
+## 12. What is built, what is left, and the list before a public deploy
 
-Written against `de4a4d3` and D79, after an audit of everything above; what is built since is marked in the table (last change 2026-12-26, era 12). "Red" and "green" are results of a run;
-sizes are S, M, L relative to the slices already built.
+As of 2026-12-27, `ea9c93d`, era `sm-era-12`, suite 1089, after a second audit of everything above (its list is in the
+private `dev-log.md`; here only the subjects are named). Sizes are S, M, L relative to the slices already built.
 
-### 12.1 What the day changed
+### 12.1 What is built since section 8.4
 
-1. **The order inside each track holds. What was missing is a third track, the server.** Weapons between
-   players are on, but the server that would carry strangers has no limits and no saved world, and D68
-   (nobody is told who is a person) needs more than it has. That blocks a public deploy, and no slice named it.
-2. **The engine track is blocked by a question nobody has.** Balance waits for the 36% of worlds that lock down
-   (Q66), and so does the deploy (D73). No slice works on it. **HS-1** does now; what follows if it finds
-   nothing is **Q110**.
-3. **Every battery baseline is void.** The last battery ran on era 3. Eras 4 to 8 have none. CE-1 cannot be
-   read "against era 4", as 8.2 says: it needs a baseline on the era just before it. Twelve world-days gave
-   the same rows from era 4 to era 8, which is a smoke reading, not a baseline. AI Firms never draw first
-   and never disconnect, so no AI-only battery measures WH-1 to WH-1e at all.
-4. **Finished engine work is still out of a player's reach.** D75 (Q66) ruled that connecting it goes now: rescue, capture,
-   abandon a contract, cancel an evac. The same holds for the recovery code, which the page shows and
-   cannot take back.
-5. **Three rulings had no slice:** Q64 (upgrades that work), Q77 (rescue and capture take time), Q75 with Q78
-   (sight and shots cross water, lines clear both ways). They have one below.
-6. **WH-3 was too large** and part of it cannot wait for the crowd. Aiming at a person, the ENGAGE rework and what a pact
-   means repair fights that exist today. They move forward as **WH-3a**; push, spread, cover and charge stay.
-   Today a shot goes to a cell, and somebody lying there can take it in place of whoever stands there.
+| Slice | What | Commit | Date | Era |
+|---|---|---|---|---|
+| WH-1f | Limits of the server, Firms kept for their players, eight small faults (D79) | `3026d86` | 2026-12-25 | — |
+| **SV-1** | Random seats and names from a secret, careers follow the person, six-word codes (D80) | `16f35bb` | 2026-12-25 | `sm-era-9` |
+| **PL-0b** | The missing controls, the field for the recovery code, notices, Norwegian for Norwegian browsers | `16f35bb` | 2026-12-25 | — |
+| **SV-2** | The world outlives a restart; HQ ids never used twice; codes hashed with a key (D80) | `bc2f599` | 2026-12-25 | `sm-era-10` |
+| **D81** | AI Firms pause and go home, the city sleeps by the calendar, jobs given up whole, contested ones raced, tokens hashed | `484db97` | 2026-12-26 | `sm-era-11` |
+| **D82** | Raid dice, goods that come back, both operatives home, a Defend post attacked, the debrief counts | `94ca9b1` | 2026-12-26 | `sm-era-12` |
+| **LS-1** | Even movement, traffic (CF-4), rain and hours (CF-7), textures and dressing (most of CF-6), figures | `37d643b` | 2026-12-26 | — |
+| LS-1a | Paler walls by day, light that goes with its sign; the look approved (D83) | `674cb2d` | 2026-12-26 | — |
+| **CF-6b, CF-5, CF-8** | Signage; sound; the interface tidy-up with zoom steps, keys and four phone screens (D84) | `2c6c068` | 2026-12-27 | — |
+| — | No view louder than about 3%, tubes that keep a width, the fade of the sound (D85) | `ea9c93d` | 2026-12-27 | — |
 
-### 12.2 Remaining slices, in the recommended order
+With that CF-0 to CF-8 are built, but for what CF-9 collects. The stop of 8.3 was held on pictures (the look is approved,
+D83); **nobody but its makers has walked in the city since, and nobody has listened to the sound.**
 
-| # | Slice | What | Needs | Risk | Size | Gate | Era |
-|---|---|---|---|---|---|---|---|
-| 1 | **Playtest** | The stop of 8.3; approval of `debugging/look/` | Owner | More look work on a look he does not want | S | "Pleasant to walk for two minutes?", yes or no | — |
-| 2 | **SV-1** Seats and limits — **BUILT**, `sm-era-9` | Firms kept for their players, random seats, limits per address (D79); names and numbers that do not give people away (Q106); limits on worlds, frames, commands and code attempts; bad input handled at every entry | Q106 | Touches every test that seats a Firm | M | Two people and three AI Firms cannot be told apart from everything a seat receives; a hostile client over a real socket changes nothing for the others | no, if the seating is server-side |
-| 3 | **PL-0b** Connect — **BUILT**, no era | Buttons for rescue, capture, abandon, cancel evac; a field for the recovery code; Norwegian for Norwegian browsers; contested jobs, raid countdown, pact and your own standoff choice on screen | — | HUD room on phones | M | `ui` and `mobile` do each one; a second browser gets its Firm back | no |
-| 3b | **D81** What had to land before the baseline — **BUILT**, `sm-era-11` | AI Firms pause between sorties and go home when the city sleeps (Q114, Q120); a job given up is released whole, a contested one has progress per Firm (Q115, Q118); the mark on a rival is for landings only (Q113); tokens hashed (Q121) | — | — | M | The rows of `sm_worldday 12` explained one by one; a local reading of the 36% (S14) | bump |
-| 3c | **D82** Four faults — **BUILT**, `sm-era-12` | Raids roll and are drawn; a compound's goods come back; extraction takes both operatives; a Defend post is attacked; the debrief counts contracts (Q122) | — | — | S | As for 3b; locally 26.8% → 19.7% never reach tier 3 (S14) | bump |
-| 4 | **HS-1** The 36% — **ready to queue** | `pacing 300 60000` on the commit of era 12 as the baseline; then the A/Bs of S14: recovery priority, the operative with the job, stepping away when burned (Q132) | Batch PC | It explains nothing (Q110) | M | Arrival at tier 3 and completions, n=300, not event counts | only if a fix ships |
-| 5 | **CF-4** Traffic | As in 8.1 | 1 | Hides the operative | M | As in 8.1 | — |
-| 6 | **CF-5** Sound | As in 8.1 | 1 | Taste | M | As in 8.1 | — |
-| 7 | **WH-3a** Fights repaired | Aim by target id; ENGAGE draws and the shots decide (Q85), which also closes Q90; what a pact does to a shot (Q107) | Q107 | Changes AI against AI | M | Same seed, same fight; whoever is marked is whoever is hit; protection stops ENGAGE; AI rejections 0 | bump |
-| 8 | **SV-2** A world that survives — **BUILT**, `sm-era-10`: it also repaired HQ ids and agent slots | State saved and loaded; the log bounded (Q108; S10) | Q108 | A state from an older era | M | Kill the process in a sortie; the operative, cache and season day are back, same hash | no |
-| 9 | **UP-1** Upgrades and hands | The three upgrades work and are saved for the season (Q64, Q109); rescue 30 and capture 25 ticks (Q77) | 3, Q109 | Values are guesses | M | Each upgrade changes a measured value; both broken by a hit or a step | bump |
-| 10 | **CE-1** Street pace | As in 8.2, with the patrols' facing and shorter reach behind (Q80) | 4 | Patrols get easier twice in one era | L | As in 8.2, **against a baseline of the era just before it** | bump, battery |
-| 11 | **CE-2** The crowd | As in 8.2 | 10 | Drawing 40 figures; phones | L | As in 8.2 | bump |
-| 12 | **WH-2** The street reacts | As in 8.2; AI Firms that do not fight run home (Q83) | 11 | The street stays empty | M | As in 8.2 | bump, battery |
-| 13 | **CF-6** Street wall | As in 8.1; strong colour from 0.5% to 1–1.5% | 1 | Neon over people | L | As in 8.1; look set pinned again | — |
-| 14 | **SL-1** Honest lines | Sight and shots cross water, a line is clear both ways or not at all (Q75, Q78) | 10 read | Burns in port districts | S | No one-way pair of cells over 20 seeds | bump, battery |
-| 15 | **WH-3** Push and cover | What 12.1 leaves of it: push, stun, immunity, spread, half cover, bodies, charge and refill, noise, packages on the ground | 7, 14 | Loss of control between players | L | As in 8.2 | bump |
-| 16 | **CE-3** Street plan | As in 8.2 | 10 read | Two batteries in one era | L | As in 8.2 | bump, battery |
-| 17 | **CF-7** Rain and hours | As in 8.1 | 13 | Frame time | S | As in 8.1 | — |
-| 18 | **CF-8** Leftovers | The list at the end of 8.4 | 1 | — | S | `ui`; the picture never cuts the operative | — |
-| 19 | **WH-4** Three more weapons | As in 8.2 | 15 played | — | M | As in 8.2 | bump, battery |
+### 12.2 What is left, in the recommended order
 
-- **In parallel:** 2, 3, 4 and 5 or 6 touch different files, but 2 and 8 share `server/`, and 3 and 7 share
-  `client/js/main.js`. One owner per file, agreed before the start (`CLAUDE.md`).
-- **One cause per battery** still holds: 10, 12, 14, 16 and 19 are five eras. 7 and 9 need no battery of
-  their own, but they void the one of 4. So CE-1 gets a fresh baseline, `pacing 300 60000`, queued when 9
-  has landed.
-- **CE-2 before CE-3**, as planned. The street plan first would tune the crowd once instead of twice, but it
-  has to wait for a battery and people are what the street lacks most: 0.08 in view, against 3 to 6 wanted.
-- The rest of `09` (squad, Pace, following, territory; Q59, Q60, Q61, Q65) stays behind M9.
+"Now" means: touches no engine rule, so the queued battery is not disturbed. **No engine era may be pushed until
+`0006-pacing` has a response**: the worker runs what it pulls.
+
+| # | Slice | What | Needs | Size | Risk | Gate | Era | Start |
+|---|---|---|---|---|---|---|---|---|
+| 1 | **SV-3** Before strangers | The server gone through once more: the shop's accounts, what the drop-zone picker is sent, which events tell what (D20), connections that die or stall, one server for each ledger, a wrong clock, a daily copy of the ledger, checked settings, a save that cannot be read | — | M | Touches who is told what | Each fault as a red test first, over a real socket; `who_is_who` and `sound_fog` green; a hostile client changes nothing for the others | no | **now** |
+| 2 | **HS-1** The 36% | The baseline (`0006-pacing`, queued at `94ca9b1`); then the A/Bs of S14, several runs each (D83, Q132) | Batch PC | M | One run is one draw | Arrival at tier 3 and completions, n=300, not event counts | no | **queued** |
+| 3 | **CF-9** What the client leaves out | A lost connection said on the page; walking and aiming by key (Q145); the page's language for screen readers, pinch zoom; two alarm toasts that never appear, a looted cache that is called a perimeter alarm; a pact and a ring that lie behind something; places in cells; what CF-8 names as not built (3.6, 5.6); the test in `restart.test.js` that waits a fixed time | Q145 for the keys | M | HUD room on phones | `ui`, `mobile`; one sortie played without a pointer | no | **now** |
+| 4 | **A playtest with ears** | Two minutes of walking, one sortie with sound, a phone in the hand, Safari or Firefox once | Owner | S | More work on something he does not want | Yes or no to each; Q137 decided | — | **now** |
+| 5 | **RL-1** The loop of rescues | What holds up of 2, with one load for each job (Q133), the looter at a tent (Q134), the informant (Q144) and Recognition for a loud shot (Q146), in ONE era (D83) | 2 | M | Several causes in one era; the A/Bs separate them | The A/B's numbers again on the finished era; AI rejections 0 | bump, battery | after 2 |
+| 6 | **UP-1** Upgrades and hands | The three upgrades work and last the season (Q64, Q109); rescue 30 and capture 25 ticks (Q77, Q116). Until then the shop sells three things that do nothing | 5 | M | Values are guesses | Each upgrade changes a measured value; both acts broken by a hit or a step | bump | after 5 |
+| 7 | **WH-3a** Fights repaired | Aim by target id (Q86, Q134); ENGAGE draws and the shots decide (Q85, closes Q90); a shot at a pact partner (Q107) | 5 | M | Changes AI against AI | Same seed, same fight; whoever is marked is whoever is hit; protection stops ENGAGE; AI rejections 0 | bump | after 5; 6 and 7 can share an era |
+| 8 | **OP-1** The deploy (7e) | Runbook, proxy, copies of the ledger, the archive of a season on the disk (S10), two people on two machines and two phones | 1, 7 or `STREET_ATTACKS=off`, the word on 2 | M | The first strangers | The list in 12.3 | no | after 1 |
+| 9 | **CE-1** Street pace | As in 8.2, with the patrols' facing and shorter reach behind (Q80) | 6, 7 and a fresh baseline | L | Patrols get easier twice in one era | As in 8.2, against a baseline of the era just before it | bump, battery | — |
+| 10 | **CE-2** The crowd | As in 8.2 | 9 | L | Drawing 40 figures: people already cost 8 to 15 draw calls each, and a tall phone goes over 120 in 10 of 384 views | As in 8.2 | bump | — |
+| 11 | **WH-2** The street reacts | As in 8.2; AI Firms that do not fight run home (Q83) | 10 | M | The street stays empty | As in 8.2 | bump, battery | — |
+| 12 | **SL-1** Honest lines | Sight and shots cross water, a line is clear both ways or not at all (Q75, Q78) | 9 read | S | Burns in port districts | No one-way pair of cells over 20 seeds | bump, battery | — |
+| 13 | **WH-3** Push and cover | Push, stun, immunity, spread, half cover, bodies, charge and refill, noise, goods on the ground (Q123), parked cars as cover (Q128) | 7, 12 | L | Loss of control between players | As in 8.2 | bump | — |
+| 14 | **CE-3** Street plan | As in 8.2 | 9 read | L | Two batteries in one era | As in 8.2 | bump, battery | — |
+| 15 | **WH-4** Three more weapons | As in 8.2 | 13 played | M | — | As in 8.2 | bump, battery | — |
+
+- **In parallel now:** 1 (`server/`) and 3 (`client/`) share no file but `test/restart.test.js`. One owner per file, agreed before the start (`CLAUDE.md`).
+- **Waits for the baseline:** 5, and through it every engine slice, 6 to 15.
+- **One cause per battery** still holds: 5, 9, 11, 12, 14 and 15 are six eras with a battery of their own. 6 and 7 need none, but
+  they void the one before. So CE-1 gets a fresh baseline, `pacing 300 60000`, queued when both have landed.
+- **CE-2 before CE-3.** The street plan first would tune the crowd once instead of twice, but it has to wait for a
+  battery, and people are what the street lacks most: 0.1 in view, against 3 to 6 wanted.
+- **In no slice, on purpose:** the rest of `09` (squad, Pace, following, territory; Q59 to Q61, Q65) waits for M9, and both
+  operatives at the HQ (Q131) with it. Vehicles, the destroyed HQ and the beacon that rivals see are rules without
+  anything that uses them: **Q147**. 28 numbers in `data/` have no reader; they go or get one with the slice that touches their file.
 
 ### 12.3 Before a public deploy
 
-- [x] **SV-1** done: Firms kept (Q103), random seats and limits per address (Q105), nobody recognisable as a
-      person (D68, Q106), limits on every kind of frame and request.
-- [x] **SV-2** done (Q108). A deploy that changes the era still ends the sorties; the splash says so.
-- [x] A sleeping city ages by the calendar (Q120, `sm-era-11`).
-- [ ] `ledger.json.key` backed up apart from the ledger (`RUNNING.md`). Since Q121 nobody gets back to
-      his Firm without it, and an old ledger that the server names at start is deleted.
+- [x] Firms kept (Q103), random seats and limits per address (Q105), nobody recognisable as a person (D68, Q106).
+- [x] The world survives a restart (Q108). A deploy that changes the era still ends the sorties; the splash says so.
+- [x] A sleeping city ages by the calendar (Q120).
+- [x] The recovery code can be typed in (PL-0b). Tokens and codes are hashed with a key (Q121).
+- [x] The look approved (D83).
+- [ ] **SV-3** done, all of it.
+- [ ] **How long a Firm is kept** decided (**Q143**). A world has 13 places for people, and whoever has landed once keeps his until
+      the season ends: the fourteenth visitor of a month is turned away.
+- [ ] **UP-1** done, or the three upgrades taken out of the shop until it is.
 - [ ] **WH-3a** done, or `STREET_ATTACKS=off` on the official world until it is.
-- [x] The recovery code can be typed in (PL-0b).
-- [ ] The 36% decided: explained, or ruled acceptable (D73, Q110). Locally 20% on era 12, and most of it is a loop of rescues (S14).
-- [ ] The owner's playtest held and the look set approved.
-- [ ] `/version` names the commit. Built (PL-0b); the deploy has to set `COMMIT`.
-- [ ] Two people on two machines play one evening on the real host, phones included. No phone has been measured.
+- [ ] The 36% decided: explained, or ruled acceptable (D73, Q110). Locally 20% on era 12 (S14).
+- [ ] CF-9's first item: the page says when the connection is gone.
+- [ ] `ledger.json.key` backed up apart from the ledger, the ledger itself every day, old copies deleted (`RUNNING.md`).
+- [ ] `COMMIT` and `ADDRESS_HEADER` set, `SEAT_SECRET` and `TICK_MS` not; compression in the proxy; the clock synchronised
+      before the server starts (`RUNNING.md`, "Before you let strangers in").
+- [ ] Two people on two machines play one evening on the real host, phones included. No real phone has run the game.
+- [ ] Pictures by others out of the repository (**Q148**).
 - [ ] Suite, `smoke`, `ui`, `mobile` and `gallery` green on the commit that is deployed.

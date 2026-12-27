@@ -1,6 +1,6 @@
 # S12 — Client & UI
 
-*Feeds: M3–M7 · Depends on: all systems · Status: skeleton, screens pinned*
+*Feeds: M3–M7 · Depends on: all systems · Status: **AS BUILT** to CF-8 (2026-12-27); the oldest sections are history, "The layout" holds*
 
 ## Purpose
 
@@ -14,7 +14,7 @@ with pure tested model modules; mobile is the same client gated on
 |---|---|---|
 | Splash terminal | SHADOW MANDATE boot sequence (D8 strings), world status, DROP IN; one line that sound is on and where it is turned off (D85) | 01 §Splash |
 | Briefing | Firm, callsign, district, ledger + world news on return visits | S05, S10 |
-| Drop zone select | fog-filtered top-down, zone markers, 15s auto-pick | S05 |
+| Drop zone select | the city from above, one landing for each district, 15s auto-pick. Meant to be fog-filtered; its contents are gone through in slice SV-3 | S05 |
 | **HUD (in-world)** | diorama canvas; a row along the top (detection, heat fuzz of D20, day or night; the mission; bank and cache); left stack (stance, hand, notices); right stack (camera, City Info, what this place offers, the beacon); radar; toasts. "The layout" below | S02, S03, S06 |
 | Mission board | the first tab of City Info: running jobs, 5 offers (D18) with tier and pay | S06 |
 | Loadout | not built: the items are the buttons of the hand | S04 |
@@ -141,8 +141,8 @@ software too.
 
 ## AS BUILT (7a art pass + 7b mobile pass, 2026-08-05)
 
-**7b — the touch model is now measured, not asserted.** `npm run mobile` drives
-two phone viewports (390x844 and 360x640) with touch emulation and checks: no
+**7b — the touch model is now measured, not asserted.** `npm run mobile` drove
+two phone viewports then, four since CF-8 (390x844 and 360x640, and both sideways) with touch emulation and checks: no
 horizontal scroll on either the splash or the world screen, every visible
 control >= 44px, drop-in working by TAP rather than click, the minimap under a
 quarter of the screen, no HUD element off-screen, and the board overlay fitting
@@ -588,5 +588,17 @@ state, on two phones, upright and sideways, with and without a notch, in both la
 - `--type-display-tracking` cannot be overridden in the stylesheet: `main.js` writes it on the root
   element. Small screens set `--tracking`. (The rule for phones had never worked.)
 
-**Not built:** doors that open for everybody and going inside seen (specs/10, 3.6), rings that fade
-when he stands in them (5.6), the name of whoever is first in the way (6.6).
+**Not built** (slice CF-9, but for the last): doors that open for everybody and going inside seen (specs/10, 3.6), rings that fade
+when he stands in them (5.6), the name of whoever is first in the way (6.6). **A lost connection is not said**: the
+session sends `disconnected`, no screen reads it, and the city stands still until the socket is back.
+
+**Reach** (what is claimed and what was measured):
+
+| | State |
+|---|---|
+| Reduced motion | Legs, bob, camera glide, splash, signs and the aim line keep still; tested in part |
+| Keyboard only | Every button has the focus or a key. **Walking and choosing a target have neither**, so the game cannot be played without a pointer (**Q145**) |
+| Colour | Detection, heat and alarms are words too, radar marks have shapes. A rival's state of detection is only the band on his coat |
+| Text | Down to 9.6 pixels on a phone held sideways (`#hand`), about 11 upright (read from the stylesheet). The page forbids zooming by pinch (`user-scalable=no`) |
+| Screen reader | `<html lang>` stays `en` when the page is Norwegian. The city itself says nothing |
+| Devices | Everything is measured in headless Chromium. **No phone, no Safari, no Firefox, and no GPU but one RTX 3090 through WSL** |

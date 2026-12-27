@@ -73,8 +73,8 @@ tier-scaled share of the bank, releases the agent to its HQ — and because that
 happens inside D40's grace window it also restores the contracts the agent was
 running. The two rulings only pay off together.
 
-**Still NOT implemented:** the auto-generated Extraction contract for an agent
-left in custody (D17's other half) — **SHIPPED 2026-08-07 as D51**, see below.
+The auto-generated Extraction contract for an agent left in custody (D17's other half)
+shipped on 2026-08-07 as D51, below.
 
 ## AS BUILT — custody and recovery (D51, 2026-08-07)
 
@@ -243,7 +243,7 @@ the reducer, the AI and the aim line get one answer. Two more refusals of
   entering a rival's HQ perimeter, looting. Event `protectionEnded {firmId}`.
   Walking, WITHDRAW, holstering and entering a compound do not.
 - The flat 55 of ENGAGE is not an item and is not stopped by protection (**Q90**).
-- A non-aggression pact (S08) stops new standoffs, not items (**Q107**, open).
+- A non-aggression pact (S08) stops new standoffs, not items. Ruled (Q107, D80): the shot goes, ends the pact at once and costs standing. **Not built**, slice WH-3a.
 
 ### No grace out of a fight (WH-1c, 2026-12-25, era `sm-era-8`; D77/Q89)
 

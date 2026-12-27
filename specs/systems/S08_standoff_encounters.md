@@ -130,7 +130,8 @@ counts as ENGAGE, the matrix still runs, only the items are refused.
 it; a running pact with its partner and the time left.
 
 **A pact and a shot.** A pact keeps standoffs from opening. It does not stop an item
-and does not end when one is used (**Q107**, open).
+and does not end when one is used. Ruled otherwise (Q107, D80: the shot goes, ends the pact at once
+and costs standing); **not built**, slice WH-3a.
 
 ## To pin
 

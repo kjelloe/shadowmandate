@@ -1,6 +1,6 @@
 # S10 — Persistence, Ledger, Identity & Seasons
 
-*Feeds: M3 (ledger), M6 (dormancy), M7 (identity/seasons) · Depends on: S05 · Status: skeleton, core pinned*
+*Feeds: M3 (ledger), M6 (dormancy), M7 (identity/seasons) · Depends on: S05 · Status: **AS BUILT** to SV-2 and `sm-era-11`; the season archive is not on the disk*
 
 ## Purpose
 
@@ -190,9 +190,9 @@ the Firm and to whoever played it. `seasonsPlayed` counts seasons in which he la
 
 ## Seasons (D15)
 
-- Official world: season length 4 weeks (server config `season.days=28`);
-  at end: world archives (read-only replay/standings dump), new seed
-  announced. **Ledger policy (D33): bank and tier unlocks reset with the
+- Official world: season length 4 weeks (`days` in `data/season.json`); at the end a new city.
+  **The archive of the season is not built as one**: the final standings are kept in the memory of the
+  process (`World.archives`), nobody can read them, and a restart forgets them (slice OP-1). **Ledger policy (D33): bank and tier unlocks reset with the
   world; recognition carries as a lifetime honor score** (keyed per-server
   identity, D32). Registered V3 requirement: persistent Firm-building across
   seasons — the V3 meta layer designs what else accumulates.
@@ -280,13 +280,12 @@ end-to-end (V1 acceptance: cleared browser + code restores Firm).
 
 ## To pin
 
-`⚙` recovery code format · headline-event selection for world news
-(proposal: burns, raids, lockdowns, season milestones — top 5 since last
-visit). (Token scope and season-end policy ruled: D32, D33.)
+Whether a kept Firm is ever given back before the season ends (**Q143**). (Token scope and season-end
+policy ruled: D32, D33; the code has six words, D80.)
 
 ## Playtest 5 — the bank works now (2026-08-22, D57)
 
-- `emptyLedger` seeds `bank` from `rules.hq.startingBank` (200); a season
+- A new record (`emptyFirm`) seeds `bank` from `rules.hq.startingBank` (200); a season
   rotation resets the bank TO the starting bank, not to zero — a fresh start
   that cannot afford any action is the exact defect this closes.
 - **Purchases and bail debit the ledger.** The reducer stays pure and only

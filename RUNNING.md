@@ -1,22 +1,22 @@
 # Running Shadow Mandate
 
 ```bash
-npm install          # one dependency: ws
-npm test             # about 950 tests
+npm install          # ws and three; playwright for the browser gates only
+npm test             # about 1090 tests
 npm start            # http://localhost:8080
 ```
 
 | Environment | Default | |
 |---|---|---|
 | `PORT` | 8080 | A port that is taken stops the server with an error |
-| `SEED`, `SIZE` | 4711, 64 | The city; 128 is the big one |
-| `WORLD` | sample | The name of the one world this server runs. Nobody can join another |
+| `SEED`, `SIZE` | 4711, 64 | The city; 128 is the big one. **Other values than the save was made with end every sortie**, as a new era does. Not checked: a word is no error everywhere |
+| `WORLD` | sample | The name of the one world this server runs. Nobody can join another. Another name is another world, with a save, Firms and banks of its own |
 | `LEDGER_PATH` | `reports/ledger.json` | Banks, tiers, identities, and whose Firm is whose |
 | `SAVE_PATH` | `<ledger>.world-<WORLD>.json` | The saved world, beside the ledger |
 | `SAVE_SECONDS` | 60 | How often it is saved; at least 1 |
 | `CODE_KEY_PATH` | `<ledger file>.key` | The secret behind the recovery codes, made at the first start |
 | `SEAT_SECRET` | random at each start | Which Firms are an AI's is drawn from it. For tests and gates only; on a public server leave it out, or keep it like a password. At least 16 characters |
-| `TICK_MS` | 100 | Pacing only; the gates run slower |
+| `TICK_MS` | 100 | Pacing only; the gates run slower. Leave it out on a public server: it is not checked, and what is no number runs the city as fast as it can |
 | `STREET_ATTACKS` | from `data/season.json`, now on | `on` or `off` |
 | `IDENTITIES_PER_ADDRESS` | 4 | New players from one address in 24 hours |
 | `CONNECTIONS_PER_ADDRESS` | 8 | Open at the same time |
@@ -87,7 +87,25 @@ first one to come finds it empty for a minute or more.
 
 The ledger holds hashes of the tokens browsers play with and of the recovery codes. An older one is
 changed when it is first opened, and everybody goes on as before.
-One world has one server: two on the same ledger overwrite each other.
+One world has one server: two on the same ledger overwrite each other, and nothing stops the second one.
+
+**The clock counts.** The season's day is the calendar's. A machine that starts with a wrong date can end a
+season, and that cannot be taken back; one whose clock is set back does not save until it has caught up. Start
+the server after the time is synchronised.
+
+## Before you let strangers in
+
+What is open is listed in `specs/10`, section 12.3. For the machine:
+
+- Set `COMMIT` and `ADDRESS_HEADER`; leave out `SEAT_SECRET`, `TICK_MS`, `SAVE_PATH` and `CODE_KEY_PATH`.
+- Put a proxy in front for TLS and compression: the server sends everything as it is, 2.1 MB for a first visit.
+- `LEDGER_PATH` in a folder only the server's user can read. The key file is made readable for him alone, the
+  ledger and the saves are not.
+- Install with `npm install --omit=dev`: everything in `node_modules` can be fetched under `/vendor/`.
+- Back up `ledger.json` every day and `ledger.json.key` once, elsewhere. A ledger that cannot be read stops the server; nothing
+  keeps an older one for you.
+- A save the server may not read counts as damaged and is put aside. Check the owner of the files after copying them.
+- Watch `/health`: the tick has to move unless `sleeping` is true.
 
 ## Your code and your Firm
 
@@ -117,7 +135,8 @@ The browser gates and `dbg_feel.mjs` / `dbg_look.mjs` render on the CPU by defau
 `SM_GPU_NAME` picks the adapter, default 3090) and refuses any other. Run one at a
 time. Two checkouts cannot run the same gate at once: the second one finds its port taken,
 says by which server, and stops. `UI_PORT`, `SMOKE_PORT`, `MOBILE_PORT` and
-`GALLERY_PORT` move a gate. `FRAMES=60 SM_GPU=1 node debugging/dbg_feel.mjs` also times real frames.
+`GALLERY_PORT` move a gate, `PROBE_PORT` a probe. `HEADED=1` shows the browser of `smoke`, `ui` and `mobile`;
+`SCREEN=<name>` runs one screen of `mobile`; `SIZE=128 npm run smoke` the big city. `FRAMES=60 SM_GPU=1 node debugging/dbg_feel.mjs` also times real frames.
 
 ## Known state
 

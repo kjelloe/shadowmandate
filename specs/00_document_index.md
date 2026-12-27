@@ -3,7 +3,7 @@
 **Project codename:** multisyndicate
 **Game title:** Shadow Mandate
 **Status:** In production — design of record established 2026-07-31; M0–M6 and M8 built, M7 built
-but for the deploy, the street plan (`10`) partly built; era `sm-era-12`, 1013 tests (updated 2026-12-26)
+but for the deploy, the street plan (`10`) mostly built on the client's side; era `sm-era-12`, 1092 tests (updated 2026-12-27)
 
 ## Reading order
 
@@ -19,7 +19,7 @@ but for the deploy, the street plan (`10`) partly built; era `sm-era-12`, 1013 t
 | `08_reference_mission_taxonomy.md` | Bullfrog mission corpus mapped to our contract types; the Eliminate-family collision with D6; funding/research/upgrade meta-layer | research note |
 | `09_reference_squad_city_lessons.md` | Look, play and scale lessons from the 1993 reference for a squad in one shared city; gap analysis; Q56–Q66 (ruled, D75) | ruled; look and street parts replaced by `10`, squad parts wait for M9 |
 | `10_reference_city_feel_plan.md` | Change plan for the feel of the map and of walking in it: side-by-side measurements, scale, atmosphere, weapons handling under D6, slices CF-0 onward; Q67–Q74 (ruled, D75) | **ruled, partly built**: 8.4 is what was built, 12 the order of the rest and the list before a public deploy |
-| 8 | `systems/S01…S17` | **System specs (implementation contracts)** — state shapes, commands, ruleset keys, behaviour tables per system. S16 (opposition) and S17 (mission areas) are built; S04, S05, S08 and S11–S15 carry the work of 2026-12-25 |
+| 8 | `systems/S01…S17` | **System specs (implementation contracts)** — state shapes, commands, ruleset keys, behaviour tables per system. S16 (opposition) and S17 (mission areas) are built; S04, S05, S08 and S10–S15 carry the work of 2026-12-25 to 27 |
 | — | `../dev-questions.md` | **Live question queue (Q22+)** — pending decisions with proposals; answers become rulings in `01`; the text stays private (gitignored) |
 | — | `../plan-version1.md` (+ `.html`) | **The operational V1 plan** — features in/out, milestones M0–M7, gates, acceptance (supersedes `03` for day-to-day work) |
 | — | `../plan-version2.md` (+ `.html`) | The operational V2 plan — M9–M14 (renumbered 2026-08-23: M8 is the opposition milestone built between the plans) |
@@ -196,7 +196,7 @@ but for the deploy, the street plan (`10`) partly built; era `sm-era-12`, 1013 t
 | D73 | The 36% diagnosed; scope declared | **`beamTripped` 1687 vs 0** — read as the heat spiral, and **that was wrong (see D74)**: a beam is LEVEL-triggered (fires every tick an agent STANDS in it) while it implements a CROSSING — 614 consecutive ticks measured. Waiting is the game working (D41 patrol window, WD-1 dark), and nobody asserted the stationary case. **Diagnosed, NOT fixed → Q55.** Q54's band stays unset and **the deploy is HELD** until the 36% resolves. Every battery column now declares its scope, guard-enforced; `heatLockdownTicks` → **`districtLockdownTicks`** |
 | D74 | Beam edge-triggered; D73 corrected | Beam fires on ENTRY, not every tick (`beam.inside` = inside AND LIVE, so a beam coming back on still trips a camper). **`beamTripped` 1687 → 36.** **But it fixed nothing else — D73's causal claim was WRONG**: `raiseAlarm` is idempotent while an alarm is live, so outcomes are byte-identical. Real drivers by reason: `sustained` 144 vs 18, `burned` 97 vs 25, `beam` **8 vs 0**. Kept because correct, not because it solved the spiral. Era `sm-era-4` |
 
-## Twentieth decision batch (2026-12-25, Q56–Q105)
+## Twentieth decision batch (2026-12-25 to 27, Q56–Q142)
 
 | # | Decision | Ruling |
 |---:|---|---|
@@ -204,11 +204,16 @@ but for the deploy, the street plan (`10`) partly built; era `sm-era-12`, 1013 t
 | D76 | Weapons in the hand (Q81–Q86) | A withdrawing agent takes orders; the suppressor fails in a standoff; AI Firms never draw first; no standoffs in compounds; ENGAGE will draw instead of dealing 55 (WH-3); protection ships before any fire button |
 | D77 | The guard and the hand (Q80, Q87–Q95) | Landing protection follows the agent and ends with his own hostile act; no D31 grace out of a fight; one rule for AI and people; patrols get a facing (CE-1); suppressor button; camera eases out; lamps 1.4 cells apart |
 | D78 | Disconnects, seats, the drawn view (Q96–Q102) | No later grace for a disconnect in a fight; a fight starts with the first shot; a rival in the perimeter is one; a population **band** instead of a count; an other-tab screen; at least 4.5 cells across and 2.9 high while drawn |
-| D79 | Whose Firm it is (Q103–Q105) | A Firm that has dropped in is kept for its player for the season; a world may say that it sleeps; limits per address and a random free Firm before the public deploy. **To build** |
+| D79 | Whose Firm it is (Q103–Q105) | A Firm that has dropped in is kept for its player for the season; a world may say that it sleeps; limits per address and a random free Firm before the public deploy. Built (`3026d86`) |
+| D80 | Seven rulings from the audit (Q106–Q112) | Random seats and names from a secret; careers follow the person; six-word codes; the world is saved: **built** (SV-1, SV-2). A shot at a pact partner ends the pact (WH-3a) and what the three upgrades do (UP-1): **not built**. One slice for the 36%, then street pace goes ahead |
+| D81 | Before the baseline (Q113–Q121) | The mark on a rival is for landings only; AI Firms pause and go home when the city sleeps; a job given up is released whole, a contested one has progress per Firm; tokens hashed. Built, era 11. The 25 ticks of a capture wait for UP-1 |
+| D82 | Four faults (Q122–Q125) | Raids roll their dice, goods come back, both operatives fly home, a Defend post is attacked. Built, era 12 |
+| D83 | The look approved (Q126–Q134) | With paler day walls; `debugging/look/` is the approved set. Baseline on era 12, then A/Bs with several runs, then ONE era with the rescue loop, one load for each job and the looter fault (RL-1): **not built** |
+| D84 | Meanwhile (Q135) | A signage slice, sound (CF-5) and the interface tidy-up (CF-8). Built |
+| D85 | Sound, zoom, the colour limit (Q136–Q142) | Sound on for a first visit, music a switch, steps heard to 1.6 cells, zoom 1.5 to 70, a standoff closes City Info, the limit is an average and a view stops at about 3%. Built |
 
-**Open owner questions:** Q54 (a band for time to tier 3) and, from Q126 on, those without an answer in
-`../dev-questions.md`. **No battery has been run since era 3**; a baseline on era 12 is ready to be
-queued (`systems/S14`), and local readings stand in for it until then.
+**Open owner questions:** Q54 (a band for time to tier 3) and Q143–Q148. **No battery has been run since era 3**; a
+baseline on era 12 is queued (`batch/tasks/0006-pacing.json`, `systems/S14`), and local readings stand in for it until then.
 
 ## Sibling project references
 

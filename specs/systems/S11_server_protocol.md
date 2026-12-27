@@ -1,10 +1,10 @@
 # S11 — Server & Protocol
 
-*Feeds: M3–M7 · Depends on: S05, S10 · Status: skeleton, core pinned*
+*Feeds: M3–M7 · Depends on: S05, S10 · Status: **AS BUILT** to `sm-era-12`; what is missing before strangers play is slice SV-3 (`specs/10`, 12.3)*
 
 ## Purpose
 
-One Node process (HTTP static + `ws`) hosting N worlds. V1 is solo-per-Firm
+One Node process (HTTP static + `ws`) hosting one world. V1 is solo-per-Firm
 but the architecture is the multiplayer one (D4): seats, fog-filtered views,
 reconnect — so V2 adds humans, not architecture.
 
@@ -179,6 +179,7 @@ port that cannot be had stops the process.
 - `news.rivalsActive` counts every other deployed Firm. It counted AI Firms, and
   `activeFirms` less that was the number of people's Firms.
 - There is no operator-only surface, so the exact number is published nowhere.
+- `/version` names the ruleset, the commit and the world. `/health` gives the uptime, the tick, the band and `sleeping`.
 
 **Events are ROUTED, not broadcast.** A message reaches a seat only if it
 concerns that Firm; world-scale events (heat, dormancy) go to everyone. A rival
@@ -217,7 +218,12 @@ derived from `data/combat.json`.
 (contract pool, rng, rules, districtOwner, reachable). Add a field to the view
 and you must decide whether it belongs; you cannot inherit the decision.
 
-**NOT implemented:** the ops deploy, and more than one world in a process.
+**Reaches nobody:** `alarmRaised`, `alarmEscalated`, `alarmEased`, `alarmCleared` and `defenceNoticed` name neither a Firm
+nor an agent. The view's `alarmStage` says it instead, for a site in sight; the toasts for the first two can never
+appear (slice CF-9).
+
+**NOT implemented** (slice SV-3): what happens to connections that die or stall, HTTP requests, compression and cache
+headers (a first visit is 2.1 MB; a proxy can do both). And the ops deploy, and more than one world in a process.
 
 ## To pin
 

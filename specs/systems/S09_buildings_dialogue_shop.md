@@ -1,6 +1,6 @@
 # S09 — Building Entry, Dialogue & Shop
 
-*Feeds: M5 (informant), M6 (vendor) · Depends on: S01 · Status: skeleton, core pinned*
+*Feeds: M5 (informant), M6 (vendor) · Depends on: S01 · Status: **AS BUILT**, but for what the three upgrades do (UP-1)*
 
 ## Purpose
 
@@ -91,8 +91,11 @@ double-selling an owned upgrade).
 Firm-level state added: `heatIntel` (expiring), `knownRivalHqs`, `upgrades`.
 
 **The three upgrades do nothing.** They are charged and remembered in `firm.upgrades`,
-which nothing reads and no ledger saves. D75 (Q64) rules that they must work now;
-what each does is **Q109**, slice UP-1.
+which no rule reads and no ledger saves. D75 (Q64) rules that they must work, and D80 (Q109) what
+each does; slice UP-1, **not built**. Until then the vendor takes money for nothing (acceptance criterion 11).
+
+**The informant sells one address.** He names the first other HQ in the list, and names it again, for the
+money again, to somebody who knows it (**Q144**).
 
 ## To pin
 
@@ -139,7 +142,7 @@ button — the only leave control. What changed and why:
 ## Waiting for dark (Q45) — BUILT 2026-08-26 (slice WD-1)
 
 The S09 half of the day-night contract (S03 has the clock and the detection
-factor). Two ways to skip to nightfall, neither built yet:
+factor). Two ways to skip to nightfall, as they were specced (both built, below):
 
 - **"Stay until nightfall"** — a free option in the SAFEHOUSE dialogue
   (available only during DAY). The agent goes inside; the engine advances
@@ -150,7 +153,7 @@ factor). Two ways to skip to nightfall, neither built yet:
   price in expiring work, which is what makes it a decision.
 - **Cubby holes** — a new small placement (citygen pass, on alleys/yards),
   cost **10** (ruled), same parking mechanic, paid because they are
-  EVERYWHERE while safehouses are one per district. Marker-class visual via
+  EVERYWHERE (safehouses were one per district then, eight since Q50). Marker-class visual via
   the manifest, shipped in the same slice as the mechanic (a mechanic the
   player cannot see is an ambush).
 
@@ -164,9 +167,7 @@ tick the phase crosses into night (`waitedForDark`); stepping out early
 cancels (one home: exitBuilding). `dayOnly` on an option hides it from the
 client overlay at night — cosmetic; the engine gate is the rule.
 
-Still open: the night sneak factor is RULED (30% — nightSightPct 70, built
-in DN-1); whether an AI Firm also waits for dark stays deferred until the
-scorer prices night approaches (S07 follow-up).
+The night sneak factor is 30% (`nightSightPct` 70, DN-1), and AI Firms wait for the dark since AI-1 (S07).
 
 ## Inside a building when the city falls asleep (2026-12-26, era `sm-era-11`)
 

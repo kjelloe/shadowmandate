@@ -116,7 +116,7 @@ discovery of the drop-zone stranding bug (S01/S05). Watch this number.
 - **The AI never draws first.** When a rival within reach has a weapon out, the
   temperament with `standoffPolicy: engage` draws and shoots back while its condition
   is above the hurt band; the others walk on (Q83). Running home comes with WH-2.
-- It leaves a pact partner alone. What a pact means for a shot is Q107, open.
+- It leaves a pact partner alone. What a pact means for a shot is ruled (Q107, D80) and not built: slice WH-3a.
 - It asks the reducer's own gates (`drawRefusal`, `itemRefusal`, `reachRefusal`), so it
   keeps to range, line, cadence, protection and the street setting without a refusal.
 - **So no AI-only battery measures weapons**: a census of 24 worlds found two

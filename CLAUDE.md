@@ -3,14 +3,15 @@
 Drop-in/drop-out covert-ops game. Sibling of Fireline Command
 (`~/GIT/firepower` — the fork source, never modified from here).
 
-**Status: M0–M6 complete; M7 done as far as it can go solo, and PLAYABLE in a
-browser. `npm test` = 1089 green, era `sm-era-12`** (2026-12-27), plus four browser
-gates (`smoke`, `ui`, `mobile`, `gallery`). Batch lane runs through GIT now
-(`batch/README.md`). **What is next: `specs/10`, section 12.**
-**Built 2026-12-27 (D84), client only, no era:** signage (`client/js/signage.js`),
-sound CF-5 (`client/js/sound*.js`, 80 synthesised sounds, silent until a gesture) and the
-interface tidy-up CF-8 (`zoom.js`, `toasts.js`, `keys.js`, `panes.js`, `tools/layout.mjs`).
-Rules that came with them:
+**Status: M0–M6 and M8 complete; M7 done but for the deploy, and PLAYABLE in a browser.
+`npm test` = 1092 green, era `sm-era-12`** (2026-12-27), plus four browser gates (`smoke`, `ui`,
+`mobile`, `gallery`). The battery lane runs through GIT (`batch/README.md`). **What is next, and what a
+public server still needs: `specs/10`, section 12.** The baseline for era 12 is queued
+(`batch/tasks/0006-pacing.json`), without a response on 2026-12-27; no battery has run since era 3.
+
+**Built 2026-12-27 (D84, D85), client only, no era:** signage (`signage.js`, `loudness.js`), sound CF-5
+(`sound*.js`, 80 synthesised sounds, silent until a gesture; nobody has listened to it) and the interface
+tidy-up CF-8 (`zoom.js`, `toasts.js`, `keys.js`, `panes.js`, `tools/layout.mjs`). Rules that came with them:
 - **Nothing unseen is heard.** A new cue goes through `soundcues.js` and must pass
   `test/sound_fog.test.js` (hidden rival = no rival; person = AI). Playwright's
   `evaluate()` counts as a user gesture, so a probe cannot prove the gesture rule.
@@ -25,15 +26,16 @@ Rules that came with them:
   `loudness.js` takes out whole signs and fills quiet houses. After a change to signs measure again;
   `LOUDEST=20 node debugging/dbg_feel.mjs` counts the loudest views. Thin lines: `dbg_tubes.mjs`.
 - **Sound is on for a first visit** (D85/Q136), said on the splash; the city fades in.
-- The look set was re-pinned after the signage and after the trimmed corners (D83, D84, D85).
+- The look set in `debugging/look/` was pinned again after each of these (D83, D84, D85).
 - Probes: `node debugging/dbg_sound.mjs` (offline levels of every sound),
-  `node debugging/dbg_layout.mjs` (overlaps and tap sizes). Questions run to Q142.
+  `node debugging/dbg_layout.mjs` (overlaps and tap sizes).
 
-**Remaining in M7**:
-the VM deploy (7e) and native GPU perf (7f) — both need the owner's hardware.
-**M8 — opposition and site security — 8a–8k done** (alarms, cameras, beams,
-junctions, credentials, secured facilities, contested contracts, raids, the
-Defend contract); the contract balance verdict still waits on D42/D43.
+**Omission audit of 2026-12-27**: the list is in `dev-log.md`, the slices in `specs/10`, section 12, the
+questions Q143–Q148.
+
+**Remaining in M7**: the VM deploy (7e) and native GPU perf (7f) — both need the owner's hardware.
+**M8 — opposition and site security — done** (alarms, cameras, beams, junctions, credentials, secured
+facilities, contested contracts, raids, Defend); the contract balance verdict (D42/D43) waits for the baseline.
 **Playtests 4–12 (2026-08-22/24, D54–D64)** turned the client into a game:
 45°/45° dimetric camera, HQ auto-landing (`hqLandingFor`), the session
 economy end to end (bank 200, debits keyed on command TYPE at the socket
@@ -189,7 +191,7 @@ site (D41 makes waiting for the patrol window correct play) holds an alarm in
 sustained escalation.
 
 **Built 2026-12-25: a street worth walking down, and weapons in the hand**
-(D75–D82; plan `specs/10`, its section 8.4 says what was built instead of what
+(D75–D85; plan `specs/10`, its section 8.4 says what was built instead of what
 was planned). Eight eras in two days, each with its rules in the spec named:
 
 | Era | Slice | What changed |
@@ -222,17 +224,18 @@ was planned). Eight eras in two days, each with its rules in the spec named:
   measures (S14). AI Firms never
   draw first and never disconnect, so an AI-only battery cannot measure any of this.
 
-**Open**: **the 36% spiral** — 27% on era 11, **20% on era 12** by local readings (S14).
-The worlds left are mostly a loop of rescues: the AI goes for its man in custody, is caught,
-and owes two. The deploy and all engine balance (CE-1, CE-3) are HELD for it (D73, D75/Q66);
-slice HS-1, whose baseline is ready to queue, **Q110**, **Q132**.
-**Ruled and not built**: Q64 (three upgrades that do nothing), Q77
-(rescue and capture take time), Q75/Q78 (lines over water, both ways). Q54 (the band for D19's time
-unit) stands; `unlockCompletions` stays untouched.
+**Open**: **the 36% spiral** — 27% on era 11, **20% on era 12** by local readings (S14). What is
+left is mostly a loop of rescues: the AI goes for its man in custody, is caught, and owes two. The
+deploy and all engine balance (CE-1, CE-3) are HELD for it (D73, D75/Q66); slice HS-1, Q110, Q132.
+**Ruled and not built**, each with its slice in `specs/10`, section 12: Q64/Q109 (three upgrades that are
+sold and do nothing) and Q77/Q116 (rescue and capture take time), UP-1; Q85 (ENGAGE draws), Q107 (a pact
+and a shot), Q134 (aim by id), WH-3a; Q132, Q133 and the looter of Q134, RL-1; Q80 (a patrol's
+facing), CE-1; Q75/Q78 (lines over water, both ways), SL-1. Q54 (the band for D19's time unit)
+stands; `unlockCompletions` stays untouched.
 
 ## Read first
 
-1. `specs/00_document_index.md` — document map, rulings D1–D82
+1. `specs/00_document_index.md` — document map, rulings D1–D85
 2. `plan-version1.md` — the operational plan (milestones M0–M7, gates)
 3. `plan-implementation-order.md` — slice-by-slice execution order, per-milestone
    STATUS markers (battery lane: `batch/README.md`)
@@ -246,7 +249,8 @@ unit) stands; `unlockCompletions` stays untouched.
 npm test                                    # the whole suite (node --test)
 npm run smoke                               # real browser: loads, drops in, ticks
 npm run ui                                  # real browser: the controls DO things
-npm run mobile                              # real browser: two phone viewports
+npm run mobile                              # real browser: four phone screens, layout measured
+node debugging/dbg_sound_live.mjs           # the page with sound on: gestures, voices, warnings
 npm run gallery                             # every visual + portrait -> reports/gallery.png
 SIZE=128 npm run smoke                      # D26: render path at 128
 node --test test/citygen.test.js            # one file
@@ -290,9 +294,9 @@ node tools/repin_fixture.mjs "<reason>"     # deliberate fixture re-pin
 |---|---|
 | `shared/` | prng, canonical byte writer + FNV-1a 64, fixedmath — **verbatim from firepower**, do not edit |
 | `engine/` | pure reducer and subsystems: state, commands, reducer, snapshot, terrain, citygen, worldprobes, pathfind, agents, detection, combat, protection, hq, contracts, jobs, buildings, access, areas, civilians, raids, standoff, ai_firms, security, cameras, sensors, season, dormancy, view, mirror |
-| `server/` | all I/O: `ruleset.js` (loads `data/`), `ledger.js`, `identity.js`, `code_key.js`, `save.js` (the world on disk), `files.js`, `seating.js`, `limits.js`, `world.js` (pump, seats, event routing), `admit.js` (what a seat may send), `population.js`, `index.js` (HTTP and socket) |
+| `server/` | all I/O: `ruleset.js` (loads `data/`), `ledger.js`, `identity.js`, `code_key.js`, `save.js` (the world on disk), `files.js`, `seating.js`, `limits.js`, `world.js` (pump, seats, event routing), `admit.js` (what a seat may send), `population.js`, `version.js`, `index.js` (HTTP and socket) |
 | `data/` | every tuned number, 15 files + `buildings/` + the `ruleset.json` manifest with an era version |
-| `client/js/` | the browser client: `main.js`, `scene.js` (diorama), `minimap.js`, `terrain3d.js`, `models.js` (view-model decisions, unit-tested), `hand.js` + `handlayer.js` (weapons), `motion.js`, `cutaway.js`, `lighting.js`, `session.js` (the socket) |
+| `client/js/` | the browser client: `main.js`, `scene.js` (diorama), `minimap.js`, `terrain3d.js`, `models.js` (view-model decisions, unit-tested), `hand.js` + `handlayer.js` (weapons), `controls.js` (which button is there), `motion.js` + `smooth.js`, `cutaway.js`, `lighting.js`, `session.js` (the socket). The city: `cityscape.js`, `dressing.js`, `signs.js` + `signage.js` + `loudness.js`, `glow.js`, `citylook.js`, `bake.js`, `atmosphere.js`, `effects.js`, `traffic.js` + `trafficview.js`, `quality.js`. Interface: `zoom.js`, `toasts.js`, `keys.js`, `panes.js`. Sound: `sound*.js` (S15). `render.js` is dead, only a test reads it |
 | `client/assets/metadata/` | **all art direction**: `style_tokens.json` (materials, marks, body, Firm identity, tile palette, triangle budgets, lighting) + `asset_manifest.json` (role → builder) |
 | `client/i18n/` | `en.json` / `no.json`, key-parity enforced |
 | `test/` | suite + `helpers.js` + `fixture_hash.js` (the paired hash) + `fixtures/` |
@@ -590,10 +594,16 @@ is undeclared. A missed mirror field silently invalidates every future battery.
   never arrive. Run the base more than once before a variant is called an effect (S14).
 - **A test that hands a function its dice does not test the dice.** Raids "rolled" 0 from August
   to December; go through the reducer, over many seeds, and count.
+- **A client that sends an event nobody reads is silent, and so is a server that sends one to nobody.** Three
+  such lines were found on 2026-12-27, two of them with a text in both catalogues. The i18n guard asks
+  whether code NAMES a line, not whether the event arrives: count what reaches a seat in a real run.
+- **A test that waits a fixed time is red on a busy machine.** One in `restart.test.js` is, in most full runs at
+  a load of 50 and more, and green in quiet ones. Look at the load before looking for the fault.
 - **An id is a counter in the state, never the length of a list something leaves.** HQs
   had that fault for four milestones (S05).
 
-What today's test files guard: `world_save`, `restart` (a restart) · `city_asleep` (sleep, the calendar) · `give_up` (letting go, races) · `restock` (a compound's goods) · `debrief` (what a sortie completed) · `ai_rhythm` · `slots` (ids, agent
+What the newer test files guard: `client_interface` (zoom, toasts, keys, panes, the radar's frame) · `sound`, `sound_fog` ·
+`dressing` (signs, loudness, furniture), `traffic`, `smooth` · `rulings_guarded`, `rulings_page` · `controls`, `claim`, `i18n_used`, `version_ports` · `world_save`, `restart` (a restart) · `city_asleep` (sleep, the calendar) · `give_up` (letting go, races) · `restock` (a compound's goods) · `debrief` (what a sortie completed) · `ai_rhythm` · `slots` (ids, agent
 slots) · `code_key` · `who_is_who`, `whose_firm`, `career` · `weapons`, `hand`, `standoff` (S04, S08) ·
 `street_guard` (setting, protection, grace, fights) · `event_routing` (who is told
 what) · `admit`, `socket`, `session`, `population` (seats, tabs, the band) ·
@@ -638,8 +648,7 @@ what) · `admit`, `socket`, `session`, `population` (seats, tabs, the band) ·
   **And an instrument must never print a retired target** — `analyze_pacing.py`
   kept printing `(target 40-60)` after D69 retired the band, which manufactures
   a failing verdict out of a ruling that no longer holds.
-  Never tune or convict on 5 seeds — batteries (n=300+) decide. Not live until
-  M5 slice 5g.
+  Never tune or convict on 5 seeds — batteries (n=300+) decide.
 - **Git (updated 2026-08-04): committing and pushing to `dev_night` is
   allowed.** Remote is `git@github.com:kjelloe/shadowmandate.git`. Commit at
   slice boundaries with a green double-run suite, never on a red one. Any other

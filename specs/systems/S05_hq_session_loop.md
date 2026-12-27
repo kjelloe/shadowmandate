@@ -75,7 +75,8 @@ acceptance on the same flow.
 
 Implemented: drop-in with ledger injection, perimeter alarm, raid looting,
 the full evac state machine (every interruption row tested), emergency evac,
-extraction that folds the HQ away (D7). D28 verified: activation is allowed
+extraction that folds the HQ away (D7). **Nothing destroys an HQ**: `destroyHq` has no caller, so the emergency evac
+cannot happen in play, and no rival is told of a beacon (`beaconSignalRadius` has no reader). **Q147**. D28 verified: activation is allowed
 with a rival inside the perimeter and the clock keeps running.
 
 **Known rough edge (Q32):** `findDropZones` scans from the top-left, so the

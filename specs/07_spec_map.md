@@ -1,16 +1,17 @@
 # Spec Map — the structure between design and code
 
-*Created 2026-08-03. Defines the system-spec set required to implement
-`plan-version1.md`. Review of the existing structure, the gap, and the fill.*
+*Created 2026-08-03 to define the system-spec set that `plan-version1.md` needed; brought up to date 2026-12-27.
+Every spec below is written and built, but for what its own text says is not.*
 
-## Review: what exists and what's missing
+## What there is
 
 | Layer | Documents | Status |
 |---|---|---|
-| Design of record | `01_design_of_record.md` (D1–D26), terminology contract | **Complete** |
-| Technical foundation | `02_technical_foundation.md` — stack, fork plan, module disposition | **Complete** |
-| Operational plans | `../plan-version1.md`, `../plan-version2.md` (+ HTML) | **Complete** |
-| Records | `design_update_2026-08-03…`, `starter_design_document.md`, `06_open_questions.md` (archive), `dev-prompts.md` | **Complete** |
+| Design of record | `01_design_of_record.md` (D1–D85), terminology contract | Grows with every ruling |
+| Technical foundation | `02_technical_foundation.md` — stack, fork plan, module disposition | A record of the fork: the engine has moved on, `CLAUDE.md` has today's layout |
+| Operational plans | `../plan-version1.md`, `../plan-version2.md` (+ HTML); **`10_reference_city_feel_plan.md`, section 12, has the order of what is left** | V1 built but for the deploy |
+| Lessons and changes from the 1993 reference | `08` (missions), `09` (squad and city), `10` (the street) | `09` waits for M9 but for what `10` took over |
+| Records | `design_update_2026-08-03…`, `starter_design_document.md`, `06_open_questions.md` (archive, Q1–Q36) | Closed. The live queue `dev-questions.md` and the log `dev-log.md` are private and not in the repository |
 | **System specs (implementation contracts)** | `systems/S01…S17` | Pinned skeletons, kept AS-BUILT since |
 
 The design docs say what the game is; the plans say when features land. What
@@ -18,7 +19,7 @@ code needs is the layer firepower called the *technical workthrough*: per-system
 contracts — state shapes, command names, event names, ruleset keys, behaviour
 tables, and test hooks — precise enough that a slice can start from the spec
 and end at its gate. Here that layer is split into one file per system
-(fits the slice workflow better than one monolith).
+(fits the slice workflow better than one monolith). The status line on top of each says to which era it is as built.
 
 ## The system spec set (`specs/systems/`)
 
@@ -33,12 +34,12 @@ and end at its gate. Here that layer is split into one file per system
 | `S07_ai_rival_firms.md` | AI Firm doctrine, raids, telemetry | M5 | S03–S06 |
 | `S08_standoff_encounters.md` | Proximity, standoff UI, pacts | M5 | S04, S07 |
 | `S09_buildings_dialogue_shop.md` | D9 entry overlay, dialogue data, vendor | M5 (informant), M6 (vendor) | S01 |
-| `S10_persistence_ledger_identity.md` | World saves, dormancy, ledger, seat tokens, seasons | M3, M6, M7 | S05 |
-| `S11_server_protocol.md` | Commands over the wire, views, join, ops | M3–M7 | S05, S10 |
-| `S12_client_ui.md` | Screens, HUD, touch model, model modules | M3–M7 | all |
+| `S10_persistence_ledger_identity.md` | World saves, sleep, ledger, people, tokens and codes, seasons | M3, M6, M7 | S05 |
+| `S11_server_protocol.md` | Commands over the wire, views, who is told what, seats, limits, ops | M3–M7 | S05, S10 |
+| `S12_client_ui.md` | Screens, HUD, touch, layout, keys, reach | M3–M7 | all |
 | `S13_data_rulesets_i18n.md` | Ruleset JSON layout, catalogs, keys registry | M0 | — |
 | `S14_testing_validation.md` | Fixtures, sim harness, probes, batteries, metrics | M0, every gate | — |
-| `S15_art_assets.md` | Asset list, pipeline, palettes, splash | M7 | — |
+| `S15_art_assets.md` | Pipeline, palettes, light, city, signage, sound | M7 | — |
 | `S16_opposition_security.md` | Contested contracts, rival teams, alarms/sensors/cameras/lockdowns | **M8 — 8a–8k AS BUILT** | D42–D45, D49 |
 | `S17_mission_areas.md` | The playable INSIDE: compounds, guards, takedowns, terminals; ambient city life | **AR-a/AR-b + city life AS BUILT** (2026-08-24) | D45 (revised), D63c, D64 |
 
