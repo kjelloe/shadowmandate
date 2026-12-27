@@ -77,7 +77,7 @@ export function buildCity({ tiles, size, seed, districts = null, tokens, manifes
   const cfg = dressingTokens(tokens);
   const features = roadFeatures(tiles, size, seed, terrain.road);
   const plan = dressingPlan({ tiles, size, seed, districts, blocks: { instances: boxes, decor }, roads: features, groundAt }, cfg);
-  const glowClock = { glowTick: { value: 0 }, glowNight: { value: 1 }, glowStill: { value: still ? 1 : 0 } };
+  const glowClock = { glowTick: { value: 0 }, glowNight: { value: 1 }, glowStill: { value: still ? 1 : 0 }, glowPixel: { value: 0 } };
   const dressed = buildDressing(plan, cfg, { storey: terrain.facade.storey, uniforms: glowClock, look: tokens.look,
     patchThing: thing, patchSign: (m) => cutThings?.patch(m), vehicle: (shape, hex) => painted(vehicleGeometry(manifest, VEHICLES[shape]), hex) });
   group.add(dressed.group);
@@ -113,12 +113,12 @@ export function buildCity({ tiles, size, seed, districts = null, tokens, manifes
     },
     // Before the people of this frame are drawn: sprites start empty.
     begin() { light.clear(); shade.clear(); },
-    // After them. `state`: { tick, dt, dark, dusk, wet, rain, focus, toward, tilt, span, pixel, near, people, air (Color) }.
+    // After them. `pixel`: cells to a pixel of the page, `dot`: to one of the canvas. `state`: { tick, dt, dark, dusk, wet, rain, focus, toward, tilt, span, pixel, dot, near, people, air (Color) }.
     frame(s) {
       const time = (s.tick % 36000) / 10;
       look.frame({ time, dark: s.dark, dusk: s.dusk, wet: s.wet, rain: s.rain, focus: s.focus, toward: s.toward, span: s.span, pixel: s.pixel });
       glow.frame({ tick: Math.max(0, s.tick % 36000), dark: s.dark, wet: s.wet, toward: s.toward, tilt: s.tilt, still: glowClock.glowStill.value > 0.5 });
-      glowClock.glowTick.value = s.tick % 36000; glowClock.glowNight.value = s.dark;
+      glowClock.glowTick.value = s.tick % 36000; glowClock.glowNight.value = s.dark; glowClock.glowPixel.value = s.dot;
       air.frame({ time, rain: s.rain, focus: s.focus, span: s.span, pixel: s.pixel, light: s.air });
       traffic.frame({ tick: s.tick, dt: s.dt, dark: s.dark, focus: s.focus, near: s.near, people: s.people, groundAt, glow: light, shade, lamps: level.lamps });
       light.send(); shade.send();

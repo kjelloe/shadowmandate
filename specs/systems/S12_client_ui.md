@@ -12,7 +12,7 @@ with pure tested model modules; mobile is the same client gated on
 
 | Screen | Content | Spec source |
 |---|---|---|
-| Splash terminal | SHADOW MANDATE boot sequence (D8 strings), world status, DROP IN | 01 §Splash |
+| Splash terminal | SHADOW MANDATE boot sequence (D8 strings), world status, DROP IN; one line that sound is on and where it is turned off (D85) | 01 §Splash |
 | Briefing | Firm, callsign, district, ledger + world news on return visits | S05, S10 |
 | Drop zone select | fog-filtered top-down, zone markers, 15s auto-pick | S05 |
 | **HUD (in-world)** | diorama canvas; a row along the top (detection, heat fuzz of D20, day or night; the mission; bank and cache); left stack (stance, hand, notices); right stack (camera, City Info, what this place offers, the beacon); radar; toasts. "The layout" below | S02, S03, S06 |

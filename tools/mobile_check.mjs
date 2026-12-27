@@ -107,6 +107,14 @@ async function main() {
           });
           check("the longest recovery code there can be is put in", longest);
           clear("splash with it", await readLayout(page, { tap: TAP_MIN }));
+          const note = await page.evaluate(async () => {
+            const el = document.getElementById("sound-note"), said = el.textContent, there = el.checkVisibility();
+            const no = await (await fetch("i18n/no.json")).json();
+            el.textContent = no["splash.soundOn"].replace("{0}", no["city.title"]).replace("{1}", no["city.tab.settings"]);
+            return { said, there };
+          });
+          check("a first visit is told that sound is on, and where to turn it off", note.there && /^Sound is on\..*CITY INFO, SETTINGS$/.test(note.said), JSON.stringify(note));
+          clear("splash with that line in Norwegian", await readLayout(page, { tap: TAP_MIN }));
         },
         async claim() {
           const claim = await page.evaluate(() => ({ said: document.getElementById("claim-error").textContent,

@@ -148,6 +148,7 @@ button.refused { border-color: var(--burn); box-shadow: 0 0 0 1px var(--burn); a
 #elsewhere p { line-height: 1.5; }
 #recovery { color: var(--amber); background: var(--panel); border: 1px dashed var(--amber);
   padding: .8rem 1rem; border-radius: 5px; max-width: 34rem; text-align: center; }
+#sound-note { margin: 0; color: var(--ink); font-size: 12px; text-align: center; max-width: 34rem; padding: .15rem .6rem; border-radius: 5px; background: rgba(12,11,20,.6); }
 #refused { margin: 0; color: var(--ink); background: var(--panel); border: 1px solid var(--alarm);
   padding: .6rem 1rem; border-radius: 5px; max-width: 34rem; text-align: center; }
 /* A first visit on a small phone: the recovery code comes on top of everything

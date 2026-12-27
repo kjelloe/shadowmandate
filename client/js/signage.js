@@ -40,11 +40,13 @@ export function hidesStreet(index, tile, { x, z, ax = 1, az = 0, half, low, high
 // `base`: cell -> its building box. `busy`: cells whose roof carries something already.
 // `styles`: tokens.terrain.districtStyles. `cfg`: tokens.dressing.
 export function signagePlan({ size, seed, tile, road, base, busy, instances, decor, styleAt, pictures }, cfg) {
-  const signs = [], roofs = new Set(), h = (salt, x, y) => hash2(seed ^ salt, x, y), index = massIndex(instances, size);
+  const signs = [], offers = [], roofs = new Set(), h = (salt, x, y) => hash2(seed ^ salt, x, y), index = massIndex(instances, size);
   const pick = (list, v) => list[Math.floor(v * list.length) % list.length];
   const lotOf = (b, salt) => hash2(seed ^ salt, b.lot, 0);
   // Close to another district a street grows quiet, so that one does not write over the other.
   const calm = (b, reach) => FACES.concat([[1, 1], [1, -1], [-1, 1], [-1, -1]]).every(([dx, dy]) => (styleAt(b.x + dx * reach, b.y + dy * reach) ?? b.style) === b.style);
+  // What is added for a quiet street stays out of the pictures of the next district.
+  const deep = (b) => [1, 2, 3, 4].every((reach) => calm(b, reach));
   const wallOf = (b, [dx, dy]) => (dx ? Math.abs((dx > 0 ? b.x1 : b.x0) - b.x - 0.5) : Math.abs((dy > 0 ? b.z1 : b.z0) - b.y - 0.5));
   const onWall = (b, [dx, dy], up, off, along = 0) => ({ x: b.x + 0.5 + dx * (wallOf(b, [dx, dy]) + off) + (dx ? 0 : along), y: up,
     z: b.y + 0.5 + dy * (wallOf(b, [dx, dy]) + off) + (dy ? 0 : along), nx: dx, nz: dy, style: b.style });
@@ -52,62 +54,70 @@ export function signagePlan({ size, seed, tile, road, base, busy, instances, dec
   // Two of them side by side would be one long muddle.
   const crowded = (b) => [-1, 0, 1].some((dx) => [-1, 0, 1].some((dy) => roofs.has((b.y + dy) * size + b.x + dx)));
   const lots = new Map();
-  for (const b of base.values()) lots.set(b.lot, (lots.get(b.lot) ?? 0) + 1);
+  for (const b of base.values()) { if (!lots.has(b.lot)) lots.set(b.lot, []); lots.get(b.lot).push(b); }
+
+  // A sign of this kind on this roof, or null where it would hide a street.
+  function onRoof(b, own, kind, { hues, picture, v }) {
+    const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, spanX = b.x1 - b.x0, spanZ = b.z1 - b.z0, long = Math.max(spanX, spanZ) - 0.06;
+    const hides = (at) => hidesStreet(index, tile, { x: cx, z: cz, low: b.h, ...at });
+    const [nx, nz] = spanX >= spanZ ? [0, 1] : [1, 0];     // along the longer side, in the middle of the roof
+    const sign = { kind, x: cx, z: cz, hex: pick(hues, h(0x51a4, b.x, b.y)), v, mode: "steady", foot: b.h, pool: [spanX / 2, spanZ / 2], style: b.style, piece: `roof ${b.x},${b.y}` };
+    const written = { ...sign, picture, cell: own.cell, mode: h(0x51a5, b.x, b.y) < own.run ? "run" : "steady" };
+    if (kind === "pylon") {
+      for (let count = 5; count >= 3; count--) {
+        const y = b.h + PYLON_FOOT + (count * own.cell) / 2, half = own.cell * 0.75, corner = Math.SQRT1_2;
+        if ([[corner, corner], [corner, -corner]].some(([ax, az]) => hides({ ax, az, half, high: y + (count * own.cell) / 2 }))) continue;
+        return { ...written, y, nx: 1, nz: 0, count };
+      }
+      return null;
+    }
+    if (kind === "crown") {
+      const count = Math.min(6, Math.floor(long / own.cell)), y = b.h + CROWN_FOOT + own.cell / 2;
+      return count < 3 || hides({ ax: nz, az: nx, half: (count * own.cell) / 2, high: y + own.cell / 2 }) ? null : { ...written, y, nx, nz, count };
+    }
+    if (kind === "billboard") {
+      const wide = Math.min(0.64, long), high = wide / 2, y = b.h + CROWN_FOOT + high / 2;
+      return hides({ ax: nz, az: nx, half: wide / 2, high: y + high / 2 }) ? null : { ...sign, y, nx, nz, wide, high };
+    }
+    return { kind, x: cx, y: b.h + 0.004, z: cz, nx: 0, nz: 1, turn: Math.floor(h(0x51a6, b.x, b.y) * 4), cell: 0.3, count: 2, hex: cfg.stencil, picture, v, mode: "steady", style: b.style };
+  }
+
+  function line(b, own, [dx, dy], up, off, more) {
+    const [from, to] = dx ? [b.z0, b.z1] : [b.x0, b.x1], mid = (from + to) / 2, wall = dx ? (dx > 0 ? b.x1 : b.x0) : (dy > 0 ? b.z1 : b.z0);
+    return { kind: "tube", x: dx ? wall + dx * off : mid, z: dx ? mid : wall + dy * off, y: up, nx: dx, nz: dy, long: to - from,
+      hex: pick(own.hues ?? cfg.styles[b.style].neon, lotOf(b, 0x51b2)), v: lotOf(b, 0x51b3), style: b.style, piece: `lot ${b.lot}`, ...more };
+  }
+  const ledge = (b, own) => (b.storeys < 4 ? [] : FACES.filter(([dx, dy]) => road(b.x + dx, b.y + dy))
+    .map((dir) => line(b, own, dir, 3 * cfg.storey + 0.012, 0.012, { mode: lotOf(b, 0x51b4) < cfg.faulty ? "neon" : "steady" })));
 
   for (const b of base.values()) {
     const own = cfg.signage[b.style];
     if (!own) continue;
     const hues = own.hues ?? cfg.styles[b.style].neon, key = b.y * size + b.x;
     const picture = pick(pictures[b.style], h(0x51a1, b.x, b.y)), v = h(0x51a2, b.x, b.y);
-    const streets = FACES.filter(([dx, dy]) => road(b.x + dx, b.y + dy)), quiet = own.calm && !calm(b, own.calm);
+    const quiet = own.calm && !calm(b, own.calm);
 
     // ── On the roof ──
     if (!busy.has(key) && !quiet && !crowded(b)) {
-      const roll = h(0x51a3, b.x, b.y), cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, hex = pick(hues, h(0x51a4, b.x, b.y));
-      if (roll < (own.pylon ?? 0)) {
-        for (let count = 5; count >= 3; count--) {
-          const y = b.h + PYLON_FOOT + (count * own.cell) / 2, half = own.cell * 0.75, corner = Math.SQRT1_2;
-          if ([[corner, corner], [corner, -corner]].some(([ax, az]) => hidesStreet(index, tile, { x: cx, z: cz, ax, az, half, low: b.h, high: y + (count * own.cell) / 2 }))) continue;
-          signs.push({ kind: "pylon", x: cx, y, z: cz, nx: 1, nz: 0, cell: own.cell, count, hex, picture, v, mode: h(0x51a5, b.x, b.y) < own.run ? "run" : "steady", foot: b.h,
-            pool: [(b.x1 - b.x0) / 2, (b.z1 - b.z0) / 2], style: b.style });
-          roofs.add(key);
-          break;
-        }
-      } else if (roll < (own.pylon ?? 0) + (own.crown ?? 0)) {
-        // Along the longer side, in the middle of the roof.
-        const wideX = b.x1 - b.x0 >= b.z1 - b.z0, room = Math.max(b.x1 - b.x0, b.z1 - b.z0) - 0.06, count = Math.min(6, Math.floor(room / own.cell));
-        const y = b.h + CROWN_FOOT + own.cell / 2, [nx, nz] = wideX ? [0, 1] : [1, 0];
-        if (count >= 3 && !hidesStreet(index, tile, { x: cx, z: cz, ax: nz, az: nx, half: (count * own.cell) / 2, low: b.h, high: y + own.cell / 2 })) {
-          signs.push({ kind: "crown", x: cx, y, z: cz, nx, nz, cell: own.cell, count, hex, picture, v, mode: h(0x51a5, b.x, b.y) < own.run ? "run" : "steady", foot: b.h,
-            pool: [(b.x1 - b.x0) / 2, (b.z1 - b.z0) / 2], style: b.style });
-          roofs.add(key);
-        }
-      } else if (roll > 1 - (own.board ?? 0)) {
-        const wideX = b.x1 - b.x0 >= b.z1 - b.z0, [nx, nz] = wideX ? [0, 1] : [1, 0], wide = Math.min(0.64, Math.max(b.x1 - b.x0, b.z1 - b.z0) - 0.06), high = wide / 2, y = b.h + CROWN_FOOT + high / 2;
-        if (!hidesStreet(index, tile, { x: cx, z: cz, ax: nz, az: nx, half: wide / 2, low: b.h, high: y + high / 2 })) {
-          signs.push({ kind: "billboard", x: cx, y, z: cz, nx, nz, wide, high, hex, v, mode: "steady", foot: b.h, pool: [(b.x1 - b.x0) / 2, (b.z1 - b.z0) / 2], style: b.style });
-          roofs.add(key);
-        }
-      } else if (roll > 1 - (own.mark ?? 0)) {
-        signs.push({ kind: "mark", x: cx, y: b.h + 0.004, z: cz, nx: 0, nz: 1, turn: Math.floor(h(0x51a6, b.x, b.y) * 4), cell: 0.3, count: 2, hex: cfg.stencil, picture, v, mode: "steady", style: b.style });
-        roofs.add(key);
-      }
+      const roll = h(0x51a3, b.x, b.y), kind = roll < (own.pylon ?? 0) ? "pylon" : roll < (own.pylon ?? 0) + (own.crown ?? 0) ? "crown"
+        : roll > 1 - (own.board ?? 0) ? "billboard" : roll > 1 - (own.mark ?? 0) ? "mark" : null;
+      const sign = kind && onRoof(b, own, kind, { hues, picture, v });
+      if (sign) { signs.push(sign); roofs.add(key); }
+    }
+    // What may be added where the street is quiet (loudness.js), asked in an order of its own.
+    if (!busy.has(key) && deep(b) && !roofs.has(key) && h(0x51d1, b.x, b.y) < (own.offer ?? 0)) {
+      offers.push([h(0x51d2, b.x, b.y), () => [onRoof(b, own, h(0x51d3, b.x, b.y) < 0.5 ? "crown" : "pylon", { hues, picture, v })].filter(Boolean)]);
     }
 
     // ── Along edges and ledges: one colour and one habit for a whole house ──
-    const lot = lotOf(b, 0x51b1), lit = pick(hues, lotOf(b, 0x51b2)), outline = lots.get(b.lot) <= OUTLINED ? own.outline ?? 0 : 0;
-    const line = (dir, up, off, more) => {
-      const [dx, dy] = dir, [from, to] = dx ? [b.z0, b.z1] : [b.x0, b.x1], mid = (from + to) / 2, wall = dx ? (dx > 0 ? b.x1 : b.x0) : (dy > 0 ? b.z1 : b.z0);
-      signs.push({ kind: "tube", x: dx ? wall + dx * off : mid, z: dx ? mid : wall + dy * off, y: up, nx: dx, nz: dy, long: to - from, hex: lit, v: lotOf(b, 0x51b3), style: b.style, ...more });
-    };
+    const lot = lotOf(b, 0x51b1), outline = lots.get(b.lot).length <= OUTLINED ? own.outline ?? 0 : 0;
     if (lot < outline && !quiet) {
       FACES.forEach((dir) => {
         const next = base.get((b.y + dir[1]) * size + b.x + dir[0]);
-        if (!next || next.h < b.h - 0.03) line(dir, b.h + 0.036, -0.012, { mode: "steady", foot: b.h, roof: true });
+        if (!next || next.h < b.h - 0.03) signs.push(line(b, own, dir, b.h + 0.036, -0.012, { mode: "steady", foot: b.h, roof: true }));
       });
-    } else if (lot < outline + (own.ledge ?? 0) && b.storeys >= 4) {
-      for (const dir of streets) line(dir, 3 * cfg.storey + 0.012, 0.012, { mode: lotOf(b, 0x51b4) < cfg.faulty ? "neon" : "steady" });
-    }
+    } else if (lot < outline + (own.ledge ?? 0)) signs.push(...ledge(b, own));
+    else if (b === lots.get(b.lot)[0] && lotOf(b, 0x51d1) < (own.offer ?? 0) && lots.get(b.lot).every(deep)) offers.push([lotOf(b, 0x51d2), () => lots.get(b.lot).flatMap((c) => ledge(c, own))]);
   }
 
   // ── At the door ──
@@ -120,7 +130,7 @@ export function signagePlan({ size, seed, tile, road, base, busy, instances, dec
     if (own.door.kind === "gate") signs.push({ kind: "gate", ...onWall(b, dir, 0.3, 0.016), long: 0.24, ...common });
     if (own.door.kind === "posts") for (const along of [-0.13, 0.13]) signs.push({ kind: "post", ...onWall(b, dir, 0.27, 0.012, along), long: 0.16, ...common });
   }
-  return { signs, roofs };
+  return { signs, offers: offers.sort((a, b) => a[0] - b[0]).map(([, make]) => make) };
 }
 // A tube round the roof of a house larger than this many cells is a runway.
 const OUTLINED = 6;

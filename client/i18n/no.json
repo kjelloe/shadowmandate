@@ -494,6 +494,7 @@
   "journal.tookPrisoner": "Tok en rivals agent til fange",
   "journal.agentRescued": "Agent hjulpet på beina igjen",
   "journal.contractAbandoned": "Kontrakt gitt opp",
+  "splash.soundOn": "Lyden er på. Av: {0}, {1}",
   "splash.hot": "UROLIGE BYDELER",
   "firm.numbered": "FIRMA {0}",
   "claim.open": "JEG HAR EN GJENOPPRETTINGSKODE",

@@ -4,11 +4,11 @@ Drop-in/drop-out covert-ops game. Sibling of Fireline Command
 (`~/GIT/firepower` — the fork source, never modified from here).
 
 **Status: M0–M6 complete; M7 done as far as it can go solo, and PLAYABLE in a
-browser. `npm test` = 1082 green, era `sm-era-12`** (2026-12-27), plus four browser
+browser. `npm test` = 1089 green, era `sm-era-12`** (2026-12-27), plus four browser
 gates (`smoke`, `ui`, `mobile`, `gallery`). Batch lane runs through GIT now
 (`batch/README.md`). **What is next: `specs/10`, section 12.**
 **Built 2026-12-27 (D84), client only, no era:** signage (`client/js/signage.js`),
-sound CF-5 (`client/js/sound*.js`, 80 synthesised sounds, off until a gesture) and the
+sound CF-5 (`client/js/sound*.js`, 80 synthesised sounds, silent until a gesture) and the
 interface tidy-up CF-8 (`zoom.js`, `toasts.js`, `keys.js`, `panes.js`, `tools/layout.mjs`).
 Rules that came with them:
 - **Nothing unseen is heard.** A new cue goes through `soundcues.js` and must pass
@@ -21,7 +21,11 @@ Rules that came with them:
 - **A roof sign may hide no street** (`hidesStreet`, all four views). A place on a
   district border shows two districts: measure a district well inside it
   (`INSIDE=8 ONLY=colour node debugging/dbg_feel.mjs`).
-- The look set was re-pinned after the signage and is the approved one (D83, D84).
+- **A view holds at most about 3% strong colour, a district 1–1.5% on average** (D85/Q142):
+  `loudness.js` takes out whole signs and fills quiet houses. After a change to signs measure again;
+  `LOUDEST=20 node debugging/dbg_feel.mjs` counts the loudest views. Thin lines: `dbg_tubes.mjs`.
+- **Sound is on for a first visit** (D85/Q136), said on the splash; the city fades in.
+- The look set was re-pinned after the signage and after the trimmed corners (D83, D84, D85).
 - Probes: `node debugging/dbg_sound.mjs` (offline levels of every sound),
   `node debugging/dbg_layout.mjs` (overlaps and tap sizes). Questions run to Q142.
 

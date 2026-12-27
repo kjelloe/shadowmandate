@@ -56,7 +56,7 @@ export const readLayout = (page, { show = [], tap = 44 } = {}) => page.evaluate(
   for (const el of forced) el.hidden = false;
   const CONTROL = "button, input, [role=button], [role=tab], #zone-districts li, #zone-map";
   const PANE = ".overlay, #standoff, #evac, #intro-card, .intro-note";
-  const SIGN = ".pill, #mission-banner, #minimap, .toast, #recovery, #refused, #splash-terminal, #debrief-terminal, #zone-hint, #claim-error, .screen > h1, .screen > h2, .screen > p";
+  const SIGN = ".pill, #mission-banner, #minimap, .toast, #recovery, #sound-note, #refused, #splash-terminal, #debrief-terminal, #zone-hint, #claim-error, .screen > h1, .screen > h2, .screen > p";
   const css = getComputedStyle(document.documentElement);
   const inset = (side) => parseFloat(css.getPropertyValue(`--safe-${side}`)) || 0;
   const safe = { left: inset("l"), top: inset("t"), right: innerWidth - inset("r"), bottom: innerHeight - inset("b") };

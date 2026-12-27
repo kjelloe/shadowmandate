@@ -11,13 +11,15 @@ import { blockMassing, roadFeatures, setTerrainTokens, createSurface, surfaceHei
 import { dressingPlan, buildDressing, DISTRICT_PICTURES, PARKED_AT, THING_KINDS } from "../client/js/dressing.js";
 import { buildSignData, glyphStrokes, GLYPHS, PICTURES } from "../client/js/signs.js";
 import { hidesStreet, ROOF_SIGNS } from "../client/js/signage.js";
+import { createLoudness } from "../client/js/loudness.js";
 import { massBefore, massIndex } from "../client/js/cutaway.js";
 import { azimuthFor } from "../client/js/scene.js";
 import { bakeStill, splitMesh, createPiles, pour } from "../client/js/bake.js";
 import { weatherAt, hourAt } from "../client/js/atmosphere.js";
 import { createQuality, startLevel } from "../client/js/quality.js";
 import { bodyPose, glance } from "../client/js/figure.js";
-import { makeWorld } from "./helpers.js";
+import { buildView } from "../engine/view.js";
+import { makeWorld, placeAgent } from "./helpers.js";
 import { json, openScene, operative, streetView, at } from "./feel_scene.js";
 
 const tokens = json("client/assets/metadata/style_tokens.json"), { terrain, look, walk } = tokens;
@@ -29,8 +31,8 @@ const PLANS = [4711, 1000].map((seed) => {
   const world = makeWorld({ seed }), tiles = Array.from(world.map.cells), { size } = world;
   const districts = { owner: Array.from(world.districtOwner), traits: world.districts.map((d) => d.trait) };
   const surface = createSurface(tiles, size, seed, districts), blocks = blockMassing(tiles, size, seed, districts);
-  const make = () => dressingPlan({ tiles, size, seed, districts, blocks, roads: roadFeatures(tiles, size, seed, terrain.road),
-    groundAt: (x, z) => surfaceHeightAt(surface, x, z) }, cfg);
+  const make = (more = {}) => dressingPlan({ tiles, size, seed, districts, blocks, roads: roadFeatures(tiles, size, seed, terrain.road),
+    groundAt: (x, z) => surfaceHeightAt(surface, x, z) }, { ...cfg, loudness: { ...cfg.loudness, ...more } });
   return { seed, tiles, size, districts, blocks, make, plan: make() };
 });
 const cellOf = ({ tiles, size }, t) => tiles[Math.floor(t.z) * size + Math.floor(t.x)];
@@ -181,6 +183,43 @@ test("a tube along a ledge ends where a board hangs over it", () => {
   assert.ok(tubes > 40, `${tubes} tubes on ledges`);
 });
 
+test("a tube never gets thinner than two pixels and a bit, on a phone too, and stays where it is", async () => {
+  // One along x and one along z: the two long sides move apart, and nothing else moves.
+  for (const [nx, nz] of [[0, 1], [1, 0]]) {
+    const sign = { kind: "tube", x: 5, y: 1, z: 5, nx, nz, long: 0.6, hex: "#FF3FA4", v: 0, mode: "steady", style: "commercial" };
+    const { group } = buildDressing({ roof: [], front: [], kerb: [], wall: [], road: [], parked: [], over: [], vents: [], lamps: [], signs: [sign] }, cfg,
+      { storey: terrain.facade.storey, uniforms: { glowTick: { value: 0 }, glowNight: { value: 1 } }, look, vehicle: null });
+    const all = [];
+    group.traverse((o) => {
+      if (o.userData.role !== "sign") return;
+      const { position, pulse } = o.geometry.attributes;
+      for (let i = 0; i < position.count; i++) if (pulse.getW(i)) all.push({ side: nx ? position.getX(i) - 5 : position.getZ(i) - 5, way: pulse.getW(i) });
+      const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.basic.vertexShader, fragmentShader: THREE.ShaderLib.basic.fragmentShader };
+      o.material.onBeforeCompile(shader);
+      assert.match(shader.vertexShader, /if \(pulse\.w != 0\.0\)[\s\S]*glowPixel[\s\S]*transformed\.x \+= more; else transformed\.z \+= more/);
+      assert.ok(shader.uniforms.glowPixel);
+    });
+    assert.equal(all.length, 4);
+    for (const { side, way } of all) assert.ok(Math.abs(way) === (nx ? 1 : 2) && Math.sign(way) === Math.sign(side), `${side} moves ${way}`);
+  }
+  assert.ok(look.signs.thinnest >= 2, "a line of one pixel shimmers");
+  // Thickness counts in dots of the canvas, not in pixels of the page.
+  (globalThis.window ??= {}).devicePixelRatio = 2;
+  try {
+    const stage = await openScene({ tiles: PLANS[0].tiles, size: PLANS[0].size, seed: 4711, districts: PLANS[0].districts, width: 390, height: 844 });
+    stage.client.setQuality("high");
+    stage.draw(streetView(PLANS[0].size, { agents: [operative(20, 20)] }));
+    let dot = null;
+    stage.scene.traverse((o) => {
+      if (o.userData.role !== "sign" || !o.geometry.attributes.pulse) return;
+      const shader = { uniforms: {}, vertexShader: "", fragmentShader: "" };
+      o.material.onBeforeCompile(shader);
+      dot = shader.uniforms.glowPixel.value;
+    });
+    assert.ok(Math.abs(dot - stage.client.inspect().shownCells / 780) < 1e-6, `${dot}`);
+  } finally { globalThis.window.devicePixelRatio = 1; }
+});
+
 test("only shops write in light all over their roofs; near a border a district falls silent, and no two signs crowd", () => {
   const share = {};
   for (const city of PLANS) {
@@ -201,10 +240,89 @@ test("only shops write in light all over their roofs; near a border a district f
   assert.equal(share.government[0] + share.residential[0], 0);
 });
 
+// ── How loud one view may be (D85/Q142) ────────────────────────────────────
+
+// The same city with nothing taken out and nothing added.
+const unruled = (city) => city.make({ most: Infinity, quiet: -1 });
+function loudnessOf({ tiles, size, blocks }, plan) {
+  const road = (x, y) => x >= 0 && y >= 0 && x < size && y < size && [1, 6].includes(tiles[y * size + x]);
+  const loud = createLoudness({ road, size, index: massIndex(blocks.instances, size) }, cfg.loudness);
+  loud.add(loud.weigh(plan.signs));
+  return loud;
+}
+const insideOf = (city, style, { held, where }) => held.filter((_, i) => {
+  const x = Math.floor(where[i].x), y = Math.floor(where[i].z);
+  return [-3, 0, 3].every((dx) => [-3, 0, 3].every((dy) => x + dx >= 0 && y + dy >= 0 && x + dx < city.size && y + dy < city.size && traitAt(city, x + dx, y + dy) === style));
+});
+const meanOf = (list) => list.reduce((a, b) => a + b, 0) / list.length;
+
+test("the weights say what the pictures say: strong colour counted by dbg_feel.mjs, before the rule", () => {
+  // [seed, x, z, view, percent of the picture that was counted]
+  const COUNTED = [[1000, 18.5, 7.9, 0, 3.88], [1000, 19.5, 7.9, 1, 3.31], [1000, 18.5, 7.9, 1, 2.26], [4711, 23.5, 24.9, 1, 2.75], [4711, 57.9, 23.5, 3, 2.47], [4711, 25.5, 14.1, 0, 1.91]];
+  const loud = new Map(PLANS.map((city) => [city.seed, loudnessOf(city, unruled(city))]));
+  for (const [seed, x, z, view, counted] of COUNTED) {
+    const { held, where } = loud.get(seed), at = where.findIndex((p) => p.view === view && Math.abs(p.x - x) < 0.02 && Math.abs(p.z - z) < 0.02);
+    assert.ok(at >= 0, `nobody stands at ${x},${z}`);
+    assert.ok(Math.abs(held[at] - counted) < 0.7, `${seed} ${x},${z} view ${view}: ${held[at].toFixed(2)}, counted ${counted}`);
+  }
+});
+
+test("no view holds more strong colour than it may, in no street, in none of the four; the average stays in its band", () => {
+  assert.ok(cfg.loudness.most <= 2.5, "the estimate runs low by half a percent and more, and the limit is about 3");
+  for (const city of PLANS) {
+    const before = loudnessOf(city, unruled(city)), after = loudnessOf(city, city.plan);
+    assert.ok(Math.max(...before.held) > 3.5, "this city had no loud corner to begin with");
+    after.held.forEach((h, i) => assert.ok(h <= cfg.loudness.most + 1e-6, `${JSON.stringify(after.where[i])}: ${h.toFixed(2)}%`));
+    for (const view of [0, 1, 2, 3]) assert.ok(after.where.some((w) => w.view === view));
+    const [was, now] = [before, after].map((l) => insideOf(city, "commercial", l).sort((a, b) => a - b)), tenth = Math.floor(now.length / 10);
+    assert.ok(now.length > 300);
+    assert.ok(meanOf(now) >= 1 && meanOf(now) <= 1.5, `${city.seed}: ${meanOf(now).toFixed(2)}% on average`);
+    // The quiet views do not pay for the loud ones.
+    assert.ok(meanOf(now.slice(0, tenth)) >= meanOf(was.slice(0, tenth)), `${city.seed}: the quietest tenth ${meanOf(was.slice(0, tenth)).toFixed(2)} -> ${meanOf(now.slice(0, tenth)).toFixed(2)}`);
+  }
+});
+
+test("what is too loud goes whole, and what is added stays out of the next district's pictures", () => {
+  const name = (s) => [s.kind, s.x, s.y, s.z, s.nx, s.nz].join();
+  for (const city of PLANS) {
+    const all = unruled(city).signs, kept = new Set(city.plan.signs.map(name)), known = new Set(all.map(name)), pieces = new Map();
+    // A tube's `v` is its house's: whatever the pieces are called, no house keeps half its tubes.
+    for (const s of all) if (s.kind === "tube") pieces.set(`house ${s.v}`, [...(pieces.get(`house ${s.v}`) ?? []), kept.has(name(s))]);
+    for (const s of all) if (s.piece) pieces.set(s.piece, [...(pieces.get(s.piece) ?? []), kept.has(name(s))]);
+    for (const [piece, list] of pieces) assert.equal(new Set(list).size, 1, `half of ${piece} is left`);
+    assert.ok([...pieces.values()].some(([k]) => !k), "nothing went");
+    for (const s of all) if (!s.piece) assert.ok(kept.has(name(s)), `a ${s.kind} is no loud sign`);
+    const added = city.plan.signs.filter((s) => !known.has(name(s)));
+    assert.ok(added.length > 5, `${added.length} added`);
+    for (const s of added) {
+      const x = Math.floor(s.x - s.nx * 0.1), y = Math.floor(s.z - s.nz * 0.1);
+      for (const [dx, dy] of [[3, 0], [-3, 0], [0, 3], [0, -3]]) {
+        if (x + dx < 0 || y + dy < 0 || x + dx >= city.size || y + dy >= city.size) continue;
+        assert.equal(traitAt(city, x + dx, y + dy), "commercial", `a ${s.kind} at ${x},${y} added three cells from another district`);
+      }
+    }
+  }
+});
+
 test("the plan is the same on every machine, and another city's is not", () => {
   const [a, b] = PLANS;
   assert.deepEqual(a.make(), a.plan);
   assert.notDeepEqual(a.plan.front, b.plan.front);
+});
+
+test("SCENE: the fullest view there is, in the port on a small window, keeps to 120 draw calls", async () => {
+  const state = makeWorld({ seed: 1000 }), { size } = state, tiles = Array.from(state.map.cells);
+  const stage = await openScene({ tiles, size, seed: 1000, districts: { owner: Array.from(state.districtOwner), traits: state.districts.map((d) => d.trait) } });
+  const a = placeAgent(state, { cellX: 7, cellY: 24 }), { renderer } = stage.client.inspect();
+  Object.assign(a, { insideAreaId: -1, insideBuildingId: -1 });
+  const view = { ...buildView(state, 0, state.rules.detection), night: true };
+  assert.ok(view.patrols.length + view.civilians.length >= 3, "nobody is about");
+  for (let quarter = 0; quarter < 4; quarter++) {
+    for (let i = 0; i < 8; i++) stage.draw(view, 0.5);
+    // A browser draws up to three more than this stand-in does.
+    assert.ok(renderer.info.render.calls > 60 && renderer.info.render.calls <= 117, `view ${quarter}: ${renderer.info.render.calls}`);
+    stage.client.rotateBy(1);
+  }
 });
 
 test("the plan becomes a few meshes, whatever it holds", () => {

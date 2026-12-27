@@ -328,7 +328,7 @@ function buildStage(canvas) {
     last = now;
     const tick = still ? 40 : now / 100;
     city.begin();
-    city.frame({ tick, dt, dark: 1, rain: still ? 0 : SP.rain.rain, wet: SP.rain.wet, focus: middle, toward, tilt: SP.rain.tilt, span: 8, pixel: 6 / w, near: 9, people: nobody, air });
+    city.frame({ tick, dt, dark: 1, rain: still ? 0 : SP.rain.rain, wet: SP.rain.wet, focus: middle, toward, tilt: SP.rain.tilt, span: 8, pixel: 6 / w, dot: 6 / canvas.width, near: 9, people: nobody, air });
     const blink = city.roads.blink, odd = Math.floor(tick / 6) % 2 === 1;
     for (const p of blink?.A ?? []) p.visible = !odd;
     for (const p of blink?.B ?? []) p.visible = odd;

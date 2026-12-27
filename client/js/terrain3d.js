@@ -1325,7 +1325,7 @@ export function buildRoads(tiles, size, seed, districts = null) {
   const pos = new THREE.Vector3(), scl = new THREE.Vector3();
   const quat = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   const basic = (hex, opacity) => new THREE.MeshBasicMaterial({
-    color: new THREE.Color().setRGB(...hexRgb(hex)),
+    ...(hex ? { color: new THREE.Color().setRGB(...hexRgb(hex)) } : {}),
     ...(opacity !== undefined
       ? { transparent: true, opacity, depthWrite: false } : {}),
   });
@@ -1378,13 +1378,8 @@ export function buildRoads(tiles, size, seed, districts = null) {
     posts.userData.bake = arms.userData.bake = "post";
     group.add(posts, arms);
 
-    // Heads, cones and light pools, bucketed by (state, warmth).
-    const buckets = new Map();
-    for (const l of lamps) {
-      const key = l.state === "off" ? "off" : `${l.state}:${l.warm ? "warm" : "cool"}`;
-      if (!buckets.has(key)) buckets.set(key, []);
-      buckets.get(key).push(l);
-    }
+    // Heads, cones and light pools: warm and cool light in one draw call each, the colour is
+    // the lamp's own.
     const blink = { A: [], B: [] };
     const headGeo = new THREE.BoxGeometry(0.055, 0.016, 0.055);
     const coneGeo = new THREE.ConeGeometry(0.3, LAMP_H - 0.06, 16, 1, true);
@@ -1392,60 +1387,52 @@ export function buildRoads(tiles, size, seed, districts = null) {
     // Light has no rim: the pool fades outward and the cone fades downward.
     const poolFade = softDisc(), coneFade = fadeTexture((u, v) => v);
     const glow = [], heads = [], dead = new THREE.Color().setRGB(...hexRgb(ROAD.lampOff));
-    const glowing = (hex, opacity, alphaMap) => {
-      const m = basic(hex, opacity);
+    const glowing = (opacity, alphaMap) => {
+      const m = basic(null, opacity);
       m.alphaMap = alphaMap;
       glow.push({ material: m, opacity });
       return m;
     };
-    for (const [key, list] of buckets) {
-      const off = key === "off";
-      const warm = key.endsWith("warm");
-      const headHex = off ? ROAD.lampOff : warm ? ROAD.lampWarm : ROAD.lampCool;
-      const head = new THREE.InstancedMesh(
-        headGeo,
-        off ? new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(...hexRgb(headHex)) })
-          : basic(headHex),
-        list.length);
-      const parts = [head];
-      let cone = null, pool = null;
-      if (!off) {
-        cone = new THREE.InstancedMesh(coneGeo, glowing(headHex, ROAD.cone, coneFade), list.length);
-        pool = new THREE.InstancedMesh(poolGeo, glowing(headHex, ROAD.pool, poolFade), list.length);
+    const place = (mesh, i, l, y, lie = false) => {
+      const { ax, az } = lampReach(l);
+      quat.identity(); scl.set(1, 1, 1);
+      if (lie) quat.setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
+      mesh.setMatrixAt(i, m.compose(pos.set(l.x + 0.5 + l.dx + ax, y, l.y + 0.5 + l.dz + az), quat, scl));
+    };
+    const [warm, cool] = [ROAD.lampWarm, ROAD.lampCool].map((hex) => basic(hex).color), shown = new THREE.Color();
+    for (const state of ["off", "lit", "blinkA", "blinkB"]) {
+      const list = lamps.filter((l) => l.state === state);
+      if (!list.length) continue;
+      const head = new THREE.InstancedMesh(headGeo, state === "off" ? new THREE.MeshLambertMaterial({ color: dead }) : basic(null), list.length), parts = [head];
+      list.forEach((l, i) => place(head, i, l, LAMP_H));
+      if (state !== "off") {
+        const cone = new THREE.InstancedMesh(coneGeo, glowing(ROAD.cone, coneFade), list.length);
+        const pool = new THREE.InstancedMesh(poolGeo, glowing(ROAD.pool, poolFade), list.length);
         parts.push(cone, pool);
+        list.forEach((l, i) => {
+          place(cone, i, l, (LAMP_H - 0.04) / 2 + 0.02);
+          place(pool, i, l, 0.045, true);
+          for (const mesh of parts) mesh.setColorAt(i, l.warm ? warm : cool);
+        });
+        // By day a head is what a dead one is: `lit` 0 to 1.
+        let last = 1;
+        heads.push({ mesh: head, dim(lit) {
+          if (lit === last) return;
+          last = lit;
+          list.forEach((l, i) => head.setColorAt(i, shown.lerpColors(dead, l.warm ? warm : cool, lit)));
+          head.instanceColor.needsUpdate = true;
+        } });
       }
-      for (let i = 0; i < list.length; i++) {
-        const l = list[i];
-        const { ax, az } = lampReach(l);
-        const cx = l.x + 0.5 + l.dx + ax, cz = l.y + 0.5 + l.dz + az;
-        quat.identity(); scl.set(1, 1, 1);
-        pos.set(cx, LAMP_H, cz);
-        m.compose(pos, quat, scl);
-        head.setMatrixAt(i, m);
-        if (cone) {
-          pos.set(cx, (LAMP_H - 0.04) / 2 + 0.02, cz);
-          m.compose(pos, quat, scl);
-          cone.setMatrixAt(i, m);
-        }
-        if (pool) {
-          quat.setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
-          pos.set(cx, 0.045, cz);
-          m.compose(pos, quat, scl);
-          pool.setMatrixAt(i, m);
-          quat.identity();
-        }
-      }
-      if (!off) heads.push({ material: head.material, lit: head.material.color.clone(), off: dead });
       for (const p of parts) { p.instanceMatrix.needsUpdate = true; group.add(p); }
-      if (key.startsWith("blinkA")) blink.A.push(...parts.slice(0));
-      if (key.startsWith("blinkB")) blink.B.push(...parts.slice(0));
+      if (state === "blinkA") blink.A.push(...parts);
+      if (state === "blinkB") blink.B.push(...parts);
     }
     // The scene toggles these by tick phase; posts stay, only the glow blinks.
     group.userData.blink = blink;
     group.userData.glow = glow;
     group.userData.heads = heads;
     group.userData.lamps = lamps;
-    for (const o of group.children) if (glow.some((g) => g.material === o.material) || heads.some((h) => h.material === o.material)) o.userData.live = true;
+    for (const o of group.children) if (glow.some((g) => g.material === o.material) || heads.some((h) => h.mesh === o)) o.userData.live = true;
   }
   return group;
 }

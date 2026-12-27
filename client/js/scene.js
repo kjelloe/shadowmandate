@@ -213,7 +213,7 @@ export function createScene(canvas) {
     air.r += (key.color.r * key.intensity) / 5; air.g += (key.color.g * key.intensity) / 5; air.b += (key.color.b * key.intensity) / 5;
     const { road, windows } = tokens.terrain, lit = 1 - (1 - road.dayGlow) * m;
     for (const g of city?.roads.glow ?? []) g.material.opacity = g.opacity * lit;
-    for (const h of city?.roads.heads ?? []) h.material.color.lerpColors(h.off, h.lit, lit);
+    for (const h of city?.roads.heads ?? []) h.dim(lit);
     for (const w of city?.windowed ?? []) w.emissiveIntensity = 1 - (1 - windows.dayGlow) * m;
     return 1 - m;
   }
@@ -1107,7 +1107,7 @@ export function createScene(canvas) {
     toward.x = Math.sin(drawnAzimuth); toward.z = Math.cos(drawnAzimuth);
     const damp = tokens.look.wet.night * dark;
     city.frame({ tick, dt, dark, dusk: duskMix, rain: weather.rain, wet: Math.max(weather.wet, damp), focus: looksAt, toward, tilt: PITCH,
-      span: longSide(), pixel: pictureCells / width, near: pictureCells * 1.15 + 0.5, people: placed, air });
+      span: longSide(), pixel: pictureCells / width, dot: pictureCells / (width * ratio), near: pictureCells * 1.15 + 0.5, people: placed, air });
   }
 
   // ── S17: the compound diorama ────────────────────────────────────────────

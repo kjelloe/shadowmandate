@@ -331,12 +331,18 @@
   "note_signage": "Which signs a district has beside those on its walls (signage.js, D84). pylon, crown, board, mark: shares of its roofs with a tower of writing, a line of it, a double picture board, a painted number. outline, ledge: shares of its houses with a tube round the roof, or along the ledge over the third storey. run: share of the roof signs along which light walks. cell: one glyph, in cells. calm: this near to another district no roof signs. door: what hangs beside a front door. hues: where they are not the neon colours. markShade: painted roofs against the stencil colour.",
   "markShade": 0.3,
   "signage": {
-   "commercial": { "cell": 0.15, "pylon": 0.13, "crown": 0.1, "board": 0.08, "outline": 0.09, "ledge": 0.17, "run": 0.3, "calm": 1 },
+   "commercial": { "cell": 0.15, "pylon": 0.13, "crown": 0.1, "board": 0.08, "outline": 0.09, "ledge": 0.17, "run": 0.3, "calm": 1, "offer": 1 },
    "residential": { "hues": ["#E8E8A4", "#FF6FB4"], "door": { "kind": "hanger", "share": 0.6 } },
    "industrial": { "cell": 0.14, "crown": 0.05, "calm": 1, "mark": 0.2, "hues": ["#7FCB3E"], "door": { "kind": "gate", "share": 0.7 } },
    "port": { "cell": 0.14, "pylon": 0.045, "calm": 1, "mark": 0.2, "hues": ["#6060FF"], "door": { "kind": "gate", "share": 0.7 } },
    "government": { "hues": ["#C8C2AA"], "door": { "kind": "posts", "share": 0.8 } },
    "research": { "outline": 0.04, "ledge": 0.07, "calm": 1 }
+  },
+  "note_loudness": "How much strong colour one view may hold (loudness.js, D85/Q142), in percent of a picture `across` cells wide at `aspect`. most: above this a piece goes; the estimate runs low by up to 0.9, so it is under the ruled 3. quiet: up to this a roof on offer (signage: offer) may write. weights, hues: share of a sign's area that counts as strong colour, its halo included, by kind and by colour, fitted to pictures counted by debugging/dbg_feel.mjs.",
+  "loudness": {
+   "across": 3.5, "aspect": 1.7778, "most": 2.3, "quiet": 1.4,
+   "weights": { "pylon": 0.35, "crown": 0.5, "billboard": 0.67, "tube": 1, "blade": 0.85, "banner": 0.78, "screen": 0.85 },
+   "hues": { "#6060FF": 1.24, "#FF3FA4": 1.06, "#5CF0A0": 1.06, "#7FCB3E": 0.69 }
   },
   "stencil": "#B8B4A6",
   "badge": "#C8C2AA",
@@ -363,7 +369,7 @@
   "tail": { "radius": 0.05, "strength": 0.6, "brake": 1.7 },
   "train": { "body": "#4A5260", "band": "#D8E2F4", "beam": "#2A2F37", "window": "#F2E2B2" }
  },
- "note_look": "The surfaces close to (citylook.js), light that is drawn (glow.js) and the air (atmosphere.js). grain, courses, grime: how strongly noise, joints and dirt show, around a mean of 1. foot: how much darker the foot of a wall is. streetGlow: what the street throws up the walls at night. windowLife: share of lit rooms that are dark just now, and how often a room may change. haze: at the far edge of the picture, at most; it never lies over the operative. wet: darker, puddles, sheen and ripples are shares; night: how damp a dry night is. glow: strength of the halo, the colour on wall and paving, the reflection; day: what is left of all of it by day; mirrorBelow: nothing higher than this is reflected. weather: ticks; one shower in each period. dusk: the light between the two, and the share of a phase it takes.",
+ "note_look": "The surfaces close to (citylook.js), light that is drawn (glow.js) and the air (atmosphere.js). grain, courses, grime: how strongly noise, joints and dirt show, around a mean of 1. foot: how much darker the foot of a wall is. streetGlow: what the street throws up the walls at night. windowLife: share of lit rooms that are dark just now, and how often a room may change. haze: at the far edge of the picture, at most; it never lies over the operative. wet: darker, puddles, sheen and ripples are shares; night: how damp a dry night is. glow: strength of the halo, the colour on wall and paving, the reflection; day: what is left of all of it by day; mirrorBelow: nothing higher than this is reflected. signs.thinnest: a tube is drawn at least this many pixels thick, up to twice its own width. weather: ticks; one shower in each period. dusk: the light between the two, and the share of a phase it takes.",
  "look": {
   "grain": 0.34, "courses": 0.26, "grime": 0.30, "foot": 0.30,
   "streetGlow": { "color": "#9C86A8", "strength": 0.40 },
@@ -371,7 +377,7 @@
   "haze": { "night": "#2A2C44", "day": "#8E9498", "most": 0.20, "inRain": 1.7 },
   "wet": { "darker": 0.34, "puddles": 1.0, "sheen": 0.075, "ripples": 0.16, "night": 0.30, "skyNight": "#5E6C94", "skyDay": "#A8B0B8" },
   "glow": { "halo": 0.40, "wash": 0.36, "spill": 0.24, "mirror": 0.8, "day": 0.05, "mirrorBelow": 1.7 },
-  "signs": { "panel": 0.05, "day": 0.34, "frameSeconds": 0.45, "runSeconds": 4 },
+  "signs": { "panel": 0.05, "day": 0.34, "frameSeconds": 0.45, "runSeconds": 4, "thinnest": 2.4 },
   "foot_shade": { "reach": 0.15, "opacity": 0.42, "color": "#000000" },
   "wind": [0.34, 0.14],
   "umbrellas": ["#33364A", "#4A3244", "#3A4636", "#52483A"],
@@ -561,11 +567,12 @@
   "menuDim": "#6E7C8C",
   "dialogInk": "#E8E6E0"
  },
- "note_sound": "Sound (CF-5, specs/10 3.11), made in code: no file, nothing recorded. defaults: levels 0 to 1 as on the sliders, squared for the ear; quiet: what is left of the city under the quiet setting. voices, loops: the most that sound at once. limiter: trim takes back the gain the compressor adds. reach: cells from the middle of the picture to silence. steps: loudness by stance in the order of data/agents.json noiseRadius; one number for everybody else, because their stance is not in the view. bed: what sounds all the time, per district by day and night; far: small noises on the world's clock, every so many ticks, a share of them left out. sounds: bus, priority (the lowest gives way), gain, vary (share of pitch), parts. A part: wave with hz [from, to] or noise (white, pink, brown); filter [kind, hz, q, to]; at, attack, hold, decay, glide in seconds; in a loop no envelope but wobbles { of: hz | gain | filter, hz, depth }. debugging/dbg_sound.mjs measures them all.",
+ "note_sound": "Sound (CF-5, specs/10 3.11), made in code: no file, nothing recorded. defaults: levels 0 to 1 as on the sliders, squared for the ear; quiet: what is left of the city under the quiet setting. fadeIn: seconds the city takes to come up when it starts or comes back. voices, loops: the most that sound at once. limiter: trim takes back the gain the compressor adds. reach: cells from the middle of the picture to silence. steps: loudness by stance in the order of data/agents.json noiseRadius; one number for everybody else, because their stance is not in the view. bed: what sounds all the time, per district by day and night; far: small noises on the world's clock, every so many ticks, a share of them left out. sounds: bus, priority (the lowest gives way), gain, vary (share of pitch), parts. A part: wave with hz [from, to] or noise (white, pink, brown); filter [kind, hz, q, to]; at, attack, hold, decay, glide in seconds; in a loop no envelope but wobbles { of: hz | gain | filter, hz, depth }. debugging/dbg_sound.mjs measures them all.",
  "sound": {
   "defaults": {"on": true, "master": 0.7, "ambience": 0.7, "effects": 0.85, "interface": 0.7, "quiet": false, "music": false},
   "quiet": 0.3,
   "headroom": 2,
+  "fadeIn": 1.2,
   "voices": 16,
   "loops": 14,
   "limiter": {"threshold": -10, "knee": 6, "ratio": 12, "attack": 0.002, "release": 0.15, "trim": 0.6},

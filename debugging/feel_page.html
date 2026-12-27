@@ -299,6 +299,20 @@ function againstGround(pixels, classes) {
   own.sort((a, b) => a - b);
   return { whole: mean(own), coat: mean(own.slice(0, Math.ceil(own.length * 0.67))), ground: sum / n };
 }
+// Where the client expects most strong colour: { x, y, quarter, held }, no place twice.
+window.loudest = async (n) => {
+  const { createLoudness } = await import("/js/loudness.js"), { art } = await import("/js/assets.js");
+  const { plan, mass } = client.inspect().city, size = mapSize.value, tiles = tileMap.value.image.data, road = Math.round(code("road") * 255);
+  const loud = createLoudness({ road: (x, y) => x >= 0 && y >= 0 && x < size && y < size && tiles[(y * size + x) * 4] === road, size, index: mass }, art().tokens.dressing.loudness);
+  loud.add(loud.weigh(plan.signs));
+  const out = [];
+  for (const id of [...loud.held.keys()].sort((a, b) => loud.held[b] - loud.held[a])) {
+    const { x, z, view } = loud.where[id];
+    if (!out.some((o) => o.quarter === view && Math.hypot(o.x - x, o.y - z) < 1.2)) out.push({ x, y: z, quarter: view, held: loud.held[id] });
+    if (out.length === n) break;
+  }
+  return out;
+};
 window.settleLight = (view) => pose(view, 0, 60);
 
 window.shot = ({ view, quarter, picture = false, png = false }) => {

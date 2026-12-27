@@ -213,6 +213,51 @@ test("settings are remembered, and a broken or foreign value costs nothing", () 
   assert.equal(sound.toggle(), true);
 });
 
+test("a first visit has sound from the first click; a stored \"off\" stays off (D85/Q136)", () => {
+  assert.equal(cfg.defaults.on, true);
+  const visit = (kept) => {
+    const audio = fakeAudio(), page = fakePage(), storage = fakeStorage(kept), sound = createSound({ tokens, t: (k) => k, Context: audio.Context, storage, page, now: () => 0 });
+    return { audio, page, storage, sound };
+  };
+  const first = visit();
+  assert.equal(first.sound.stats().settings.on, true);
+  assert.deepEqual(first.storage.kept, {}, "his choice was written down before he made one");
+  first.page.fire("click");
+  assert.equal(first.audio.made.length, 1);
+  // M turns it off, for good.
+  first.sound.toggle();
+  const again = visit(first.storage.kept);
+  assert.equal(again.sound.stats().settings.on, false);
+  again.page.fire("click"); again.page.fire("keydown");
+  assert.equal(again.audio.made.length, 0, "it came back by itself");
+});
+
+test("the city fades in: when it begins, and when sound comes back; what he does himself is heard at once", async () => {
+  const { e, wake, settings } = engine(), ctx = wake();
+  const isCity = (n) => n.kind === "Gain" && n.gain.calls.some(([call]) => call === "line") && n.gain.calls.some(([call, v]) => call === "set" && v === 0);
+  const fades = () => ctx.nodes.filter(isCity).flatMap((n) => n.gain.calls.filter(([call]) => call === "line"));
+  const click = () => { e.play("click"); return ctx.nodes.filter((n) => n.kind === "StereoPanner").at(-1).into[0]; };
+  assert.equal(fades().length, 0, "nothing sounds yet that could fade");
+  const menu = click();
+  ctx.currentTime = 5;
+  e.hold([{ slot: "bed", sound: "rain", gain: 1 }]);
+  const [city] = ctx.nodes.filter((n) => n.gain?.calls.some(([call, v, t]) => call === "line" && v === 1 && t >= 5.8 && t <= 7));
+  assert.ok(city, "the city is there at once");
+  assert.deepEqual(city.gain.calls.filter(([call]) => call === "set").at(-1), ["set", 0, 5]);
+  const reaches = (from, to) => from === to || from.into?.some((n) => reaches(n, to));
+  const beds = ctx.nodes.filter((n) => n.kind === "StereoPanner").at(-1);
+  assert.ok(reaches(beds, city), "the fade is not on the way of the city");
+  assert.ok(!reaches(menu, city), "the click of a button fades in too");
+  // Going on is no beginning.
+  const count = () => city.gain.calls.length, before = count();
+  e.hold([{ slot: "bed", sound: "rain", gain: 1 }, { slot: "wind", sound: "wind", gain: 1 }]);
+  assert.equal(count(), before);
+  ctx.currentTime = 20;
+  await e.set({ ...settings, on: false });
+  await e.set({ ...settings, on: true });
+  assert.deepEqual(city.gain.calls.slice(-2), [["set", 0, 20], ["line", 1, 20 + cfg.fadeIn]]);
+});
+
 test("quiet lowers the city and nothing that tells him something; off is silence", () => {
   const loud = busGains(cfg.defaults, cfg), quiet = busGains({ ...cfg.defaults, quiet: true }, cfg);
   assert.ok(quiet.ambience < loud.ambience * 0.5 && quiet.ambience > 0);

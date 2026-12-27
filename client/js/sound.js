@@ -19,7 +19,7 @@ const BED_EVERY = 100, STEP_GAP = 160, OWN_SHOT = 1500;      // milliseconds
 const SPEAK_FOR_THEMSELVES = ["standoff", "captured", "evac"];
 
 export function createSound({ tokens, t, panel = null, page = globalThis.document, storage = globalThis.localStorage,
-  Context = globalThis.AudioContext, now = () => performance.now(), onError = () => {} }) {
+  Context = globalThis.AudioContext, now = () => performance.now(), onSettings = () => {}, onError = () => {} }) {
   const cfg = tokens.sound;
   let settings = readSoundSettings(storage, cfg.defaults), broken = false, relabel = () => {};
   const engine = createSoundEngine({ cfg, settings, Context });
@@ -104,6 +104,7 @@ export function createSound({ tokens, t, panel = null, page = globalThis.documen
   function change(next) {
     settings = { ...settings, ...next };
     writeSoundSettings(storage, settings);
+    onSettings(settings);
     failed(engine.set(settings));
     if (next.on) failed(engine.wake());
   }
@@ -131,6 +132,8 @@ export function createSound({ tokens, t, panel = null, page = globalThis.documen
     if (Context) relabel = buildSoundPanel(panel, { t, get: () => settings, set: guard(change) });
     else panel.hidden = true;
   }
+
+  onSettings(Context ? settings : { ...settings, on: false });
 
   const stats = () => ({ ...engine.stats(), broken, settings });
   if (page?.defaultView) page.defaultView.__smSound = stats;      // read by debugging/dbg_sound_live.mjs

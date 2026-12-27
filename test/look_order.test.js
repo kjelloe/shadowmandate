@@ -341,7 +341,7 @@ test("SCENE: lamp heads and windows are dimmed by day, and come back at night", 
     stage.scene.traverse((o) => {
       if (o.isMesh && o.material.userData?.windows) windows = o.material.emissiveIntensity;
       if (o.isInstancedMesh && o.geometry.type === "BoxGeometry" && Math.abs(o.geometry.parameters.width - 0.055) < 1e-9 && o.material.isMeshBasicMaterial) {
-        heads.push(brightnessOf(o.material.color.toArray()));
+        for (let i = 0; i < o.count; i++) heads.push(brightnessOf(Array.from(o.instanceColor.array.slice(i * 3, i * 3 + 3))));
       }
     });
     return { windows, heads: mean(heads) };

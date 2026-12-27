@@ -660,7 +660,8 @@ export function buildProcedural(key) {
 
 // A model is written as many small parts and drawn as few: within each joint, every
 // part without a name becomes one mesh that carries the colours of its corners. A
-// figure was sixteen draw calls and is eight. Tints, leaves of doors and joints stay.
+// figure was sixteen draw calls and is eight. Leaves of doors and joints stay; the tints
+// of one joint become one tint, since they are only ever recoloured together.
 const shared = new Map();
 function paintFor(material) {
   const key = `${material.roughness.toFixed(2)}`;
@@ -669,8 +670,18 @@ function paintFor(material) {
 }
 function compact(group) {
   for (const o of [...group.children]) if (o.isGroup) compact(o);
-  const parts = group.children.filter((o) => o.isMesh && !o.name && !o.children.length && o.material.isMeshStandardMaterial && !o.material.transparent);
-  if (parts.length < 2) return group;
+  const plain = group.children.filter((o) => o.isMesh && !o.children.length && o.material.isMeshStandardMaterial && !o.material.transparent);
+  const parts = plain.filter((o) => !o.name), tints = plain.filter((o) => o.name === "tint");
+  if (parts.length > 1) group.add(new THREE.Mesh(pourTogether(group, parts), paintFor(parts[0].material)));
+  if (tints.length > 1 && tints.every((o) => sameMaterial(o.material, tints[0].material))) {
+    const mesh = new THREE.Mesh(pourTogether(group, tints, false), tints[0].material);
+    mesh.name = "tint";
+    group.add(mesh);
+  }
+  return group;
+}
+const sameMaterial = (a, b) => a.color.equals(b.color) && a.emissive.equals(b.emissive) && a.emissiveIntensity === b.emissiveIntensity && a.roughness === b.roughness && a.metalness === b.metalness;
+function pourTogether(group, parts, colours = true) {
   const position = [], normal = [], color = [], v = new THREE.Vector3(), turn = new THREE.Matrix3();
   for (const o of parts) {
     o.updateMatrix();
@@ -686,9 +697,8 @@ function compact(group) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
   geo.setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3));
-  geo.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
-  group.add(new THREE.Mesh(geo, paintFor(parts[0].material)));
-  return group;
+  if (colours) geo.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
+  return geo;
 }
 
 // Recolour only the meshes the tint rule allows. Returns how many it touched,

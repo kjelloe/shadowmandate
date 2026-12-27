@@ -494,6 +494,7 @@
   "journal.tookPrisoner": "Took a rival operative prisoner",
   "journal.agentRescued": "Operative helped back on his feet",
   "journal.contractAbandoned": "Contract given up",
+  "splash.soundOn": "Sound is on. Off: {0}, {1}",
   "splash.hot": "HOT DISTRICTS",
   "firm.numbered": "FIRM {0}",
   "claim.open": "I HAVE A RECOVERY CODE",

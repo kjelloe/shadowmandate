@@ -22,6 +22,12 @@ export const SCREENS = 8;                        // rows 6 and 7, two tiles wide
 // Cells to a mesh. All signs of a usual city are one draw call: they are some twenty
 // thousand triangles, and a tall phone has few calls to spare.
 const SIGN_CHUNK = 64;
+// A tube's width in cells. On a small screen that is about one pixel, and a line of one pixel
+// shimmers while the camera walks, so the shader keeps it `thinnest` pixels wide, up to twice
+// its own width (debugging/dbg_tubes.mjs). FLAT_THIN: how much of the width of something
+// that lies along a street the four views show.
+export const TUBE_WIDE = 0.014;
+const FLAT_THIN = 0.8165;
 
 const soft = (d, w) => Math.max(0, Math.min(1, (w - d) / 1.6 + 0.5));
 function stroke(px, py, [ax, ay, bx, by]) {
@@ -102,14 +108,14 @@ export const pictureTile = (name) => GLYPHS + PICTURES.indexOf(name);
 // Collects lit faces and becomes meshes.
 export function createSignPile(look) {
   const piles = new Map(), color = new THREE.Color();
-  const face = (corners, uv, hex, k, mode, phase, frames = 0) => {
+  const face = (corners, uv, hex, k, mode, phase, frames = 0, grow = [0, 0, 0, 0]) => {
     const key = `${Math.floor(corners[0][0] / SIGN_CHUNK)},${Math.floor(corners[0][2] / SIGN_CHUNK)}`;
     if (!piles.has(key)) piles.set(key, { position: [], color: [], uv: [], pulse: [], index: [] });
     const p = piles.get(key), base = p.position.length / 3;
     color.set(hex).multiplyScalar(k);
     const [u0, v0, u1, v1] = uv;
     [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].forEach(([u, v], i) => {
-      p.position.push(...corners[i]); p.color.push(color.r, color.g, color.b); p.uv.push(u, v); p.pulse.push(mode, phase, frames);
+      p.position.push(...corners[i]); p.color.push(color.r, color.g, color.b); p.uv.push(u, v); p.pulse.push(mode, phase, frames, grow[i]);
     });
     p.index.push(base, base + 1, base + 2, base, base + 2, base + 3);
   };
@@ -119,15 +125,17 @@ export function createSignPile(look) {
     face([[x - ax, y - h, z - az], [x + ax, y - h, z + az], [x + ax, y + h, z + az], [x - ax, y + h, z - az]], uv, hex, k, GLOW_MODES[mode], phase, frames);
   };
   // A face lying on its back, `along` it runs (ax, az); its top points along (-az, ax) turned.
-  const flat = (x, y, z, ax, az, wide, deep, uv, hex, { k = 1, mode = "steady", phase = 0 } = {}) => {
+  // `thin`: it may be drawn wider, each side its own way: 1 and 2 are along x and z.
+  const flat = (x, y, z, ax, az, wide, deep, uv, hex, { k = 1, mode = "steady", phase = 0, thin = false } = {}) => {
     const [px, pz] = [ax * wide / 2, az * wide / 2], [qx, qz] = [az * deep / 2, -ax * deep / 2];
-    face([[x - px - qx, y, z - pz - qz], [x + px - qx, y, z + pz - qz], [x + px + qx, y, z + pz + qz], [x - px + qx, y, z - pz + qz]], uv, hex, k, GLOW_MODES[mode], phase);
+    face([[x - px - qx, y, z - pz - qz], [x + px - qx, y, z + pz - qz], [x + px + qx, y, z + pz + qz], [x - px + qx, y, z - pz + qz]], uv, hex, k, GLOW_MODES[mode], phase, 0,
+      thin ? [-1, -1, 1, 1].map((side) => side * (az ? Math.sign(az) : -2 * Math.sign(ax))) : undefined);
   };
   return {
     panel,
     // On the ground of a roof: a glyph, and a plain lit strip.
     laid: (x, y, z, ax, az, size, tile, hex, more) => flat(x, y, z, ax, az, size, size, tileUv(tile), hex, more),
-    strip: (x, y, z, ax, az, long, wide, hex, more) => flat(x, y, z, ax, az, long, wide, tileUv(SOLID), hex, more),
+    tube: (x, y, z, ax, az, long, hex, more) => flat(x, y, z, ax, az, long, TUBE_WIDE, tileUv(SOLID), hex, { ...more, thin: true }),
     glyph: (x, y, z, nx, nz, size, tile, hex, more) => panel(x, y, z, nx, nz, size, size, tileUv(tile), hex, more),
     solid: (x, y, z, nx, nz, wide, high, hex, more) => panel(x, y, z, nx, nz, wide, high, tileUv(SOLID), hex, more),
     screen: (x, y, z, nx, nz, wide, high, hex, phase) => panel(x, y, z, nx, nz, wide, high, [0.5 / ATLAS, 0.75 + 0.5 / ATLAS, 0.25 - 0.5 / ATLAS, 0.875 - 0.5 / ATLAS], hex, { phase, frames: SCREENS }),
@@ -137,11 +145,16 @@ export function createSignPile(look) {
       map.magFilter = THREE.LinearFilter; map.minFilter = THREE.LinearMipmapLinearFilter;
       map.generateMipmaps = true; map.anisotropy = 4; map.needsUpdate = true;
       const mat = new THREE.MeshBasicMaterial({ map, vertexColors: true });
-      const { glowTick, glowNight, glowStill = { value: 0 } } = uniforms, cfg = { value: new THREE.Vector4(look.panel, look.day, look.frameSeconds, look.runSeconds) };
+      const { glowTick, glowNight, glowStill = { value: 0 }, glowPixel = { value: 0 } } = uniforms, cfg = { value: new THREE.Vector4(look.panel, look.day, look.frameSeconds, look.runSeconds) };
       mat.onBeforeCompile = (shader) => {
-        Object.assign(shader.uniforms, { glowTick, glowNight, glowStill, signLook: cfg });
+        Object.assign(shader.uniforms, { glowTick, glowNight, glowStill, glowPixel, signLook: cfg });
         shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>
-          attribute vec3 pulse; uniform float glowTick, glowStill; uniform vec4 signLook; varying float vPulse, vScreen; varying vec2 vPanel;`)
+          attribute vec4 pulse; uniform float glowTick, glowStill, glowPixel; uniform vec4 signLook; varying float vPulse, vScreen; varying vec2 vPanel;`)
+          .replace("#include <begin_vertex>", `#include <begin_vertex>
+            if (pulse.w != 0.0) {
+              float more = sign(pulse.w) * 0.5 * clamp(${(look.thinnest / FLAT_THIN).toFixed(4)} * glowPixel - ${TUBE_WIDE}, 0.0, ${TUBE_WIDE});
+              if (abs(pulse.w) < 1.5) transformed.x += more; else transformed.z += more;
+            }`)
           .replace("#include <uv_vertex>", `#include <uv_vertex>
             float signT = glowTick / 10.0 + pulse.y * 40.0;
             float signAt = mod(signT, 9.0 + 14.0 * pulse.y);
@@ -171,7 +184,7 @@ export function createSignPile(look) {
       const group = new THREE.Group();
       for (const p of piles.values()) {
         const geo = new THREE.BufferGeometry();
-        for (const [name, width] of [["position", 3], ["color", 3], ["uv", 2], ["pulse", 3]]) geo.setAttribute(name, new THREE.Float32BufferAttribute(p[name], width));
+        for (const [name, width] of [["position", 3], ["color", 3], ["uv", 2], ["pulse", 4]]) geo.setAttribute(name, new THREE.Float32BufferAttribute(p[name], width));
         geo.setIndex(p.index);
         geo.computeBoundingSphere();
         const mesh = new THREE.Mesh(geo, mat);

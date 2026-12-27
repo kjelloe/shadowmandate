@@ -24,10 +24,13 @@ export function buildMixer(ctx, cfg, settings) {
   trim.gain.value = limiter.trim;                // takes back what the compressor adds by itself
   shape.curve = limitCurve();
   const buses = {}, gains = busGains(settings, cfg);
-  for (const name of BUSES) { buses[name] = ctx.createGain(); buses[name].gain.value = gains[name]; buses[name].connect(master); }
+  // The city goes through one gain more, which only ever fades it in.
+  const city = ctx.createGain();
+  city.connect(master);
+  for (const name of BUSES) { buses[name] = ctx.createGain(); buses[name].gain.value = gains[name]; buses[name].connect(name === "ambience" ? city : master); }
   master.gain.value = gains.master;
   master.connect(press); press.connect(trim); trim.connect(shape); shape.connect(ctx.destination);
-  return { buses, master, nodes: 7 };
+  return { buses, master, city, nodes: 8 };
 }
 
 export function createSoundEngine({ cfg, settings, Context }) {
@@ -55,6 +58,13 @@ export function createSoundEngine({ cfg, settings, Context }) {
     v.level.gain.setTargetAtTime(0, t, seconds / 4);
     v.ends = t + seconds; v.leaving = true;
     v.sound.stop(v.ends);
+  }
+  // A city that starts, or comes back, comes from nothing: fourteen loops at once were a blow.
+  function dawn() {
+    const { gain } = mixer.city, t = ctx.currentTime;
+    gain.cancelScheduledValues(t);
+    gain.setValueAtTime(0, t);
+    gain.linearRampToValueAtTime(1, t + cfg.fadeIn);
   }
   const weakest = (list) => list.reduce((w, v) => (!w || v.priority < w.priority || (v.priority === w.priority && v.gain < w.gain) ? v : w), null);
 
@@ -88,6 +98,7 @@ export function createSoundEngine({ cfg, settings, Context }) {
     const t = ctx.currentTime, list = wanted.map((w) => ({ ...w, recipe: cfg.sounds[w.sound] })).filter((w) => w.gain * w.recipe.gain >= 0.001)
       .sort((a, b) => b.recipe.priority - a.recipe.priority || b.gain - a.gain).slice(0, cfg.loops);
     const slots = new Set(list.map((w) => w.slot));
+    if (list.length && !loops.size) dawn();
     for (const [slot, l] of loops) if (!slots.has(slot) && !l.leaving) fade(l, l.ease * 5);
     for (const w of list) {
       let l = loops.get(w.slot);
@@ -107,7 +118,7 @@ export function createSoundEngine({ cfg, settings, Context }) {
   function settle() {
     if (!ctx) return;
     const want = !hidden && now.on;
-    if (want && ctx.state !== "running") return ctx.resume();
+    if (want && ctx.state !== "running") { dawn(); return ctx.resume(); }
     if (!want && ctx.state === "running") return ctx.suspend();
   }
   return {

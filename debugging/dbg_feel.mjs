@@ -8,6 +8,7 @@
 //   TURNED=24 …                                      # places photographed in all four views
 //   LIGHTS=night …                                  # with ONLY=colour: not by day too
 //   INSIDE=12 …                                      # that many places well inside each district, in all four views: strong colour
+//   LOUDEST=20 …                                   # strong colour at night in the views that hold most of it by the client's own estimate, anywhere in the city
 //   FRAMES=60 SM_GPU=1 …                             # also time real frames
 //   LABEL=before …                                   # names the output files
 //   ONLY=smooth …                                    # only the walk with turns: jumps and frame times
@@ -120,7 +121,7 @@ async function turnedTable(spots, shot, state) {
   }
   const seen = Object.entries(walls).filter(([, [n]]) => n > 5000).map(([style, [n, ...sum]]) => [style, sum.map((v) => v / n)]);
   const pairs = seen.flatMap(([a, p], i) => seen.slice(i + 1).map(([b, q]) => ({ pair: `${a}-${b}`, apart: colourApart(p, q) }))).sort((p, q) => p.apart - q.apart);
-  return { views, wallColour: Object.fromEntries(seen.map(([style, c]) => [style, { chroma: chromaOf(c), shown: c }])), nearest: pairs[0], strong: Object.fromEntries(Object.entries(strong).map(([k, v]) => [k, { mean: mean(v), own: mean(ownShare[k]), most: Math.max(...v), n: v.length }])) };
+  return { views, wallColour: Object.fromEntries(seen.map(([style, c]) => [style, { chroma: chromaOf(c), shown: c }])), nearest: pairs[0], strong: Object.fromEntries(Object.entries(strong).map(([k, v]) => [k, { mean: mean(v), own: mean(ownShare[k]), most: Math.max(...v), over2: v.filter((x) => x > 2).length, over3: v.filter((x) => x > 3).length, n: v.length }])) };
 }
 
 // Strong colour in the streets well inside each district, by view, by whose it is and by
@@ -138,7 +139,8 @@ async function insideTable(places, shot) {
     const of = {};
     for (const r of frames) { calls.push(r.calls); for (const [c, n] of Object.entries(r.strongOf)) of[c] = (of[c] ?? 0) + share(n, frames.length); }
     out[own] = { places: spots.length, views, mean: mean(views), most: Math.max(...frames.map((r) => share(r.tones.strong, 1))), worst: [...frames].sort((a, b) => b.tones.strong - a.tones.strong)[0].at,
-      over: frames.filter((r) => share(r.tones.strong, 1) > 2).length, n: frames.length,
+      over: frames.filter((r) => share(r.tones.strong, 1) > 2).length, over3: frames.filter((r) => share(r.tones.strong, 1) > 3).length, n: frames.length,
+      frames: frames.map((r) => ({ at: r.at, strong: share(r.tones.strong, 1) })),
       own: share(frames.reduce((a, r) => a + r.strongIn[own], 0), frames.length), of, calls: Math.max(...calls) };
   }
   return out;
@@ -201,6 +203,14 @@ async function measureSeed(page, seed) {
   if (process.env.ONLY === "smooth") return { seed, smooth };
   const shot = (spot, more = {}, night = true) => page.evaluate((o) => window.shot(o),
     { view: { ...viewFrom(still, spot), night }, quarter: spot.quarter, ...more });
+  if (process.env.LOUDEST) {
+    const views = await page.evaluate((n) => window.loudest(n), Number(process.env.LOUDEST)), strong = [];
+    await page.evaluate((v) => window.settleLight(v), { ...viewFrom(still, views[0]), night: true });
+    for (const v of views) strong.push((100 * (await shot(v, { picture: true })).tones.strong) / (640 * 360));
+    const top = strong.indexOf(Math.max(...strong));
+    console.log(`seed ${seed}, the ${views.length} loudest views by estimate (${f(views.at(-1).held)}-${f(views[0].held)}%): counted mean ${f(mean(strong), 2)}, most ${f(strong[top], 2)} at ${views[top].x},${views[top].y} view ${views[top].quarter}, over 3%: ${strong.filter((s) => s > 3).length}`);
+    return { seed, loudest: views.map((v, i) => ({ ...v, counted: strong[i] })) };
+  }
   const random = seededRandom();
 
   const spots = pickSpots(tiles, SIZE, SPOTS, random);
@@ -345,12 +355,12 @@ function printTurned(light, t) {
   row("  operative / coat / ground beside him", t.views.map((v) => `${f(v.operative, 0)}/${f(v.coat, 0)}/${f(v.ground, 0)}`).join(" "));
   row("  wall chroma by district (Oklab x 1000)", Object.entries(t.wallColour).map(([k, v]) => `${k} ${f(1000 * v.chroma, 0)}`).join(", "));
   if (t.nearest) row("  the two walls nearest in colour", `${t.nearest.pair} ${f(t.nearest.apart, 3)}`);
-  row("  strong colour % by district, mean, its own (most)", Object.entries(t.strong).map(([k, v]) => `${k} ${f(v.mean, 2)}, ${f(v.own, 2)} (${f(v.most)})`).join(", "), "commercial 1-1.5, else 0.5, max 2");
+  row("  strong colour % by district, mean, its own (most)", Object.entries(t.strong).map(([k, v]) => `${k} ${f(v.mean, 2)}, ${f(v.own, 2)} (${f(v.most)}; over 2%: ${v.over2}, 3%: ${v.over3} of ${v.n})`).join(", "), "commercial 1-1.5, else 0.5, max 2");
 }
 function printInside(light, inside) {
   for (const [k, v] of Object.entries(inside ?? {})) {
     const of = Object.entries(v.of).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([c, n]) => `${c} ${f(n, 2)}`).join(", ");
-    console.log(`  ${light}, inside ${k.padEnd(12)} strong ${f(v.mean, 2)}%  views ${v.views.map((x) => f(x, 2)).join(" ")}  its own ${f(v.own, 2)}  most ${f(v.most)} at ${v.worst}  over 2%: ${v.over} of ${v.n}  calls ${v.calls}  (${of})`);
+    console.log(`  ${light}, inside ${k.padEnd(12)} strong ${f(v.mean, 2)}%  views ${v.views.map((x) => f(x, 2)).join(" ")}  its own ${f(v.own, 2)}  most ${f(v.most)} at ${v.worst}  over 2%: ${v.over}, over 3%: ${v.over3} of ${v.n}  calls ${v.calls}  (${of})`);
   }
 }
 

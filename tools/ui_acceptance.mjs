@@ -169,6 +169,14 @@ async function main() {
     const pixels = await page.getAttribute("#pixel-look", "aria-pressed");
     check("the pixel look is off until somebody asks for it (Q56)", pixels === "false", String(pixels));
 
+    // Sound is on for a first visit, the splash says so, and M is the way out (D85/Q136).
+    const sound = () => page.evaluate(() => ({ on: window.__smSound().settings.on, told: document.getElementById("sound-note").checkVisibility(), kept: JSON.parse(localStorage.getItem("sm_sound"))?.on ?? null }));
+    const heard = [await sound()];
+    await page.keyboard.press("m"); heard.push(await sound());
+    await page.keyboard.press("m"); heard.push(await sound());
+    check("sound is on for a first visit, the splash says so, and M turns it off and on again",
+      JSON.stringify(heard) === JSON.stringify([{ on: true, told: true, kept: null }, { on: false, told: false, kept: false }, { on: true, told: true, kept: true }]), JSON.stringify(heard));
+
     // --- drop in -----------------------------------------------------------
     const dropHit = await hitTest("drop-in");
     check("drop-in button is clickable (not buried)", dropHit.ok, dropHit.why);

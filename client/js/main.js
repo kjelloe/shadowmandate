@@ -86,7 +86,10 @@ try {
   fatal("typography", err);
 }
 applyStatic();
-const sound = createSound({ tokens: art().tokens, t, panel: $("#sound-settings"), onError: (err) => fatal("sound", err) });
+// The splash says that there is sound, and how to be rid of it (D85/Q136); its key is printed
+// behind it where there is a keyboard.
+$("#sound-note").textContent = t("splash.soundOn", t("city.title"), t("city.tab.settings"));
+const sound = createSound({ tokens: art().tokens, t, panel: $("#sound-settings"), onSettings: ({ on }) => { $("#sound-note").hidden = !on; }, onError: (err) => fatal("sound", err) });
 $("#drop-in").textContent = t("splash.dropIn");
 
 // ── What lies over what (CF-8) ────────────────────────────────────────────
@@ -1573,6 +1576,7 @@ function printKeys() {
       el.setAttribute("aria-keyshortcuts", print);
     }
   }
+  $("#sound-note").dataset.key = SHORTCUTS.find((s) => s.textKey === "keys.sound").keys[0][1];
 }
 printKeys();
 function buildKeyList() {
