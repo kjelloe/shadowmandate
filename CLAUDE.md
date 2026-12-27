@@ -4,7 +4,7 @@ Drop-in/drop-out covert-ops game. Sibling of Fireline Command
 (`~/GIT/firepower` — the fork source, never modified from here).
 
 **Status: M0–M6 and M8 complete; M7 done but for the deploy, and PLAYABLE in a browser.
-`npm test` = 1092 green, era `sm-era-12`** (2026-12-27), plus four browser gates (`smoke`, `ui`,
+`npm test` = 1201 green, era `sm-era-12`** (2026-12-27), plus four browser gates (`smoke`, `ui`,
 `mobile`, `gallery`). The battery lane runs through GIT (`batch/README.md`). **What is next, and what a
 public server still needs: `specs/10`, section 12.** The baseline for era 12 is queued
 (`batch/tasks/0006-pacing.json`), without a response on 2026-12-27; no battery has run since era 3.
@@ -32,6 +32,26 @@ tidy-up CF-8 (`zoom.js`, `toasts.js`, `keys.js`, `panes.js`, `tools/layout.mjs`)
 
 **Omission audit of 2026-12-27**: the list is in `dev-log.md`, the slices in `specs/10`, section 12, the
 questions Q143–Q148.
+
+**Built 2026-12-27, later the same day (D86, D87), no era:** SV-3, the server before
+strangers play (`server/clock.js`, `ground.js`, `homeward.js`, `line.js`, `lock.js`,
+`settings.js`; tests `money`, `before_he_lands`, `silent_line`, `line`, `kept_a_week`,
+`clock`, `one_server`, `hostile`), and CF-9, keyboard-only play and client leftovers
+(`client/js/keymark.js`, `places.js`; `render.js` is gone; test `keyboard`;
+`node debugging/dbg_keyboard.mjs`). Rules that came with them:
+- **Money moves only in `World.play`**: one order at a time with the bank of that
+  moment, debited at once; admission attaches no bank.
+- **Durations use `steady`, dates use `calendar`** (`server/clock.js`). The world's
+  date never goes back; a jump ahead is believed only after it has held.
+- **What a player is told before landing comes from `server/ground.js`** (the city's
+  plan only). The number of connected people is published nowhere, so tests that need
+  it ask the operating system.
+- A second server on one ledger refuses to start (lock file): a deploy stops the old
+  server first. A save, key or ledger that cannot be read stops the server.
+- **Every key goes in `client/js/keys.js`.** No text under 11px, no state by colour
+  alone, places never as cell numbers. A rebuilt list gives the focus back
+  (`heldFocus`). A tool that cuts the connection uses `wireOf`.
+- Questions run to Q153.
 
 **Remaining in M7**: the VM deploy (7e) and native GPU perf (7f) — both need the owner's hardware.
 **M8 — opposition and site security — done** (alarms, cameras, beams, junctions, credentials, secured
@@ -597,8 +617,8 @@ is undeclared. A missed mirror field silently invalidates every future battery.
 - **A client that sends an event nobody reads is silent, and so is a server that sends one to nobody.** Three
   such lines were found on 2026-12-27, two of them with a text in both catalogues. The i18n guard asks
   whether code NAMES a line, not whether the event arrives: count what reaches a seat in a real run.
-- **A test that waits a fixed time is red on a busy machine.** One in `restart.test.js` is, in most full runs at
-  a load of 50 and more, and green in quiet ones. Look at the load before looking for the fault.
+- **A test that waits a fixed time is red on a busy machine.** Wait for the condition instead (the one in
+  `restart.test.js` was repaired in SV-3). Look at the load before looking for the fault.
 - **An id is a counter in the state, never the length of a list something leaves.** HQs
   had that fault for four milestones (S05).
 

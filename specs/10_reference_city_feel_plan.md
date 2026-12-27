@@ -1044,9 +1044,9 @@ D83); **nobody but its makers has walked in the city since, and nobody has liste
 
 | # | Slice | What | Needs | Size | Risk | Gate | Era | Start |
 |---|---|---|---|---|---|---|---|---|
-| 1 | **SV-3** Before strangers | The server gone through once more: the shop's accounts, what the drop-zone picker is sent, which events tell what (D20), connections that die or stall, one server for each ledger, a wrong clock, a daily copy of the ledger, checked settings, a save that cannot be read | — | M | Touches who is told what | Each fault as a red test first, over a real socket; `who_is_who` and `sound_fog` green; a hostile client changes nothing for the others | no | **now** |
+| 1 | **SV-3** Before strangers | The server gone through once more: the shop's accounts, what the drop-zone picker is sent, which events tell what (D20), connections that die or stall, one server for each ledger, a wrong clock, a daily copy of the ledger, checked settings, a save that cannot be read | — | M | Touches who is told what | Each fault as a red test first, over a real socket; `who_is_who` and `sound_fog` green; a hostile client changes nothing for the others | no | **built 2026-12-27**, but for the daily copy of the ledger and a limit on HTTP requests (→ OP-1) |
 | 2 | **HS-1** The 36% | The baseline (`0006-pacing`, queued at `94ca9b1`); then the A/Bs of S14, several runs each (D83, Q132) | Batch PC | M | One run is one draw | Arrival at tier 3 and completions, n=300, not event counts | no | **queued** |
-| 3 | **CF-9** What the client leaves out | A lost connection said on the page; walking and aiming by key (Q145); the page's language for screen readers, pinch zoom; two alarm toasts that never appear, a looted cache that is called a perimeter alarm; a pact and a ring that lie behind something; places in cells; what CF-8 names as not built (3.6, 5.6); the test in `restart.test.js` that waits a fixed time | Q145 for the keys | M | HUD room on phones | `ui`, `mobile`; one sortie played without a pointer | no | **now** |
+| 3 | **CF-9** What the client leaves out | A lost connection said on the page; walking and aiming by key (Q145); the page's language for screen readers, pinch zoom; two alarm toasts that never appear, a looted cache that is called a perimeter alarm; a pact and a ring that lie behind something; places in cells; what CF-8 names as not built (3.6, 5.6); the test in `restart.test.js` that waits a fixed time | Q145 for the keys | M | HUD room on phones | `ui`, `mobile`; one sortie played without a pointer | no | **built 2026-12-27** |
 | 4 | **A playtest with ears** | Two minutes of walking, one sortie with sound, a phone in the hand, Safari or Firefox once | Owner | S | More work on something he does not want | Yes or no to each; Q137 decided | — | **now** |
 | 5 | **RL-1** The loop of rescues | What holds up of 2, with one load for each job (Q133), the looter at a tent (Q134), the informant (Q144) and Recognition for a loud shot (Q146), in ONE era (D83) | 2 | M | Several causes in one era; the A/Bs separate them | The A/B's numbers again on the finished era; AI rejections 0 | bump, battery | after 2 |
 | 6 | **UP-1** Upgrades and hands | The three upgrades work and last the season (Q64, Q109); rescue 30 and capture 25 ticks (Q77, Q116). Until then the shop sells three things that do nothing | 5 | M | Values are guesses | Each upgrade changes a measured value; both acts broken by a hit or a step | bump | after 5 |
@@ -1077,13 +1077,13 @@ D83); **nobody but its makers has walked in the city since, and nobody has liste
 - [x] A sleeping city ages by the calendar (Q120).
 - [x] The recovery code can be typed in (PL-0b). Tokens and codes are hashed with a key (Q121).
 - [x] The look approved (D83).
-- [ ] **SV-3** done, all of it.
+- [x] **SV-3** done (2026-12-27), except the daily copy of the ledger and a limit on HTTP requests, which move to OP-1.
 - [ ] **How long a Firm is kept** decided (**Q143**). A world has 13 places for people, and whoever has landed once keeps his until
       the season ends: the fourteenth visitor of a month is turned away.
 - [ ] **UP-1** done, or the three upgrades taken out of the shop until it is.
 - [ ] **WH-3a** done, or `STREET_ATTACKS=off` on the official world until it is.
 - [ ] The 36% decided: explained, or ruled acceptable (D73, Q110). Locally 20% on era 12 (S14).
-- [ ] CF-9's first item: the page says when the connection is gone.
+- [x] CF-9's first item: the page says when the connection is gone.
 - [ ] `ledger.json.key` backed up apart from the ledger, the ledger itself every day, old copies deleted (`RUNNING.md`).
 - [ ] `COMMIT` and `ADDRESS_HEADER` set, `SEAT_SECRET` and `TICK_MS` not; compression in the proxy; the clock synchronised
       before the server starts (`RUNNING.md`, "Before you let strangers in").
