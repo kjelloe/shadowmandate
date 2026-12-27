@@ -41,6 +41,7 @@ import { lightFrom } from "./lighting.js";
 import { createHandLayer } from "./handlayer.js";
 import { aimMarks, armedAgent, insidePicture } from "./hand.js";
 import { createCutaway, figureBehindMass } from "./cutaway.js";
+import { defaultZoom, nextStep, nearestStep } from "./zoom.js";
 import { resolveVisual, tintFor, detectionMark } from "./asset_resolver.js";
 import { art } from "./assets.js";
 
@@ -577,7 +578,7 @@ export function createScene(canvas) {
     tracks.clear(); gaits.clear(); follow.restart(); lying.clear(); doorsOpen.clear(); ownPlaces.length = 0;
     mapSize = size;
     terrainTiles = tiles;
-    city = buildCity({ tiles, size, seed, districts, tokens, manifest, cutWalls: cutaway, cutThings: thingCut, cutPosts: postCut, cutSmoke: smokeCut });
+    city = buildCity({ tiles, size, seed, districts, tokens, manifest, cutWalls: cutaway, cutThings: thingCut, cutPosts: postCut, cutSmoke: smokeCut, still: stillLegs });
     scene.add(city.group);
     dressLevel();
     return true;
@@ -606,6 +607,8 @@ export function createScene(canvas) {
         width = w; height = h; ratio = wanted;
         renderer.setPixelRatio(ratio);
         renderer.setSize(w, h, false);
+        if (!zoomChosen) zoomCells = defaultZoom(tokens.camera.steps, tokens.camera.default, w / h);
+        if (!pictureCells) pictureCells = shownCells = zoomCells;
       }
     }
     fitCamera();
@@ -613,13 +616,17 @@ export function createScene(canvas) {
   }
   // `shownCells` is where the zoom is going; the picture eases there, so that a notch
   // of the wheel is a movement and not a cut.
-  let pictureCells = shownCells;
+  let pictureCells = 0;                  // none until the picture has a size
+  // How far from the middle of the picture he stands, in pixels: a pane that lies over
+  // half of it moves him into the other half.
+  const shift = { x: 0, y: 0, toX: 0, toY: 0 };
   function fitCamera() {
     const aspect = width / height;
     const halfX = pictureCells / 2;
     const halfY = halfX / aspect;
-    camera.left = -halfX; camera.right = halfX;
-    camera.top = halfY; camera.bottom = -halfY;
+    const right = (shift.x * pictureCells) / width, down = (shift.y * pictureCells) / width;
+    camera.left = -halfX - right; camera.right = halfX - right;
+    camera.top = halfY + down; camera.bottom = -halfY + down;
     camera.updateProjectionMatrix();
   }
 
@@ -632,13 +639,23 @@ export function createScene(canvas) {
     const out = drawnZoom(zoomCells, cfg, width / height);
     shownCells = zoomCells + (out - zoomCells) * drawnShare;
     if (!armedAgent(view)?.drawn) zoomIsHis = false;
-    pictureCells += (shownCells - pictureCells) * (stillLegs ? 1 : slewAlpha(dt, 0.06));
+    pictureCells += (shownCells - pictureCells) * (stillLegs ? 1 : slewAlpha(dt, tokens.camera.stepSeconds));
     if (Math.abs(shownCells / pictureCells - 1) < 0.001) pictureCells = shownCells;
+    for (const [at, to] of [["x", "toX"], ["y", "toY"]]) {
+      shift[at] += (shift[to] - shift[at]) * (stillLegs ? 1 : slewAlpha(dt, tokens.camera.stepSeconds));
+      if (Math.abs(shift[to] - shift[at]) < 0.5) shift[at] = shift[to];
+    }
     fitCamera();
   }
   // THE PLAYER'S OWN ZOOM WINS. It starts from what he sees, ends the camera's help
   // until he draws again, and is still his after he has holstered.
-  let zoomIsHis = false;
+  let zoomIsHis = false, zoomChosen = false;
+  function chooseZoom(cells) {
+    const { steps } = tokens.camera;
+    zoomCells = shownCells = Math.max(steps[0], Math.min(steps.at(-1), cells));
+    drawnShare = 0; zoomIsHis = zoomChosen = true;
+    resize();
+  }
 
   // The tilt (playtest 4: "the city does not look like a city"). Pitch 45
   // rather than the old 52 — low enough that facades carry the frame instead
@@ -1250,11 +1267,23 @@ export function createScene(canvas) {
   return {
     draw, resize, setTerrain, screenToCell, screenToAreaCell, setMoveHint, drawDropship,
     cameraDistance: () => CAMERA_DISTANCE,
-    zoomBy(f) {
-      zoomCells = shownCells = Math.max(1.5, Math.min(70, shownCells * f));
-      drawnShare = 0; zoomIsHis = true;
-      resize();
+    zoomBy(f) { chooseZoom(shownCells * f); },             // under two fingers, until they let go
+    zoomStep(steps) { chooseZoom(nextStep(tokens.camera.steps, shownCells, steps)); },
+    settleZoom() { chooseZoom(nearestStep(tokens.camera.steps, shownCells)); },
+    // He stands `x`, `y` pixels from the middle of the picture instead of in it.
+    shiftPicture(x, y) { shift.toX = x; shift.toY = y; },
+    // The corners of the picture on the ground, in cells, clockwise: the frame on the radar.
+    groundFrame: () => [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([x, y]) => {
+      raycaster.setFromCamera(new THREE.Vector2(x, y), camera);
+      const hit = raycaster.ray.intersectPlane(plane, new THREE.Vector3());
+      return { x: hit.x, y: hit.z };
+    }),
+    // Where somebody is drawn, boots and crown, and where a place on the street is.
+    figureOnScreen(key) {
+      const p = placeOf(key);
+      return p && { feet: onScreen(p), head: onScreen(p, FIGURE_HEIGHT * figureScale) };
     },
+    groundOnScreen: (x, z) => onScreen({ x, y: 0, z }),
     // ── The camera controls (playtest 13, finding 3) ────────────────────────
     rotateBy(steps) {
       quarter = (((quarter + steps) % 4) + 4) % 4;
@@ -1307,6 +1336,8 @@ export function createScene(canvas) {
         words: hand.words(performance.now(), placeOf).map((w) => ({ ...w, ...insidePicture(onScreen(w.place, 0.26 + 0.08 * w.age), width, height) })),
       };
     },
+    // How somebody walks and where he is drawn, by the key of the figure (sound.js).
+    walker: (key) => gaits.get(key) ?? null,
     // Read by debugging/dbg_feel.mjs, which measures THIS renderer's picture
     // instead of rebuilding a scene of its own that could drift from it.
     inspect: () => ({ scene, camera, renderer, shownCells, city, weather, looksAt }),

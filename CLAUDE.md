@@ -4,9 +4,27 @@ Drop-in/drop-out covert-ops game. Sibling of Fireline Command
 (`~/GIT/firepower` — the fork source, never modified from here).
 
 **Status: M0–M6 complete; M7 done as far as it can go solo, and PLAYABLE in a
-browser. `npm test` = 1019 green, era `sm-era-12`** (2026-12-26), plus four browser
+browser. `npm test` = 1082 green, era `sm-era-12`** (2026-12-27), plus four browser
 gates (`smoke`, `ui`, `mobile`, `gallery`). Batch lane runs through GIT now
 (`batch/README.md`). **What is next: `specs/10`, section 12.**
+**Built 2026-12-27 (D84), client only, no era:** signage (`client/js/signage.js`),
+sound CF-5 (`client/js/sound*.js`, 80 synthesised sounds, off until a gesture) and the
+interface tidy-up CF-8 (`zoom.js`, `toasts.js`, `keys.js`, `panes.js`, `tools/layout.mjs`).
+Rules that came with them:
+- **Nothing unseen is heard.** A new cue goes through `soundcues.js` and must pass
+  `test/sound_fog.test.js` (hidden rival = no rival; person = AI). Playwright's
+  `evaluate()` counts as a user gesture, so a probe cannot prove the gesture rule.
+- **A new pane or control must be known to `tools/layout.mjs`**, or the `mobile` gate
+  (four screens, `SCREEN=<name>` for one) cannot see it. Measure the layout in
+  Norwegian too. The stylesheet cannot override a `--type-*` token: `main.js` writes
+  those on the root element.
+- **A roof sign may hide no street** (`hidesStreet`, all four views). A place on a
+  district border shows two districts: measure a district well inside it
+  (`INSIDE=8 ONLY=colour node debugging/dbg_feel.mjs`).
+- The look set was re-pinned after the signage and is the approved one (D83, D84).
+- Probes: `node debugging/dbg_sound.mjs` (offline levels of every sound),
+  `node debugging/dbg_layout.mjs` (overlaps and tap sizes). Questions run to Q142.
+
 **Remaining in M7**:
 the VM deploy (7e) and native GPU perf (7f) — both need the owner's hardware.
 **M8 — opposition and site security — 8a–8k done** (alarms, cameras, beams,

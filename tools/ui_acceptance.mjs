@@ -306,6 +306,51 @@ async function main() {
     check("a stance button changes the agent's stance server-side", changed,
       `stance stayed ${stanceBefore}`);
 
+    // --- the keyboard (CF-8) ------------------------------------------------
+    // A key presses the button it is printed on, and nothing where there is no button.
+    const stance = () => page.evaluate(() => window.__smView.agents.find((a) => a.state === 1)?.stance);
+    const cells = () => page.evaluate(() => window.__smCamera().cells);
+    const settle = async (read, ok) => { let x = await read(); for (let i = 0; i < 40 && !ok(x); i++) { await sleep(150); x = await read(); } return x; };
+    const printed = await evalT(() => ({ on: document.documentElement.classList.contains("keys"),
+      sneak: getComputedStyle(document.querySelector("#stance button"), "::after").content }), undefined, "read the key on a button");
+    check("where there is a mouse the keys are printed on the buttons", printed.on && printed.sneak === '"1"', JSON.stringify(printed));
+    await page.keyboard.press("3");
+    const hurried = await settle(stance, (x) => x === 2);
+    await page.keyboard.press("1");
+    check("1 and 3 sneak and hurry, server-side", hurried === 2 && await settle(stance, (x) => x === 0) === 0);
+    await page.keyboard.press("2");
+    const wide = await cells();
+    await page.keyboard.press("-");
+    const wider = await cells();
+    await page.keyboard.press("+");
+    check("+ and - go from one zoom step to the next and back", wide === 3.5 && wider === 5 && await cells() === 3.5, JSON.stringify([wide, wider]));
+    const evacUp = () => page.evaluate(() => window.__smView.hq?.evacActive ?? 0);
+    await page.keyboard.press("c");
+    await page.keyboard.press("v");
+    const upNow = await settle(evacUp, (x) => x === 1);
+    await page.keyboard.press("c");
+    check("V raises the beacon and C calls it off", upNow === 1 && await settle(evacUp, (x) => x === 0) === 0);
+    const focus = () => page.evaluate(() => ({ open: !document.getElementById("cityinfo").hidden, at: document.activeElement?.id || document.activeElement?.textContent,
+      ring: document.activeElement?.matches(":focus-visible") && getComputedStyle(document.activeElement).outlineStyle }));
+    await page.focus("#city-btn");
+    await page.keyboard.press("i");
+    const opened = await focus();
+    await page.keyboard.press("ArrowRight");
+    const moved = await focus();
+    await page.keyboard.press("Escape");
+    const closed = await focus();
+    check("I opens City Info with the focus on its tab, the arrows change tabs, Esc closes and gives the focus back",
+      opened.open && opened.at === "BOARD" && opened.ring === "solid" && moved.at === "LOG" && !closed.open && closed.at === "city-btn", JSON.stringify({ opened, moved, closed }));
+    await page.keyboard.press("?");
+    const list = await evalT(() => { const r = document.getElementById("key-list").getBoundingClientRect(); return { rows: document.querySelectorAll("#key-list li").length, high: r.height }; }, undefined, "read the list of keys");
+    check("? shows the list of keys", list.rows > 15 && list.high > 100, JSON.stringify(list));
+    await evalT(() => { document.querySelector("#city-tabs button").click(); document.querySelector("#cityinfo .close").click(); }, undefined, "close City Info");
+    // Tab goes through what he does, then the camera, then City Info: the order they are read in.
+    await page.focus("#stance button");
+    const order = [];
+    for (let i = 0; i < 8; i++) { order.push(await page.evaluate(() => document.activeElement.closest("#stance, #hand, #camera")?.id || document.activeElement.id)); await page.keyboard.press("Tab"); }
+    check("the Tab key goes left stack, camera, in that order", order.join() === "stance,stance,stance,hand,hand,camera,camera,camera", order.join());
+
     // --- the weapon in the hand (WH-1) -------------------------------------
     // Draw and holster through the real socket. The shot comes last of all.
     const hand = (slot) => evalT((i) => {
@@ -334,17 +379,21 @@ async function main() {
     await pressHand(DISRUPTOR);
     const warned = await until(toasts, (x) => x.some((s) => WARN.test(s)));
     h = await hand(DISRUPTOR);
+    const asking = await evalT(() => document.querySelector('#hand [data-item="1"]').classList.contains("asking"), undefined, "read the button");
+    check("and the button itself asks", asking);
     check("under protection the first press only warns", warned.some((s) => WARN.test(s)) && h.drawn === 0, JSON.stringify({ warned, h }));
     await pressHand(DISRUPTOR);
     h = await until(() => hand(DISRUPTOR), (x) => x.drawn === DISRUPTOR + 1);
     check("the second press draws, and the server agrees", h.drawn === DISRUPTOR + 1 && h.pressed === "true", JSON.stringify(h));
     const radarDrawn = await radarWidth();
-    check("the radar makes room while a weapon is drawn", radarDrawn > 0 && radarDrawn < radarFull * 0.6, `${radarFull} -> ${radarDrawn}`);
+    check("the radar makes room while a weapon is drawn", radarDrawn > 0 && radarDrawn < radarFull * 0.7, `${radarFull} -> ${radarDrawn}`);
     const ended = await until(toasts, (x) => x.some((s) => /protection ended/i.test(s)));
     h = await until(() => hand(DISRUPTOR), (x) => !x.shield);
     check("drawing ended the protection, and the page says so", ended.some((s) => /protection ended/i.test(s)) && !h.shield, JSON.stringify({ ended, h }));
 
     await evalT(() => document.querySelectorAll("#stance button")[2].click(), undefined, "press HURRY");
+    const saysNo = await until(() => evalT(() => document.querySelectorAll("#stance button")[2].classList.contains("refused"), undefined, "read the refused button"), Boolean);
+    check("the button that was refused shows it", saysNo);
     const refused = await until(toasts, (x) => x.some((s) => /holster your weapon/i.test(s)));
     check("a refusal is a sentence, not the engine's word for it",
       refused.some((s) => /holster your weapon/i.test(s)) && !refused.some((s) => /[a-z]_[a-z]/.test(s)), JSON.stringify(refused));

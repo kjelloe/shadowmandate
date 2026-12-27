@@ -8,6 +8,8 @@
 //   MOMENTS=1 …                                         # a shot, a miss, the dropship, the way out, stunned
 //   AREA=1 …                                            # the four kinds of compound instead
 //   CLIENT_DIR=/old/client …                            # another client
+//   CITY=4711 NTH=3 …                                   # another city, and its fourth such street
+//   AT=12.5,20.1 …                                      # exactly here (dbg_feel names its strongest picture)
 //   OUT=reports/feel/name …                             # name-<district>-<hour>.png
 //
 // The operative stands where dbg_look_set.mjs puts him, in a city that has the district.
@@ -26,7 +28,7 @@ import { CLASSES, TILE_CLASS, pickSpots, seededRandom } from "./feel_lib.mjs";
 
 const env = process.env, PORT = Number(env.PROBE_PORT ?? 9321), SIZE = 64, ROOT = new URL("../", import.meta.url).pathname;
 const OUT = env.OUT ?? "reports/feel/photo", W = Number(env.W ?? 960), H = Number(env.H ?? 540);
-const PLACES = [[1000, ["residential", "commercial", "government", "research", "port"]], [4711, ["industrial"]]];
+const PLACES = env.CITY ? [[Number(env.CITY), (env.ONLY ?? "commercial").split(",")]] : [[1000, ["residential", "commercial", "government", "research", "port"]], [4711, ["industrial"]]];
 const HOURS = { day: [{ dark: 0, dusk: 0 }, 0], dusk: [{ dark: 0.5, dusk: 1 }, 0], night: [{ dark: 1, dusk: 0 }, 0], rain: [{ dark: 1, dusk: 0 }, 1] };
 const wanted = (env.ONLY ?? "commercial,residential,industrial,port,government,research").split(","), hours = (env.HOURS ?? "day,dusk,night,rain").split(",");
 
@@ -90,7 +92,8 @@ try {
     const spots = pickSpots(tiles, SIZE, 400, seededRandom(Number(env.SPOTS ?? 2025)));
     const styleOf = (x, y) => TRAIT_STYLES[districts.traits[districts.owner[y * SIZE + x]]];
     for (const style of styles.filter((s) => wanted.includes(s))) {
-      const spot = spots.filter(({ x, y }) => [-3, 0, 3].every((dx) => [-3, 0, 3].every((dy) => styleOf(Math.floor(x) + dx, Math.floor(y) + dy) === style)))[Number(env.NTH ?? 0)];
+      const spot = spots.filter(({ x, y }) => [-3, 0, 3].every((dx) => [-3, 0, 3].every((dy) => styleOf(Math.floor(x) + dx, Math.floor(y) + dy) === style)))[Number(env.NTH ?? 0)] ?? spots[0];
+      if (env.AT) [spot.x, spot.y] = env.AT.split(",").map(Number);
       const a = placeAgent(state, { cellX: Math.floor(spot.x), cellY: Math.floor(spot.y) });
       a.x = Math.round(spot.x * 256); a.y = Math.round(spot.y * 256); a.targetX = a.x; a.targetY = a.y;
       const view = { ...buildView(state, 0, state.rules.detection), tick: Number(env.TICK ?? 4000) };

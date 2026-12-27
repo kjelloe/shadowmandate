@@ -500,7 +500,7 @@ export function blockMassing(tiles, size, seed, districts = null) {
         const h = storeys * storey + FACADE.parapet * (1 + 0.1 * hash2(seed ^ 0x9a7a, x, y));
         const tone = clamp01(baseTone + (hash2(seed ^ 0x0b70, x, y) - 0.5) * 0.12);
         const box = cellBox(tiles, size, seed, x, y, joined);
-        instances.push({ x, y, ...box, h, storeys, tone, paint, style, sub: false });
+        instances.push({ x, y, ...box, h, storeys, tone, paint, style, sub: false, lot: ay * size + ax });
         const wallAt = ([dx, dy]) => (dx ? Math.abs((dx > 0 ? box.x1 : box.x0) - x - 0.5)
           : Math.abs((dy > 0 ? box.z1 : box.z0) - y - 0.5));
         const on = (dir) => ({ x, y, dirX: dir[0], dirZ: dir[1], wall: wallAt(dir), style });

@@ -49,7 +49,7 @@ export async function openScene({ tiles, size, seed = 4711, districts = null, wi
   client.setTerrain(tiles, size, seed, districts);
   const { scene } = client.inspect();
   return {
-    client, scene,
+    client, scene, canvas,
     draw(view, seconds = 1 / 60) { clock += seconds * 1000; client.draw(view); },
     // Where every vehicle of this frame stands.
     cars() {

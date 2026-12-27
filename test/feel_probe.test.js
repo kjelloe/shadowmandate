@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  CLASSES, TILE_CLASS, GROUND_CLASSES, seededRandom, roadAxis, pickSpots, pickWalks,
+  CLASSES, TILE_CLASS, GROUND_CLASSES, seededRandom, roadAxis, pickSpots, pickWalks, spotsInside,
   percentile, pictureShares, hiddenStats, wallToWall, jumpStats, arrivalTimes,
 } from "../debugging/feel_lib.mjs";
 import { TILE_COUNT } from "../engine/terrain.js";
@@ -64,4 +64,18 @@ test("a glide is even, and a slideshow of the same length is not", () => {
   const at = arrivalTimes(400, seededRandom(5));
   assert.ok(at.every((t, i) => !i || t >= at[i - 1]), "views in order");
   assert.ok(at.some((t, i) => i && t - at[i - 1] > 140), "no view was ever late");
+});
+
+test("a place inside a district has nothing but that district round it, and no place counts twice", () => {
+  const world = makeWorld(), tiles = Array.from(world.map.cells), { size } = world;
+  const districts = { owner: world.districtOwner, traits: world.districts.map((d) => d.trait) };
+  const inside = spotsInside(pickSpots(tiles, size, 1500, seededRandom(4242)), size, districts, 5);
+  assert.ok(Object.keys(inside).length >= 3, `${Object.keys(inside)}`);
+  for (const [trait, spots] of Object.entries(inside)) {
+    assert.ok(spots.length && spots.length <= 5);
+    assert.equal(new Set(spots.map((s) => `${Math.floor(s.x)},${Math.floor(s.y)}`)).size, spots.length);
+    for (const s of spots) for (const dx of [-3, 0, 3]) for (const dy of [-3, 0, 3]) {
+      assert.equal(String(districts.traits[districts.owner[(Math.floor(s.y) + dy) * size + Math.floor(s.x) + dx]]), trait);
+    }
+  }
 });

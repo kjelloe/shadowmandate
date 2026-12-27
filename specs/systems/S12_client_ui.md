@@ -15,23 +15,27 @@ with pure tested model modules; mobile is the same client gated on
 | Splash terminal | SHADOW MANDATE boot sequence (D8 strings), world status, DROP IN | 01 §Splash |
 | Briefing | Firm, callsign, district, ledger + world news on return visits | S05, S10 |
 | Drop zone select | fog-filtered top-down, zone markers, 15s auto-pick | S05 |
-| **HUD (in-world)** | diorama canvas; stance selector (Sneak/Move/Hurry); detection indicator (own state); district heat fuzz (3-step, D20); active contract tracker; cache readout; alarm toasts | S02, S03, S06 |
-| Mission board (at HQ) | 5 offers (D18), tier stars, heat column, timers; loadout button; evac button | S06 |
-| Loadout | Primary + Tool slots (vehicle from M6) | S04 |
+| **HUD (in-world)** | diorama canvas; a row along the top (detection, heat fuzz of D20, day or night; the mission; bank and cache); left stack (stance, hand, notices); right stack (camera, City Info, what this place offers, the beacon); radar; toasts. "The layout" below | S02, S03, S06 |
+| Mission board | the first tab of City Info: running jobs, 5 offers (D18) with tier and pay | S06 |
+| Loadout | not built: the items are the buttons of the hand | S04 |
 | Building overlay | portrait + dialogue options / shop catalog | S09 |
-| Standoff panel | rival identity, 10s radial, Engage/Withdraw/Negotiate | S08 |
-| Evac overlay | 30s countdown, HOLD THE HQ, interruption states | S05 |
+| Standoff panel | rival identity, a bar of 10s, Engage/Withdraw/Negotiate; at the lower edge, never over the operative | S08 |
+| Evac beacon | 30s countdown, HOLD THE HQ, interruption states, CALL OFF; in the right stack, where the EVAC button was | S05 |
 | Debrief | extraction summary, FIRM REPUTATION bar, ledger delta | S05 |
 
 ## Touch model (pinned from design doc)
 
-Tap terrain = move (Move stance) · double-tap = Hurry · tap site/NPC in range
-= contextual action menu · tap own HQ = board/loadout/evac · persistent
-stance selector · pinch zoom. Buttons ≥ 44px on coarse pointers.
+Tap terrain = move, in the stance that is set · double-tap = Hurry · tap a marked target =
+use what is in the hand · two fingers = zoom, and drag the city. What a place offers (go
+inside, begin, cut the power, ...) is a button in the right stack while it is on offer;
+there is no menu on a site or a person. A finger is an order when it is LIFTED, within 24px
+of where it came down, and only if no second one joined it. Buttons ≥ 44px, on every
+pointer but for the tabs of City Info in a desktop window (36px high).
 
 ## Model modules (pure, unit-tested; thin DOM/canvas views)
 
-`models.js` holds them all, `hand.js` the weapon, `motion.js` the walk. Session seam:
+`models.js` holds most, `hand.js` the weapon, `controls.js` the buttons, `motion.js` the walk,
+`zoom.js`, `toasts.js`, `keys.js` and `panes.js` the interface (CF-8). Session seam:
 `session.js` — every module reads `session.view` and calls `session.send()`.
 
 ## Renderer
@@ -169,8 +173,7 @@ ids, so the client cannot tint ground by district without a view change.
 
 ## To pin
 
-`❑` HUD layout wireframe (M3 slice, with screenshot gallery) · `⚙` zoom
-bounds, camera tilt copied from Fireline then adjusted.
+Nothing left: the layout is measured (below), the zooms are tokens, the tilt is D54.
 
 ## Playtest 3 additions (2026-08-18)
 
@@ -320,7 +323,7 @@ rival (red flash) and walks the captive off. Rules it lives under:
 ## City Info (CI-1, owner-ruled 2026-08-28)
 
 One panel, reachable from the splash and the field. It began with these five tabs and has
-eleven now (CI-2, CI-3/CI-4 below).
+twelve now (CI-2, CI-3/CI-4 below, SETTINGS from CF-8).
 
 | Tab | Owns | Source |
 |---|---|---|
@@ -413,7 +416,7 @@ Built from `specs/10_reference_city_feel_plan.md`. Client only.
 - **Drawing offsets stay inside the cell.** Patrols and passers-by keep to one
   pavement (`pavementOffset`); anyone on a door cell is drawn at its street side
   (`doorFront`).
-- **The pixel look** (`pixelpass.js`) is a setting in City Info, off by default,
+- **The pixel look** (`pixelpass.js`) is a setting in City Info (SETTINGS), off by default,
   kept per browser in `sm_pixel_look`.
 - **The instrument** is `debugging/dbg_feel.mjs`. It draws real views with the
   real `createScene()` and counts pixels; `CLIENT_DIR` points it at another copy
@@ -476,8 +479,6 @@ what was allowed is `rejected`. The client works out no range, line or protectio
   socket, walks up under protection, draws, is hit, and has the suppressor tried on it. `debugging/dbg_hand.mjs`
   photographs a staged street with the shipped page and the real engine.
 
-**Not built:** sound (CF-5).
-
 ## Playing in another tab (2026-12-25; D78/Q100, Q99)
 
 - `#elsewhere` is a screen like the splash: shown and hidden, never rebuilt. It comes
@@ -525,7 +526,7 @@ sends; the engine refuses, `reject.*` says why. The hostile presses are function
 - **Firms** are called by the name the view gives, else "FIRM n" in the player's language.
 - **A phone held sideways, or any low window**, gets the splash in two columns, so that the
   code shown once is inside the screen; there the lines at the left of the HUD stand side by
-  side. The rest of the city has not been laid out for a sideways phone.
+  side. The rest is laid out for a sideways phone since CF-8.
 
 ## Another city, another Firm (SV-2, 2026-12-25; D80/Q106, Q108)
 
@@ -537,3 +538,55 @@ sends; the engine refuses, `reject.*` says why. The hostile presses are function
 - A restart in which the city goes on needs nothing: the socket comes back by itself, and he
   stands where he stood, protected for two minutes (S10).
 - `npm run ui` goes through all three with a real server.
+
+## The layout (CF-8, 2026-12-27; D81/Q117, D84, specs/10 4.3 and 5.6)
+
+**The rule: nothing lies over a control, over the radar or over the operative.** Not in any
+state, on two phones, upright and sideways, with and without a notch, in both languages.
+`npm run mobile` measures every pair; `debugging/dbg_layout.mjs` photographs the same states.
+
+| Place | What | Why there |
+|---|---|---|
+| Top row | detection, heat, day or night · the mission and its objective · bank, cache | only read. Upright the mission has a second row |
+| Left stack | stance, hand, then notices: withdrawing, protection, alarm, raid, pact | what he does himself. The most urgent notice first; what does not fit above the radar is not shown |
+| Right stack | camera (2 rows; the place for "back to him" is kept free), CITY INFO, what this place offers, EVAC or the running beacon | what the city offers |
+| Lower left | radar, 180px, 116 on a narrow screen, 108 on a low one, less with a weapon drawn | |
+| Lower edge | toasts, the standoff under them | below him |
+
+- **Panes.** Wide window: at the right, inside the right stack. Low and wide: the building and
+  the custody between the stacks; City Info over the right half, and the right stack goes away
+  meanwhile. Upright: from below to just under him; the radar and the offers go away
+  meanwhile. On the splash City Info is alone and what is behind it is `inert`.
+- **He is never behind a pane**: `panes.js` says where the free part of the picture is, and the
+  camera stands him in it (`shiftPicture`), so taps and marks go on fitting.
+- **A standoff puts City Info away**: ten seconds to answer. Its buttons do nothing for the first
+  0.4 s, for a finger that was on its way to something else.
+- **City Info's tabs are one row that scrolls**, 44px high, the chosen one always in sight with a
+  piece of the next. Chosen over groups because a group is a second press on the way to the
+  board, and over rows because they took 200 of a phone's 290 pixels. A desktop window has
+  room for all of them. SETTINGS is the last: pixel look, rain, sound, the list of keys.
+- **Safe areas**: every edge is `--at-l/-r/-t/-b`, which is .5rem and the phone's own inset.
+- **Toasts** (`toasts.js`): one at a time on a low screen, two elsewhere. The others wait, and
+  while one waits a toast stays 1.6 s instead of 4. The same text is not said twice. With a weapon
+  drawn they stand low, at the right or high: the first place that covers nobody he can hit.
+- **A button says**: ready, busy (sent, no answer yet), asking (the first press only warned, Q94),
+  refused (a red edge and a shake; the toast has the reason), switched off, or it is not there.
+- **Zoom steps** are tokens (`camera.steps`: 1.5, 2.5, 3.5, 5, 8, 14, 24, 40, 70 cells across). Wheel,
+  buttons and keys go to the next one that looks different; a pinch follows the fingers and
+  ends on the nearest. The picture glides there. Until he has chosen, the first step
+  that shows 3.5 cells across and 1.9 down: 3.5 on a phone upright and on 16:9, 5 on a phone of
+  844x390 or an ultrawide screen. What he chose stays, through drawing and turning the phone.
+- **The radar shows the frame of the picture** at its true size, in `marks.viewFrame`.
+- **The legend's swatches have the shape of the mark** (dot, ring, line, dashes, frame), because
+  several marks share a colour.
+- **Keys** (`keys.js`): a key presses a button and does nothing while the button is not there, so it
+  can never do what the page does not offer. Printed on the buttons, and listed under
+  SETTINGS and with `?`, where there is a mouse or a key has been pressed; never in a
+  catalogue line. `M` is the sound. There is no key for walking.
+- **Focus** goes top to bottom, left to right; into a pane when it opens and back when it closes.
+  Districts are buttons too.
+- `--type-display-tracking` cannot be overridden in the stylesheet: `main.js` writes it on the root
+  element. Small screens set `--tracking`. (The rule for phones had never worked.)
+
+**Not built:** doors that open for everybody and going inside seen (specs/10, 3.6), rings that fade
+when he stands in them (5.6), the name of whoever is first in the way (6.6).

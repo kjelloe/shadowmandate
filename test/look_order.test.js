@@ -213,7 +213,7 @@ test("SCENE: the paler wall reaches the buildings and the rims of their roofs, o
 // (The nearest is always the bone white of an unseen operative.)
 const SIGN_HUE = 20, GLOW_APART = 0.06, PALE_APART = 0.03;
 const SIGNS = [
-  ...districts.flatMap(([name, s]) => [...(s.neon ?? []), s.shopfront].filter(Boolean).map((hex) => [`${name} sign`, hex])),
+  ...districts.flatMap(([name, s]) => [...(s.neon ?? []), s.shopfront, ...(tokens.dressing.signage[name].hues ?? []).filter((hex) => hueOf(hexParts(hex)).saturation >= 0.3)].filter(Boolean).map((hex) => [`${name} sign`, hex])),
   ["roof beacon", terrain.roofDecor.beacon],
   ["tail light", body.taillight], ["port lamp", tokens.effects.ship.port], ["starboard lamp", tokens.effects.ship.starboard],
   ...tokens.dressing.vending.concat(tokens.dressing.lanterns).filter((hex) => hueOf(hexParts(hex)).saturation >= 0.3).map((hex) => ["dressing", hex]),
@@ -226,7 +226,7 @@ const GLOWS = [
 // Pale lights that show their hex: head lights, stalls, lit columns, painted numbers.
 const PALE = [
   ["head light", body.headlight], ["stall", tokens.dressing.stallLight], ["column", tokens.dressing.columnLight],
-  ["badge", tokens.dressing.badge], ["train window", tokens.traffic.train.window], ["behind a door", body.indoors],
+  ["badge", tokens.dressing.badge], ...districts.flatMap(([name]) => (tokens.dressing.signage[name].hues ?? []).map((hex) => [`${name} light`, hex])), ["train window", tokens.traffic.train.window], ["behind a door", body.indoors],
 ];
 
 test("no sign or light is close to a colour that means something", () => {
@@ -425,6 +425,15 @@ test("SCENE: a sign's light is opened with the sign, a lamp's with its post", as
   const lamps = city.emitters.filter((e) => e.post).length, marked = city.glow.parts.halo.geometry.attributes.glowWall.array.filter((v, i) => i % 4 === 3 && v === 1).length;
   assert.ok(lamps > 0 && lamps < city.emitters.length);
   assert.equal(marked, lamps);
+});
+
+test("SCENE: the halo of a sign hangs in front of all of it, and one behind its house stays there", async () => {
+  const stage = await openScene({ tiles: street(), size: SIZE, districts: { owner: new Array(SIZE * SIZE).fill(0), traits: [TRAIT_STYLES.indexOf("commercial")] } });
+  const { halo } = stage.client.inspect().city.glow.parts;
+  const [, base, more] = halo.material.vertexShader.match(/mv\.z \+= ([\d.]+) \+ \(dot\(glowWall\.xy, glowToward\) < 0\.0 \? 0\.0 : ([\d.]+) \* \(glowShape\.y \+ glowWall\.z\)\)/).map(Number);
+  // A board `width` to each side and `tall` up and down comes toward the camera by half of
+  // the one and 0.71 of the other (45 degrees round, 45 down).
+  for (const [width, tall] of [[0.42, 0.07], [0.22, 0.12], [0, 0.35], [0.45, 0.075]]) assert.ok(base + more * (width + tall) > 0.5 * width + 0.71 * tall + 0.05, `${width} by ${tall}`);
 });
 
 test("SCENE: a tent on open ground is two people high and opens in front of the operative", async () => {

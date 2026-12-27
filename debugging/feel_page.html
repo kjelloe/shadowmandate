@@ -40,11 +40,17 @@ window.setup = ({ tiles, size, seed, districts, classes, tileClass }) => {
   tileMap.value = new THREE.DataTexture(bytes, size, size);
   tileMap.value.needsUpdate = true;
   mapSize.value = size;
+  // Which district each cell belongs to, coded as the walls are: STYLES' index plus one.
+  const owner = districts?.owner, trait = Uint8Array.from(tiles.flatMap((_, i) => [owner ? districts.traits[owner[i]] + 1 : 0, 0, 0, 255]));
+  // A block that lies across a border is built in one style, whoever owns the ground.
+  for (const b of window.masses().boxes) if (b.style) trait[(b.y * size + b.x) * 4] = STYLES.indexOf(b.style) + 1;
+  styleMap.value = new THREE.DataTexture(trait, size, size);
+  styleMap.value.needsUpdate = true;
 };
 
 // The district a building belongs to, in the engine's order of traits.
 const { TRAIT_STYLES: STYLES } = await import("/js/terrain3d.js");
-const tileMap = { value: null }, mapSize = { value: 64 };
+const tileMap = { value: null }, styleMap = { value: null }, mapSize = { value: 64 };
 const PEOPLE = new Set(["rival", "patrol", "patrolAlert", "civilian", "guard", "guardAlert", "guardDown"]);
 
 function classOf(mesh) {
@@ -70,6 +76,7 @@ function codedMaterial(original, cls, whole) {
     // "Whole" means the buildings: what stands about is opened round him at all times.
     if (!whole || cls !== "mass") original.onBeforeCompile.call(original, shader, renderer);
     shader.uniforms.feelTiles = tileMap;
+    shader.uniforms.feelStyles = styleMap;
     shader.uniforms.feelSize = mapSize;
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying float vFeelUp; varying vec3 vFeelAt;")
@@ -90,9 +97,9 @@ function codedMaterial(original, cls, whole) {
         : `float feelCode = ${code(cls).toFixed(6)};`;
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>",
-        "#include <common>\nvarying float vFeelUp; varying vec3 vFeelAt; uniform sampler2D feelTiles; uniform float feelSize;")
+        "#include <common>\nvarying float vFeelUp; varying vec3 vFeelAt; uniform sampler2D feelTiles, feelStyles; uniform float feelSize;")
       .replace("#include <dithering_fragment>",
-        `#include <dithering_fragment>\nfloat feelStyle = 0.0;\n${out}\ngl_FragColor = vec4(feelCode, feelStyle, 0.0, 1.0);`);
+        `#include <dithering_fragment>\nfloat feelStyle = texture2D(feelStyles, vFeelAt.xz / feelSize).r;\n${out}\ngl_FragColor = vec4(feelCode, feelStyle, 0.0, 1.0);`);
   };
   m.customProgramCacheKey = () => `feel-${cls}-${whole}-${original.userData.style}-${original.customProgramCacheKey()}`;
   return m;
@@ -324,6 +331,8 @@ window.shot = ({ view, quarter, picture = false, png = false }) => {
     const pixels = grab(), lum = Array(CLASSES.length).fill(0);
     // Walls by district: pixels, and the sum of each part of their colour.
     const walls = STYLES.map(() => [0, 0, 0, 0]), WALL = CLASSES.indexOf("wall");
+    // Strong colour by the district it stands in, and by what it is.
+    const strongIn = Array(STYLES.length + 1).fill(0), strongOf = Array(CLASSES.length).fill(0);
     let black = 0, dark = 0, bright = 0, strong = 0;
     for (let i = 0; i < W * H; i++) {
       const r = pixels[i * 4], g = pixels[i * 4 + 1], b = pixels[i * 4 + 2];
@@ -333,12 +342,14 @@ window.shot = ({ view, quarter, picture = false, png = false }) => {
       if (r + g + b === 0) black++;
       if (l < 32) dark++;
       if (l >= 192) bright++;
-      if (Math.max(r, g, b) - Math.min(r, g, b) > 110) strong++;
+      if (Math.max(r, g, b) - Math.min(r, g, b) > 110) { strong++; strongIn[styles[i]]++; strongOf[classes[i]]++; }
     }
     out.lum = lum;
     out.walls = Object.fromEntries(STYLES.map((s, i) => [s, walls[i]]));
     out.figure = againstGround(pixels, classes);
     out.tones = { black, dark, bright, strong };
+    out.strongIn = Object.fromEntries(STYLES.map((s, i) => [s, strongIn[i + 1]]));
+    out.strongOf = Object.fromEntries(CLASSES.map((c, i) => [c, strongOf[i]]).filter(([, n]) => n));
     out.calls = seam.renderer.info.render.calls;
     out.triangles = seam.renderer.info.render.triangles;
   }

@@ -41,7 +41,7 @@ test("every i18n key the client uses exists in BOTH catalogs", () => {
     for (const m of src.matchAll(/key:\s*"([a-z][\w.]*)"/g)) keys.add(m[1]);
   }
   const html = readFileSync(join(ROOT, "client/index.html"), "utf8");
-  for (const m of html.matchAll(/data-i18n="([^"]+)"/g)) keys.add(m[1]);
+  for (const m of html.matchAll(/data-i18n(?:-label)?="([^"]+)"/g)) keys.add(m[1]);
 
   // CONTENT references keys too. The code-only scan missed every disguise
   // name, and six of them shipped with no translation in either locale — the

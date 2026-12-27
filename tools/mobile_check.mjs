@@ -1,13 +1,14 @@
-// tools/mobile_check.mjs — the touch model, measured (S12, slice 7b).
+// tools/mobile_check.mjs — the touch model, measured (S12, slices 7b and CF-8).
 //
-// S12 pins a mobile contract: the same client gated on (pointer: coarse), tap
-// targets >= 44px, pinch zoom, a persistent stance selector. None of that was
-// ever verified — it was CSS written in good faith and never loaded on a narrow
-// viewport. This measures it instead, on two real phone-sized viewports with
-// touch emulation on.
+// S12 pins a mobile contract: the same client gated on (pointer: coarse), tap targets
+// >= 44px, pinch zoom, a persistent stance selector. This measures it on two phones, each
+// upright and held sideways, with touch emulation on: in every state a player gets to
+// (tools/layout.mjs) no control, pane, pill or radar lies over another one or over the
+// operative, nothing is outside the screen, cut off, or too small for a thumb.
 //
 //   node tools/mobile_check.mjs           # needs playwright
 //   HEADED=1 node tools/mobile_check.mjs
+//   SCREEN=sideways-640x360 node tools/mobile_check.mjs   # one of the four, for work on it
 //
 // Exit 0 = all pass · 1 = failures listed · 2 = playwright missing.
 
@@ -15,8 +16,9 @@ import { spawn } from "node:child_process";
 import { launchBrowser } from "./browser.mjs";
 import { claimPort } from "./port.mjs";
 import { askFor, QUIET } from "./stage.mjs";
+import { SCREENS, readLayout, overTargets, setNotch, walkThrough } from "./layout.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join as joinPath } from "node:path";
 
@@ -24,22 +26,16 @@ const HEADED = process.env.HEADED === "1";
 const PORT = Number(process.env.MOBILE_PORT ?? 8981);
 const TAP_MIN = 44;          // S12: >= 44px on coarse pointers
 
-// Two shapes worth caring about: a common modern phone, and a small cheap one.
-// The small one is where layout breaks, and it is also the device most likely
-// to be compositing in software.
-const VIEWPORTS = [
-  { name: "phone-390x844", width: 390, height: 844 },
-  { name: "small-360x640", width: 360, height: 640 },
-];
-// The small one held sideways: the splash only. The city has not been laid out for it.
-const SIDEWAYS = { name: "sideways-640x360", width: 640, height: 360, splashOnly: true };
-const PEOPLE = VIEWPORTS.length + 1;
+// One player for each screen, and one who has not dropped in.
+const screens = SCREENS.filter((s) => !process.env.SCREEN || s.name === process.env.SCREEN);
+const PEOPLE = screens.length + 1;
+const NOTCHED = ["hud", "city-0", "news", "standoff"];     // looked at again with a notch and a home bar
 
 function startServer() {
   const proc = spawn(process.execPath, ["--import", "./tools/stage.mjs", "server/index.js"], {
     env: { ...process.env, PORT: String(PORT), SEED: "4711", SIZE: "64", SEAT_SECRET: QUIET,
       LEDGER_PATH: joinPath(mkdtempSync(joinPath(tmpdir(), "sm-mobile-")), "ledger.json"),
-      // One new player for each viewport, so that the one after them is turned away.
+      // So that the one after them is turned away.
       IDENTITIES_PER_ADDRESS: String(PEOPLE),
       TICK_MS: process.env.TICK_MS ?? "250" },
     stdio: ["ignore", "pipe", "pipe", "ipc"],
@@ -74,232 +70,166 @@ async function main() {
     const url = `http://127.0.0.1:${PORT}`;
     browser = await launchBrowser(chromium, { headless: !HEADED });
 
-    for (const vp of [...VIEWPORTS, SIDEWAYS]) {
-      console.log(`\n--- ${vp.name} ---`);
-      const check = (name, ok, detail = "") => {
-        if (!ok) failures.push(`[${vp.name}] ${name}${detail ? ` — ${detail}` : ""}`);
-        console.log(`${ok ? "ok  " : "FAIL"} ${name}${detail && !ok ? ` — ${detail}` : ""}`);
-      };
-
-      const ctx = await browser.newContext({
-        viewport: { width: vp.width, height: vp.height },
-        hasTouch: true, isMobile: true, deviceScaleFactor: 2,
-      });
+    const checksFor = (name) => (what, ok, detail = "") => {
+      if (!ok) failures.push(`[${name}] ${what}${detail ? ` — ${detail}` : ""}`);
+      console.log(`${ok ? "ok  " : "FAIL"} ${what}${detail && !ok ? ` — ${detail}` : ""}`);
+    };
+    const newPhone = async ({ name, width, height }, more = {}) => {
+      const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: 2, ...more });
       const page = await ctx.newPage();
-      page.on("pageerror", (e) => failures.push(`[${vp.name}] pageerror: ${e.message}`));
-      page.setDefaultTimeout(15000);
-      await page.goto(url, { waitUntil: "networkidle" });
+      page.on("pageerror", (e) => failures.push(`[${name}] pageerror: ${e.message}`));
+      page.setDefaultTimeout(20000);
+      return { ctx, page };
+    };
 
-      // A page that scrolls sideways on a phone is broken, full stop.
-      const overflowSplash = await page.evaluate(() => ({
-        scrollW: document.documentElement.scrollWidth,
-        clientW: document.documentElement.clientWidth,
-      }));
-      check("splash does not scroll horizontally", overflowSplash.scrollW <= overflowSplash.clientW + 1,
-        JSON.stringify(overflowSplash));
-
-      // A first visit is the tallest splash there is: it carries the recovery code,
-      // which is shown once. The code's words differ in length, so the longest are
-      // put in, or this would pass on one run and fail on the next.
-      await page.waitForFunction(() => !document.getElementById("recovery").hidden);
-      // Whether these are all there and inside the screen, and what is not.
-      const outside = (ids) => page.evaluate((names) => names.map((id) => {
-        const e = document.getElementById(id), r = e.getBoundingClientRect();
-        return { id, box: [r.left, r.top, r.right, r.bottom].map(Math.round), cut: e.scrollWidth > e.clientWidth + 1,
-          ok: r.height > 0 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight };
-      }).filter((p) => !p.ok || p.cut), ids);
-      // The title gives way on a screen this low (style.css).
-      const SPLASH = [...(vp.height > 480 ? ["wordmark"] : []), "splash-terminal", "drop-in", "splash-city", "claim-open"];
-      const longest = await page.evaluate(() => {
-        const el = document.getElementById("recovery");
-        el.textContent = el.textContent.replace(/[a-z]+(-[a-z]+){3,}/, (code) => code.replace(/[a-z]+/g, "obsidian"));
-        return el.textContent.includes("obsidian");
+    for (const vp of screens) {
+      console.log(`\n--- ${vp.name} ---`);
+      const check = checksFor(vp.name), { ctx, page } = await newPhone(vp), cdp = await ctx.newCDPSession(page);
+      let walks = 0;                                     // orders to walk that left the page
+      page.on("websocket", (ws) => ws.on("framesent", ({ payload }) => { if (/"command":\{"type":20,/.test(payload)) walks++; }));
+      const total = { states: 0, controls: 0, overlaps: 0, smallest: Infinity };
+      const clear = (what, got) => {
+        const wrong = ["overlaps", "small", "outside", "cut"].filter((k) => got[k].length).map((k) => `${k}: ${got[k].join("; ")}`);
+        if (got.sideways) wrong.push("the page scrolls sideways");
+        total.states++; total.controls += got.controls; total.overlaps += got.overlaps.length; total.smallest = Math.min(total.smallest, got.smallest ?? Infinity);
+        check(`${what}: ${got.controls} controls, everything in its own place`, got.controls > 0 && !wrong.length, wrong.join(" | "));
+      };
+      // What else has to be so in a state, beside its layout.
+      const also = {
+        // A first visit is the tallest splash there is: it carries the recovery code, which
+        // is shown once. The code's words differ in length, so the longest are put in, or
+        // this would pass on one run and fail on the next.
+        async splash() {
+          const longest = await page.evaluate(() => {
+            const el = document.getElementById("recovery");
+            el.textContent = el.textContent.replace(/[a-z]+(-[a-z]+){3,}/, (code) => code.replace(/[a-z]+/g, "obsidian"));
+            return el.textContent.includes("obsidian");
+          });
+          check("the longest recovery code there can be is put in", longest);
+          clear("splash with it", await readLayout(page, { tap: TAP_MIN }));
+        },
+        async claim() {
+          const claim = await page.evaluate(() => ({ said: document.getElementById("claim-error").textContent,
+            field: parseFloat(getComputedStyle(document.getElementById("claim-code")).fontSize) }));
+          check("a refused code is answered in words, in a field no phone zooms into", /not a recovery code/i.test(claim.said) && claim.field >= 16, JSON.stringify(claim));
+        },
+        async hud() {
+          const mini = await page.evaluate(() => { const r = document.getElementById("minimap").getBoundingClientRect(); return (r.width * r.height) / (innerWidth * innerHeight); });
+          check("the radar takes less than a quarter of the screen", mini > 0 && mini < 0.25, `${Math.round(mini * 100)}%`);
+          await fingers();
+        },
+        async drawn() {
+          // Real messages: he asks for HURRY, which a drawn weapon refuses, and the longest
+          // text there is stands in the place of the refusal.
+          const longest = Object.values(JSON.parse(readFileSync("client/i18n/no.json", "utf8"))).filter((x) => /beskyttet i \{0\}/.test(x)).sort((a, b) => b.length - a.length)[0];
+          await page.tap("#stance button:nth-child(3)");
+          await page.waitForSelector(".toast");
+          await page.evaluate((text) => { document.querySelector(".toast").textContent = text; }, longest.replace("{0}", "58"));
+          const { places, used, out, messages } = await overTargets(page);
+          console.log(`     messages stand ${used.join(", ")}`);
+          check("neither the longest message nor the radar covers a target at full range, or him", places === 16 && messages > 0 && !out.length, out.join("; "));
+        },
+        async "city-0"() {
+          const free = await page.evaluate(() => {
+            const him = window.__smFigure(), pane = document.getElementById("cityinfo").getBoundingClientRect();
+            return Math.round(Math.max(pane.left - him.right, pane.top - him.bottom));
+          });
+          check("he stands well clear of City Info, not at its edge", free >= 40, `${free}px`);
+          const strip = await page.evaluate(() => {
+            const el = document.getElementById("city-tabs"), tabs = [...el.children];
+            const tops = new Set(tabs.map((b) => Math.round(b.getBoundingClientRect().top)));
+            return { rows: tops.size, high: el.getBoundingClientRect().height, tabs: tabs.length, first: tabs[0].getAttribute("aria-selected") };
+          });
+          check("the tabs of City Info are one row, and it opens on the first", strip.rows === 1 && strip.high < 60 && strip.first === "true" && strip.tabs === 12, JSON.stringify(strip));
+        },
+      };
+      // Whichever tab is chosen, it is in sight, and so is a piece of what comes next.
+      const chosenTab = () => page.evaluate(() => {
+        const strip = document.getElementById("city-tabs").getBoundingClientRect(), r = document.querySelector("#city-tabs [aria-selected=true]").getBoundingClientRect();
+        return { inside: r.left >= strip.left - 1 && r.right <= strip.right + 1, r: [r.left, r.right], strip: [strip.left, strip.right] };
       });
-      const missing = await outside([...SPLASH, "recovery"]);
-      check("first visit: title, numbers, buttons and recovery code are all inside the screen",
-        longest && missing.length === 0, JSON.stringify(missing));
+      // Two fingers: the picture follows them, ends on a step, and nobody is sent walking.
+      const fingers = async () => {
+        const look = async () => ({ ...await page.evaluate(() => window.__smCamera()), walks });
+        const steps = JSON.parse(readFileSync("client/assets/metadata/style_tokens.json", "utf8")).camera.steps;
+        const at = { x: vp.width / 2, y: vp.height / 2 }, both = (d) => [{ x: at.x - d, y: at.y, id: 1 }, { x: at.x + d, y: at.y, id: 2 }];
+        const touch = (type, touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+        const before = await look();
+        await touch("touchStart", both(20).slice(0, 1));
+        await touch("touchStart", both(20));
+        for (const d of [24, 28, 32, 36]) await touch("touchMove", both(d));
+        const during = await look();
+        await touch("touchEnd", []);
+        await sleep(600);
+        const after = await look();
+        check("two fingers zoom, the picture ends on a step, and he does not walk off",
+          during.cells < before.cells && steps.includes(after.cells) && after.cells < before.cells && after.walks === before.walks, JSON.stringify({ before, during, after }));
+        await page.tap("#zoom-out");
+        const back = await look();
+        check("the zoom button goes one step the other way", back.cells === steps[steps.indexOf(after.cells) + 1], JSON.stringify(back));
+        if (back.cells < before.cells) await page.tap("#zoom-out");
+        await touch("touchStart", both(0).slice(0, 1));
+        await touch("touchEnd", []);
+        await sleep(300);
+        check("one finger is an order to walk, when it is lifted", walks === after.walks + 1, `${after.walks} -> ${walks}`);
+      };
+      const done = await walkThrough(page, proc, url, async (name, { show, tab } = {}) => {
+        clear(tab ? `${name} (${tab})` : name, await readLayout(page, { show, tap: TAP_MIN }));
+        if (tab) { const at = await chosenTab(); if (!at.inside) check(`the tab ${tab} is in sight when it is chosen`, false, JSON.stringify(at)); }
+        await also[name]?.();
+        if (!NOTCHED.includes(name)) return;
+        await setNotch(cdp, vp);
+        await sleep(300);
+        const set = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--safe-b"));
+        check("the browser says there is a notch", parseFloat(set) > 0, set);
+        clear(`${name}, with a notch`, await readLayout(page, { tap: TAP_MIN }));
+        await setNotch(cdp, vp, false);
+        await sleep(300);
+      }, { tap: true });
+      check("every state was reached", done !== undefined && total.states >= 34, `${total.states}`);
+      console.log(`${vp.name}: ${total.states} looks, ${total.controls} controls, ${total.overlaps} overlaps, smallest target ${total.smallest}px`);
 
-      // Every visible control must be thumb-sized BEFORE we go anywhere.
-      const smallOnSplash = await page.evaluate((min) => {
-        const out = [];
-        for (const el of document.querySelectorAll("button, [role=button], li[data-zone]")) {
-          if (el.offsetParent === null) continue;
-          const r = el.getBoundingClientRect();
-          if (r.width === 0 && r.height === 0) continue;
-          if (r.height < min || r.width < min) {
-            out.push(`${el.id || el.className || el.tagName}=${Math.round(r.width)}x${Math.round(r.height)}`);
-          }
-        }
-        return out;
-      }, TAP_MIN);
-      check(`splash tap targets >= ${TAP_MIN}px`, smallOnSplash.length === 0, smallOnSplash.join(", "));
+      // The other-tab screen (Q100), by tap.
+      const second = await ctx.newPage();
+      await second.goto(url);
+      await page.waitForFunction(() => !document.getElementById("elsewhere").hidden, null, { timeout: 30000 }).catch(() => {});
+      const away = await page.evaluate(() => !document.getElementById("elsewhere").hidden && document.getElementById("cityinfo").hidden);
+      check("another tab takes the seat, and this one says so", away);
+      clear("the other-tab screen", await readLayout(page, { tap: TAP_MIN }));
+      await page.tap("#take-over");
+      const back = await page.waitForFunction(() => !document.getElementById("world").hidden, null, { timeout: 30000 }).catch(() => null);
+      check("a tap takes the seat back", !!back);
+      await ctx.close();
+    }
 
-      // The way back with a code: by tap, with a refusal on the screen, and back again.
-      await page.tap("#claim-open");
-      await page.fill("#claim-code", "what was it again");
-      await page.tap("#claim-send");
-      await page.waitForFunction(() => !document.getElementById("claim-error").hidden);
-      const claim = await page.evaluate(() => ({
-        said: document.getElementById("claim-error").textContent, field: parseFloat(getComputedStyle(document.getElementById("claim-code")).fontSize),
-        low: ["claim-code", "claim-send", "claim-back"].filter((id) => document.getElementById(id).getBoundingClientRect().height < 44),
-        scroll: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      }));
-      const lost = await outside(["claim-code", "claim-error", "claim-send", "claim-back"]);
-      check("the recovery code can be typed in, and a refusal is inside the screen", /not a recovery code/i.test(claim.said)
-        && lost.length === 0 && claim.low.length === 0 && claim.scroll <= 1 && claim.field >= 16, JSON.stringify({ claim, lost }));
-      await page.tap("#claim-back");
-      check("BACK goes back to the splash", await page.evaluate(() => !document.getElementById("splash").hidden && document.getElementById("claim").hidden));
-
-      if (vp.splashOnly) {
-        // Another visit has no code to show; with every district hot it says so, on all
-        // three screens.
-        await askFor(proc, "hot");
-        await page.reload({ waitUntil: "networkidle" });
-        await page.waitForFunction(() => /HOT DISTRICTS/.test(document.getElementById("splash-terminal").textContent)).catch(() => {});
-        for (const { name, width, height } of [...VIEWPORTS, vp]) {
+    // Another visit has no code to show; with every district hot it says so. Then the
+    // season ends, which is the longest text the debrief has. On all four screens.
+    {
+      console.log("\n--- a later visit, on every screen ---");
+      const check = checksFor("later visit"), { ctx, page } = await newPhone(SCREENS.at(-1));
+      const everywhere = async (what, there) => {
+        for (const { name, width, height } of SCREENS) {
           await page.setViewportSize({ width, height });
-          const said = await page.evaluate(() => /HOT DISTRICTS/.test(document.getElementById("splash-terminal").textContent)
-            && document.getElementById("recovery").hidden);
-          const out = await outside(height > 480 ? ["wordmark", ...SPLASH] : SPLASH);
-          check(`a later visit with hot districts fits ${name}`, said && out.length === 0, JSON.stringify({ said, out }));
+          await sleep(200);
+          const got = await readLayout(page, { tap: TAP_MIN }), shown = await page.evaluate(there);
+          const wrong = ["overlaps", "small", "outside", "cut"].flatMap((k) => got[k].map((x) => `${k}: ${x}`));
+          check(`${what} fits ${name}`, shown && !wrong.length && !got.sideways, JSON.stringify({ shown, wrong }));
         }
-        await ctx.close();
-        continue;
-      }
-
-      // Drop in and check the world HUD, which is the screen that actually has
-      // to survive a small viewport.
-      await page.tap("#drop-in");
-      let deployed = false;
-      for (let i = 0; i < 60 && !deployed; i++) {
-        await sleep(500);
-        deployed = await page.evaluate(() => window.__smDebug?.screen === "world");
-      }
-      check("drop-in works by TAP (not just click)", deployed);
-
-      if (deployed) {
-        const overflowWorld = await page.evaluate(() => ({
-          scrollW: document.documentElement.scrollWidth,
-          clientW: document.documentElement.clientWidth,
-        }));
-        check("world does not scroll horizontally",
-          overflowWorld.scrollW <= overflowWorld.clientW + 1, JSON.stringify(overflowWorld));
-
-        const smallInWorld = await page.evaluate((min) => {
-          const out = [];
-          for (const el of document.querySelectorAll("#hud button, #stance button, #hud [role=button]")) {
-            if (el.offsetParent === null) continue;
-            const r = el.getBoundingClientRect();
-            if (r.width === 0 && r.height === 0) continue;
-            if (r.height < min || r.width < min) {
-              out.push(`${el.id || el.textContent.trim().slice(0, 12)}=${Math.round(r.width)}x${Math.round(r.height)}`);
-            }
-          }
-          return out;
-        }, TAP_MIN);
-        check(`HUD tap targets >= ${TAP_MIN}px`, smallInWorld.length === 0, smallInWorld.join(", "));
-
-        // The hand (WH-1) is there on a phone too, and the two sides of the HUD
-        // do not run into each other.
-        const sides = await page.evaluate(() => {
-          const box = (id) => document.getElementById(id).getBoundingClientRect();
-          return { hand: document.querySelectorAll("#hand button").length, left: box("hud-left").right, right: box("hud-right").left };
-        });
-        check("the hand's buttons are on screen beside the rest", sides.hand === 2 && sides.left <= sides.right, JSON.stringify(sides));
-
-        // The minimap must not eat the screen on a small device.
-        const mini = await page.evaluate(() => {
-          const el = document.getElementById("minimap");
-          const r = el.getBoundingClientRect();
-          return { w: r.width, h: r.height, vw: window.innerWidth, vh: window.innerHeight };
-        });
-        const miniFrac = (mini.w * mini.h) / (mini.vw * mini.vh);
-        check("minimap takes less than a quarter of the screen", miniFrac < 0.25,
-          `${Math.round(mini.w)}x${Math.round(mini.h)} = ${Math.round(miniFrac * 100)}% of viewport`);
-
-        // Nothing in the HUD may sit off-screen where a thumb cannot reach it.
-        const offscreen = await page.evaluate(() => {
-          const out = [];
-          for (const el of document.querySelectorAll("#hud-left, #hud-right, #stance, #hand, #protection, #city-btn, #minimap")) {
-            if (el.offsetParent === null) continue;
-            const r = el.getBoundingClientRect();
-            if (r.right > window.innerWidth + 1 || r.bottom > window.innerHeight + 1
-              || r.left < -1 || r.top < -1) {
-              out.push(`${el.id}=[${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.right)},${Math.round(r.bottom)}]`);
-            }
-          }
-          return out;
-        });
-        check("no HUD element sits off-screen", offscreen.length === 0,
-          `${offscreen.join(" ")} (viewport ${vp.width}x${vp.height})`);
-
-        // The board is the pane a player opens most. It folded into City Info
-        // (owner-ruled 2026-08-29) and is its DEFAULT tab, so opening City Info
-        // opens the board. It must still fit and scroll on a phone.
-        // internally rather than pushing the page sideways.
-        await page.evaluate(() => document.getElementById("city-btn")?.click());
-        await sleep(800);
-        const board = await page.evaluate(() => {
-          const el = document.getElementById("cityinfo");
-          if (el.hidden) return null;
-          const r = el.getBoundingClientRect();
-          return {
-            left: r.left, right: r.right, top: r.top, bottom: r.bottom,
-            vw: window.innerWidth, vh: window.innerHeight,
-            scrollW: document.documentElement.scrollWidth,
-            clientW: document.documentElement.clientWidth,
-          };
-        });
-        check("board overlay opens", board !== null);
-        if (board) {
-          check("board overlay fits the viewport horizontally",
-            board.left >= -1 && board.right <= board.vw + 1,
-            `left=${Math.round(board.left)} right=${Math.round(board.right)} vw=${board.vw}`);
-          check("open board does not cause horizontal scroll",
-            board.scrollW <= board.clientW + 1, `${board.scrollW} > ${board.clientW}`);
-          const rowsSmall = await page.evaluate((min) => {
-            const out = [];
-            for (const el of document.querySelectorAll("#board-list button")) {
-              const r = el.getBoundingClientRect();
-              if (r.height < min) out.push(`row=${Math.round(r.width)}x${Math.round(r.height)}`);
-            }
-            return out;
-          }, TAP_MIN);
-          check(`board rows >= ${TAP_MIN}px tall`, rowsSmall.length === 0, rowsSmall.join(", "));
-        }
-
-        // The other-tab screen (Q100), over the board that was open, by tap.
-        const second = await ctx.newPage();
-        await second.goto(url);
-        const pane = () => page.evaluate(() => {
-          const box = (el) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); };
-          const button = document.getElementById("take-over"), [l, t, r, b] = box(button);
-          return {
-            shown: !document.getElementById("elsewhere").hidden, board: !document.getElementById("cityinfo").hidden,
-            boxes: [...document.querySelectorAll("#elsewhere > *")].map(box), button: [r - l, b - t],
-            onTop: document.elementFromPoint((l + r) / 2, (t + b) / 2) === button,
-            scrollW: document.documentElement.scrollWidth, vw: window.innerWidth, vh: window.innerHeight,
-          };
-        });
-        let away = await pane();
-        for (let i = 0; i < 60 && !away.shown; i++) { await sleep(250); away = await pane(); }
-        check("the other-tab screen fits, with a thumb-sized button nothing covers",
-          away.shown && !away.board && away.onTop && away.button.every((n) => n >= TAP_MIN) && away.scrollW <= away.vw + 1
-            && away.boxes.every(([l, t, r, b]) => l >= 0 && t >= 0 && r <= away.vw && b <= away.vh), JSON.stringify(away));
-        await page.tap("#take-over");
-        let back = false;
-        for (let i = 0; i < 60 && !back; i++) {
-          await sleep(250);
-          back = await page.evaluate(() => !document.getElementById("world").hidden);
-        }
-        check("a tap takes the seat back", back);
-        await second.close();
-      }
+      };
+      await page.goto(url, { waitUntil: "networkidle" });
+      await page.waitForFunction(() => !document.getElementById("recovery").hidden);
+      await askFor(proc, "hot");
+      await page.reload({ waitUntil: "networkidle" });
+      await page.waitForFunction(() => /HOT DISTRICTS/.test(document.getElementById("splash-terminal").textContent)).catch(() => {});
+      await everywhere("a splash with hot districts", () => /HOT DISTRICTS/.test(document.getElementById("splash-terminal").textContent) && document.getElementById("recovery").hidden);
+      await askFor(proc, "seasonEnd");
+      await page.waitForFunction(() => !document.getElementById("debrief").hidden, null, { timeout: 30000 }).catch(() => {});
+      await everywhere("the end of a season", () => /HAS ENDED/.test(document.getElementById("debrief-terminal").textContent) && !document.getElementById("debrief").hidden);
       await ctx.close();
     }
 
     // Turned away at the door (D79/Q105), in a Norwegian browser on the small phone.
-    const { width, height } = VIEWPORTS.at(-1);
+    const { width, height } = SCREENS[1];
     const late = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, locale: "nb-NO" });
     const page = await late.newPage();
     await page.goto(url);
@@ -327,7 +257,7 @@ async function main() {
     for (const f of failures) console.error("  - " + f);
     process.exit(1);
   }
-  console.log("\nmobile check OK: the viewports fit, tap targets are thumb-sized, overlays reachable");
+  console.log("\nmobile check OK: on four screens nothing lies over anything else, and every target is thumb-sized");
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

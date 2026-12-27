@@ -15,15 +15,18 @@ import { createCutaway, CUT_LEFT } from "./cutaway.js";
 
 // How an emitter behaves in time. "faulty" and the two blinks keep the pace of the
 // lamp heads, which the scene switches by the world tick.
-export const GLOW_MODES = { steady: 0, blinkA: 1, blinkB: 2, neon: 3, beacon: 4 };
+export const GLOW_MODES = { steady: 0, blinkA: 1, blinkB: 2, neon: 3, beacon: 4, run: 5, paint: 6 };
 
 const PULSE = `
-  uniform float glowTick, glowNight, glowWet, glowStrength;
+  uniform float glowTick, glowNight, glowWet, glowStrength, glowStill;
   float glowPulse(float mode, float phase) {
     if (mode < 0.5) return 1.0;
     float odd = mod(floor(glowTick / 6.0), 2.0);
     if (mode < 1.5) return 1.0 - odd;
     if (mode < 2.5) return odd;
+    // Light that walks along the writing is the same amount of light. And under reduced
+    // motion, or on a slow machine, nothing flickers (the lamps' blink is the scene's).
+    if (mode > 4.5 || glowStill > 0.5) return 0.85;
     float t = glowTick / 10.0 + phase * 40.0;
     // A tube that is failing: dim to half, never out (specs/10, 5.4).
     if (mode < 3.5) { float at = mod(t, 9.0 + 14.0 * phase); return at < 1.3 && mod(at, 0.55) > 0.33 ? 0.5 : 1.0; }
@@ -50,7 +53,10 @@ const instanced = (data, width) => new THREE.InstancedBufferAttribute(new Float3
 
 // `emitters`: [{ x, y, z, tall, radius, color, strength, mode, phase, wall: [nx, nz] | null, floor }]
 //   tall: half its height; floor: height of the ground under it; wall: which way the
-//   wall it hangs on faces; post: it is the head of a lamp post. `look`: tokens.look.glow.
+//   wall it hangs on faces; post: it is the head of a lamp post. pool: [half, half], it only
+//   lights a flat patch of that size at `floor` (a roof). tube: a long light, lying along its
+//   wall: no halo, and no reflection, which would lie on the road like paint. far: the first to go when a machine
+//   is slow. `look`: tokens.look.glow.
 // `noise`: citylook's texture. `things`, `posts`: the scene's cut-aways for what stands
 // about and for lamp posts (cutaway.js): A LIGHT IS OPENED WITH WHAT SHINES.
 export function createGlow(emitters, look, noise, { things = null, posts = null } = {}) {
@@ -59,48 +65,54 @@ export function createGlow(emitters, look, noise, { things = null, posts = null 
     ...(things ?? shut).uniforms, cutPostRadii: (posts ?? shut).uniforms.cutRadii,
     glowTick: { value: 0 }, glowNight: { value: 1 }, glowWet: { value: 0 }, glowStrength: { value: 1 },
     glowToward: { value: new THREE.Vector2(0, 1) }, glowClimb: { value: 1 }, glowNoise: { value: noise },
-    glowDay: { value: look.day },
+    glowDay: { value: look.day }, glowStill: { value: 0 },
   };
   const group = new THREE.Group(), color = new THREE.Color();
   let mirrorOn = true;
   const geometry = (list) => {
-    const g = square(), at = [], shine = [], shape = [], wall = [];
+    const g = square(), at = [], shine = [], shape = [], wall = [], size = [];
     for (const e of list) {
       color.set(e.color);
       at.push(e.x, e.y, e.z, e.floor ?? 0);
       shine.push(color.r * e.strength, color.g * e.strength, color.b * e.strength);
       shape.push(e.radius, e.tall ?? 0, GLOW_MODES[e.mode ?? "steady"], e.phase ?? 0);
       wall.push(e.wall?.[0] ?? 0, e.wall?.[1] ?? 0, e.width ?? 0, e.post ? 1 : 0);
+      size.push(e.pool?.[0] ?? 0, e.pool?.[1] ?? 0);
     }
     g.setAttribute("glowAt", instanced(at, 4));
     g.setAttribute("glowShine", instanced(shine, 3));
     g.setAttribute("glowShape", instanced(shape, 4));
     g.setAttribute("glowWall", instanced(wall, 4));
+    g.setAttribute("glowPool", instanced(size, 2));
     g.instanceCount = list.length;
     return g;
   };
   const HEAD = `
-    attribute vec4 glowAt, glowShape, glowWall; attribute vec3 glowShine;
+    attribute vec4 glowAt, glowShape, glowWall; attribute vec3 glowShine; attribute vec2 glowPool;
     uniform vec2 glowToward; uniform float glowClimb, glowDay;
     ${PULSE}${CUT_LEFT}
     varying vec2 vAt; varying vec3 vShine; varying float vShare; varying vec3 vWorld;
     float shine() { return glowPulse(glowShape.z, glowShape.w) * mix(glowDay, 1.0, glowNight) * glowStrength * cutLeft(glowAt.xyz, glowWall.w, dot(glowWall.xy, glowToward) < 0.0 ? 1.6 : 1.0); }`;
   const add = (name, list, vertex, fragment, extra) => {
     if (!list.length) return null;
+    // What a slow machine leaves out stands last.
+    list = [...list.filter((e) => !e.far), ...list.filter((e) => e.far)];
     const mesh = new THREE.Mesh(geometry(list), material({ ...uniforms, glowStrength: { value: look[name] } }, HEAD + vertex, fragment, extra));
     mesh.frustumCulled = false;
-    mesh.userData.role = "glow"; mesh.userData.glow = name; mesh.userData.live = true;
+    mesh.userData.role = "glow"; mesh.userData.glow = name; mesh.userData.near = list.filter((e) => !e.far).length; mesh.userData.all = list.length; mesh.userData.live = true;
     group.add(mesh);
     return mesh;
   };
 
-  // The halo faces the camera, a little in front of what shines.
-  const halo = add("halo", emitters, `
+  // The halo faces the camera, in front of all of what shines: a long board stands askew
+  // to it, and where it came through, the light ended at a line across the writing. A sign on the far side
+  // of its house stays behind the house.
+  const halo = add("halo", emitters.filter((e) => !e.pool && !e.tube), `
     void main() {
       vShine = glowShine * shine(); vAt = position.xy; vWorld = glowAt.xyz;
       vec4 mv = viewMatrix * vec4(glowAt.xyz, 1.0);
       mv.xy += position.xy * vec2(glowShape.x + glowWall.z * 0.7, glowShape.x + glowShape.y * 0.75);
-      mv.z += 0.12;
+      mv.z += 0.12 + (dot(glowWall.xy, glowToward) < 0.0 ? 0.0 : 0.75 * (glowShape.y + glowWall.z));
       gl_Position = projectionMatrix * mv;
     }`, `${SOFT}
     void main() { gl_FragColor = vec4(vShine * softDisc(), 1.0);${OUT}
@@ -121,11 +133,13 @@ export function createGlow(emitters, look, noise, { things = null, posts = null 
   { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide });
 
   // On the paving in front of it, for what hangs low enough to light it.
-  const spill = add("spill", emitters.filter((e) => e.wall && e.y - (e.tall ?? 0) < 0.75), `
+  const spill = add("spill", emitters.filter((e) => e.pool || (e.wall && e.y - (e.tall ?? 0) < 0.75)), `
     void main() {
-      vShine = glowShine * shine() * smoothstep(0.9, 0.2, glowAt.y - glowShape.y); vAt = position.xy;
+      bool pool = glowPool.x > 0.0;
+      vShine = glowShine * shine() * (pool ? 1.0 : smoothstep(0.9, 0.2, glowAt.y - glowShape.y)); vAt = position.xy;
       vec2 along = vec2(-glowWall.y, glowWall.x);
       vec2 p = glowAt.xz + glowWall.xy * (0.17 + position.y * 0.24) + along * position.x * (0.2 + glowWall.z);
+      if (pool) p = glowAt.xz + position.xy * glowPool.xy;
       vWorld = vec3(p.x, glowAt.w + 0.006, p.y);
       gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
     }`, `${SOFT}
@@ -134,7 +148,7 @@ export function createGlow(emitters, look, noise, { things = null, posts = null 
   { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, side: THREE.DoubleSide });
 
   // In wet ground: long toward the camera, broken up by the hollows the water lies in.
-  const mirror = add("mirror", emitters.filter((e) => e.y < look.mirrorBelow), `
+  const mirror = add("mirror", emitters.filter((e) => !e.pool && !e.tube && e.y < look.mirrorBelow), `
     void main() {
       vShine = glowShine * shine() * glowWet; vAt = position.xy;
       vec2 across = vec2(glowToward.y, -glowToward.x);
@@ -154,13 +168,15 @@ export function createGlow(emitters, look, noise, { things = null, posts = null 
 
   return {
     group, uniforms, parts: { halo, wash, spill, mirror },
-    frame({ tick, dark, wet, toward, tilt }) {
+    frame({ tick, dark, wet, toward, tilt, still = false }) {
+      uniforms.glowStill.value = still ? 1 : 0;
       uniforms.glowTick.value = tick; uniforms.glowNight.value = dark; uniforms.glowWet.value = wet;
       uniforms.glowToward.value.set(toward.x, toward.z);
       uniforms.glowClimb.value = 1 / Math.tan(tilt);
       if (mirror) mirror.visible = mirrorOn && wet > 0.01;
     },
-    show({ halos, mirrors }) {
+    show({ halos, mirrors, far = true }) {
+      for (const m of [halo, wash, spill, mirror]) if (m) m.geometry.instanceCount = far ? m.userData.all : m.userData.near;
       if (halo) halo.visible = halos;
       if (wash) wash.visible = halos;
       mirrorOn = mirrors;

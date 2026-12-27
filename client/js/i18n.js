@@ -27,4 +27,10 @@ export function applyStatic(root = document) {
   for (const el of root.querySelectorAll("[data-i18n]")) {
     el.textContent = t(el.getAttribute("data-i18n"));
   }
+  // A button with a sign on it instead of a word: the word is for whoever cannot see it.
+  for (const el of root.querySelectorAll("[data-i18n-label]")) {
+    const text = t(el.getAttribute("data-i18n-label"));
+    el.setAttribute("aria-label", text);
+    if (el.tagName === "BUTTON") el.title = text;
+  }
 }

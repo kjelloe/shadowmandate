@@ -39,7 +39,7 @@ function used() {
     for (const key of keys) out.add(key);
   }
   for (const m of client.matchAll(/"([a-z][\w]*(?:\.\w+)+)"/g)) out.add(m[1]);
-  for (const m of read("client/index.html").matchAll(/data-i18n="([^"]+)"/g)) out.add(m[1]);
+  for (const m of read("client/index.html").matchAll(/data-i18n(?:-label)?="([^"]+)"/g)) out.add(m[1]);
   for (const file of ["payloads", "disguises"]) {
     for (const m of read(`data/buildings/${file}.json`).matchAll(/"(?:key|greetKey|quietKey)":\s*"([^"]+)"/g)) out.add(m[1]);
   }
@@ -52,9 +52,9 @@ test("no line in the catalogues is one that nobody can see", () => {
   assert.deepEqual(Object.keys(EN).filter((key) => !seen.has(key)), []);
 });
 
-test("no line names a key of the keyboard unless the page listens for it", () => {
-  const listens = /addEventListener\("key(down|up|press)"/.test(client);
-  assert.ok(!listens, "the page has a keyboard handler now: test the hints against it");
+// Which key it is stands in keys.js alone; the page prints it beside the word, and only
+// where there is a keyboard. In a line it could not be taken away on a phone.
+test("no line names a key of the keyboard", () => {
   for (const [lang, texts] of Object.entries({ EN, NO })) {
     for (const [key, text] of Object.entries(texts)) {
       assert.ok(!/\((ENTER|ESC|SPACE|MELLOMROM|TAB|[A-Z])\)/.test(text), `${lang} ${key}: ${text}`);

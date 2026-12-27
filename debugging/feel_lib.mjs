@@ -52,6 +52,19 @@ export function pickSpots(tiles, size, count, random) {
   return out;
 }
 
+// Of these spots the first `each` in every district that stand well inside it, so that
+// what is measured there is that district and not its neighbours: { trait: [spot] }.
+export function spotsInside(spots, size, { owner, traits }, each, reach = 3) {
+  const out = {}, at = (x, y) => (x < 0 || y < 0 || x >= size || y >= size ? null : traits[owner[y * size + x]]);
+  for (const s of spots) {
+    const cx = Math.floor(s.x), cy = Math.floor(s.y), trait = at(cx, cy), steps = [-reach, 0, reach];
+    if (!steps.every((dx) => steps.every((dy) => at(cx + dx, cy + dy) === trait))) continue;
+    const list = (out[trait] ??= []);
+    if (list.length < each && !list.some((o) => Math.floor(o.x) === cx && Math.floor(o.y) === cy)) list.push(s);
+  }
+  return out;
+}
+
 // Kerb-side walks along the game's own routes, one point each 0.75 cell.
 export function pickWalks(tiles, size, count, random, route) {
   const cells = roadCells(tiles, size);

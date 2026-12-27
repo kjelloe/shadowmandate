@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <title>Shadow Mandate</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -63,77 +63,99 @@
     <canvas id="minimap" width="180" height="180"></canvas>
     <!-- Words over the picture: what an aim line says, what a shot did. -->
     <div id="over-view" aria-hidden="true"></div>
+    <!-- What he is and what he owns along the top; what he does himself on the left;
+         the camera, City Info and what this place offers on the right; the radar at the
+         lower left; what is said to him at the bottom. The order here is the order of
+         the Tab key. -->
     <div id="hud">
+      <div id="objective-arrow" hidden><span></span></div>
+      <div id="hud-top">
+        <div id="hud-state" class="group">
+          <div id="detection" class="pill"></div>
+          <div id="heat" class="pill"></div>
+          <div id="phase" class="pill"></div>
+        </div>
+        <div id="mission-banner" hidden>
+          <span id="mission-kind"></span>
+          <span id="mission-stage"></span>
+          <span id="objective" hidden></span>
+        </div>
+        <div id="hud-money" class="group">
+          <div id="bank" class="pill"></div>
+          <div id="cache" class="pill"></div>
+        </div>
+      </div>
       <div id="hud-left">
         <div id="stance" class="chips"></div>
         <div id="hand" class="chips" hidden></div>
-        <div id="protection" class="pill" hidden></div>
-        <div id="withdrawing" class="pill" data-i18n="hand.withdrawing" hidden></div>
-        <div id="detection" class="pill"></div>
-        <div id="heat" class="pill"></div>
-        <div id="phase" class="pill"></div>
-        <div id="alarm" class="pill" hidden></div>
-        <div id="raid" class="pill" hidden></div>
-        <div id="pact" class="pill" hidden></div>
-      </div>
-      <div id="mission-banner" hidden>
-        <span id="mission-kind"></span>
-        <span id="mission-stage"></span>
+        <div id="notices">
+          <div id="withdrawing" class="pill" data-i18n="hand.withdrawing" hidden></div>
+          <div id="protection" class="pill" hidden></div>
+          <div id="alarm" class="pill" hidden></div>
+          <div id="raid" class="pill" hidden></div>
+          <div id="pact" class="pill" hidden></div>
+        </div>
       </div>
       <div id="hud-right">
-        <div id="zoom">
-          <button id="zoom-in" aria-label="zoom in">+</button>
-          <button id="zoom-out" aria-label="zoom out">&minus;</button>
+        <div id="camera">
+          <button id="zoom-in" data-i18n-label="camera.zoomIn">+</button>
+          <button id="zoom-out" data-i18n-label="camera.zoomOut">&minus;</button>
+          <button id="recentre" data-i18n-label="camera.recentre" hidden>&#9678;</button>
+          <button id="rot-left" data-i18n-label="camera.turnLeft">&#8630;</button>
+          <button id="rot-right" data-i18n-label="camera.turnRight">&#8631;</button>
         </div>
-        <div id="camera-controls">
-          <button id="rot-left" aria-label="rotate left">&#8630;</button>
-          <button id="rot-right" aria-label="rotate right">&#8631;</button>
-          <button id="recentre" aria-label="recentre" hidden>&#9678;</button>
-        </div>
-        <div id="bank" class="pill"></div>
-        <div id="cache" class="pill"></div>
-        <div id="objective" class="pill" hidden></div>
         <button id="city-btn" class="primary" data-i18n="city.title"></button>
-        <button id="enter-btn" data-i18n="building.enter" hidden></button>
-      <button id="cut-btn" data-i18n="junction.cut" hidden></button>
-      <button id="lift-btn" data-i18n="access.lift" hidden></button>
-        <button id="suppress-btn" data-i18n="hand.suppress" hidden></button>
-        <button id="rescue-btn" data-i18n="street.rescue" hidden></button>
-        <button id="capture-btn" data-i18n="street.capture" hidden></button>
-        <button id="begin-btn" class="primary" hidden></button>
-        <button id="exit-area-btn" data-i18n="area.exit" hidden></button>
-        <button id="takedown-btn" data-i18n="area.takedown" hidden></button>
-        <button id="hack-btn" data-i18n="area.hack" hidden></button>
-        <button id="evac-btn" data-i18n="evac.raise"></button>
+        <div id="actions">
+          <button id="begin-btn" class="primary" hidden></button>
+          <button id="enter-btn" data-i18n="building.enter" hidden></button>
+          <button id="rescue-btn" data-i18n="street.rescue" hidden></button>
+          <button id="capture-btn" data-i18n="street.capture" hidden></button>
+          <button id="suppress-btn" data-i18n="hand.suppress" hidden></button>
+          <button id="cut-btn" data-i18n="junction.cut" hidden></button>
+          <button id="lift-btn" data-i18n="access.lift" hidden></button>
+          <button id="takedown-btn" data-i18n="area.takedown" hidden></button>
+          <button id="hack-btn" data-i18n="area.hack" hidden></button>
+          <button id="exit-area-btn" data-i18n="area.exit" hidden></button>
+          <button id="evac-btn" data-i18n="evac.raise"></button>
+        </div>
+        <!-- He goes on playing while he waits for the ship, so this is no pane: it stands
+             where the EVAC button was. -->
+        <div id="evac" hidden>
+          <h2 data-i18n="evac.beaconActive"></h2>
+          <p id="evac-eta" role="timer"></p>
+          <p id="evac-note" data-i18n="evac.hold"></p>
+          <button id="evac-cancel" data-i18n="evac.callOff"></button>
+        </div>
       </div>
-      <div id="objective-arrow" hidden><span></span></div>
-      <div id="toasts"></div>
+      <div id="dock">
+        <div id="toasts" role="status"></div>
+        <div id="standoff" hidden>
+          <h2 data-i18n="standoff.title"></h2>
+          <p id="standoff-who"></p>
+          <div id="standoff-timer"><span></span></div>
+          <div class="row">
+            <button data-choice="0" data-i18n="standoff.engage"></button>
+            <button data-choice="1" data-i18n="standoff.withdraw"></button>
+            <button data-choice="2" data-i18n="standoff.negotiate"></button>
+          </div>
+          <p id="standoff-answer" role="status" hidden></p>
+        </div>
+      </div>
     </div>
 
     <div id="intro" hidden>
-      <p class="intro-note intro-tl" data-i18n="intro.stance"></p>
-      <p class="intro-note intro-tr" data-i18n="intro.board"></p>
-      <p class="intro-note intro-tr2" data-i18n="intro.evac"></p>
-      <p class="intro-note intro-bl" data-i18n="intro.radar"></p>
       <div id="intro-card">
         <h2 data-i18n="intro.welcome"></h2>
         <p data-i18n="intro.move"></p>
         <p data-i18n="intro.goal"></p>
         <p data-i18n="intro.begin"></p>
+        <!-- Beside what they speak of on a large screen, in the card on a small one. -->
+        <p class="intro-note intro-tl" data-i18n="intro.stance"></p>
+        <p class="intro-note intro-tr" data-i18n="intro.board"></p>
+        <p class="intro-note intro-tr2" data-i18n="intro.evac"></p>
+        <p class="intro-note intro-bl" data-i18n="intro.radar"></p>
         <button id="intro-dismiss" class="primary" data-i18n="intro.go"></button>
       </div>
-    </div>
-
-    <div id="standoff" class="overlay" hidden>
-      <h2 data-i18n="standoff.title"></h2>
-      <p id="standoff-who"></p>
-      <div id="standoff-timer"><span></span></div>
-      <div class="row">
-        <button data-choice="0" data-i18n="standoff.engage"></button>
-        <button data-choice="1" data-i18n="standoff.withdraw"></button>
-        <button data-choice="2" data-i18n="standoff.negotiate"></button>
-      </div>
-      <p id="standoff-answer" role="status" hidden></p>
     </div>
 
     <div id="building" class="overlay" hidden>
@@ -141,7 +163,7 @@
       <h2 id="building-title"></h2>
       <p id="building-greet"></p>
       <ul id="building-options"></ul>
-      <button class="close" aria-label="leave">&#10005;</button>
+      <button class="close" data-i18n-label="building.leave">&#10005;</button>
     </div>
 
     <!-- Playtest 13, finding 2: "Agent captured. When what?" Centre screen,
@@ -150,13 +172,6 @@
       <h2 data-i18n="captured.title"></h2>
       <p id="captured-where"></p>
       <ul id="captured-options"></ul>
-    </div>
-
-    <div id="evac" class="overlay" hidden>
-      <h2 data-i18n="evac.beaconActive"></h2>
-      <p id="evac-eta"></p>
-      <p id="evac-note" data-i18n="evac.hold"></p>
-      <button id="evac-cancel" data-i18n="evac.callOff"></button>
     </div>
   </section>
   <!-- City Info (owner-ruled 2026-08-28): tabbed reference on the world, your
@@ -167,7 +182,7 @@
        where a second click costs real time. -->
   <div id="cityinfo" class="overlay" hidden>
     <h2 data-i18n="city.title"></h2>
-    <div id="city-tabs" role="tablist"></div>
+    <div id="city-tabs" role="tablist" data-i18n-label="city.title"></div>
     <div id="city-body">
       <!-- The board keeps its own elements and its own signature-guarded
            renderers (renderBoard / renderActive). The panel SHOWS and HIDES
@@ -180,14 +195,21 @@
         <ul id="active-list"></ul>
         <h2 data-i18n="board.title"></h2>
         <ul id="board-list"></ul>
+        <p id="board-empty" data-i18n="board.empty"></p>
       </div>
       <div id="city-pane-legend" hidden></div>
       <div id="city-pane-rows"></div>
+      <div id="city-pane-settings" hidden>
+        <div id="settings">
+          <button id="pixel-look" aria-pressed="false"></button>
+          <button id="rain-look" aria-pressed="false"></button>
+        </div>
+        <div id="sound-settings"></div>
+        <div id="key-list"></div>
+      </div>
     </div>
-    <button id="pixel-look" aria-pressed="false"></button>
-    <button id="rain-look" aria-pressed="false"></button>
     <p id="city-note" class="note" data-i18n="city.note.session"></p>
-    <button class="close" aria-label="close">&#10005;</button>
+    <button class="close" data-i18n-label="common.close">&#10005;</button>
   </div>
 </div>
 <script type="importmap">

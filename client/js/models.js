@@ -950,7 +950,7 @@ export function transitLanes(tiles, size, minLen = 12) {
 
 // Ordered by how often a player reaches for them: the board is the mid-mission
 // tab and opens by default; the legend is reference and sits last.
-export const CITY_TABS = ["board", "log", "kit", "firm", "sortie", "history", "city", "places", "districts", "firms", "legend"];
+export const CITY_TABS = ["board", "log", "kit", "firm", "sortie", "history", "city", "places", "districts", "firms", "legend", "settings"];
 
 // One row is [labelKey, value] or [labelKey, valueKey, ...args] for translated
 // values — the same shape `standingRows` uses, so the renderer stays one loop.
@@ -1076,7 +1076,7 @@ export function firmsPanel(view, metIds) {
 // is asserted against `tokens.marks`, and anything deliberately left out has to
 // say why. A test fails on any mark that is in neither list.
 export const LEGEND_GROUPS = [
-  { key: "legend.group.you", marks: ["agentUnseen", "agentNoticed", "agentBurned", "ownHq", "dropZone", "protected", "aimClear", "aimBlocked"] },
+  { key: "legend.group.you", marks: ["agentUnseen", "agentNoticed", "agentBurned", "ownHq", "dropZone", "protected", "aimClear", "aimBlocked", "viewFrame"] },
   { key: "legend.group.threat", marks: ["patrol", "patrolAlert", "camera", "cameraDisabled",
     "beamLive", "beamDark", "guard", "guardAlert", "guardDown"] },
   { key: "legend.group.work", marks: ["objective", "siteActive", "siteOffered", "site", "pinned", "terminal"] },
@@ -1093,14 +1093,22 @@ export const LEGEND_EXCLUDED = {
   hoverCar: "ambient traffic — decoration that reacts to nothing",
 };
 
-// [{ groupKey, entries: [{ mark, colour, labelKey }] }]
+// How a mark is drawn, for its swatch: several share a colour and differ by shape only.
+// Anything not named here is a filled dot.
+const LEGEND_SHAPES = {
+  ring: ["ownHq", "objective", "pinned", "coverShop", "protected", "patrolAlert"],
+  line: ["beamLive", "beamDark", "aimClear"], dashes: ["aimBlocked"], frame: ["viewFrame"],
+};
+export const legendShape = (mark) => Object.keys(LEGEND_SHAPES).find((s) => LEGEND_SHAPES[s].includes(mark)) ?? "dot";
+
+// [{ groupKey, entries: [{ mark, colour, shape, labelKey }] }]
 export function legendRows(marks) {
   const table = marks ?? {};
   return LEGEND_GROUPS.map((g) => ({
     groupKey: g.key,
     entries: g.marks
       .filter((m) => table[m])
-      .map((m) => ({ mark: m, colour: table[m], labelKey: `legend.mark.${m}` })),
+      .map((m) => ({ mark: m, colour: table[m], shape: legendShape(m), labelKey: `legend.mark.${m}` })),
   })).filter((g) => g.entries.length);
 }
 

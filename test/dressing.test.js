@@ -10,6 +10,9 @@ import * as THREE from "three";
 import { blockMassing, roadFeatures, setTerrainTokens, createSurface, surfaceHeightAt, TRAIT_STYLES } from "../client/js/terrain3d.js";
 import { dressingPlan, buildDressing, DISTRICT_PICTURES, PARKED_AT, THING_KINDS } from "../client/js/dressing.js";
 import { buildSignData, glyphStrokes, GLYPHS, PICTURES } from "../client/js/signs.js";
+import { hidesStreet, ROOF_SIGNS } from "../client/js/signage.js";
+import { massBefore, massIndex } from "../client/js/cutaway.js";
+import { azimuthFor } from "../client/js/scene.js";
 import { bakeStill, splitMesh, createPiles, pour } from "../client/js/bake.js";
 import { weatherAt, hourAt } from "../client/js/atmosphere.js";
 import { createQuality, startLevel } from "../client/js/quality.js";
@@ -55,7 +58,9 @@ test("what hangs over a street hangs above everybody, and signs begin above a he
     assert.ok(plan.over.length > 10);
     for (const t of plan.over) assert.ok(t.y - 0.09 >= 0.5, `a cable at ${t.y}`);
     for (const s of plan.signs) {
-      const low = s.y - (s.kind === "blade" ? s.count * s.cell : s.high ?? s.cell) / 2;
+      const tall = { blade: s.count * s.cell, pylon: s.count * s.cell, tube: 0.014, gate: 0.016, post: s.long, mark: 0 }[s.kind] ?? s.high ?? s.cell;
+      const low = s.y - tall / 2;
+      assert.ok(Number.isFinite(low), `${s.kind} hangs nowhere`);
       assert.ok(low >= (s.kind === "blade" ? 0.25 : 0.18), `${s.kind} begins at ${low.toFixed(2)}`);
     }
   }
@@ -73,6 +78,127 @@ test("each district has things and pictures of its own", () => {
     assert.ok(own.length >= 1, `${style} has nothing no other district has`);
   }
   for (const { kind } of all) assert.ok(THING_KINDS.includes(kind), `nothing builds a ${kind}`);
+});
+
+// ── Signage (D84) ──────────────────────────────────────────────────────────
+
+const VIEWS4 = [0, 1, 2, 3].map(azimuthFor), onRoofs = (plan) => plan.signs.filter((s) => ROOF_SIGNS.includes(s.kind));
+const traitAt = ({ districts, size }, x, y) => TRAIT_STYLES[districts.traits[districts.owner[y * size + x]]];
+
+test("a sign on a roof covers nobody in the street whom its house does not cover already", () => {
+  for (const { plan, tiles, size, blocks } of PLANS) {
+    const index = massIndex(blocks.instances, size), signs = onRoofs(plan);
+    assert.ok(signs.length >= 15, `${signs.length} roof signs`);
+    for (const s of signs) {
+      const tall = s.kind === "pylon" ? s.count * s.cell : s.high ?? s.cell, half = (s.kind === "pylon" ? s.cell : s.wide ?? s.count * s.cell) / 2;
+      const ends = s.kind === "pylon" ? [[half, half], [half, -half], [-half, half], [-half, -half]] : [-1, 0, 1].map((k) => [s.nz * half * k, s.nx * half * k]);
+      for (const azimuth of VIEWS4) for (const [ex, ez] of ends) for (let y = s.y - tall / 2; y <= s.y + tall / 2 + 1e-9; y += tall / 6) for (const up of [0.02, 0.16]) {
+        const x = s.x + ex - Math.sin(azimuth) * (y - up), z = s.z + ez - Math.cos(azimuth) * (y - up), t = tiles[Math.floor(z) * size + Math.floor(x)];
+        if (x < 0 || z < 0 || x >= size || z >= size || t === 4) continue;
+        assert.ok(massBefore(index, x, up, z, azimuth, Math.PI / 4), `a ${s.kind} at ${s.x.toFixed(1)},${s.z.toFixed(1)} hides the street`);
+      }
+    }
+  }
+  // And the rule can say no: a tower of the same height beside the kerb.
+  const street = (x, y) => (y === 5 ? 1 : 4), index = massIndex([{ x: 5, y: 6, x0: 5, x1: 6, z0: 6.2, z1: 7, h: 0.9 }], 12);
+  assert.ok(hidesStreet(index, street, { x: 5.5, z: 6.3, half: 0.1, low: 0.9, high: 1.6 }));
+});
+
+// The sign faces of one sign, each with the way it looks.
+function facesOf(sign) {
+  const empty = { roof: [], front: [], kerb: [], wall: [], road: [], parked: [], over: [], vents: [], lamps: [], signs: [sign] };
+  const { group, emitters } = buildDressing(empty, cfg, { storey: terrain.facade.storey, uniforms: { glowTick: { value: 0 }, glowNight: { value: 1 } }, look, vehicle: null });
+  const out = [], [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3());
+  group.traverse((o) => {
+    if (o.userData.role !== "sign") return;
+    const { position } = o.geometry.attributes, { index } = o.geometry;
+    for (let i = 0; i < index.count; i += 6) {
+      [a, b, c].forEach((v, k) => v.fromBufferAttribute(position, index.getX(i + k)));
+      out.push(b.sub(a).cross(c.sub(a)).normalize().clone());
+    }
+  });
+  return { faces: out, emitters };
+}
+test("a roof sign and a tube round a roof can be read from each of the four views", () => {
+  const signs = PLANS.flatMap(({ plan }) => plan.signs);
+  for (const kind of [...ROOF_SIGNS, "tube", "mark"]) {
+    const sign = signs.find((s) => s.kind === kind && (kind !== "tube" || s.roof));
+    assert.ok(sign, `no ${kind} in two cities`);
+    const { faces } = facesOf(sign);
+    VIEWS4.forEach((azimuth, quarter) => {
+      const camera = new THREE.Vector3(Math.sin(azimuth), 1, Math.cos(azimuth)).normalize();
+      assert.ok(faces.some((n) => n.dot(camera) > 0.45), `view ${quarter} sees the back of a ${kind}`);
+      if (kind === "pylon") assert.equal(new Set(faces.filter((n) => n.dot(camera) > 0.45).map((n) => n.toArray().map(Math.round).join())).size, 2, "a tower has writing on every side");
+    });
+  }
+});
+
+test("what stands on a roof lights that roof, at its height and not beyond its edge", () => {
+  for (const { plan, blocks, size } of PLANS) {
+    const base = new Map(blocks.instances.filter((b) => !b.sub).map((b) => [b.y * size + b.x, b]));
+    for (const s of onRoofs(plan)) {
+      const b = base.get(Math.floor(s.z) * size + Math.floor(s.x)), [pool, ...more] = facesOf(s).emitters.filter((e) => e.pool);
+      assert.ok(pool && !more.length);
+      assert.ok(Math.abs(pool.floor - b.h) < 0.01, "its light hangs in the air");
+      assert.ok(pool.x - pool.pool[0] >= b.x0 - 1e-6 && pool.x + pool.pool[0] <= b.x1 + 1e-6 && pool.z - pool.pool[1] >= b.z0 - 1e-6 && pool.z + pool.pool[1] <= b.z1 + 1e-6);
+    }
+  }
+});
+
+test("a house on a corner has its sign in both streets, the same one", () => {
+  let corners = 0;
+  for (const { plan, tiles, size, blocks } of PLANS) {
+    const road = (x, y) => [1, 6].includes(tiles[y * size + x]);
+    for (const d of blocks.decor.filter((o) => o.kind === "neon")) {
+      const streets = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => road(d.x + dx, d.y + dy));
+      if (streets.length < 2) continue;
+      const hung = plan.signs.filter((s) => ["blade", "banner"].includes(s.kind) && Math.floor(s.x - s.nx * 0.2) === d.x && Math.floor(s.z - s.nz * 0.2) === d.y);
+      if (!hung.length) continue;                    // too low a house for a sign
+      corners++;
+      const house = blocks.instances.find((b) => !b.sub && b.x === d.x && b.y === d.y);
+      for (const s of hung.filter((o) => o.kind === "banner")) {
+        const [mid, from, to] = s.nx ? [s.z, house.z0, house.z1] : [s.x, house.x0, house.x1], half = (s.count * s.cell) / 2;
+        assert.ok(mid - half >= from - 0.01 && mid + half <= to + 0.01, "two boards run into each other round the corner");
+      }
+      for (const [dx, dy] of streets) assert.ok(hung.some((s) => s.nx === dx && s.nz === dy), `${d.x},${d.y}: nothing toward ${dx},${dy}`);
+      assert.equal(new Set(hung.map((s) => [s.hex, s.picture, s.v].join())).size, 1);
+    }
+  }
+  assert.ok(corners > 20, `${corners} corners`);
+});
+
+test("a tube along a ledge ends where a board hangs over it", () => {
+  let tubes = 0;
+  for (const { plan } of PLANS) {
+    const cell = (s) => [Math.floor(s.x - s.nx * 0.1), Math.floor(s.z - s.nz * 0.1), s.nx, s.nz].join();
+    const boards = new Map(plan.signs.filter((s) => ["banner", "screen"].includes(s.kind)).map((s) => [cell(s), s]));
+    for (const t of plan.signs.filter((s) => s.kind === "tube" && !s.roof)) {
+      const board = boards.get(cell(t));
+      tubes++;
+      assert.ok(!board || Math.abs(board.y - t.y) > (board.high ?? board.cell) / 2, "a tube through the writing");
+    }
+  }
+  assert.ok(tubes > 40, `${tubes} tubes on ledges`);
+});
+
+test("only shops write in light all over their roofs; near a border a district falls silent, and no two signs crowd", () => {
+  const share = {};
+  for (const city of PLANS) {
+    const { plan, size, blocks } = city, seen = new Set();
+    for (const s of onRoofs(plan)) {
+      const x = Math.floor(s.x), y = Math.floor(s.z), own = traitAt(city, x, y);
+      (share[own] ??= [0, 0])[0]++;
+      for (const dx of [-1, 0, 1]) for (const dy of [-1, 0, 1]) {
+        assert.ok(!seen.has((y + dy) * size + x + dx), "two roof signs side by side");
+        if (x + dx >= 0 && y + dy >= 0 && x + dx < size && y + dy < size) assert.equal(traitAt(city, x + dx, y + dy), own, "a roof sign at the border of a district");
+      }
+      seen.add(y * size + x);
+    }
+    for (const b of blocks.instances) if (!b.sub) (share[b.style] ??= [0, 0])[1]++;
+  }
+  const of = (style) => share[style][0] / share[style][1];
+  for (const style of TRAIT_STYLES) if (style !== "commercial") assert.ok(of(style) < of("commercial") / 3, `${style} ${of(style).toFixed(3)}, commercial ${of("commercial").toFixed(3)}`);
+  assert.equal(share.government[0] + share.residential[0], 0);
 });
 
 test("the plan is the same on every machine, and another city's is not", () => {
@@ -283,6 +409,34 @@ test("SCENE: at the lowest level the streets still have cars, lamps and signs, a
   stage.client.setQuality("high"); stage.client.setRain(true);
   stage.draw(streetView(SIZE, { agents: [operative(8, 8)] }));
   assert.ok(city.air.rain.geometry.instanceCount === look.rain.streaks && city.glow.parts.halo.visible);
+});
+
+test("SCENE: signs stand still under reduced motion and on a slow machine, which also leaves out the light of roofs first", async () => {
+  const state = async (level, reduced) => {
+    globalThis.matchMedia = (q) => ({ matches: reduced && q.includes("reduced-motion") });
+    try {
+      const stage = await openScene(street());
+      stage.client.setQuality(level);
+      stage.draw(streetView(SIZE, { agents: [operative(8, 8)] }));
+      const { city } = stage.client.inspect(), stills = [];
+      stage.scene.traverse((o) => {
+        if (o.userData.role !== "sign" || !o.geometry.attributes.pulse) return;
+        const shader = { ...THREE.ShaderLib.basic, uniforms: {} };
+        o.material.onBeforeCompile(shader);
+        assert.match(shader.vertexShader, /if \(glowStill > 0\.5\) \{ vPulse = 1\.0; signT = 0\.0; \}/);
+        stills.push(shader.uniforms.glowStill.value);
+      });
+      const { halo, wash, spill } = city.glow.parts;
+      assert.ok(stills.length && stills.every((v) => v === city.glow.uniforms.glowStill.value), "the signs and their light disagree");
+      return { still: stills[0], far: city.emitters.filter((e) => e.far).length, drawn: [halo, wash, spill].map((m) => m.geometry.instanceCount), all: [halo, wash, spill].map((m) => m.userData.all), near: city.emitters.filter((e) => !e.far).length, visible: halo.visible };
+    } finally { delete globalThis.matchMedia; }
+  };
+  const high = await state("high", false), medium = await state("medium", false), reduced = await state("high", true);
+  assert.ok(high.far > 0, "no light on roofs or ledges");
+  assert.deepEqual([high.still, medium.still, reduced.still], [0, 1, 1]);
+  assert.deepEqual(high.drawn, high.all);
+  assert.deepEqual(reduced.drawn, reduced.all, "reduced motion is not less light");
+  assert.ok(medium.visible && medium.drawn[0] === medium.near && medium.drawn.every((n, i) => n < medium.all[i]), `${medium.drawn} of ${medium.all}`);
 });
 
 test("SCENE: nothing on the ground, on a wall or in the air covers the operative", async () => {

@@ -509,7 +509,9 @@ function radarBox(width, height, drawn) {
   let w = read(base, "width");
   if (width <= 600) w = read(narrow, "width");
   else if (drawn && wide) w = Math.min(wide[1], (width * wide[2]) / 100);
-  const left = read(base, "left"), bottom = read(base, "bottom");
+  // `--at-l` and `--at-b`: the edge everything keeps to, on a screen without a notch.
+  assert.match(base, /left: var\(--at-l\); bottom: var\(--at-b\)/);
+  const left = read(CSS.match(/:root \{([^}]*--edge:[^}]*)\}/)[1], "--edge"), bottom = left;
   return { left, right: left + w, top: height - bottom - w, bottom: height - bottom };
 }
 

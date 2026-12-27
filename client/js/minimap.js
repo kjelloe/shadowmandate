@@ -60,7 +60,7 @@ export function createMinimap(canvas) {
   return {
     setTiles(next, size) { tiles = next; if (tiles) bake(size); },
     hasTiles() { return tiles !== null; },
-    draw(view, pinnedIds = null) {
+    draw(view, pinnedIds = null, frame = null) {
       if (!view) return;
       fit();
       const w = shown, h = shown;
@@ -73,6 +73,13 @@ export function createMinimap(canvas) {
         ctx.fillStyle = colour;
         ctx.beginPath(); ctx.arc(cx * s, cy * s, r, 0, Math.PI * 2); ctx.fill();
       };
+      // What the picture shows of it, at its true size, under everything that means more.
+      if (frame) {
+        ctx.strokeStyle = mark("viewFrame"); ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (const { x, y } of frame) ctx.lineTo(x * s, y * s);
+        ctx.closePath(); ctx.stroke();
+      }
       // Same colour language as the diorama — two views that disagree about
       // what is highlighted are worse than one view.
       const roles = siteRoles(view);

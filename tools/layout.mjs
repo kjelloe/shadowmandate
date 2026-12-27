@@ -1,0 +1,209 @@
+// tools/layout.mjs — what lies over what on the page (S12, CF-8): measured in the
+// browser, for the mobile gate and for debugging/dbg_layout.mjs.
+//
+// A CONTROL is anything that can be pressed, a PANE an overlay, a SIGN whatever is only
+// read. Two of them may never share a place, unless one is part of the other. What is
+// `inert` lies behind something modal and does not count; what a scrolling list has cut
+// off is not there.
+
+import { askFor } from "./stage.mjs";
+import { setTimeout as sleep } from "node:timers/promises";
+
+export const SCREENS = [
+  { name: "phone-390x844", width: 390, height: 844 },
+  { name: "small-360x640", width: 360, height: 640 },
+  { name: "sideways-844x390", width: 844, height: 390 },
+  { name: "sideways-640x360", width: 640, height: 360 },
+];
+
+// A target in every place at full range, one at a time: is it under the radar, or under
+// the messages, which move out of its way? A weapon has to be in his hand, or the picture
+// is the closer one, and a message has to be up.
+export const overTargets = (page, range = 2) => page.evaluate((range) => {
+  const him = window.__smFigure(), tall = him.bottom - him.top, half = tall * 0.4, places = [], out = [], used = new Set();
+  for (let dx = -range; dx <= range; dx++) for (const dy of new Set([range - Math.abs(dx), Math.abs(dx) - range])) places.push([dx, dy]);
+  for (const along of [range, -range]) for (const kerb of [0.4, -0.4]) places.push([along, kerb], [kerb, along]);
+  // He may stand on either pavement, and then everybody stands that much further off.
+  for (const kerb of [0, 0.4, -0.4]) for (const [x, y] of places) {
+    const dx = x + kerb, dy = y + kerb, { sx, sy } = window.__smNear(dx, dy), box = { left: sx - half, right: sx + half, top: sy - tall, bottom: sy };
+    window.__smPlaceToasts([box]);
+    used.add(document.getElementById("dock").dataset.toasts);
+    const t = document.getElementById("toasts").getBoundingClientRect();
+    for (const el of document.querySelectorAll("#hud button, #hud .pill, #mission-banner")) {
+      const r = el.getBoundingClientRect();
+      if (r.width && r.right > t.left && r.left < t.right && r.bottom > t.top && r.top < t.bottom) out.push(`${el.id || el.textContent} under toasts (${dx},${dy})`);
+    }
+    for (const id of kerb ? ["toasts"] : ["toasts", "minimap"]) {
+      const r = document.getElementById(id).getBoundingClientRect();
+      for (const [who, b] of [["a target", box], ["the operative", him]]) {
+        if (b.right > r.left && b.left < r.right && b.bottom > r.top && b.top < r.bottom) out.push(`${who} at ${Math.round(b.left)},${Math.round(b.top)} under ${id} (${dx},${dy})`);
+      }
+    }
+  }
+  return { places: places.length, used: [...used], out, messages: document.querySelectorAll(".toast").length };
+}, range);
+
+// What a phone with a notch leaves free.
+export async function setNotch(cdp, { width, height }, on = true) {
+  const insets = !on ? { left: 0, right: 0, top: 0, bottom: 0 }
+    : width > height ? { left: 47, right: 47, bottom: 21, top: 0 } : { top: 47, bottom: 34, left: 0, right: 0 };
+  await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets });
+}
+
+// `show`: ids to unhide for the measurement only. { controls, smallest, small, overlaps, outside, cut }
+export const readLayout = (page, { show = [], tap = 44 } = {}) => page.evaluate(({ show, tap }) => {
+  const forced = show.map((id) => document.getElementById(id)).filter((el) => el?.hidden);
+  for (const el of forced) el.hidden = false;
+  const CONTROL = "button, input, [role=button], [role=tab], #zone-districts li, #zone-map";
+  const PANE = ".overlay, #standoff, #evac, #intro-card, .intro-note";
+  const SIGN = ".pill, #mission-banner, #minimap, .toast, #recovery, #refused, #splash-terminal, #debrief-terminal, #zone-hint, #claim-error, .screen > h1, .screen > h2, .screen > p";
+  const css = getComputedStyle(document.documentElement);
+  const inset = (side) => parseFloat(css.getPropertyValue(`--safe-${side}`)) || 0;
+  const safe = { left: inset("l"), top: inset("t"), right: innerWidth - inset("r"), bottom: innerHeight - inset("b") };
+  const boxOf = (el) => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; };
+  const meet = (a, b) => ({ left: Math.max(a.left, b.left), top: Math.max(a.top, b.top), right: Math.min(a.right, b.right), bottom: Math.min(a.bottom, b.bottom) });
+  const real = (b, by = 0) => b.right - b.left > by && b.bottom - b.top > by;
+  const seen = (el) => {
+    let box = boxOf(el);
+    for (let up = el.parentElement; up && up !== document.body; up = up.parentElement) {
+      if (/auto|scroll|hidden|clip/.test(getComputedStyle(up).overflow)) box = meet(box, boxOf(up));
+    }
+    return box;
+  };
+  const there = (el) => el.checkVisibility({ visibilityProperty: true }) && !el.closest("[inert]") && real(boxOf(el));
+  const nameOf = (el) => el.id || el.dataset.item && `hand${el.dataset.item}` || el.textContent.trim().slice(0, 18) || el.className;
+  const all = (selector, kind) => [...document.querySelectorAll(selector)].filter(there)
+    .map((el) => ({ el, kind, name: nameOf(el), box: seen(el), pane: el.closest(PANE) })).filter((x) => real(x.box, 1));
+  const controls = all(CONTROL, "control"), things = [...controls, ...all(PANE, "pane"), ...all(SIGN, "sign")];
+
+  // Himself: where he is drawn, or the middle of the picture for a client that cannot say.
+  const world = document.getElementById("world");
+  if (!world.hidden && !document.querySelector("#intro:not([hidden])") && document.getElementById("captured").hidden) {
+    const px = innerWidth / 3.5, mid = { x: innerWidth / 2, y: innerHeight / 2 };
+    const box = window.__smFigure ? window.__smFigure() : { left: mid.x - px * 0.07, right: mid.x + px * 0.07, top: mid.y - px * 0.13, bottom: mid.y };
+    if (box) things.push({ el: document.createElement("i"), kind: "him", name: "the operative", box, pane: null });
+  }
+  const overlaps = [];
+  things.forEach((a, i) => things.slice(i + 1).forEach((b) => {
+    if (a.el === b.el || a.el.contains(b.el) || b.el.contains(a.el)) return;
+    // What stands in a pane is judged with its neighbours there; the pane speaks for it outside.
+    const inA = a.pane && a.pane !== a.el ? a.pane : null, inB = b.pane && b.pane !== b.el ? b.pane : null;
+    if (inA !== inB) return;
+    if (real(meet(a.box, b.box), 1)) overlaps.push(`${a.name} / ${b.name}`);
+  }));
+  const size = ({ el }) => { const r = el.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; };
+  const small = controls.filter((c) => Math.min(...size(c)) < tap).map((c) => `${c.name} ${size(c).join("x")}`);
+  const whole = (x) => { const b = boxOf(x.el); return x.kind !== "him" && !x.el.closest("#city-body, #city-tabs, .overlay ul") && (b.left < safe.left - 1 || b.top < safe.top - 1 || b.right > safe.right + 1 || b.bottom > safe.bottom + 1); };
+  const cutOff = ({ el, kind }) => kind !== "pane" && !/minimap|zone-map/.test(el.id) && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 2);
+  const out = {
+    controls: controls.length, smallest: controls.length ? Math.min(...controls.flatMap(size)) : null,
+    small, overlaps, outside: things.filter(whole).map((x) => x.name), cut: things.filter(cutOff).map((x) => x.name),
+    sideways: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+  };
+  for (const el of forced) el.hidden = true;
+  return out;
+}, { show, tap });
+
+// Every state a player gets to, one after the other, in the shipped page on a real server.
+// `visit(name, options)` looks at each; options go on to readLayout. `tap`: with a finger,
+// which also proves that nothing lies over what is tapped.
+export async function walkThrough(page, proc, url, visit, { tap = false } = {}) {
+  const press = (selector) => (tap ? page.tap(selector) : page.evaluate((s) => document.querySelector(s).click(), selector));
+  const seen = (selector) => page.waitForSelector(selector, { state: "visible", timeout: 30000 });
+  const gone = (selector) => page.waitForSelector(selector, { state: "hidden", timeout: 30000 });
+  const quiet = () => page.waitForFunction(() => !document.querySelector(".toast"), null, { timeout: 30000 });
+  const settled = () => sleep(700);
+
+  await page.goto(url, { waitUntil: "networkidle" });
+  await seen("#recovery");
+  await visit("splash");
+  await press("#claim-open");
+  await page.fill("#claim-code", "amber anchor atlas");
+  await press("#claim-send");
+  await seen("#claim-error");
+  await visit("claim");
+  await press("#claim-back");
+  await press("#splash-city");
+  await seen("#cityinfo");
+  await visit("splash-city");
+  await press("#cityinfo .close");
+  await press("#drop-in");
+  await seen("#zone-districts li");
+  await visit("dropzone");
+  await press("#zone-districts li");
+  await seen("#world");
+  await seen("#intro");
+  await settled();
+  await visit("intro");
+  await press("#intro-dismiss");
+  await sleep(6500);                                     // the ship has gone
+  const firm = await page.evaluate(() => window.__smDebug.firmId);
+  await visit("hud");
+
+  await press("#enter-btn");
+  await seen("#building");
+  await settled();
+  await visit("building");
+  await press("#building .close");
+  await gone("#building");
+  await page.waitForFunction(() => !document.getElementById("evac-btn").hidden);
+  await press("#evac-btn");
+  await seen("#evac-cancel");
+  await settled();
+  await visit("evac");
+  await press("#evac-cancel");
+  await gone("#evac-cancel");
+
+  await press("#city-btn");
+  await seen("#board-list button");
+  await settled();
+  const tabs = await page.evaluate(() => [...document.querySelectorAll("#city-tabs button")].map((b) => b.textContent.trim()));
+  for (let i = 0; i < tabs.length; i++) {
+    await page.evaluate((n) => document.querySelectorAll("#city-tabs button")[n].click(), i);
+    await sleep(350);
+    await visit(`city-${i}`, { tab: tabs[i] });
+  }
+  await page.evaluate(() => document.querySelector("#city-tabs button").click());
+  for (let n = 1; n <= 2; n++) {
+    await page.evaluate(() => [...document.querySelectorAll("#board-list button")][0].click());
+    await page.waitForFunction((k) => window.__smView.active.length >= k, n);
+  }
+  await seen("#active-list button.abandon");
+  await visit("city-running");
+  await press("#cityinfo .close");
+  await quiet();
+  await visit("mission");
+
+  await askFor(proc, "news", firm);
+  await seen("#raid");
+  await sleep(1500);
+  await visit("news");
+  // Everything the street can offer at one time and place.
+  await visit("busy", { show: ["enter-btn", "cut-btn", "suppress-btn", "begin-btn", "rescue-btn", "evac-btn", "recentre"] });
+  await visit("compound", { show: ["exit-area-btn", "takedown-btn", "hack-btn"] });
+  await askFor(proc, "wounded", firm);
+  await seen("#rescue-btn");
+  await quiet();
+  await visit("wounded");
+
+  // The first press may only warn; then it is in his hand.
+  const drawn = () => page.evaluate(() => window.__smView.agents.find((a) => a.state === 1)?.drawn > 0);
+  for (let i = 0; i < 6 && !await drawn(); i++) { await press('#hand [data-item="2"]'); await sleep(900); }
+  await quiet();
+  await sleep(1200);                                     // the picture has eased out
+  await visit("drawn");
+  await press('#hand [data-item="2"]');
+  await askFor(proc, "standoff", firm);
+  await seen("#standoff");
+  await settled();
+  await visit("standoff");
+  for (let i = 0; i < 6 && !await drawn(); i++) { await press('#hand [data-item="2"]'); await sleep(700); }
+  await seen("#standoff-answer");
+  await visit("standoff-answered");
+  await askFor(proc, "alone", firm);
+  await askFor(proc, "custody", firm);
+  await seen("#captured");
+  await settled();
+  await visit("captured");
+  return firm;
+}

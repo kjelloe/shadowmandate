@@ -30,7 +30,7 @@ function dressingTokens({ terrain, dressing, traffic }) {
 
 // `cutWalls` opens buildings when one hides him, `cutThings` opens everything else
 // round him at all times, `cutPosts` a lamp post only right in front of him (cutaway.js).
-export function buildCity({ tiles, size, seed, districts = null, tokens, manifest, cutWalls = null, cutThings = null, cutPosts = null, cutSmoke = cutThings }) {
+export function buildCity({ tiles, size, seed, districts = null, tokens, manifest, cutWalls = null, cutThings = null, cutPosts = null, cutSmoke = cutThings, still = false }) {
   const { terrain } = tokens, look = createCityLook(tokens.look), noise = look.uniforms.cityNoise.value;
   const group = new THREE.Group(), surface = createSurface(tiles, size, seed, districts);
   const groundAt = (x, z) => surfaceHeightAt(surface, x, z);
@@ -77,7 +77,7 @@ export function buildCity({ tiles, size, seed, districts = null, tokens, manifes
   const cfg = dressingTokens(tokens);
   const features = roadFeatures(tiles, size, seed, terrain.road);
   const plan = dressingPlan({ tiles, size, seed, districts, blocks: { instances: boxes, decor }, roads: features, groundAt }, cfg);
-  const glowClock = { glowTick: { value: 0 }, glowNight: { value: 1 } };
+  const glowClock = { glowTick: { value: 0 }, glowNight: { value: 1 }, glowStill: { value: still ? 1 : 0 } };
   const dressed = buildDressing(plan, cfg, { storey: terrain.facade.storey, uniforms: glowClock, look: tokens.look,
     patchThing: thing, patchSign: (m) => cutThings?.patch(m), vehicle: (shape, hex) => painted(vehicleGeometry(manifest, VEHICLES[shape]), hex) });
   group.add(dressed.group);
@@ -105,7 +105,9 @@ export function buildCity({ tiles, size, seed, districts = null, tokens, manifes
     // How much of it is drawn: 0, 1 or 2 (quality.js).
     setLevel(l, { rain = true } = {}) {
       level = { lamps: l > 0 };
-      glow.show({ halos: l > 0, mirrors: l > 0 });
+      // The signs stand still and the light of roofs and ledges goes before anything else does.
+      glow.show({ halos: l > 0, mirrors: l > 0, far: l > 1 });
+      glowClock.glowStill.value = still || l < 2 ? 1 : 0;
       air.show({ rainShare: rain ? [0.3, 0.55, 1][l] : 0, litters: l > 0 });
       if (air.plumes) air.plumes.visible = l > 0;
     },
@@ -115,7 +117,7 @@ export function buildCity({ tiles, size, seed, districts = null, tokens, manifes
     frame(s) {
       const time = (s.tick % 36000) / 10;
       look.frame({ time, dark: s.dark, dusk: s.dusk, wet: s.wet, rain: s.rain, focus: s.focus, toward: s.toward, span: s.span, pixel: s.pixel });
-      glow.frame({ tick: Math.max(0, s.tick % 36000), dark: s.dark, wet: s.wet, toward: s.toward, tilt: s.tilt });
+      glow.frame({ tick: Math.max(0, s.tick % 36000), dark: s.dark, wet: s.wet, toward: s.toward, tilt: s.tilt, still: glowClock.glowStill.value > 0.5 });
       glowClock.glowTick.value = s.tick % 36000; glowClock.glowNight.value = s.dark;
       air.frame({ time, rain: s.rain, focus: s.focus, span: s.span, pixel: s.pixel, light: s.air });
       traffic.frame({ tick: s.tick, dt: s.dt, dark: s.dark, focus: s.focus, near: s.near, people: s.people, groundAt, glow: light, shade, lamps: level.lamps });

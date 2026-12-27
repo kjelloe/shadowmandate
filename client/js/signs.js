@@ -5,20 +5,23 @@
 // brand and no name. What can be read is the DISTRICT: each has pictures and shapes of
 // its own, so that a street is known with the HUD hidden.
 //
-// All signs are one mesh per piece of ground, lit by themselves, with one picture
+// All signs are one mesh per large piece of ground, lit by themselves, with one picture
 // sheet. Which picture, how a tube flickers and which frame a screen shows are worked
 // out in the shader.
 
 import * as THREE from "three";
 import { hash2 } from "./terrain3d.js";
-import { CHUNK } from "./bake.js";
 import { GLOW_MODES } from "./glow.js";
 
 export const ATLAS = 512, TILE = 64;
 export const GLYPHS = 32;                 // rows 0 to 3, eight to a row
 export const PICTURES = ["ring", "bowl", "moon", "leaf", "gear", "bolt", "hook", "waves", "shield", "columns", "flask", "cells"];
 const SOLID = 32 + PICTURES.length;       // a plain lit tile
-const SCREENS = 8;                        // rows 6 and 7, two tiles wide
+export const SCREENS = 8;                        // rows 6 and 7, two tiles wide
+
+// Cells to a mesh. All signs of a usual city are one draw call: they are some twenty
+// thousand triangles, and a tall phone has few calls to spare.
+const SIGN_CHUNK = 64;
 
 const soft = (d, w) => Math.max(0, Math.min(1, (w - d) / 1.6 + 0.5));
 function stroke(px, py, [ax, ay, bx, by]) {
@@ -100,7 +103,7 @@ export const pictureTile = (name) => GLYPHS + PICTURES.indexOf(name);
 export function createSignPile(look) {
   const piles = new Map(), color = new THREE.Color();
   const face = (corners, uv, hex, k, mode, phase, frames = 0) => {
-    const key = `${Math.floor(corners[0][0] / CHUNK)},${Math.floor(corners[0][2] / CHUNK)}`;
+    const key = `${Math.floor(corners[0][0] / SIGN_CHUNK)},${Math.floor(corners[0][2] / SIGN_CHUNK)}`;
     if (!piles.has(key)) piles.set(key, { position: [], color: [], uv: [], pulse: [], index: [] });
     const p = piles.get(key), base = p.position.length / 3;
     color.set(hex).multiplyScalar(k);
@@ -115,8 +118,16 @@ export function createSignPile(look) {
     const ax = nz * wide / 2, az = -nx * wide / 2, h = high / 2;
     face([[x - ax, y - h, z - az], [x + ax, y - h, z + az], [x + ax, y + h, z + az], [x - ax, y + h, z - az]], uv, hex, k, GLOW_MODES[mode], phase, frames);
   };
+  // A face lying on its back, `along` it runs (ax, az); its top points along (-az, ax) turned.
+  const flat = (x, y, z, ax, az, wide, deep, uv, hex, { k = 1, mode = "steady", phase = 0 } = {}) => {
+    const [px, pz] = [ax * wide / 2, az * wide / 2], [qx, qz] = [az * deep / 2, -ax * deep / 2];
+    face([[x - px - qx, y, z - pz - qz], [x + px - qx, y, z + pz - qz], [x + px + qx, y, z + pz + qz], [x - px + qx, y, z - pz + qz]], uv, hex, k, GLOW_MODES[mode], phase);
+  };
   return {
     panel,
+    // On the ground of a roof: a glyph, and a plain lit strip.
+    laid: (x, y, z, ax, az, size, tile, hex, more) => flat(x, y, z, ax, az, size, size, tileUv(tile), hex, more),
+    strip: (x, y, z, ax, az, long, wide, hex, more) => flat(x, y, z, ax, az, long, wide, tileUv(SOLID), hex, more),
     glyph: (x, y, z, nx, nz, size, tile, hex, more) => panel(x, y, z, nx, nz, size, size, tileUv(tile), hex, more),
     solid: (x, y, z, nx, nz, wide, high, hex, more) => panel(x, y, z, nx, nz, wide, high, tileUv(SOLID), hex, more),
     screen: (x, y, z, nx, nz, wide, high, hex, phase) => panel(x, y, z, nx, nz, wide, high, [0.5 / ATLAS, 0.75 + 0.5 / ATLAS, 0.25 - 0.5 / ATLAS, 0.875 - 0.5 / ATLAS], hex, { phase, frames: SCREENS }),
@@ -126,28 +137,34 @@ export function createSignPile(look) {
       map.magFilter = THREE.LinearFilter; map.minFilter = THREE.LinearMipmapLinearFilter;
       map.generateMipmaps = true; map.anisotropy = 4; map.needsUpdate = true;
       const mat = new THREE.MeshBasicMaterial({ map, vertexColors: true });
-      const { glowTick, glowNight } = uniforms, cfg = { value: new THREE.Vector3(look.panel, look.day, look.frameSeconds) };
+      const { glowTick, glowNight, glowStill = { value: 0 } } = uniforms, cfg = { value: new THREE.Vector4(look.panel, look.day, look.frameSeconds, look.runSeconds) };
       mat.onBeforeCompile = (shader) => {
-        Object.assign(shader.uniforms, { glowTick, glowNight, signLook: cfg });
+        Object.assign(shader.uniforms, { glowTick, glowNight, glowStill, signLook: cfg });
         shader.vertexShader = shader.vertexShader.replace("#include <common>", `#include <common>
-          attribute vec3 pulse; uniform float glowTick; uniform vec3 signLook; varying float vPulse, vScreen; varying vec2 vPanel;`)
+          attribute vec3 pulse; uniform float glowTick, glowStill; uniform vec4 signLook; varying float vPulse, vScreen; varying vec2 vPanel;`)
           .replace("#include <uv_vertex>", `#include <uv_vertex>
             float signT = glowTick / 10.0 + pulse.y * 40.0;
             float signAt = mod(signT, 9.0 + 14.0 * pulse.y);
             vPulse = pulse.x > 2.5 && signAt < 1.3 && mod(signAt, 0.55) > 0.33 ? 0.5 : 1.0;
-            vScreen = pulse.z;
+            // Light that walks along the writing, never below half.
+            if (pulse.x > 4.5 && pulse.x < 5.5) vPulse = 0.55 + 0.45 * smoothstep(-0.3, 0.7, cos(6.2832 * (glowTick / 10.0 / signLook.w - pulse.y)));
+            // Reduced motion, or a slow machine: every sign stands still (specs/10, 5.4).
+            if (glowStill > 0.5) { vPulse = 1.0; signT = 0.0; }
+            vScreen = pulse.x > 5.5 ? -1.0 : pulse.z;
             vPanel = position.xy * 90.0;
             if (pulse.z > 0.5) {
-              float frame = mod(floor(signT / signLook.z), pulse.z);
+              float frame = mod(floor(signT / signLook.z + pulse.y * 40.0 * glowStill), pulse.z);
               vMapUv += vec2(mod(frame, 4.0) * 0.25, floor(frame / 4.0) * 0.125);
             }`);
         shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>
-          uniform float glowTick, glowNight; uniform vec3 signLook; varying float vPulse, vScreen; varying vec2 vPanel;`)
+          uniform float glowTick, glowNight, glowStill; uniform vec4 signLook; varying float vPulse, vScreen; varying vec2 vPanel;`)
           .replace("#include <map_fragment>", `
             float signLit = texture2D(map, vMapUv).r;
+            // Paint has no board behind it.
+            if (vScreen < -0.5 && signLit < 0.4) discard;
             // A screen has lines, and one that crawls.
-            if (vScreen > 0.5) signLit *= 0.82 + 0.18 * step(0.4, fract(vPanel.y)) + 0.1 * smoothstep(0.1, 0.0, abs(fract(vPanel.y / 24.0 - glowTick * 0.02) - 0.5));
-            diffuseColor.rgb *= (signLook.x + (1.0 - signLook.x) * signLit) * vPulse * mix(signLook.y, 1.0, glowNight);`);
+            if (vScreen > 0.5) signLit *= 0.82 + 0.18 * step(0.4, fract(vPanel.y)) + 0.1 * smoothstep(0.1, 0.0, abs(fract(vPanel.y / 24.0 - glowTick * 0.02 * (1.0 - glowStill)) - 0.5));
+            diffuseColor.rgb *= (signLook.x + (1.0 - signLook.x) * signLit) * vPulse * mix(signLook.y, 1.0, vScreen < -0.5 ? 1.0 : glowNight);`);
       };
       mat.customProgramCacheKey = () => "sign";
       patch?.(mat);

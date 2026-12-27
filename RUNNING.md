@@ -50,12 +50,14 @@ PORT=8099 SEED=90210 SIZE=128 npm start
 A seeded city, 3 AI rival Firms already working it, and a seat of your own. The
 splash shows the world's state; **Drop In** puts you on the map.
 
-- **Tap** to move · **double-tap** to hurry (louder, more visible)
+- **Tap** to move · **double-tap** to hurry (louder, more visible) · **two fingers** or the wheel zoom
+- With a keyboard: the key of a button is printed on it, **?** lists them all. `1 2 3` stance, `4 5`
+  weapons, `E` go inside, `B` begin, `V` evac, `I` City Info, `+ -` zoom, `, .` turn, `M` sound, `Esc` close
 - **DISRUPTOR** and **SIDEARM** draw and holster; with one in the hand, tap a marked
   target to use it. A white line can hit, a grey broken one says why not
 - Stance chips: Sneak / Move / Hurry — cover plus Sneak is what actually
   defeats a patrol, not stance alone
-- **CITY INFO** opens on your five offers (yours alone — D18); ten more tabs beside it
+- **CITY INFO** opens on your five offers (yours alone — D18); eleven more tabs beside it, SETTINGS last
 - **EVAC** raises the beacon; hold the HQ for 30 seconds, or CALL OFF EVAC
 - **TAKE PRISONER** and **HELP HIM UP** appear beside somebody who is down
 - **GIVE UP**, twice, drops a running contract and its goods. A rival on the same job goes on;
@@ -106,6 +108,7 @@ node tools/sm_worldday.mjs 12             # AI world-day metrics as CSV
 node debugging/dbg_feel.mjs               # what fills a street picture; can you see yourself
 node debugging/dbg_look_set.mjs           # has the pinned look (debugging/look/) moved?
 node debugging/dbg_controls.mjs           # the controls and notices of PL-0b, photographed
+node debugging/dbg_layout.mjs             # every state on four phone screens: pictures, and what covers what
 node debugging/dbg_hand.mjs               # a drawn weapon, its aim lines, a shot, photographed
 ```
 

@@ -12,6 +12,7 @@ import { cellToWorld } from "../shared/fixedmath.js";
 import { scheduleRaid } from "../engine/raids.js";
 import { raiseAlarm } from "../engine/security.js";
 import { newRun } from "../engine/jobs.js";
+import { captureAgent } from "../engine/combat.js";
 import { seasonEndTick } from "../engine/season.js";
 
 const ACTIVE = 1, DOWNED = 2, NOTICED = 1, STREET = 1;
@@ -76,6 +77,13 @@ const SCENES = {
     const { contractIds } = state.offers.find((o) => o.firmId === firmId);
     const job = state.contractPool.find((c) => c.id === contractIds[0]);
     Object.assign(job, { contested: 1, contestedBy: [firmId, 0], runs: [newRun(job, 0)], reservedBy: -1 });
+  },
+  // His whole crew is in a Holding Site.
+  custody(state, firmId) {
+    for (const a of state.agents.filter((x) => x.firmId === firmId && (x.state === ACTIVE || x.state === DOWNED))) {
+      a.state = DOWNED;
+      captureAgent(state, a, state.firms.find((f) => f.isAi).id, state.rules.detection, state.rules.agents);
+    }
   },
   // Everybody the scenes made up goes. Nobody plays them, so a save with them in it is
   // not one of this ledger's (S10).
