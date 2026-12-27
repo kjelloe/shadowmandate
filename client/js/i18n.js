@@ -9,8 +9,11 @@ export async function loadLocale(preferred) {
   locale = preferred ?? localeFor(navigator.language);
   const res = await fetch(`i18n/${locale}.json`);
   catalog = await res.json();
+  if (globalThis.document?.documentElement) document.documentElement.lang = LANGUAGE[locale];
   return locale;
 }
+// What the page is written in, for whoever reads it aloud.
+const LANGUAGE = { en: "en", no: "nb" };
 
 // A missing key returns the key itself rather than blank: an untranslated
 // string should be visibly wrong, not invisibly absent.

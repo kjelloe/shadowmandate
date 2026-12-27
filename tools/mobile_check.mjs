@@ -4,7 +4,8 @@
 // >= 44px, pinch zoom, a persistent stance selector. This measures it on two phones, each
 // upright and held sideways, with touch emulation on: in every state a player gets to
 // (tools/layout.mjs) no control, pane, pill or radar lies over another one or over the
-// operative, nothing is outside the screen, cut off, or too small for a thumb.
+// operative, nothing is outside the screen, cut off, too small for a thumb, or written in
+// letters under 11px.
 //
 //   node tools/mobile_check.mjs           # needs playwright
 //   HEADED=1 node tools/mobile_check.mjs
@@ -16,7 +17,7 @@ import { spawn } from "node:child_process";
 import { launchBrowser } from "./browser.mjs";
 import { claimPort } from "./port.mjs";
 import { askFor, QUIET } from "./stage.mjs";
-import { SCREENS, readLayout, overTargets, setNotch, walkThrough } from "./layout.mjs";
+import { SCREENS, FAULTS, LEAST_TEXT, readLayout, overTargets, setNotch, walkThrough, wireOf } from "./layout.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -85,13 +86,12 @@ async function main() {
     for (const vp of screens) {
       console.log(`\n--- ${vp.name} ---`);
       const check = checksFor(vp.name), { ctx, page } = await newPhone(vp), cdp = await ctx.newCDPSession(page);
-      let walks = 0;                                     // orders to walk that left the page
-      page.on("websocket", (ws) => ws.on("framesent", ({ payload }) => { if (/"command":\{"type":20,/.test(payload)) walks++; }));
-      const total = { states: 0, controls: 0, overlaps: 0, smallest: Infinity };
+      const wire = await wireOf(page);
+      const total = { text: Infinity, states: 0, controls: 0, overlaps: 0, smallest: Infinity };
       const clear = (what, got) => {
-        const wrong = ["overlaps", "small", "outside", "cut"].filter((k) => got[k].length).map((k) => `${k}: ${got[k].join("; ")}`);
+        const wrong = FAULTS.filter((k) => got[k].length).map((k) => `${k}: ${got[k].join("; ")}`);
         if (got.sideways) wrong.push("the page scrolls sideways");
-        total.states++; total.controls += got.controls; total.overlaps += got.overlaps.length; total.smallest = Math.min(total.smallest, got.smallest ?? Infinity);
+        total.states++; total.controls += got.controls; total.overlaps += got.overlaps.length; total.smallest = Math.min(total.smallest, got.smallest ?? Infinity); total.text = Math.min(total.text, got.text);
         check(`${what}: ${got.controls} controls, everything in its own place`, got.controls > 0 && !wrong.length, wrong.join(" | "));
       };
       // What else has to be so in a state, beside its layout.
@@ -126,6 +126,10 @@ async function main() {
           check("the radar takes less than a quarter of the screen", mini > 0 && mini < 0.25, `${Math.round(mini * 100)}%`);
           await fingers();
         },
+        async "city-11"() {
+          const page_ = await page.evaluate(() => { const el = document.getElementById("city-body"); return { inside: el.scrollHeight, room: el.clientHeight, controls: el.querySelectorAll("button, input").length }; });
+          check("the settings need no scroll", page_.inside <= page_.room + 1 && page_.controls >= 9, JSON.stringify(page_));
+        },
         async drawn() {
           // Real messages: he asks for HURRY, which a drawn weapon refuses, and the longest
           // text there is stands in the place of the refusal.
@@ -137,7 +141,12 @@ async function main() {
           console.log(`     messages stand ${used.join(", ")}`);
           check("neither the longest message nor the radar covers a target at full range, or him", places === 16 && messages > 0 && !out.length, out.join("; "));
         },
+        async offline() {
+          const said = await page.evaluate(() => ({ said: document.getElementById("offline").innerText, toast: document.querySelector(".toast")?.textContent, blocked: document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.id }));
+          check("a lost connection is said, with what it means for him, and nothing is blocked", /connection lost.*reconnecting/i.test(said.said) && /2 minutes/.test(said.said) && /not sent/i.test(said.toast) && said.blocked === "view", JSON.stringify(said));
+        },
         async "city-0"() {
+          await enlarge();
           const free = await page.evaluate(() => {
             const him = window.__smFigure(), pane = document.getElementById("cityinfo").getBoundingClientRect();
             return Math.round(Math.max(pane.left - him.right, pane.top - him.bottom));
@@ -158,7 +167,7 @@ async function main() {
       });
       // Two fingers: the picture follows them, ends on a step, and nobody is sent walking.
       const fingers = async () => {
-        const look = async () => ({ ...await page.evaluate(() => window.__smCamera()), walks });
+        const look = async () => ({ ...await page.evaluate(() => window.__smCamera()), walks: wire.orders });
         const steps = JSON.parse(readFileSync("client/assets/metadata/style_tokens.json", "utf8")).camera.steps;
         const at = { x: vp.width / 2, y: vp.height / 2 }, both = (d) => [{ x: at.x - d, y: at.y, id: 1 }, { x: at.x + d, y: at.y, id: 2 }];
         const touch = (type, touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
@@ -179,7 +188,31 @@ async function main() {
         await touch("touchStart", both(0).slice(0, 1));
         await touch("touchEnd", []);
         await sleep(300);
-        check("one finger is an order to walk, when it is lifted", walks === after.walks + 1, `${after.walks} -> ${walks}`);
+        check("one finger is an order to walk, when it is lifted", wire.orders === after.walks + 1, `${after.walks} -> ${wire.orders}`);
+      };
+      // Two fingers on something to read enlarge the page; then the picture lets them get back.
+      const enlarge = async () => {
+        const scale = () => page.evaluate(() => visualViewport.scale);
+        // Two real fingers at a place of the screen that shows `selector`, moved apart or together.
+        const pinch = async (selector, from, to) => {
+          const at = await page.evaluate(([q, from]) => {
+            const v = visualViewport, el = document.querySelector(q), free = (x, y) => el.contains(document.elementFromPoint(v.offsetLeft + x / v.scale, v.offsetTop + y / v.scale));
+            for (let y = 40; y < innerHeight - 20; y += 12) for (let x = from + 2; x < innerWidth - from; x += 12) if ([-from, from].every((d) => free(x + d, y))) return { x, y };
+            return null;
+          }, [selector, from]);
+          if (!at) return NaN;
+          const both = (d) => [{ x: at.x - d, y: at.y, id: 1 }, { x: at.x + d, y: at.y, id: 2 }], touch = (type, touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+          await touch("touchStart", both(from));
+          for (let i = 1; i <= 12; i++) await touch("touchMove", both(from + ((to - from) * i) / 12));
+          await touch("touchEnd", []);
+          await sleep(300);
+          return scale();
+        };
+        const before = await scale(), near = await pinch("#city-body", 45, 130), touch = await page.evaluate(() => getComputedStyle(document.getElementById("view")).touchAction);
+        let back = near;
+        for (let i = 0; i < 4 && back > 1.01; i++) back = await pinch("#view", 100, 20);
+        check("the page can be enlarged with two fingers, and made small again, from the picture too", before === 1 && near > 1.3 && /pinch-zoom|manipulation/.test(touch) && Math.abs(back - 1) < 0.02
+          && await page.evaluate(() => getComputedStyle(document.getElementById("view")).touchAction) === "none", JSON.stringify({ before, near, touch, back }));
       };
       const done = await walkThrough(page, proc, url, async (name, { show, tab } = {}) => {
         clear(tab ? `${name} (${tab})` : name, await readLayout(page, { show, tap: TAP_MIN }));
@@ -193,9 +226,10 @@ async function main() {
         clear(`${name}, with a notch`, await readLayout(page, { tap: TAP_MIN }));
         await setNotch(cdp, vp, false);
         await sleep(300);
-      }, { tap: true });
-      check("every state was reached", done !== undefined && total.states >= 34, `${total.states}`);
-      console.log(`${vp.name}: ${total.states} looks, ${total.controls} controls, ${total.overlaps} overlaps, smallest target ${total.smallest}px`);
+      }, { tap: true, wire });
+      check("every state was reached", done !== undefined && total.states >= 37, `${total.states}`);
+      console.log(`${vp.name}: ${total.states} looks, ${total.controls} controls, ${total.overlaps} overlaps, smallest target ${total.smallest}px, smallest letters ${total.text}px`);
+      check(`no letter is under ${LEAST_TEXT}px`, total.text >= LEAST_TEXT, `${total.text}`);
 
       // The other-tab screen (Q100), by tap.
       const second = await ctx.newPage();
@@ -220,7 +254,7 @@ async function main() {
           await page.setViewportSize({ width, height });
           await sleep(200);
           const got = await readLayout(page, { tap: TAP_MIN }), shown = await page.evaluate(there);
-          const wrong = ["overlaps", "small", "outside", "cut"].flatMap((k) => got[k].map((x) => `${k}: ${x}`));
+          const wrong = FAULTS.flatMap((k) => got[k].map((x) => `${k}: ${x}`));
           check(`${what} fits ${name}`, shown && !wrong.length && !got.sideways, JSON.stringify({ shown, wrong }));
         }
       };
@@ -230,6 +264,11 @@ async function main() {
       await page.reload({ waitUntil: "networkidle" });
       await page.waitForFunction(() => /HOT DISTRICTS/.test(document.getElementById("splash-terminal").textContent)).catch(() => {});
       await everywhere("a splash with hot districts", () => /HOT DISTRICTS/.test(document.getElementById("splash-terminal").textContent) && document.getElementById("recovery").hidden);
+      // As if his Firm had gone to somebody else while he was away for a week.
+      await page.evaluate(() => { const was = JSON.parse(localStorage.getItem("sm.firm")); localStorage.setItem("sm.firm", JSON.stringify({ ...was, firmId: was.firmId + 1 })); });
+      await page.reload({ waitUntil: "networkidle" });
+      await page.waitForFunction(() => /AWAY FOR A LONG TIME/.test(document.getElementById("splash-terminal").textContent)).catch(() => {});
+      await everywhere("a splash that says that his Firm is another one now", () => /Yours is \S.* now/.test(document.getElementById("splash-terminal").textContent));
       await askFor(proc, "seasonEnd");
       await page.waitForFunction(() => !document.getElementById("debrief").hidden, null, { timeout: 30000 }).catch(() => {});
       await everywhere("the end of a season", () => /HAS ENDED/.test(document.getElementById("debrief-terminal").textContent) && !document.getElementById("debrief").hidden);
@@ -247,10 +286,10 @@ async function main() {
       const texts = await (await fetch("i18n/no.json")).json();
       return { said: el.textContent, ok: el.textContent === texts["reject.too_many_identities"],
         inside: r.height > 0 && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth,
-        dropIn: document.getElementById("drop-in").disabled };
+        dropIn: document.getElementById("drop-in").disabled, lang: document.documentElement.lang };
     });
-    const turned = door.ok && door.inside && door.dropIn;
-    console.log(`\n${turned ? "ok  " : "FAIL"} a player who is turned away reads why, in Norwegian`);
+    const turned = door.ok && door.inside && door.dropIn && door.lang === "nb";
+    console.log(`\n${turned ? "ok  " : "FAIL"} a player who is turned away reads why, in Norwegian, on a page that says it is Norwegian`);
     if (!turned) failures.push(`turned away: ${JSON.stringify(door)}`);
     await late.close();
   } catch (e) {

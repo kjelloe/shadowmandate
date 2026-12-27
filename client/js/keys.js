@@ -5,11 +5,16 @@
 // page does not offer, and a new rule for a button is a rule for its key.
 //
 // Letters are taken as they are printed (`key`), digits by their place (`code`), because
-// a French keyboard has them on Shift. Two keys have no button on the picture and name
-// what the page does instead (`act`).
+// a French keyboard has them on Shift. What has no button on the picture names what the
+// page does instead (`act`): the mark on the ground, the targets, the sound, the list. Enter
+// and Esc have both; the mark comes first.
 
 // { keys: [[what `matches` looks for, what the page prints, the button]], textKey }
 export const SHORTCUTS = [
+  { textKey: "keys.mark", keys: [["ArrowUp", "\u2191", null, "mark"], ["ArrowDown", "\u2193", null, "mark"], ["ArrowLeft", "\u2190", null, "mark"], ["ArrowRight", "\u2192", null, "mark"]] },
+  { textKey: "keys.goOn", keys: [["Enter", "Enter", "#intro-dismiss, #drop-in, #zone-districts .recommended, #debrief-return, #take-over", "go"]] },
+  { textKey: "keys.target", keys: [["Tab", "Tab", null, "target"]] },
+  { textKey: "keys.away", keys: [["Escape", "Esc", "#cityinfo .close, #claim-back, #building .close", "away"]] },
   { textKey: "keys.stances", keys: [["Digit1", "1", "#stance button:nth-child(1)"], ["Digit2", "2", "#stance button:nth-child(2)"], ["Digit3", "3", "#stance button:nth-child(3)"]] },
   { textKey: "keys.hand", keys: [["Digit4", "4", "#hand button:nth-child(1)"], ["Digit5", "5", "#hand button:nth-child(2)"]] },
   { textKey: "keys.begin", keys: [["b", "B", "#begin-btn"]] },
@@ -29,8 +34,8 @@ export const SHORTCUTS = [
   { textKey: "keys.zoom", keys: [["+", "+", "#zoom-in"], ["-", "\u2212", "#zoom-out"]] },
   { textKey: "keys.turn", keys: [[",", ",", "#rot-left"], [".", ".", "#rot-right"]] },
   { textKey: "keys.recentre", keys: [["r", "R", "#recentre"]] },
-  { textKey: "keys.goOn", keys: [["Enter", "Enter", "#intro-dismiss, #drop-in, #zone-districts .recommended, #debrief-return, #take-over"]] },
-  { textKey: "keys.away", keys: [["Escape", "Esc", "#cityinfo .close, #claim-back, #building .close"]] },
+  { textKey: "keys.abandon", keys: [["j", "J", "#active-list button.abandon"]] },
+  { textKey: "keys.claim", keys: [["o", "O", "#claim-open"]] },
   { textKey: "keys.sound", keys: [["m", "M", null, "sound"]] },
   { textKey: "keys.list", keys: [["?", "?", null, "list"]] },
 ];
@@ -46,14 +51,16 @@ export function shortcutFor({ key = "", code = "", ctrlKey, metaKey, altKey }) {
 
 // Whether the page should leave this key alone: he is typing, or the key already means
 // something to what has the focus.
+// `pane`: it is in a panel, which the arrows scroll.
 export function isTaken(key, focus) {
   if (!focus) return false;
   if (focus.tag === "INPUT" && focus.type !== "range") return key !== "Escape";
+  if (key.startsWith("Arrow")) return focus.tag === "INPUT" || !!focus.pane;
   return key === "Enter" && (focus.tag === "BUTTON" || focus.role === "button");
 }
 
 // A letter is printed on a button only if the button has a word on it.
-export const PRINTED = ALL.filter(([, print, selector]) => selector && print.length === 1 && !/zoom|rot-|recentre/.test(selector));
+export const PRINTED = ALL.filter(([, print, selector]) => selector && print.length === 1 && !/zoom|rot-|recentre|active-list/.test(selector));
 
 // Where the arrow keys go in a row of `count` tabs.
 export function tabAfter(key, at, count) {
@@ -61,4 +68,10 @@ export function tabAfter(key, at, count) {
   if (key === "End") return count - 1;
   const by = { ArrowRight: 1, ArrowLeft: -1 }[key];
   return by ? (at + by + count) % count : null;
+}
+
+// And in a column of `count` rows, which has ends.
+export function rowAfter(key, at, count) {
+  const by = { ArrowDown: 1, ArrowUp: -1 }[key];
+  return by && count ? Math.max(0, Math.min(count - 1, at + by)) : null;
 }

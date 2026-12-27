@@ -1,6 +1,6 @@
 # S12 — Client & UI
 
-*Feeds: M3–M7 · Depends on: all systems · Status: **AS BUILT** to CF-8 (2026-12-27); the oldest sections are history, "The layout" holds*
+*Feeds: M3–M7 · Depends on: all systems · Status: **AS BUILT** to CF-9 (2026-12-27); the oldest sections are history, "The layout" and what follows it hold*
 
 ## Purpose
 
@@ -14,7 +14,7 @@ with pure tested model modules; mobile is the same client gated on
 |---|---|---|
 | Splash terminal | SHADOW MANDATE boot sequence (D8 strings), world status, DROP IN; one line that sound is on and where it is turned off (D85) | 01 §Splash |
 | Briefing | Firm, callsign, district, ledger + world news on return visits | S05, S10 |
-| Drop zone select | the city from above, one landing for each district, 15s auto-pick. Meant to be fog-filtered; its contents are gone through in slice SV-3 | S05 |
+| Drop zone select | the city from above, one landing for each district, 15s auto-pick. The ringed door is where he lands if nobody is near it, and the page says "or near it": the reply knows the city's plan only (SV-3, S11). Camera, ship and marks go by the HQ in the view | S05 |
 | **HUD (in-world)** | diorama canvas; a row along the top (detection, heat fuzz of D20, day or night; the mission; bank and cache); left stack (stance, hand, notices); right stack (camera, City Info, what this place offers, the beacon); radar; toasts. "The layout" below | S02, S03, S06 |
 | Mission board | the first tab of City Info: running jobs, 5 offers (D18) with tier and pay | S06 |
 | Loadout | not built: the items are the buttons of the hand | S04 |
@@ -35,7 +35,8 @@ pointer but for the tabs of City Info in a desktop window (36px high).
 ## Model modules (pure, unit-tested; thin DOM/canvas views)
 
 `models.js` holds most, `hand.js` the weapon, `controls.js` the buttons, `motion.js` the walk,
-`zoom.js`, `toasts.js`, `keys.js` and `panes.js` the interface (CF-8). Session seam:
+`zoom.js`, `toasts.js`, `keys.js` and `panes.js` the interface (CF-8), `keymark.js` and
+`places.js` the keyboard's mark and where something is, in words (CF-9). Session seam:
 `session.js` — every module reads `session.view` and calls `session.send()`.
 
 ## Renderer
@@ -548,10 +549,10 @@ state, on two phones, upright and sideways, with and without a notch, in both la
 | Place | What | Why there |
 |---|---|---|
 | Top row | detection, heat, day or night · the mission and its objective · bank, cache | only read. Upright the mission has a second row |
-| Left stack | stance, hand, then notices: withdrawing, protection, alarm, raid, pact | what he does himself. The most urgent notice first; what does not fit above the radar is not shown |
+| Left stack | stance, hand, then notices: withdrawing, protection, alarm, raid, pact | what he does himself. The most urgent notice first. On a phone the raid and the pact are short and two share a line, so that all five have room above the radar |
 | Right stack | camera (2 rows; the place for "back to him" is kept free), CITY INFO, what this place offers, EVAC or the running beacon | what the city offers |
 | Lower left | radar, 180px, 116 on a narrow screen, 108 on a low one, less with a weapon drawn | |
-| Lower edge | toasts, the standoff under them | below him |
+| Lower edge | what a lost connection means, toasts, the standoff under them | below him |
 
 - **Panes.** Wide window: at the right, inside the right stack. Low and wide: the building and
   the custody between the stacks; City Info over the right half, and the right stack goes away
@@ -577,28 +578,88 @@ state, on two phones, upright and sideways, with and without a notch, in both la
   that shows 3.5 cells across and 1.9 down: 3.5 on a phone upright and on 16:9, 5 on a phone of
   844x390 or an ultrawide screen. What he chose stays, through drawing and turning the phone.
 - **The radar shows the frame of the picture** at its true size, in `marks.viewFrame`.
-- **The legend's swatches have the shape of the mark** (dot, ring, line, dashes, frame), because
-  several marks share a colour.
+- **The legend's swatches have the shape of the mark** (dot, ring, line, dashes, frame, triangle,
+  diamond, square), because several marks share a colour.
 - **Keys** (`keys.js`): a key presses a button and does nothing while the button is not there, so it
-  can never do what the page does not offer. Printed on the buttons, and listed under
+  can never do what the page does not offer; what has no button is under "Playing without a pointer". Printed on the buttons, and listed under
   SETTINGS and with `?`, where there is a mouse or a key has been pressed; never in a
-  catalogue line. `M` is the sound. There is no key for walking.
+  catalogue line. `M` is the sound.
 - **Focus** goes top to bottom, left to right; into a pane when it opens and back when it closes.
   Districts are buttons too.
 - `--type-display-tracking` cannot be overridden in the stylesheet: `main.js` writes it on the root
   element. Small screens set `--tracking`. (The rule for phones had never worked.)
 
-**Not built** (slice CF-9, but for the last): doors that open for everybody and going inside seen (specs/10, 3.6), rings that fade
-when he stands in them (5.6), the name of whoever is first in the way (6.6). **A lost connection is not said**: the
-session sends `disconnected`, no screen reads it, and the city stands still until the socket is back.
+## Playing without a pointer (CF-9, 2026-12-27; D86/Q145)
+
+The whole game goes with keys alone; `npm run ui` plays a sortie that way and counts that no pointer was used.
+
+| Key | Does |
+|---|---|
+| Arrows | move a mark over the ground, cell by cell. In the drop-zone picker: district to district. On the tabs of City Info: tab to tab |
+| Enter | sends him to the mark; fires at the target Tab has chosen; else the main button of the screen |
+| Tab, Shift+Tab | with a weapon drawn, from marked target to marked target; past the last one on to the buttons |
+| Esc | takes the mark away; else closes the panel, leaves the building, leaves the code screen |
+
+The other keys stand for buttons (`keys.js`; the list in SETTINGS is made from the same table, and a test
+fails when the page listens for a key that is not in it). New: `J` gives up the first running job, `O` opens the code screen.
+
+- **Up is up on the screen, in all four views.** The camera looks along the diagonal of the grid, so the four
+  neighbours of a cell are up-right, down-right, down-left and up-left, and every arrow has two to choose
+  from: the one he can walk on, else by turns, so that a held arrow goes straight. The opposite arrow takes
+  the last step back. Two arrows in turn go along a street (`keymark.js`).
+- **It sends what a tap sends** (`move`, `useItem` through `fireAt`), with the same warning under protection.
+- **It shows nothing the view does not**: the module is given the ground and no view, the scene draws the mark
+  alike whoever stands there, and the targets are the marks the engine's `aim[]` has put in the picture.
+- The mark is `marks.keyMark`, a square among rings, in the city, in a compound and on the radar. The camera goes
+  along (`markLead`), so it is never under the stacks. It is there while the picture has the focus.
+- The first advice after a landing names the keys, where there is a keyboard. It and the list are the only places that do.
+- **Focus**: every screen begins at its main control, City Info at its tab, a building or the custody at the panel and
+  not at its first button (an Enter may have been meant for something else). It goes back to the picture. A list that is
+  made anew gives it to the button that has come in the place of the old one. Only for whoever used a
+  key last. It is always outlined, and nothing holds it.
+
+## A lost connection (CF-9)
+
+- `session.lost` is true from the loss to the next welcome. The page says CONNECTION LOST. RECONNECTING with what the rules
+  do for him (D31, Q89: two minutes, not out of a fight, patrols go on), grey picture, nothing blocked. On the
+  splash and in the picker it is one line; the picker asks for new places when the line is back.
+- A landing or the picker itself refused: the splash says why (`#refused`). A toast would have been said over a city that is not on the screen.
+- **An order that goes nowhere is told** ("Not sent"): `send()` returns false.
+- **A line that has died without a word**: a view comes ten times a second, so ten seconds of nothing (five looks, not a
+  clock, or a busy page would hang up) and the page comes back by itself. The server's own ping needs nothing here: the
+  browser answers it, and a connection the server closes is lost like any other.
+- **A gap in the views** (a slow line gets only the newest, with all that happened; S11): after more than 20 ticks nobody
+  slides through the city, the shots and words of the gap are not drawn, five messages at most wait, and each sound is
+  heard once.
+- **Another Firm than last time** (`session.firmNews`): the browser remembers which Firm he had in which season (`sm.firm`), because
+  the server does not say it. The splash then says that he was away and his Firm went to somebody else (D86/Q143),
+  or that the season gave him a new one, until he lands. On a page that was left open the empty city is left for the splash, and log, pins
+  and notes of the old Firm go.
+
+## Told by the view, and places in words (CF-9)
+
+- **A site's alarm** is told when it goes up at a site he can see (`createAlarmWatch`), from `sites[].alarmStage`: the
+  engine's `alarmRaised` and `alarmEscalated` name no Firm and reach no seat. The view cannot say whether it is new or
+  only new to him, so the words do not either.
+- A looted cache, a new tier, goods that fall and a surveillance pass say what they are.
+- **No place is a pair of numbers.** A job, the custody: district and distance. PLACES keeps to that (ruled: no
+  bearing). The HQ of a rival has the direction too, north being up on the radar, and a mark on the radar: it was sold as
+  "on your map" and was on none.
+- **The arrow to the objective** points where it is on the screen (it went by the grid, 45 degrees off and more
+  after a turn), lies on nobody he could shoot at, and not half behind a pane.
+- **Rings of places** (HQ, cover shop, pins) thin out for whoever stands in them, and go while a pane would cut them in half.
+- **Going inside is seen**: the figure walks through the open door, then the panel comes (`walk.doorSeconds`); the engine has
+  him inside at once. Nobody else opens a door: that would tell that somebody is there.
+
+**Not built**: the name of whoever is first in the way (specs/10, 6.6), which the view does not hold; doors for other people (above).
 
 **Reach** (what is claimed and what was measured):
 
 | | State |
 |---|---|
-| Reduced motion | Legs, bob, camera glide, splash, signs and the aim line keep still; tested in part |
-| Keyboard only | Every button has the focus or a key. **Walking and choosing a target have neither**, so the game cannot be played without a pointer (**Q145**) |
-| Colour | Detection, heat and alarms are words too, radar marks have shapes. A rival's state of detection is only the band on his coat |
-| Text | Down to 9.6 pixels on a phone held sideways (`#hand`), about 11 upright (read from the stylesheet). The page forbids zooming by pinch (`user-scalable=no`) |
-| Screen reader | `<html lang>` stays `en` when the page is Norwegian. The city itself says nothing |
+| Reduced motion | Legs, bob, camera glide, splash, signs, the aim line, the mark's camera and the door keep still; tested in part |
+| Keyboard only | One sortie played with keys alone in `npm run ui` |
+| Colour | Never alone. Words: detection, heat, alarms, job at risk, offer locked, the district that is chosen for him. A sign: "!" before an alarm, a bar under a chosen button. A shape: on the radar a patrol is a triangle, a rival a diamond, a dead camera hollow; an alerted guard's ring is larger. How far a rival is noticed is not shown at all |
+| Text | Nothing under 11 CSS pixels, measured in every state by `npm run mobile`. Two fingers enlarge the page wherever something is to be read; on the picture they are the game's zoom, and the page's again while it is enlarged, or nobody would get back |
+| Screen reader | `<html lang>` follows the language. The city itself says nothing |
 | Devices | Everything is measured in headless Chromium. **No phone, no Safari, no Firefox, and no GPU but one RTX 3090 through WSL** |

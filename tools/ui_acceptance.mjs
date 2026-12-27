@@ -16,6 +16,7 @@ import { spawn } from "node:child_process";
 import { launchBrowser } from "./browser.mjs";
 import { claimPort } from "./port.mjs";
 import { askFor, QUIET } from "./stage.mjs";
+import { wireOf } from "./layout.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -104,6 +105,164 @@ async function joinAsRival(where) {
     condition: () => me()?.condition ?? null,
     leave() { clearInterval(walk); socket.close(); },
   };
+}
+
+// A sortie without a pointer (CF-9, D86/Q145): nothing but `page.keyboard` touches the page.
+async function keysOnly(browser, url, check, proc, failures) {
+  const context = await browser.newContext({ viewport: { width: 640, height: 360 } }), page = await context.newPage();
+  page.on("pageerror", (e) => failures.push(`pageerror with keys only: ${e.message}`));
+  page.setDefaultTimeout(20000);
+  await page.addInitScript(() => { window.__pointers = 0; for (const type of ["pointerdown", "mousedown", "touchstart"]) addEventListener(type, () => { window.__pointers++; }, true); });
+  const wire = await wireOf(page), key = (k) => page.keyboard.press(k);
+  const read = () => page.evaluate(() => {
+    const el = document.activeElement, a = window.__smView?.agents?.find((x) => x.state === 1), style = getComputedStyle(el);
+    return { screen: [...document.querySelectorAll(".screen")].find((s) => !s.hidden)?.id, focus: el.id || el.closest("[id]")?.id, tag: el.tagName, row: el.className,
+      ring: el.matches(":focus-visible") && style.outlineStyle !== "none" && parseFloat(style.outlineWidth) >= 2,
+      cell: a && [a.x >> 8, a.y >> 8], goal: a && [a.targetX >> 8, a.targetY >> 8], drawn: a?.drawn ?? 0, shield: a?.protectedTicks ?? 0,
+      mark: window.__smMark?.() ?? null, quarter: window.__smCamera?.().quarter, firm: window.__smDebug?.firmId, tick: window.__smView?.tick ?? 0,
+      building: !document.getElementById("building").hidden, city: !document.getElementById("cityinfo").hidden, standoff: !document.getElementById("standoff").hidden,
+      answer: document.getElementById("standoff-answer").hidden ? "" : document.getElementById("standoff-answer").textContent, offline: !document.getElementById("offline").hidden,
+      over: [...document.querySelectorAll("#over-view span")].filter((x) => !x.hidden).map((x) => x.textContent), chosen: document.querySelector("#over-view .chosen:not([hidden])")?.textContent ?? "",
+      toasts: [...document.querySelectorAll(".toast")].map((x) => x.textContent) };
+  });
+  const until = async (ok, tries = 80) => { let x = await read(); for (let i = 0; i < tries && !ok(x); i++) { await sleep(150); x = await read(); } return x; };
+  const say = (x) => JSON.stringify(x);
+  await page.goto(url, { waitUntil: "networkidle" });
+  check("the page says which language it is in", await page.evaluate(() => document.documentElement.lang) === "en");
+
+  await key("o");
+  let x = await until((y) => y.screen === "claim");
+  const field = x.focus;
+  await key("Escape");
+  x = await until((y) => y.screen === "splash");
+  check("O opens the field for a recovery code, with the focus in it, and Esc goes back", field === "claim-code" && x.screen === "splash" && x.focus === "drop-in" && x.ring, say(x));
+  await key("Enter");
+  x = await until((y) => y.screen === "dropzone" && y.tag === "LI");
+  check("Enter drops in: the choice of a district begins at the one that is advised", x.tag === "LI" && x.row === "recommended" && x.ring, say(x));
+  const row = () => page.evaluate(() => [...document.querySelectorAll("#zone-districts li")].indexOf(document.activeElement));
+  const rows = [await row()];
+  await key("ArrowDown"); rows.push(await row());
+  await key("ArrowUp"); rows.push(await row());
+  check("the arrows go from district to district", rows[1] === rows[0] + 1 && rows[2] === rows[0], say(rows));
+  // A landing that is refused, as ground is that somebody has taken meanwhile.
+  await page.evaluate(() => window.__smSend({ type: 10, firmId: window.__smDebug.firmId, cellX: -1, cellY: -1 }));
+  x = await until((y) => y.screen === "splash");
+  const why = await page.evaluate(() => { const el = document.getElementById("refused"); return el.checkVisibility() ? el.textContent : ""; });
+  await sleep(700);
+  const stays = await page.isVisible("#refused");
+  check("a landing that is refused goes back to the splash, which says why until he tries again", x.screen === "splash" && /cannot land there/i.test(why) && stays && x.focus === "drop-in", say([x, why, stays]));
+  await key("Enter");
+  x = await until((y) => y.screen === "dropzone" && y.tag === "LI");
+  check("and Enter tries again", x.tag === "LI" && !await page.isVisible("#refused"), say(x));
+  await key("Enter");
+  x = await until((y) => y.screen === "world" && y.focus === "intro-dismiss");
+  await key("Enter");
+  x = await until((y) => y.focus === "view");
+  check("he has landed, the first advice is read, and the picture has the focus", x.screen === "world" && x.focus === "view" && x.ring && !!x.cell, say(x));
+  await sleep(5500);                                       // the ship
+
+  await key("e");
+  x = await until((y) => y.building);
+  const inside = x;
+  await key("Escape");
+  x = await until((y) => !y.building && y.cell);
+  check("E goes inside, with the focus on the panel, and Esc comes out again", inside.building && inside.focus === "building" && inside.ring && !x.building && x.focus === "view", say([inside, x]));
+
+  // The mark, in all four views: up is up.
+  const ways = { ArrowUp: [0, -1], ArrowRight: [1, 0], ArrowDown: [0, 1], ArrowLeft: [-1, 0] }, wrong = [];
+  for (let turn = 0; turn < 4; turn++) {
+    for (const [arrow, [right, down]] of Object.entries(ways)) {
+      const { cell } = await read();
+      await key(arrow);
+      const { mark, focus } = await read();
+      const at = mark && await page.evaluate(([[x0, y0], to]) => { const a = window.__smView.agents.find((q) => q.state === 1), n = (p) => window.__smNear(p[0] - (a.x >> 8), p[1] - (a.y >> 8)); const f = n([x0, y0]), t = n([to.x, to.y]); return { dx: t.sx - f.sx, dy: t.sy - f.sy }; }, [cell, mark.cell]);
+      if (!at || at.dx * right + at.dy * down < 15 || focus !== "view") wrong.push(say({ turn, arrow, mark, at, focus }));
+      await key("Escape");
+    }
+    await key(".");
+    await sleep(900);
+  }
+  x = await read();
+  check("in each of the four views an arrow moves the mark that way on the screen, and Esc takes it away", !wrong.length && x.mark === null && x.quarter === 0, wrong.join(" "));
+  check("and none of it sent him anywhere", wire.orders === 0 && say(x.goal) === say(x.cell), `${wire.orders} orders, ${say(x)}`);
+  for (let i = 0; i < 4; i++) await key(i % 2 ? "ArrowRight" : "ArrowDown");
+  await sleep(600);
+  const aim = (await read()).mark, over = await page.evaluate(({ sx, sy }) => document.elementFromPoint(sx, sy)?.id, aim);
+  check("the mark is in the open part of the picture, under no button", over === "view", say({ aim, over }));
+  const from = x.cell;
+  await key("Enter");
+  x = await until((y) => say(y.cell) !== say(from), 160);
+  check("Enter sends him there", say(x.cell) !== say(from) && x.mark === null && wire.orders === 1, say(x));
+
+  // Nobody is caught: Tab goes round the page and comes back to the picture.
+  const round = new Set();
+  for (let i = 0; i < 30; i++) { await key("Tab"); const y = await read(); if (y.tag !== "BODY" && !y.ring) wrong.push(`${y.focus} has the focus and does not show it`); round.add(y.focus); if (y.focus === "view") break; }
+  check("Tab goes through every control and back to the picture, and shows where it is", ["stance", "hand", "camera", "city-btn", "view"].every((id) => [...round].some((f) => f === id || (id === "camera" && /zoom|rot/.test(f)))) && !wrong.length, `${[...round].join()} ${wrong.join()}`);
+
+  await askFor(proc, "target", x.firm);
+  await key("1");
+  for (let i = 0; i < 4 && !(await read()).drawn; i++) { await key("5"); await sleep(800); }
+  x = await until((y) => y.over.includes("FIRE"));
+  check("5 draws the sidearm", x.drawn === 3 && x.over.includes("FIRE"), say(x));
+  await key("Tab");
+  x = await until((y) => y.chosen !== "", 20);
+  check("Tab goes to the marked target, and its mark says so", /^rival:/.test(x.mark?.target ?? "") && x.chosen === "FIRE" && x.focus === "view", say(x));
+  await key("Tab");
+  const past = await read();
+  await key("Shift+Tab");
+  await key("Shift+Tab");
+  x = await read();
+  check("past the last target Tab goes on to the buttons, and Shift+Tab comes back", past.mark === null && past.focus !== "view" && !!x.mark?.target, say([past, x]));
+  await key("Enter");
+  if (x.shield > 0) { await sleep(500); await key("Enter"); }
+  x = await until((y) => y.over.includes("HIT"));
+  check("Enter fires at him, and the page says HIT", x.over.includes("HIT"), say(x));
+  await until(() => true, 1);
+  for (let i = 0; i < 6 && (await read()).drawn; i++) { await key("5"); await sleep(900); }
+  x = await read();
+  check("5 again puts it away", x.drawn === 0 && x.mark === null, say(x));
+
+  await key("i");
+  const opened = await read();
+  await key("ArrowRight");
+  const tab = await page.evaluate(() => document.querySelector("#city-tabs [aria-selected=true]").textContent);
+  await key("ArrowLeft");
+  await key("Tab");
+  await key("Tab");                                        // the body, then the first offer
+  const offer = await page.evaluate(() => document.activeElement.closest("#board-list, #active-list")?.id ?? document.activeElement.id);
+  await key("Enter");
+  await page.waitForFunction(() => window.__smView.active.length > 0).catch(() => {});
+  await sleep(400);
+  const kept = await page.evaluate(() => ({ jobs: window.__smView.active.length, inList: !!document.activeElement.closest("#city-body") }));
+  check("I opens City Info on its tab, the arrows change tabs, and Enter takes the offer that has the focus", opened.city && opened.ring && tab === "LOG" && offer === "board-list" && kept.jobs === 1, say({ opened, tab, offer, kept }));
+  check("the list is made anew and the focus stays in it", kept.inList, say(kept));
+  await key("j");
+  await sleep(500);
+  await key("j");
+  await page.waitForFunction(() => window.__smView.active.length === 0).catch(() => {});
+  check("J twice gives the job up", await page.evaluate(() => window.__smView.active.length) === 0);
+  await key("Escape");
+  x = await read();
+  check("Esc closes it and gives the picture the focus back", !x.city && x.focus === "view", say(x));
+
+  await askFor(proc, "standoff", x.firm);
+  await until((y) => y.standoff);                          // and at once, while it is still shut for a finger
+  await key("w");
+  x = await until((y) => /WITHDRAW/.test(y.answer), 30);
+  check("a standoff is answered with a key, in time", /WITHDRAW/.test(x.answer), say(x));
+
+  // The line is cut under him.
+  wire.drop();
+  x = await until((y) => y.offline);
+  const before = x.tick;
+  await key("2");
+  const lost = await until((y) => y.toasts.some((s) => /not sent/i.test(s)), 20);
+  check("a lost connection is on the page, and an order that goes nowhere is told", x.offline && lost.toasts.some((s) => /not sent/i.test(s)), say(lost));
+  wire.mend();
+  x = await until((y) => !y.offline && y.tick > before && y.toasts.some((s) => /connected again/i.test(s)), 120);     // it waits its turn
+  check("it comes back by itself and the page says so", !x.offline && x.tick > before && x.toasts.some((s) => /connected again/i.test(s)), say(x));
+  check("no pointer was used", await page.evaluate(() => window.__pointers) === 0);
+  await context.close();
 }
 
 async function main() {
@@ -588,7 +747,15 @@ async function main() {
         const away = a && r ? Math.abs((a.x >> 8) - (r.x >> 8)) + Math.abs((a.y >> 8) - (r.y >> 8)) : null;
         return { away, shown: !document.getElementById("suppress-btn").hidden };
       }, undefined, "read the suppressor's button");
-      const apart = await suppressor();
+      // On a busy machine the other one stops a cell late, beside him: then he goes home
+      // until there are two cells between them.
+      if ((await suppressor()).away <= 1) {
+        await evalT(() => {
+          const { agents, hq } = window.__smView, a = agents.find((x) => x.state === 1);
+          window.__smSend({ type: 20, agentId: a.id, cellX: hq.cellX, cellY: hq.cellY });
+        }, undefined, "step back from him");
+      }
+      const apart = await until(suppressor, (x) => x.away > 1 && !x.shown, 200);
       check("no suppressor button while he is out of its reach", apart.away > 1 && !apart.shown, JSON.stringify(apart));
       await evalT(() => {
         const { agents, rivals } = window.__smView, a = agents.find((x) => x.state === 1);
@@ -680,7 +847,7 @@ async function main() {
     const lines = await until(async () => ({ raid: await pill("raid"), pact: await pill("pact"), alarm: await pill("alarm") }),
       (x) => x.raid && x.pact && x.alarm, 60);
     check("raid, pact and site alarm are on screen, with their clocks",
-      /raid.*\d:\d\d/i.test(lines.raid) && /pact with .*\d:\d\d/i.test(lines.pact) && /lockdown/i.test(lines.alarm), JSON.stringify(lines));
+      /raid.*\d:\d\d/i.test(lines.raid) && /pact .*\d:\d\d/i.test(lines.pact) && /lockdown/i.test(lines.alarm), JSON.stringify(lines));
 
     await askFor(proc, "standoff", firm);
     const talk = () => evalT(() => ({
@@ -837,6 +1004,8 @@ async function main() {
     const lost = await until(async () => ({ text: await read("splash-terminal"), ...await place() }), (x) => x.screen === "splash" && /BEGIN AGAIN/.test(x.text), 200);
     check("when the city had to begin again the page says that the sortie is lost, on the splash",
       lost.screen === "splash" && /BEGIN AGAIN/.test(lost.text) && lost.text.includes(name), JSON.stringify(lost));
+
+    await keysOnly(browser, url, check, proc, failures);
 
   } catch (e) {
     failures.push(`harness: ${e.message}`);

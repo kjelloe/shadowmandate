@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Shadow Mandate</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -40,7 +40,10 @@
     <h2 data-i18n="dropzone.title"></h2>
     <div id="zone-layout">
       <canvas id="zone-map" width="512" height="512"></canvas>
-      <ul id="zone-districts"></ul>
+      <div id="zone-side">
+        <ul id="zone-districts"></ul>
+        <p id="zone-near" data-i18n="dropzone.near"></p>
+      </div>
     </div>
     <p id="zone-hint" data-i18n="dropzone.auto"></p>
   </section>
@@ -60,7 +63,7 @@
   </section>
 
   <section id="world" class="screen" hidden>
-    <canvas id="view"></canvas>
+    <canvas id="view" tabindex="0" role="application" data-i18n-label="camera.picture"></canvas>
     <canvas id="minimap" width="180" height="180"></canvas>
     <!-- Words over the picture: what an aim line says, what a shot did. -->
     <div id="over-view" aria-hidden="true"></div>
@@ -129,6 +132,11 @@
         </div>
       </div>
       <div id="dock">
+        <!-- Not in the way of anything he can still do: read, look about, zoom. -->
+        <div id="offline" role="alert" hidden>
+          <strong data-i18n="offline.title"></strong>
+          <p data-i18n="offline.field"></p>
+        </div>
         <div id="toasts" role="status"></div>
         <div id="standoff" hidden>
           <h2 data-i18n="standoff.title"></h2>
@@ -148,6 +156,8 @@
       <div id="intro-card">
         <h2 data-i18n="intro.welcome"></h2>
         <p data-i18n="intro.move"></p>
+        <!-- Only where there is a keyboard; the key of the list is printed behind it (keys.js). -->
+        <p id="intro-keys" data-i18n="intro.keys"></p>
         <p data-i18n="intro.goal"></p>
         <p data-i18n="intro.begin"></p>
         <!-- Beside what they speak of on a large screen, in the card on a small one. -->
@@ -159,7 +169,7 @@
       </div>
     </div>
 
-    <div id="building" class="overlay" hidden>
+    <div id="building" class="overlay" tabindex="-1" role="group" aria-labelledby="building-title" hidden>
       <canvas id="portrait" width="96" height="96"></canvas>
       <h2 id="building-title"></h2>
       <p id="building-greet"></p>
@@ -169,8 +179,8 @@
 
     <!-- Playtest 13, finding 2: "Agent captured. When what?" Centre screen,
          because the sortie has stopped and nothing else on the HUD applies. -->
-    <div id="captured" class="overlay" hidden>
-      <h2 data-i18n="captured.title"></h2>
+    <div id="captured" class="overlay" tabindex="-1" role="group" aria-labelledby="captured-title" hidden>
+      <h2 id="captured-title" data-i18n="captured.title"></h2>
       <p id="captured-where"></p>
       <ul id="captured-options"></ul>
     </div>
@@ -181,10 +191,10 @@
        before committing to a drop is when this data matters most. The journal
        is a tab here now; the BOARD keeps its own button, being used mid-mission
        where a second click costs real time. -->
-  <div id="cityinfo" class="overlay" hidden>
+  <div id="cityinfo" class="overlay" tabindex="-1" role="group" data-i18n-label="city.title" hidden>
     <h2 data-i18n="city.title"></h2>
     <div id="city-tabs" role="tablist" data-i18n-label="city.title"></div>
-    <div id="city-body">
+    <div id="city-body" role="tabpanel" tabindex="0" data-i18n-label="city.title">
       <!-- The board keeps its own elements and its own signature-guarded
            renderers (renderBoard / renderActive). The panel SHOWS and HIDES
            this pane; it must never rebuild it, because a list rebuilt under the

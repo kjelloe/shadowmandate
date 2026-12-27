@@ -23,7 +23,7 @@ function page(t, { welcome = true } = {}) {
   const had = { WebSocket: globalThis.WebSocket, localStorage: globalThis.localStorage, location: globalThis.location };
   let reloads = 0;
   Object.assign(globalThis, { WebSocket: FakeSocket, location: { reload: () => { reloads += 1; } },
-    localStorage: { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } } });
+    localStorage: { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; }, removeItem: (k) => { delete kept[k]; } } });
   mock.timers.enable({ apis: ["setTimeout"] });
   t.after(() => { mock.timers.reset(); Object.assign(globalThis, had); });
   const events = [];

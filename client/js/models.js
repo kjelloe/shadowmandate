@@ -331,15 +331,16 @@ const TOASTS = {
   agentBurned: { key: "alarm.burned", alarm: true },
   agentCaptured: { key: "alarm.captured", alarm: true },
   contractCompleted: { key: "debrief.contracts" },
-  tierUnlocked: { key: "board.tier" },
-  cacheLooted: { key: "alarm.perimeter", alarm: true },
+  tierUnlocked: { key: "toast.tierUnlocked", args: (e) => [e.tier] },
+  cacheLooted: { key: "toast.cacheLooted", alarm: true, args: (e) => [e.amount ?? 0] },
+  carryDropped: { key: "toast.carryDropped", alarm: true },
+  surveillancePass: { key: "toast.surveillancePass", args: (e) => [e.pass ?? 1, e.of ?? 1] },
   coverBought: { key: "shop.newFace" },
   // S16 (M8). Every security event a player can be affected by must SAY so:
   // a facility that quietly decides to escalate while you work is the
   // invisible difficulty D45 forbids.
   beamTripped: { key: "toast.beamTripped", alarm: true },
-  alarmRaised: { key: "toast.alarmRaised", alarm: true },
-  alarmEscalated: { key: "toast.alarmEscalated", alarm: true },
+  // An alarm at a site is told from the view: createAlarmWatch in controls.js.
   junctionCut: { key: "toast.junctionCut" },
   // S16 8i. A raid you are not told about is exactly the unfairness the
   // warning window exists to prevent.
@@ -384,7 +385,8 @@ export function toastsFor(events, firmId) {
     if (e.type === "standoffEnded" && STANDOFF_ENDS.includes(e.reason)) {
       return { key: `toast.standoffEnded.${e.reason}`, event: e };
     }
-    return TOASTS[e.type] && { ...TOASTS[e.type], event: e };
+    const told = TOASTS[e.type];
+    return told && { ...told, args: told.args?.(e) ?? [], event: e };
   }).filter(Boolean);
 }
 
@@ -1076,7 +1078,7 @@ export function firmsPanel(view, metIds) {
 // is asserted against `tokens.marks`, and anything deliberately left out has to
 // say why. A test fails on any mark that is in neither list.
 export const LEGEND_GROUPS = [
-  { key: "legend.group.you", marks: ["agentUnseen", "agentNoticed", "agentBurned", "ownHq", "dropZone", "protected", "aimClear", "aimBlocked", "viewFrame"] },
+  { key: "legend.group.you", marks: ["agentUnseen", "agentNoticed", "agentBurned", "ownHq", "dropZone", "protected", "aimClear", "aimBlocked", "viewFrame", "keyMark"] },
   { key: "legend.group.threat", marks: ["patrol", "patrolAlert", "camera", "cameraDisabled",
     "beamLive", "beamDark", "guard", "guardAlert", "guardDown"] },
   { key: "legend.group.work", marks: ["objective", "siteActive", "siteOffered", "site", "pinned", "terminal"] },
@@ -1096,6 +1098,8 @@ export const LEGEND_EXCLUDED = {
 // How a mark is drawn, for its swatch: several share a colour and differ by shape only.
 // Anything not named here is a filled dot.
 const LEGEND_SHAPES = {
+  // As on the radar, where a dot is two pixels and its colour alone tells little.
+  triangle: ["patrol"], diamond: ["rival"], hollow: ["cameraDisabled", "rivalHq"], square: ["keyMark"],
   ring: ["ownHq", "objective", "pinned", "coverShop", "protected", "patrolAlert"],
   line: ["beamLive", "beamDark", "aimClear"], dashes: ["aimBlocked"], frame: ["viewFrame"],
 };

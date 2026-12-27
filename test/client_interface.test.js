@@ -3,11 +3,12 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { nextStep, nearestStep, defaultZoom, createWheel } from "../client/js/zoom.js";
 import { createToasts, placeFor, SHOW_MS, HURRY_MS } from "../client/js/toasts.js";
 import { SHORTCUTS, PRINTED, shortcutFor, isTaken, tabAfter } from "../client/js/keys.js";
 import { pictureShift } from "../client/js/panes.js";
+import { isLate } from "../client/js/smooth.js";
 import { CITY_TABS, legendRows } from "../client/js/models.js";
 import { createMinimap } from "../client/js/minimap.js";
 import { json, openScene, operative, streetView } from "./feel_scene.js";
@@ -194,12 +195,14 @@ test("messages stand low, move out of somebody's way, and take the least bad pla
 // ── The keyboard ───────────────────────────────────────────────────────────
 
 const KEYS = SHORTCUTS.flatMap((s) => s.keys);
+const ACTS = MAIN.slice(MAIN.indexOf("const ACTS = {"), MAIN.indexOf("\n};", MAIN.indexOf("const ACTS = {")));
 test("every key does one thing, and the page has the button it presses", () => {
   assert.equal(new Set(KEYS.map(([k]) => k)).size, KEYS.length, "two things on one key");
   for (const [match, print, selector, act] of KEYS) {
     const event = /^Digit/.test(match) ? { key: "&", code: match } : { key: match };
     assert.deepEqual(shortcutFor(event), { print, selector, act: act ?? null });
-    assert.ok(selector || MAIN.includes(`hit.act === "${act}"`) || act === "list", `${print} does nothing`);
+    if (act) assert.match(ACTS, new RegExp(`\\b${act}(:|\\()`), `${print} does nothing`);
+    assert.ok(selector || act, `${print} does nothing`);
     for (const [, id] of (selector ?? "").matchAll(/#([\w-]+)/g)) assert.ok(HTML.includes(`id="${id}"`), `${print} presses #${id}, which is not there`);
   }
   for (const { textKey } of SHORTCUTS) for (const texts of [EN, NO]) assert.ok(texts[textKey], textKey);
@@ -243,7 +246,7 @@ test("settings are the last tab, and every pane is there from the start", () => 
 test("marks of one colour in one group of the legend differ by shape", () => {
   const APART = ["siteOffered/terminal"];                // one in a street, one in a compound
   const shapes = Object.fromEntries(legendRows(TOKENS.marks).flatMap((g) => g.entries).map((e) => [e.mark, e.shape]));
-  for (const [mark, shape] of Object.entries({ viewFrame: "frame", beamLive: "line", aimBlocked: "dashes", coverShop: "ring", patrol: "dot" })) {
+  for (const [mark, shape] of Object.entries({ viewFrame: "frame", beamLive: "line", aimBlocked: "dashes", coverShop: "ring", patrol: "triangle", rival: "diamond", keyMark: "square" })) {
     assert.equal(shapes[mark], shape, `${mark} is not drawn like that`);
   }
   for (const { groupKey, entries } of legendRows(TOKENS.marks)) {
@@ -254,4 +257,61 @@ test("marks of one colour in one group of the legend differ by shape", () => {
       assert.ok(a.colour !== b.colour || a.shape !== b.shape, `${a.mark} and ${b.mark} look the same`);
     }
   }
+});
+
+// ── Everybody can read it (CF-9) ───────────────────────────────────────────
+
+test("the page says which language it is in, and nobody is kept from enlarging it", async () => {
+  const { loadLocale } = await import("../client/js/i18n.js"), had = [globalThis.document, globalThis.fetch];
+  try {
+    globalThis.document = { documentElement: { lang: "en" } };
+    globalThis.fetch = async (path) => ({ json: async () => json(`client/${path}`) });
+    await loadLocale("no");
+    assert.equal(document.documentElement.lang, "nb");
+    await loadLocale("en");
+    assert.equal(document.documentElement.lang, "en");
+  } finally { [globalThis.document, globalThis.fetch] = had; }
+  const meta = HTML.match(/<meta name="viewport"[^>]*>/)[0];
+  assert.ok(!/user-scalable|maximum-scale/.test(meta), meta);
+});
+
+test("every module of the client is reached from a page", () => {
+  const seen = new Set(), todo = ["main.js", "gallery.js"];
+  while (todo.length) {
+    const file = todo.pop();
+    if (seen.has(file)) continue;
+    seen.add(file);
+    for (const [, next] of read(`client/js/${file}`).matchAll(/(?:from|import\()\s*"\.\/([\w-]+\.js)"/g)) todo.push(next);
+  }
+  assert.deepEqual(readdirSync(new URL("../client/js", import.meta.url)).filter((f) => !seen.has(f)), []);
+});
+
+test("the mark of the arrow keys has a hue of its own among the marks", () => {
+  const hue = (hex) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255), top = Math.max(r, g, b), d = top - Math.min(r, g, b);
+    return { full: d / top, deg: d && ((top === r ? (g - b) / d : top === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60 + 360) % 360 };
+  };
+  const own = hue(TOKENS.marks.keyMark);
+  for (const [name, hex] of Object.entries(TOKENS.marks)) {
+    // Traffic is no mark on the ground, and pale ones are told apart by being pale.
+    if (["keyMark", "hoverCar"].includes(name) || hue(hex).full < 0.45) continue;
+    const apart = Math.abs(((hue(hex).deg - own.deg + 540) % 360) - 180);
+    assert.ok(apart >= 25, `${name} ${hex} is ${apart.toFixed(0)} degrees away`);
+  }
+});
+
+test("what happened during a gap in the views is not played as if it were now", () => {
+  assert.deepEqual([[null, 900], [100, 101], [100, 120], [100, 121]].map(([a, b]) => isLate(a && { tick: a }, { tick: b })), [false, false, false, true]);
+  assert.match(MAIN, /const late = isLate\(lastView, s\.view\);\s*paint\(/, "asked before the view is taken for the last one");
+  assert.match(MAIN, /of late \? \[\] : events[^}]*renderer\.shot/);
+  // Two hundred events of a gap are still no more messages than there is room for.
+  const box = createToasts();
+  for (let i = 0; i < 200; i++) box.add(`event ${i}`, i % 7 === 0, 2, 0);
+  let shown = 0;
+  for (let now = 0, next = 0; next !== null && now < 1e6; now += next) ({ next } = box.at(2, now)), shown++;
+  assert.ok(shown < 12, `${shown} rounds of messages`);
+});
+
+test("the picker does not promise the door", () => {
+  for (const [texts, near] of [[EN, /or near it/], [NO, /eller nær den/]]) assert.match(texts["dropzone.near"], near);
 });

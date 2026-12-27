@@ -27,16 +27,19 @@ import {
 } from "./hand.js";
 import {
   rescueCommand, captureCommand, capturePress, cancelEvacCommand, abandonCommand, raidLine, pactRows,
-  alarmLine, standoffAnswer, hotDistricts, contestedLine, firmLabel, newSeasonLines, sortieLostLines,
+  pactLine, alarmLine, createAlarmWatch, standoffAnswer, hotDistricts, contestedLine, firmLabel, newSeasonLines, sortieLostLines, firmNewsLines,
 } from "./controls.js";
 import { createAttract } from "./attract.js";
 import { createSound } from "./sound.js";
 import { createWheel } from "./zoom.js";
 import { createToasts, placeFor, PLACES } from "./toasts.js";
-import { SHORTCUTS, PRINTED, shortcutFor, isTaken, tabAfter } from "./keys.js";
-import { pictureShift } from "./panes.js";
+import { SHORTCUTS, PRINTED, shortcutFor, isTaken, tabAfter, rowAfter } from "./keys.js";
+import { createKeyMark, openIn, targetAfter } from "./keymark.js";
+import { whereIs, placeText } from "./places.js";
+import { pictureShift, arrowPlace } from "./panes.js";
+import { isLate } from "./smooth.js";
 
-const $ = (sel) => document.querySelector(sel);
+const $ = (sel) => document.querySelector(sel), root = document.documentElement;
 
 // Surface failures ON THE PAGE. A silent client cost three playtest rounds of
 // guesswork — an empty canvas looks identical whether the renderer crashed,
@@ -63,7 +66,26 @@ const show = (id) => {
   // rule that stopped the main diorama drawing behind hidden screens.
   if (id === "splash") attract?.start(); else attract?.stop();
   sound.screen(id);
+  if (byKey) focusOn({ splash: "#drop-in", debrief: "#debrief-return", elsewhere: "#take-over", world: "#view" }[id]);
 };
+// Whoever plays with the keyboard has the focus where he goes on; for a mouse or a finger it
+// stays where it is.
+let byKey = false;
+document.addEventListener("keydown", () => { byKey = true; }, true);
+document.addEventListener("pointerdown", () => { byKey = false; }, true);
+const focusOn = (to) => { const el = typeof to === "string" ? $(to) : to; if (el?.checkVisibility() && !el.closest("[inert]")) el.focus({ preventScroll: true }); };
+// The focus went with what had it.
+const focusIsLost = () => !document.activeElement || document.activeElement === document.body || !document.activeElement.checkVisibility();
+// A list that is made anew takes the button he stands on with it. Returns what gives him the
+// one that has come in its place.
+function heldFocus(list) {
+  const at = [...list.querySelectorAll("button")].indexOf(document.activeElement);
+  return () => {
+    if (at < 0) return;
+    const buttons = [...list.querySelectorAll("button:not(:disabled)")];
+    focusOn(buttons[Math.min(at, buttons.length - 1)] ?? list.closest(".overlay"));
+  };
+}
 
 await loadLocale();
 // Art metadata before any renderer exists: createScene() reads style tokens,
@@ -78,9 +100,8 @@ await loadArt();
 try {
   const { tokens } = art();
   const T = tokens.typography ?? {};
-  const root = document.documentElement.style;
   for (const [key, value] of Object.entries(T)) {
-    root.setProperty(`--type-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`, value);
+    root.style.setProperty(`--type-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`, value);
   }
 } catch (err) {
   fatal("typography", err);
@@ -96,7 +117,7 @@ $("#drop-in").textContent = t("splash.dropIn");
 // A pane never covers a control: the stylesheet gives each its place, and puts away what
 // would have been under it (`paned`, `city-open`). The city moves over so that he still
 // stands in the free part of the picture.
-let arranged = "";
+let arranged = "", arrowMiddle = { x: 0, y: 0 }, arrowPane = null;
 function arrange() {
   const open = ["cityinfo", "building", "captured"].filter((id) => !$(`#${id}`).hidden);
   const inWorld = !$("#world").hidden, intro = inWorld && !$("#intro").hidden;
@@ -108,12 +129,14 @@ function arrange() {
   $("#app").classList.toggle("city-open", city);
   // Behind something modal there is nothing to press, by finger or by Tab.
   $("#splash").inert = city;
-  $("#hud").inert = $("#minimap").inert = intro;
-  const boxOf = (id) => { const { left, right, top } = $(id).getBoundingClientRect(); return { left, right, top }; };
+  $("#hud").inert = $("#minimap").inert = $("#view").inert = intro;
+  const boxOf = (id) => { const { left, right, top, bottom } = $(id).getBoundingClientRect(); return { left, right, top, bottom }; };
   const pane = inWorld && open.length ? boxOf(`#${open[0]}`) : null;
   const at = pictureShift({ width: innerWidth, height: innerHeight, left: pane ? boxOf("#hud-left").right : 0, pane });
-  renderer?.shiftPicture(at.x, at.y);
+  renderer?.shiftPicture(at.x, at.y, pane);
   $("#objective-arrow").style.translate = `${at.x}px ${at.y}px`;
+  arrowMiddle = { x: innerWidth / 2 + at.x, y: innerHeight / 2 + at.y };
+  arrowPane = pane && { left: pane.left - arrowMiddle.x, right: pane.right - arrowMiddle.x, top: pane.top - arrowMiddle.y, bottom: pane.bottom - arrowMiddle.y };
   hudReadAt = 0;
 }
 window.addEventListener("resize", arrange);
@@ -133,8 +156,8 @@ document.addEventListener("click", (ev) => {
 }, true);
 const sendNow = session.send;
 session.send = (command) => {
+  if (!sendNow(command)) { addToast(t("offline.notSent"), true); return; }
   if (pressed && Date.now() - pressed.at < 50) { pressed.el.setAttribute("aria-busy", "true"); pressed.busy = true; }
-  sendNow(command);
 };
 function answered() {
   if (pressed?.busy) { pressed.el.removeAttribute("aria-busy"); pressed.busy = false; }
@@ -158,6 +181,7 @@ function splashText(b) {
     // the terminal keeps the boot line and the numbers.
     t("splash.terminal"), "",
     ...sortieLostLines(b, t),
+    ...(session.view ? firmNewsLines(session.firmNews, firmLabel(session.content, session.view, session.firmId, t), t) : []),
     // A fresh identity just got its recovery code — this is a NEW director,
     // and the splash should say hello before it says numbers (playtest 3).
     ...(session.recoveryCode ? [t("splash.welcome"), ""] : []),
@@ -177,7 +201,7 @@ function splashText(b) {
 
 // Q100: another tab has this Firm. Everything here is out of date, so everything
 // is put away, and nothing happens until he asks for it back.
-let wasElsewhere = false;
+let wasElsewhere = false, playedAs = null;
 let seasonShown = null;     // from the end of a season until the welcome that follows it
 function showElsewhere(asked) {
   if (!wasElsewhere) {
@@ -214,7 +238,35 @@ $("#claim-form").addEventListener("submit", (ev) => {
   session.claim($("#claim-code").value);
 });
 
+// ── The connection ────────────────────────────────────────────────────────
+// Lost: the picture stands still, and the page says why and what it means for him. It
+// comes back by itself (session.js), and nothing is put away meanwhile.
+let wasLost = false, zonesAsked = false;
+function askForZones() { zonesAsked = true; session.requestDropZones(); }
+function showConnection(s) {
+  const lost = s.lost && !s.elsewhere;
+  if (lost === wasLost) return;
+  wasLost = lost;
+  $("#app").classList.toggle("offline", lost);
+  $("#offline").hidden = !lost;
+  if (!lost && !$("#world").hidden) addToast(t("offline.back"));
+  if ($("#dropzone").hidden) return;
+  // The choice that he was given is of another moment, and the clock would run out on nobody.
+  clearInterval(zoneTimer);
+  if (lost) $("#zone-hint").textContent = t("offline.short"); else askForZones();
+}
+// Why the splash does not let him in: `door`, no seat; `sentBack`, the drop zones were
+// refused. The second is over when he tries again.
+let door = null, sentBack = null;
+function sayRefused() {
+  const why = door ?? sentBack, text = why ? t(rejectionKey(why, known)) : wasLost ? t("offline.short") : "";
+  $("#refused").hidden = !text;
+  if (text) $("#refused").textContent = text;
+  $("#drop-in").disabled = !!door || wasLost;
+}
+
 session.onChange((s, events) => {
+  showConnection(s);
   const noFirm = (events ?? []).find((e) => e.type === "claimRefused");
   if (noFirm) { claimState(noFirm.reason); return; }
   if (s.elsewhere) {
@@ -230,15 +282,16 @@ session.onChange((s, events) => {
   if (rotated) { showSeasonRotated(rotated); seasonShown = rotated; return; }
   if (seasonShown && s.view) { showSeasonRotated(seasonShown); seasonShown = null; }
   // Turned away at the door: there is no view, so there is only the splash to say it on.
-  const refusal = s.view ? null : (events ?? []).find((e) => e.type === "serverError");
-  if (refusal || s.view) {
-    $("#refused").hidden = !refusal;
-    $("#drop-in").disabled = !!refusal;
-    if (refusal) $("#refused").textContent = t(rejectionKey(refusal.reason, known));
-  }
+  const refusal = (events ?? []).find((e) => e.type === "serverError");
+  if (s.view) door = null; else if (refusal) door = refusal.reason;
+  if (s.view && refusal && !$("#dropzone").hidden && zonesAsked) { sentBack = refusal.reason; show("splash"); }
+  // He could not land where he chose: a toast would be said over a city he is not in.
+  const noLanding = (events ?? []).find((e) => e.type === "rejected");
+  if (noLanding && !$("#dropzone").hidden) { sentBack = noLanding.reason; clearInterval(zoneTimer); show("splash"); }
+  sayRefused();
   answered();
   if (!s.view) return;
-  if ((events ?? []).some((e) => e.type === "dropZonesReady")) showZonePicker();
+  if ((events ?? []).some((e) => e.type === "dropZonesReady")) { zonesAsked = false; if (!$("#dropzone").hidden) showZonePicker(); }
   if ((events ?? []).some((e) => e.type === "debriefReady")) { showDebrief(s); return; }
   for (const e of events ?? []) {
     // The journal (playtest 12): every event with a line gets a timestamped
@@ -292,16 +345,22 @@ session.onChange((s, events) => {
     }
   }
   if (!deployed) flightSeen = false;
-  if (deployed && s.briefing) s.briefing.sortieLost = false;
-  // The city he was in has been begun again: there is nothing left to look at in it.
-  if (!deployed && s.briefing?.sortieLost && !$("#world").hidden) {
+  if (deployed) { if (s.briefing) s.briefing.sortieLost = false; s.firmNews = null; }
+  if (s.firmId !== playedAs) {                    // what is remembered here was another Firm's
+    playedAs = s.firmId;
+    journal.length = 0; notedFirms.clear(); pinned.clear();
+  }
+  // The city he was in has been begun again, or his Firm is somebody else's: there is nothing
+  // left for him to look at in it.
+  if (!deployed && (s.briefing?.sortieLost || s.firmNews) && !$("#world").hidden) {
     $("#cityinfo").hidden = true;
     $("#splash-terminal").textContent = splashText(s.briefing);
     show("splash");
   }
+  const late = isLate(lastView, s.view);
   paint(s, events ?? []);
   sound.heard(s.view, events ?? [], s.firmId);
-  for (const e of events ?? []) {
+  for (const e of late ? [] : events ?? []) {
     if (e.type === "shotFired") renderer.shot(e, s.view);
     const word = shotWord(e, s.view);
     if (word) renderer.word(word, e);
@@ -359,6 +418,13 @@ session.onChange((s, events) => {
     const half = (at.feet.sy - at.head.sy) * 0.4;
     return { left: at.feet.sx - half, right: at.feet.sx + half, top: at.head.sy, bottom: at.feet.sy };
   };
+  // CF-9: the mark of the arrow keys, or the target that Tab has chosen.
+  window.__smMark = () => {
+    if (chosen) { const a = overlayNow().aims.find((x) => x.at === chosen); return a ? { target: chosen, sx: a.sx, sy: a.sy } : null; }
+    const cell = keyMark.cell;
+    if (!cell) return null;
+    return { cell, ...(areaView(lastView) ? renderer.inAreaOnScreen(cell.x + 0.5, cell.y + 0.5) : renderer.groundOnScreen(cell.x + 0.5, cell.y + 0.5)) };
+  };
   window.__smNear = (dx, dy) => {
     const own = ownAgent(lastView);
     return own && renderer.groundOnScreen(Math.floor(own.x / 256) + 0.5 + dx, Math.floor(own.y / 256) + 0.5 + dy);
@@ -408,7 +474,7 @@ function frame() {
     // The radar has nothing to interpolate — it is a dot map of discrete
     // positions — so it stays on its own slow clock rather than riding rAF.
     const now = Date.now();
-    if (now - minimapAt > 66) { minimapAt = now; minimap.draw(lastView, pinned, renderer.groundFrame()); }
+    if (now - minimapAt > 66) { minimapAt = now; minimap.draw(lastView, pinned, renderer.groundFrame(), keyMark.cell); }
   } catch (err) {
     fatal("render", err);
   }
@@ -482,8 +548,11 @@ function paint(s, events) {
   renderCaptured(view);
   renderEvac(view);
   arrange();
-  for (const toast of toastsFor(events, s.firmId)) addToast(t(toast.key), toast.alarm);
+  if (!canMark()) clearMark();
+  else if (chosen && !renderer.targets().some((x) => x.at === chosen)) choose(null);
+  for (const toast of [...toastsFor(events, s.firmId), ...alarmNews(view)]) addToast(t(toast.key, ...(toast.args ?? [])), toast.alarm);
 }
+const alarmNews = createAlarmWatch();
 
 // What is going on around him, one line each and only while it is.
 function say(id, line) {
@@ -492,12 +561,12 @@ function say(id, line) {
   if (line) el.textContent = t(line.key, ...(line.args ?? []));
 }
 function renderNews(view) {
+  const short = narrow.matches;
   say("#alarm", alarmLine(view));
-  say("#raid", raidLine(view));
-  const [pact, ...more] = pactRows(view);
-  say("#pact", pact && { key: more.length ? "hud.pactMore" : "hud.pact",
-    args: [firmLabel(session.content, view, pact.firmId, t), pact.left, more.length] });
+  say("#raid", raidLine(view, short));
+  say("#pact", pactLine(view, (id) => firmLabel(session.content, view, id, t), short));
 }
+const narrow = matchMedia("(max-height: 480px), (max-width: 600px)");
 
 function renderStances() {
   const host = $("#stance");
@@ -594,8 +663,9 @@ function overlayNow() {
 function writeOverView() {
   const { aims, words } = overlayNow();
   if (toastEls.size && Date.now() - placedAt > 300) placeToasts();
+  placeArrow(aims);
   const rows = [
-    ...aims.map((a) => ({ text: t(aimLabelKey(a)), cls: a.blocked ? "aim blocked" : "aim", sx: a.sx, sy: a.sy + 26 })),
+    ...aims.map((a) => ({ text: t(aimLabelKey(a)), cls: `aim${a.blocked ? " blocked" : ""}${a.at === chosen ? " chosen" : ""}`, sx: a.sx, sy: a.sy + 26 })),
     ...words.map((w) => ({ text: t(w.key, ...(w.args ?? [])), cls: `word${w.good ? " good" : w.bad ? " bad" : ""}`, sx: w.sx, sy: w.sy })),
   ];
   while (overView.length < rows.length) {
@@ -827,7 +897,7 @@ function renderCityInfo() {
     for (const p of places) {
       const li = document.createElement("li");
       const left = document.createElement("span");
-      left.textContent = `${t(p.labelKey)} · ${p.cellX},${p.cellY}`;
+      left.textContent = `${t(p.labelKey)} · ${placeText({ ...whereIs(view, session.districtMap, p.cellX, p.cellY), cells: null }, t)}`;
       const right = document.createElement("span");
       right.className = "val";
       right.textContent = t("places.cells", p.distance);
@@ -877,7 +947,7 @@ function renderCityInfo() {
         // it. A blank would read as "this Firm has no base".
         meta.textContent = [
           t("city.firms.tier", f.tier),
-          f.hqKnown ? t("city.firms.hqAt", f.cellX, f.cellY) : t("city.firms.hqUnknown"),
+          f.hqKnown ? t("city.firms.hqAt", placeText(whereIs(view, session.districtMap, f.cellX, f.cellY), t, true)) : t("city.firms.hqUnknown"),
           t(f.met ? "city.firms.met" : "city.firms.unmet"),
           ...pactRows(view).filter((p) => p.firmId === f.id).map((p) => t("city.firms.pact", p.left)),
         ].join(" · ");
@@ -920,7 +990,7 @@ function renderBoard(view) {
   if (signature === boardSignature) return;
   boardSignature = signature;
 
-  const list = $("#board-list");
+  const list = $("#board-list"), focusBack = heldFocus(list);
   list.textContent = "";
   $("#board-empty").hidden = rows.length > 0;
   for (const row of rows) {
@@ -944,9 +1014,15 @@ function renderBoard(view) {
         if (a) session.send({ type: 40, agentId: a.id, contractId: row.id });
       });
       li.appendChild(take);
+    } else {
+      const shut = document.createElement("span");
+      shut.className = "tag";
+      shut.textContent = t("board.locked");
+      li.appendChild(shut);
     }
     list.appendChild(li);
   }
+  focusBack();
 }
 
 // Pinned contract ids (playtest 3): session-local, cleared with each debrief.
@@ -980,7 +1056,7 @@ function renderActive(view) {
     `${r.id}:${r.stageKey}:${r.atRisk}:${pinned.has(r.id) ? 1 : 0}:${r.contested}:${r.rivals}:${!!abandonCommand(view, r.id)}`).join("|");
   if (signature !== activeSignature) {
     activeSignature = signature;
-    const list = $("#active-list");
+    const list = $("#active-list"), focusBack = heldFocus(list);
     list.textContent = "";
     if (!rows.length) {
       const li = document.createElement("li");
@@ -997,6 +1073,12 @@ function renderActive(view) {
       const right = document.createElement("span");
       right.textContent = `+${row.reward}`;
       label.append(...contestedTag(row));
+      if (row.atRisk) {
+        const risk = document.createElement("span");
+        risk.className = "tag";
+        risk.textContent = t("board.atRisk");
+        label.append(risk);
+      }
       li.append(label, right);
       // Pin toggle (playtest 3): tracked contracts carry an extra ring on the
       // radar and in the world, up to MAX_PINS at once.
@@ -1029,6 +1111,8 @@ function renderActive(view) {
       }
       list.appendChild(li);
     }
+    labelAbandon();
+    focusBack();
   }
 
   // Per-tick, structure untouched.
@@ -1044,7 +1128,8 @@ function renderActive(view) {
   const target = objectiveFor(view, first);
   if (!first || !target) { el.hidden = true; return; }
   el.hidden = false;
-  el.textContent = `${t("hud.objective")} ${target.cellX},${target.cellY}`;
+  const place = placeText(whereIs(view, session.districtMap, target.cellX, target.cellY), t);
+  if (el.textContent !== place) el.textContent = place;
 }
 
 // The edge pointer. The beacon handles "where is it" when the objective is on
@@ -1091,37 +1176,43 @@ $("#debrief-return").addEventListener("click", () => {
   show("splash");
 });
 
+// What it points at: decided with each view, drawn with each frame, because the camera turns.
+let arrowTo = null;
 function renderObjectiveArrow(view) {
-  const el = $("#objective-arrow");
-  const agent = ownAgent(view);
-  if (!agent) { el.hidden = true; return; }
-  const here = { x: Math.floor(agent.x / 256), y: Math.floor(agent.y / 256) };
-  const bearing = objectiveBearing(view, here.x, here.y);
-  if (!bearing || bearing.distance <= 6) { el.hidden = true; return; }
-
-  el.hidden = false;
-  const w = window.innerWidth, h = window.innerHeight;
-  const radius = Math.min(w, h) * 0.34;
-  const arrow = el.querySelector("span");
-  arrow.style.transform = `translate(${Math.cos(bearing.angle) * radius}px, ` +
-    `${Math.sin(bearing.angle) * radius}px) rotate(${bearing.angle}rad)`;
-
+  const agent = ownAgent(view), here = agent && { x: Math.floor(agent.x / 256), y: Math.floor(agent.y / 256) };
+  const bearing = here && objectiveBearing(view, here.x, here.y);
+  arrowTo = bearing && bearing.distance > 6 ? bearing : null;
+}
+function placeArrow(aims) {
+  const el = $("#objective-arrow"), own = arrowTo && ownAgent(lastView);
+  const at = own && arrowPlace({
+    angle: angleTo(renderer.groundOnScreen(own.x / 256, own.y / 256), renderer.groundOnScreen(arrowTo.cellX + 0.5, arrowTo.cellY + 0.5)),
+    width: innerWidth, height: innerHeight, pane: arrowPane,
+    clear: aims.map((a) => ({ x: a.sx - arrowMiddle.x, y: a.sy - arrowMiddle.y })),
+  });
+  el.hidden = !at;
+  if (!at) return;
+  el.querySelector("span").style.transform = `translate(${at.tip.x}px, ${at.tip.y}px) rotate(${Math.atan2(at.tip.y, at.tip.x)}rad)`;
   let label = document.getElementById("objective-distance");
   if (!label) {
     label = document.createElement("div");
     label.id = "objective-distance";
     el.appendChild(label);
   }
-  label.textContent = String(bearing.distance);
-  label.style.left = `${Math.cos(bearing.angle) * (radius - 26)}px`;
-  label.style.top = `${Math.sin(bearing.angle) * (radius - 26)}px`;
+  const text = String(arrowTo.distance);
+  if (label.textContent !== text) label.textContent = text;
+  label.style.left = `${at.text.x}px`;
+  label.style.top = `${at.text.y}px`;
 }
+const angleTo = (from, to) => Math.atan2(to.sy - from.sy, to.sx - from.sx);
 
 // Portrait glyphs stand in until there is art. The point of the cover shop is
 // that you can SEE what you paid for, so a placeholder that changes with the
 // disguise is worth more than a blank square.
 
 let buildingSignature = "";
+let inSince = null;              // when he went in; 0: he is outside; null: nobody has looked yet
+const doorMs = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : art().tokens.walk.doorSeconds * 1000;
 // S16 8d. The counter-play needs a control or it does not exist for a player:
 // the mechanism was fully testable and completely unreachable until this.
 function renderJunction(view) {
@@ -1158,6 +1249,7 @@ function renderArea(view) {
     // threshold changes that thing completely — carrying the offset over would
     // open the compound looking at a wall.
     renderer?.recentre();
+    clearMark();
     $("#recentre").hidden = true;
     const canvas = $("#view");
     canvas.classList.remove("area-fade");
@@ -1180,11 +1272,16 @@ function renderBuilding(view) {
 
   const panel = $("#building");
   if (!view.inside) {
-    panel.hidden = true;
+    if (!panel.hidden) { panel.hidden = true; if (byKey && focusIsLost()) focusOn("#view"); }
+    inSince = 0;
     buildingSignature = "";
     dialogResponse = null;
     return;
   }
+  // He goes through the door first (scene.js). Back from another tab he has been in for long.
+  inSince ??= -1e9;
+  if (!inSince) inSince = performance.now();
+  if (performance.now() - inSince < doorMs) return;
   const agent = ownAgent(view);
   const district = view.districts.find((d) => d.id === view.inside.districtId);
   const payload = payloadForBuilding(session.content, view.inside, district?.heatBand ?? 0);
@@ -1192,7 +1289,7 @@ function renderBuilding(view) {
   // The bank is part of the signature: affordability greys rows, so a balance
   // change must re-render the list (and only then — see boardSignature).
   const signature = `${view.inside.id}:${payload?.quiet ? 1 : 0}:${rows.length}:${agent?.disguiseId ?? 0}:${view.bank ?? 0}:${view.night ? 1 : 0}`;
-  panel.hidden = false;
+  if (panel.hidden) { panel.hidden = false; if (byKey) focusOn(panel); }
   // The greeting line doubles as the NPC's mouth (playtest 8): for a few
   // seconds after a refusal it carries the in-character answer, then falls
   // back to the greeting. Runs every frame, BEFORE the rebuild early-return,
@@ -1234,7 +1331,7 @@ function renderBuilding(view) {
       : view.inside.kind === 1 ? "building.market"
         : view.inside.kind === 3 ? "building.cubby" : "building.coverShop");
 
-  const list = $("#building-options");
+  const list = $("#building-options"), focusBack = heldFocus(list);
   list.textContent = "";
   for (const row of rows) {
     const li = document.createElement("li");
@@ -1264,6 +1361,7 @@ function renderBuilding(view) {
     li.appendChild(go);
     list.appendChild(li);
   }
+  focusBack();
 }
 
 // PLAYTEST 13 (finding 2). The options are REAL commands that already existed,
@@ -1275,17 +1373,22 @@ let capturedSignature = "";
 function renderCaptured(view) {
   const panel = $("#captured");
   const sit = captureSituation(view);
-  if (!sit) { panel.hidden = true; capturedSignature = ""; return; }
-  panel.hidden = false;
+  if (!sit) {
+    if (!panel.hidden) { panel.hidden = true; if (byKey && focusIsLost()) focusOn("#view"); }
+    capturedSignature = "";
+    return;
+  }
+  // On the panel, not on its first button: Enter was perhaps meant for something else.
+  if (panel.hidden) { panel.hidden = false; if (byKey) focusOn(panel); }
   const signature = `${sit.heldCount}:${sit.bailCost}:${sit.canBail}:${sit.canRedrop}:${sit.redropCost}:${sit.canPullOut}:${sit.evacRunning}`;
   if (signature === capturedSignature) return;
   capturedSignature = signature;
 
   $("#captured-where").textContent = sit.cellX >= 0
-    ? t("captured.where", sit.cellX, sit.cellY)
+    ? t("captured.where", placeText(whereIs(view, session.districtMap, sit.cellX, sit.cellY), t))
     : t("captured.whereUnknown");
 
-  const list = $("#captured-options");
+  const list = $("#captured-options"), focusBack = heldFocus(list);
   list.textContent = "";
   // `noteArgs` because not every price is money: the redrop is paid in
   // standing, which must NOT render in the cost chip — that chip is coloured
@@ -1336,6 +1439,7 @@ function renderCaptured(view) {
     li.textContent = t("captured.evacRunning");
     list.appendChild(li);
   }
+  focusBack();
 }
 
 let choseByHand = -1;    // the standoff in which a weapon gave the answer
@@ -1346,6 +1450,7 @@ function renderStandoff(view) {
     // Ten seconds to answer: whatever he was reading goes away. A finger that was on its
     // way to something else must not answer for him.
     $("#cityinfo").hidden = true;
+    if (byKey && focusIsLost()) focusOn("#view");
     panel.inert = true;
     setTimeout(() => { panel.inert = false; }, 400);
   }
@@ -1419,6 +1524,7 @@ $("#view").addEventListener("pointerdown", (ev) => {
   // the old handler was already routing right-clicks into the engine.
   if (ev.button === 2) { startPan(ev); return; }
   if (!renderer) return;
+  clearMark();
   // A finger is an order when it is lifted, because it may be the first of two. (It used
   // to be one at once, and every pinch began with a walk.)
   if (ev.pointerType === "touch") { fingerDown(ev); return; }
@@ -1521,6 +1627,11 @@ $("#recentre").addEventListener("click", () => {
   $("#recentre").hidden = true;
 });
 
+// The page can be zoomed like any other (S12). On the picture two fingers are the game's own
+// zoom; once the page is enlarged they are the browser's there too, or nobody could get back
+// from a picture that fills the screen.
+visualViewport?.addEventListener("resize", () => root.classList.toggle("enlarged", visualViewport.scale > 1.01));
+
 // ── Fingers ───────────────────────────────────────────────────────────────
 // One finger, lifted near where it came down: a tap. Two: the picture is stretched
 // between them while they are down and goes to the nearest step when they are gone, and
@@ -1567,7 +1678,6 @@ for (const type of ["pointerup", "pointercancel"]) {
 // ── The keyboard ──────────────────────────────────────────────────────────
 // The letters are printed only where there is a keyboard: a mouse says so, and so does
 // the first key that is pressed.
-const root = document.documentElement;
 if (matchMedia("(hover: hover) and (pointer: fine)").matches) root.classList.add("keys");
 function printKeys() {
   for (const [, print, selector] of PRINTED) {
@@ -1576,7 +1686,7 @@ function printKeys() {
       el.setAttribute("aria-keyshortcuts", print);
     }
   }
-  $("#sound-note").dataset.key = SHORTCUTS.find((s) => s.textKey === "keys.sound").keys[0][1];
+  for (const [id, textKey] of [["#sound-note", "keys.sound"], ["#intro-keys", "keys.list"]]) $(id).dataset.key = SHORTCUTS.find((s) => s.textKey === textKey).keys[0][1];
 }
 printKeys();
 function buildKeyList() {
@@ -1593,20 +1703,96 @@ function buildKeyList() {
   host.append(title, list);
 }
 buildKeyList();
-const canPress = (el) => !el.disabled && !el.closest("[inert]") && el.checkVisibility();
-document.addEventListener("keydown", (ev) => {
+
+// ── The mark of the arrow keys, and the target of Tab (D86/Q145) ──────────
+// They are there while the picture has the focus, so that Enter always means what can be
+// seen. What they send is what a tap sends.
+const keyMark = createKeyMark(), HELD_KEY_MS = 90;
+let chosen = null, markedAt = 0;
+const canMark = () => !$("#world").hidden && $("#intro").hidden && ownAgent(session.view)?.state === 1;
+function choose(at) { chosen = at; renderer?.chooseTarget(at); }
+function clearMark() {
+  if (!keyMark.cell && !chosen) return false;
+  keyMark.clear();
+  renderer?.setMark(null);
+  choose(null);
+  return true;
+}
+$("#app").addEventListener("focusin", (ev) => { if (ev.target !== $("#view")) clearMark(); });
+function moveMark(ev) {
+  if (!canMark() || !renderer) return false;
+  if (ev.repeat && performance.now() - markedAt < HELD_KEY_MS) return true;
+  markedAt = performance.now();
+  const view = session.view, own = ownAgent(view), inside = areaView(view)?.area;
+  focusOn("#view");
+  choose(null);
+  renderer.setMark(keyMark.press(ev.key, {
+    from: inside ? { x: own.areaCol, y: own.areaRow } : { x: Math.floor(own.x / 256), y: Math.floor(own.y / 256) },
+    quarter: renderer.quarter(), width: inside?.width ?? view.size, height: inside?.height ?? view.size,
+    open: inside ? openIn(inside.tiles, inside.width) : openIn(session.tiles, view.size),
+  }));
+  return true;
+}
+function goToMark() {
+  if (!canMark()) return false;
+  const own = ownAgent(session.view), { cell } = keyMark;
+  if (chosen) {
+    const target = overlayNow().aims.find((a) => a.at === chosen);
+    if (target) fireAt(target);
+    return true;
+  }
+  if (!cell) return false;
+  if (!areaView(session.view)) renderer.setMoveHint(null);
+  session.send({ type: 20, agentId: own.id, cellX: cell.x, cellY: cell.y });
+  clearMark();
+  return true;
+}
+// Only from the picture, or from the weapon he has just drawn; past the last one Tab goes on
+// to the buttons.
+function nextTarget(ev) {
   const focus = document.activeElement;
-  if (isTaken(ev.key, focus && focus !== document.body ? { tag: focus.tagName, type: focus.type, role: focus.getAttribute("role") } : null)) return;
+  if (!canMark() || !(focusIsLost() || focus === $("#view") || focus.closest("#hand"))) return false;
+  const targets = renderer?.targets() ?? [], to = targetAfter(targets, chosen, ev.shiftKey);
+  if (!targets.length || to === null) { choose(null); return false; }
+  focusOn("#view");
+  clearMark();
+  choose(to);
+  return true;
+}
+function moveRow(key) {
+  const rows = [...$("#zone-districts").children], at = rows.indexOf(document.activeElement);
+  const to = rowAfter(key, at < 0 ? rows.findIndex((li) => li.className === "recommended") - (key === "ArrowDown" ? 1 : -1) : at, rows.length);
+  if (to === null) return false;
+  rows[to].focus();
+  return true;
+}
+// What a key does that has no button. True when it has done it.
+const ACTS = {
+  mark: (ev) => ($("#dropzone").hidden ? moveMark(ev) : moveRow(ev.key)),
+  go: goToMark,
+  away: clearMark,
+  target: nextTarget,
+  sound: () => { addToast(t(sound.toggle() ? "settings.soundOn" : "settings.soundOff")); return true; },
+  list() {
+    if ($("#splash").hidden && $("#world").hidden) return false;
+    openCity("settings");
+    $("#key-list").scrollIntoView();
+    return true;
+  },
+};
+// The standoff is shut for a moment for a finger on its way to something else; its keys mean
+// nothing else, and he has ten seconds.
+const canPress = (el) => !el.disabled && [null, "standoff"].includes(el.closest("[inert]")?.id ?? null) && el.checkVisibility();
+document.addEventListener("keydown", (ev) => {
+  if (ev.defaultPrevented) return;
+  const focus = document.activeElement;
+  if (isTaken(ev.key, focus && focus !== document.body ? { tag: focus.tagName, type: focus.type, role: focus.getAttribute("role"), pane: !!focus.closest(".overlay") } : null)) return;
   const hit = shortcutFor(ev);
   if (!hit) return;
   root.classList.add("keys");
-  if (ev.repeat && !/zoom/.test(hit.selector ?? "")) return;
-  if (hit.act) {
-    ev.preventDefault();
-    if (hit.act === "sound") addToast(t(sound.toggle() ? "settings.soundOn" : "settings.soundOff"));
-    else if (!$("#splash").hidden || !$("#world").hidden) { openCity("settings"); $("#key-list").scrollIntoView(); }
-    return;
-  }
+  if (ev.repeat && hit.act !== "mark" && !/zoom/.test(hit.selector ?? "")) return;
+  if (hit.act && ACTS[hit.act](ev)) { ev.preventDefault(); return; }
+  if (!hit.selector) return;
   const button = [...document.querySelectorAll(hit.selector)].find(canPress);
   if (!button) return;
   ev.preventDefault();
@@ -1626,7 +1812,8 @@ $("#city-tabs").addEventListener("keydown", (ev) => {
 // 15-second timeout exactly as the design describes.
 let zoneTimer = null;
 $("#drop-in").addEventListener("click", () => {
-  session.requestDropZones();
+  sentBack = null;
+  askForZones();
   show("dropzone");
 });
 
@@ -1664,9 +1851,9 @@ function showZonePicker() {
     ctx.strokeStyle = mark("dropZoneAuto"); ctx.lineWidth = 2;
     ctx.strokeRect(session.autoZone.cellX * px - 3, session.autoZone.cellY * px - 3, px + 6, px + 6);
   }
-  // WHERE A DROP ACTUALLY LANDS (playtest 10, closing the D56 honesty gap):
-  // the HQ emblem at each district pick's predicted safehouse, straight from
-  // the engine's own landing rule server-side. The picker stops lying.
+  // Where a drop lands (playtest 10): the HQ emblem at the safehouse of each district's
+  // pick. No promise: the server does not say when somebody is near it (S11), and the
+  // line beside the list says "or near it".
   const drawLanding = (lx, ly) => {
     ctx.strokeStyle = mark("ownHq"); ctx.lineWidth = 2;
     ctx.beginPath();
@@ -1687,7 +1874,8 @@ function showZonePicker() {
     name.textContent = t(d.traitKey);
     const meta = document.createElement("div");
     meta.className = "meta";
-    meta.textContent = `${d.contracts} ${t("dropzone.contracts")}`;
+    const automatic = session.autoZone && d.id === session.autoZone.districtId;
+    meta.textContent = [`${d.contracts} ${t("dropzone.contracts")}`, ...(automatic ? [t("dropzone.automatic")] : [])].join(" · ");
     left.append(name, meta);
     const right = document.createElement("span");
     right.className = HEAT_CLASSES[d.heatBand ?? 0];
@@ -1699,15 +1887,16 @@ function showZonePicker() {
       if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); li.click(); }
     });
     li.addEventListener("click", () => {
-      // Deploy with the SERVER'S pick for the district, so the landing the
-      // picker showed is the landing the drop performs — the shown emblem is
-      // a promise, not an estimate.
+      // The server's own pick for the district. If somebody is near its door he lands at
+      // another one in the district, and the picture goes by his HQ in the view.
       const pick = (session.zonePicks ?? []).find((p) => p.districtId === d.id);
       const inDistrict = (session.dropZones ?? []).filter((z) => z.districtId === d.id);
       deployAt(pick ?? inDistrict[Math.floor(inDistrict.length / 2)] ?? session.autoZone);
     });
     list.appendChild(li);
   }
+
+  if (byKey) focusOn($("#zone-districts .recommended") ?? list.firstElementChild);
 
   let left = 15;
   const hint = $("#zone-hint");
@@ -1799,6 +1988,7 @@ $("#splash-city").addEventListener("click", toggleCity);
 $("#intro-dismiss").addEventListener("click", () => {
   $("#intro").hidden = true;
   arrange();
+  if (byKey) focusOn("#view");
   localStorage.setItem("sm_intro_seen", "1");
 });
 for (const b of document.querySelectorAll("#standoff [data-choice]")) {

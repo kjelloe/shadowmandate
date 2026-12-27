@@ -28,6 +28,7 @@ const PUT_TOGETHER = [
   ["`toast.standoffEnded.${", ["withdrawn", "left", "shot"].map((r) => `toast.standoffEnded.${r}`)],
   ["`alarm.site${", [1, 2, 3].map((n) => `alarm.site${n}`)],
   ["`alarm.compound${", [1, 2].map((n) => `alarm.compound${n}`)],
+  ["`wind.${", ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"].map((w) => `wind.${w}`)],
   ["`reject.${", Object.keys(EN).filter((k) => k.startsWith("reject."))],
   ["`failed.${", Object.keys(EN).filter((k) => k.startsWith("failed."))],
 ];

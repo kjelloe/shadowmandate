@@ -150,6 +150,13 @@ export function figureRings(figureScale, zoomCells) {
 export function drawnZoom(own, { across, down }, aspect) {
   return Math.max(own, across, down * aspect);
 }
+// A ring round a place lets go of whoever stands in it (specs/10, 5.6): on the landing
+// picture it used to cover him. `far`: how far off he is, in cells.
+export const ringShows = (far) => 0.22 + 0.78 * Math.max(0, Math.min(1, (far - 0.5) / 0.4));
+// How far the camera goes along with the mark of the arrow keys, so that it is never under
+// what stands at the edges: `off` from the middle of the picture, `half` of its size, and
+// half a cell on its corner of the mark itself.
+export const markLead = (off, half) => { const free = Math.max(0, half * 0.55 - 0.72); return off - Math.max(-free, Math.min(free, off)); };
 const sameList = (a, b) => a === b || (a?.length === b?.length && !!a && a.every((v, i) => v === b[i]));
 export const RING_RADIUS = 0.62, RING_TUBE = 0.07;
 
@@ -266,6 +273,8 @@ export function createScene(canvas) {
   // Mission-target circles are SLIM (playtest 11): a fat ring reads as a
   // zone, a thin one as a destination.
   const haloGeo = new THREE.TorusGeometry(1.25, 0.04, 6, 24);
+  // The mark of the arrow keys: the border of a cell. It is the one square thing among the rings.
+  const squareGeo = new THREE.RingGeometry(0.62, 0.69, 4, 1, Math.PI / 4), squareFarGeo = new THREE.RingGeometry(0.48, 0.69, 4, 1, Math.PI / 4);
   const ringSlimGeo = new THREE.TorusGeometry(0.62, 0.03, 6, 18);
   let beacon = null, halo = null;
   // The destination pin (playtest 6): where your move order is actually
@@ -453,6 +462,7 @@ export function createScene(canvas) {
     m.inUse = true;
     m.group.visible = true;
     m.group.material.color.set(colour);
+    showRing(m.group, 1);
     // Pooled rings are shared across users; the re-spray ping scales its ring
     // per frame, so every take starts from its own scalar or the pulse leaks
     // onto whatever ring happens to reuse this slot next frame. The scalar is
@@ -460,6 +470,57 @@ export function createScene(canvas) {
     // rings (HQ, pins, re-spray) stay cell-sized.
     m.group.scale.setScalar(scalar);
     return m.group;
+  }
+
+  function showRing(mesh, opacity) {
+    mesh.material.transparent = opacity < 1;
+    mesh.material.opacity = opacity;
+    mesh.visible = opacity > 0;
+  }
+  // The ring round a place: thin while he stands in it, and not there at all where a pane has
+  // cut it in half.
+  function placeRing(colour, scalar, slim, x, y, z, him) {
+    const ring = takeRing(colour, scalar, slim);
+    ring.position.set(x, y, z);
+    const show = cutByPane(x, z, (slim ? 0.65 : 0.69) * scalar) ? 0 : him ? ringShows(Math.hypot(him.x - x, him.z - z)) : 1;
+    showRing(ring, show);
+    return ring;
+  }
+  let pane = null;                 // the open pane, in the picture's own pixels
+  function cutByPane(x, z, radius) {
+    if (!pane) return false;
+    const { sx, sy } = onScreen({ x, y: 0, z }), r = (radius * width) / pictureCells;
+    return sx + r > pane.left && sx - r < pane.right && sy + r > pane.top && sy - r < pane.bottom;
+  }
+
+  // ── The keyboard's mark (CF-9) ──────────────────────────────────────────
+  // main.js says where; it is drawn alike whatever stands there.
+  let keyMark = null, chosenAt = null, square = null;
+  const markPan = { x: 0, z: 0 };
+  function drawSquare(x, y, z, size = 1) {
+    if (!square) {
+      square = new THREE.Mesh(squareGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(tokens.marks.keyMark), depthTest: false, transparent: true }));
+      square.renderOrder = 6;
+      square.rotation.x = -Math.PI / 2;
+      square.userData.role = "keyMark";
+      scene.add(square);
+    }
+    square.visible = true;
+    square.geometry = shownCells > 10 ? squareFarGeo : squareGeo;
+    square.scale.setScalar(size);
+    square.position.set(x, y, z);
+  }
+  // Where the camera looks: at him, moved by the hand that dragged it and by the mark.
+  function lookingAt(eye) {
+    const x = eye.x + (pan?.dx ?? 0), z = eye.z + (pan?.dy ?? 0), want = { x: 0, z: 0 };
+    if (keyMark) {
+      const dx = keyMark.x + 0.5 - x, dz = keyMark.y + 0.5 - z, c = Math.cos(drawnAzimuth), s = Math.sin(drawnAzimuth), steep = Math.sin(PITCH);
+      const right = markLead(dx * c - dz * s, pictureCells / 2), down = markLead((dx * s + dz * c) * steep, (pictureCells * height) / width / 2) / steep;
+      want.x = right * c + down * s; want.z = down * c - right * s;
+    }
+    const share = stillLegs ? 1 : slewAlpha(frameDt, 0.1);
+    markPan.x += (want.x - markPan.x) * share; markPan.z += (want.z - markPan.z) * share;
+    return { x: x + markPan.x, y: z + markPan.z };
   }
 
   // A soft round patch on the ground (specs/10, 5.2): dark under a figure or a
@@ -486,6 +547,17 @@ export function createScene(canvas) {
     m.group.position.set(x, y + 0.004, z);
   }
 
+  // Going inside is seen (specs/10, 3.6): the engine has him inside at once; here he walks
+  // through the door that stands open for him, and comes out of it again.
+  const goingIn = new Map(), STEP_IN = 0.62;      // from the street side of his cell into the premises
+  function wayIn(view, a, dt) {
+    const inside = a.insideBuildingId >= 0, was = goingIn.get(a.id) ?? (inside ? 1 : 0);
+    const step = stillLegs ? 1 : dt / tokens.walk.doorSeconds, share = inside ? Math.min(1, was + step) : Math.max(0, was - step);
+    goingIn.set(a.id, share);
+    if (!share) return { share, dx: 0, dz: 0 };
+    const front = doorFront(terrainTiles, mapSize, Math.floor(a.x / CELL), Math.floor(a.y / CELL)) ?? { dx: 0, dz: 0 };
+    return { share, dx: -front.dx * STEP_IN * share, dz: -front.dz * STEP_IN * share };
+  }
   const doorLight = { ...tokens.ground.doorLight };   // fades by day
   // The doors of premises slide open for the player's own people and for nobody else
   // (specs/10, 3.6): a door that opened by itself would say that somebody stands there.
@@ -575,7 +647,7 @@ export function createScene(canvas) {
     shown = { tiles, size, seed, owner: districts?.owner, traits: districts?.traits };
     if (city) { city.free(); city = null; }
     if (areaGroup) { free(areaGroup); areaGroup = null; areaGroupId = -1; }
-    tracks.clear(); gaits.clear(); follow.restart(); lying.clear(); doorsOpen.clear(); ownPlaces.length = 0;
+    tracks.clear(); gaits.clear(); follow.restart(); lying.clear(); goingIn.clear(); doorsOpen.clear(); ownPlaces.length = 0;
     mapSize = size;
     terrainTiles = tiles;
     city = buildCity({ tiles, size, seed, districts, tokens, manifest, cutWalls: cutaway, cutThings: thingCut, cutPosts: postCut, cutSmoke: smokeCut, still: stillLegs });
@@ -740,7 +812,7 @@ export function createScene(canvas) {
     return ahead;
   }
 
-  const me = { x: 0, z: 0 }, NOWHERE = { x: 0, z: 0 };
+  const me = { x: 0, z: 0 }, footing = { x: 0, z: 0 }, NOWHERE = { x: 0, z: 0 };
   let indoors = false;
   function lookAt(x, z, way, dt) { return follow.step(x, z, way.x, way.z, dt, SNAP_CELLS); }
 
@@ -796,6 +868,7 @@ export function createScene(canvas) {
     turnLights(drawnAzimuth);
 
     for (const m of pool) { m.inUse = false; m.group.visible = false; }
+    if (square) square.visible = false;
 
     // Every HUD ring breathes with the zoom (playtest 8): close in they
     // shrink to neat markers, zoomed out they grow so they stay findable.
@@ -831,6 +904,7 @@ export function createScene(canvas) {
       me.x = p.x; me.z = p.z;
     }
     easeLane(view, own, dt);
+    footing.x = me.x + lane.x; footing.z = me.z + lane.z;
     const eye = own ? lookAt(me.x + lane.x, me.z + lane.z, wayOf(`agent:${own.id}`), dt)
       : view.hq ? lookAt(view.hq.cellX + 0.5, view.hq.cellY + 0.5, NOWHERE, dt)
         : lookAt(view.size / 2, view.size / 2, NOWHERE, dt);
@@ -838,7 +912,7 @@ export function createScene(canvas) {
     // instead of the operative. The offset is stored rather than an absolute
     // position, so the view still travels with the operative — looking two
     // streets ahead should not become looking at a fixed patch of city.
-    place({ x: eye.x + (pan?.dx ?? 0), y: eye.z + (pan?.dy ?? 0) });
+    place(lookingAt(eye));
 
     // Procedural visuals stand ON the ground; their own geometry carries the
     // height, so the renderer no longer guesses a lift per marker type.
@@ -877,11 +951,11 @@ export function createScene(canvas) {
       // one more dark building, and a player two streets away had nothing on
       // screen that said "home". Same HUD-affordance ring as the one under
       // the operative, in the Firm's own mark.
-      at(takeRing(tokens.marks.ownHq, ringZoom), view.hq.cellX + 0.5, view.hq.cellY + 0.5, 0.12);
+      placeRing(tokens.marks.ownHq, ringZoom, false, view.hq.cellX + 0.5, 0.12, view.hq.cellY + 0.5, own && footing);
     }
     for (const h of view.rivalHqs) {
       if (hqInBuilding(view, h)) {
-        at(takeRing(tokens.marks.rivalHq, ringZoom), h.cellX + 0.5, h.cellY + 0.5, 0.12);
+        placeRing(tokens.marks.rivalHq, ringZoom, false, h.cellX + 0.5, 0.12, h.cellY + 0.5, own && footing);
       } else {
         at(takeVisual("rivalHq"), h.cellX + 0.5, h.cellY + 0.5);
       }
@@ -965,7 +1039,9 @@ export function createScene(canvas) {
       // comes from the resolver rather than being decided here.
       const stateMark = detectionMark(a.detection);
       const at = a === own ? me : smoothPos(`agent:${a.id}`, a.x / CELL, a.y / CELL);
-      const p = drawPerson(`agent:${a.id}`, "agent", at.x + lane.x, at.z + lane.z,
+      const way = wayIn(view, a, dt);
+      if (way.share >= 1) continue;                    // he is inside
+      const p = drawPerson(`agent:${a.id}`, "agent", at.x + lane.x + way.dx, at.z + lane.z + way.dz,
         { mark: stateMark, posture: POSTURE[a.stance], heading: octantToRadians(a.facing), ground: onStreet,
           facing: a === own ? facingAim(`agent:${a.id}`, aims) : null, drawn: a.drawn, down: a.state === 2 });
       if (a === own) hero = p;
@@ -980,6 +1056,9 @@ export function createScene(canvas) {
       const p = placeOf(a.at) ?? a.spot;
       at(takeRing(tokens.marks[a.blocked ? "aimBlocked" : "aimClear"], npcRing * 1.8, true), p.x, p.z, p.y);
     }
+    const chosen = aims.find((a) => a.at === chosenAt);
+    if (chosen) { const p = placeOf(chosen.at) ?? chosen.spot; drawSquare(p.x, p.y + 0.01, p.z, npcRing * 2.6); }
+    else if (keyMark) drawSquare(keyMark.x + 0.5, onStreet(keyMark.x + 0.5, keyMark.y + 0.5) + 0.02, keyMark.y + 0.5);
     hand.draw(now, { me: aims.length ? hero : null, heading: hero?.heading, aims, placeOf,
       pixel: pictureCells / width });
     aimed = aims;
@@ -987,25 +1066,21 @@ export function createScene(canvas) {
     // objective, in the pinned mark — the pulse stays reserved for the
     // CURRENT objective below.
     for (const p of pinnedCells(view, pinnedIds)) {
-      at(takeRing(tokens.marks.pinned, ringZoom, true), p.cellX + 0.5, p.cellY + 0.5, 0.12);
+      placeRing(tokens.marks.pinned, ringZoom, true, p.cellX + 0.5, 0.12, p.cellY + 0.5, own && footing);
     }
     // Cover shops are STANDING landmarks (playtest 13, finding 1): a slim ring
     // on every one, all the time, so a player can plan a burn route before
     // being burned. Slim and steady on purpose — the fat breathing ring below
     // stays reserved for "that one, now".
     for (const shop of coverShops(view)) {
-      at(takeRing(tokens.marks.coverShop, ringZoom * 0.8, true),
-        shop.cellX + 0.5, shop.cellY + 0.5, 0.1);
+      placeRing(tokens.marks.coverShop, ringZoom * 0.8, true, shop.cellX + 0.5, 0.1, shop.cellY + 0.5, own && footing);
     }
     // Burned (playtest 3): mark the nearest cover shop in the world with a
     // breathing ring in the shop's colour, matching the radar ping.
     const respray = burnedGuidance(view);
     if (respray) {
-      const ring = takeRing(tokens.marks.coverShop, ringZoom);
-      if (ring) {
-        at(ring, respray.cellX + 0.5, respray.cellY + 0.5, 0.12);
-        ring.scale.setScalar(ringZoom * (1 + 0.35 * (0.5 + 0.5 * Math.sin(tick / 3))));
-      }
+      placeRing(tokens.marks.coverShop, ringZoom * (1 + 0.35 * (0.5 + 0.5 * Math.sin(tick / 3))), false,
+        respray.cellX + 0.5, 0.12, respray.cellY + 0.5, own && footing);
     }
     // The destination pin: a bobbing cone over the cell the move order is
     // heading for, with a small ground ring. Rendered through the ring pool's
@@ -1160,8 +1235,7 @@ export function createScene(canvas) {
     if (!indoors) { indoors = true; follow.restart(); }
     const selfKey = `aself:${area.id}`, walked = stridePos(selfKey, ...inArea(self.areaCol, self.areaRow));
     const eye = lookAt(walked.x - AREA_ORIGIN.x, walked.z - AREA_ORIGIN.z, wayOf(selfKey), frameDt);
-    const want = { x: eye.x + (pan?.dx ?? 0), y: eye.z + (pan?.dy ?? 0) };
-    const c = clampCameraRect(want, area.width, area.height, margin, margin);
+    const c = clampCameraRect(lookingAt(eye), area.width, area.height, margin, margin);
     const cx = AREA_ORIGIN.x + c.x, cz = AREA_ORIGIN.z + c.y;
     const back = HEIGHT / Math.tan(PITCH);
     camera.position.set(cx + back * Math.sin(drawnAzimuth), HEIGHT, cz + back * Math.cos(drawnAzimuth));
@@ -1184,7 +1258,8 @@ export function createScene(canvas) {
       // Compounds count quarter turns where the street counts eighths.
       const p = drawPerson(`aguard:${area.id}:${g.id}`, role, ...inArea(g.x, g.y),
         { facing: octantToRadians(g.facing * 2), looks: false, down: !!g.down, posture: g.alerted ? "hurry" : null, cells: true });
-      ring(tokens.marks[role], s.rings.npc, p);
+      // Larger too, as in the street: the colour alone would have to say it.
+      ring(tokens.marks[role], s.rings.npc * (g.alerted && !g.down ? 1.55 : 1), p);
     }
     for (const t of area.terminals) at(takeVisual("terminal"), t.x, t.y);
     for (const o of area.occupants ?? []) {
@@ -1210,6 +1285,8 @@ export function createScene(canvas) {
     // The objective: the same pulsing beacon the street uses, so "go here"
     // reads identically indoors. Gone once the asset is taken — the objective
     // is the DOOR then, and the door rings are already on.
+    if (keyMark) drawSquare(AREA_ORIGIN.x + keyMark.x + 0.5, 0.05, AREA_ORIGIN.z + keyMark.y + 0.5);
+
     ensureBeacon();
     if (!area.assetTaken || self.carryKind !== 7) {
       const pulse = 0.5 + 0.35 * Math.sin(s.tick / 4);
@@ -1270,8 +1347,16 @@ export function createScene(canvas) {
     zoomBy(f) { chooseZoom(shownCells * f); },             // under two fingers, until they let go
     zoomStep(steps) { chooseZoom(nextStep(tokens.camera.steps, shownCells, steps)); },
     settleZoom() { chooseZoom(nearestStep(tokens.camera.steps, shownCells)); },
-    // He stands `x`, `y` pixels from the middle of the picture instead of in it.
-    shiftPicture(x, y) { shift.toX = x; shift.toY = y; },
+    // He stands `x`, `y` pixels from the middle of the picture instead of in it, because of
+    // `over`, the pane that lies over the rest.
+    shiftPicture(x, y, over = null) { shift.toX = x; shift.toY = y; pane = over; },
+    // ── The keyboard (CF-9) ────────────────────────────────────────────────
+    // The cell the arrow keys have got to, of the city or of the compound he is in; null: none.
+    setMark(cell) { keyMark = cell; },
+    // Which of the marked targets Tab has got to, by its `at`.
+    chooseTarget(at) { chosenAt = at; },
+    targets: () => aimed.map(({ at, blocked }) => ({ at, blocked })),
+    inAreaOnScreen: (x, y) => onScreen({ x: AREA_ORIGIN.x + x, y: 0, z: AREA_ORIGIN.z + y }),
     // The corners of the picture on the ground, in cells, clockwise: the frame on the radar.
     groundFrame: () => [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([x, y]) => {
       raycaster.setFromCamera(new THREE.Vector2(x, y), camera);

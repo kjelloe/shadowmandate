@@ -53,12 +53,20 @@ const clock = (ticks) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 
-export function raidLine(view) {
+// `short`: where the stack over the radar is narrow and low, so that all of them have room.
+export function raidLine(view, short = false) {
   const raid = view?.raid;
   if (!raid) return null;
   return raid.state === 0
-    ? { key: "raid.warning", args: [clock(raid.ticksToDispatch)] }
-    : { key: "raid.inbound", args: [clock(raid.ticksLeft)] };
+    ? { key: short ? "raid.warningShort" : "raid.warning", args: [clock(raid.ticksToDispatch)] }
+    : { key: short ? "raid.inboundShort" : "raid.inbound", args: [clock(raid.ticksLeft)] };
+}
+// The pact that lasts longest, and how many more. In short without the name: FIRMS has it.
+export function pactLine(view, nameOf, short = false) {
+  const [pact, ...more] = pactRows(view);
+  if (!pact) return null;
+  const [one, several] = short ? ["hud.pactShort", "hud.pactShortMore"] : ["hud.pact", "hud.pactMore"];
+  return { key: more.length ? several : one, args: [nameOf(pact.firmId), pact.left, more.length] };
 }
 
 // Newest first: the one that lasts longest.
@@ -76,6 +84,27 @@ export function alarmLine(view) {
   const mine = new Set((view?.active ?? []).flatMap((c) => [c.siteId, c.siteIdB]));
   const [site] = ringing.sort((a, b) => mine.has(b.id) - mine.has(a.id) || b.alarmStage - a.alarmStage || a.id - b.id);
   return site ? { key: `alarm.site${site.alarmStage}` } : null;
+}
+
+// An alarm is told when it goes up. The engine's events for it name no Firm, so they reach
+// nobody; this goes by the view, which has the stage of every site he can see. It cannot
+// say whether an alarm is new or only new to him, and so the words do not either.
+const FORGET_TICKS = 600;                // a site at the edge of his sight comes and goes
+export function createAlarmWatch() {
+  const told = new Map();                // site -> { stage, tick }
+  let city = null;
+  return (view) => {
+    if (view.worldSeed !== city) { told.clear(); city = view.worldSeed; }
+    const mine = new Set((view.active ?? []).flatMap((c) => [c.siteId, c.siteIdB])), out = [];
+    for (const { id, alarmStage: stage } of view.sites ?? []) {
+      const was = told.get(id);
+      if (!stage) { if (was && view.tick - was.tick > FORGET_TICKS) told.delete(id); continue; }
+      if (!was) out.push({ key: mine.has(id) ? "toast.alarmOnJob" : "toast.alarmRaised", alarm: true });
+      else if (stage > was.stage) out.push({ key: "toast.alarmEscalated", alarm: true });
+      told.set(id, { stage, tick: view.tick });
+    }
+    return out;
+  };
 }
 
 const ANSWERS = ["standoff.engage", "standoff.withdraw", "standoff.negotiate"];
@@ -113,6 +142,11 @@ export function firmLabel(content, view, firmId, t) {
 // Above everything else on the splash, until he lands again.
 export function sortieLostLines(briefing, t) {
   return briefing?.sortieLost ? [t("splash.sortieLost"), ""] : [];
+}
+
+// His Firm is another than when he was last here (session.js).
+export function firmNewsLines(news, name, t) {
+  return news ? [t(news === "season" ? "season.newFirm" : "firm.released", name), ""] : [];
 }
 
 // The season's own message comes before the welcome that says which Firm he has now, so

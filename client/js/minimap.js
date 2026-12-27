@@ -60,7 +60,7 @@ export function createMinimap(canvas) {
   return {
     setTiles(next, size) { tiles = next; if (tiles) bake(size); },
     hasTiles() { return tiles !== null; },
-    draw(view, pinnedIds = null, frame = null) {
+    draw(view, pinnedIds = null, frame = null, keyCell = null) {
       if (!view) return;
       fit();
       const w = shown, h = shown;
@@ -73,6 +73,15 @@ export function createMinimap(canvas) {
         ctx.fillStyle = colour;
         ctx.beginPath(); ctx.arc(cx * s, cy * s, r, 0, Math.PI * 2); ctx.fill();
       };
+      // Who is who is said by the shape too: a point for his own, a triangle for a patrol,
+      // a diamond for a rival.
+      const shape = (cx, cy, colour, points) => {
+        ctx.fillStyle = colour;
+        ctx.beginPath();
+        for (const [x, y] of points) ctx.lineTo(cx * s + x, cy * s + y);
+        ctx.closePath(); ctx.fill();
+      };
+      const box = (cx, cy, colour, half) => { ctx.strokeStyle = colour; ctx.lineWidth = 1.4; ctx.strokeRect(cx * s - half, cy * s - half, half * 2, half * 2); };
       // What the picture shows of it, at its true size, under everything that means more.
       if (frame) {
         ctx.strokeStyle = mark("viewFrame"); ctx.lineWidth = 1;
@@ -119,7 +128,7 @@ export function createMinimap(canvas) {
       // a ring. At radar scale a 1.6px dot changing hue is simply not something
       // a player notices while doing anything else.
       for (const p of view.patrols) {
-        if (!p.alerted) { dot(p.x, p.y, mark("patrol")); continue; }
+        if (!p.alerted) { shape(p.x, p.y, mark("patrol"), [[0, -2.6], [2.4, 1.8], [-2.4, 1.8]]); continue; }
         const pulse = 1 + 0.25 * Math.sin(view.tick / 2);
         dot(p.x, p.y, mark("patrolAlert"), 2.6 * pulse);
         ctx.strokeStyle = mark("patrolAlert"); ctx.lineWidth = 1.2;
@@ -139,8 +148,11 @@ export function createMinimap(canvas) {
         ctx.stroke();
       }
       for (const c of view.cameras ?? []) {
-        dot(c.cellX, c.cellY, mark(c.disabled ? "cameraDisabled" : "camera"), 1.2);
+        if (c.disabled) box(c.cellX, c.cellY, mark("cameraDisabled"), 1.2);
+        else dot(c.cellX, c.cellY, mark("camera"), 1.2);
       }
+      // Tents he has seen or paid to know of. The informant says that the door is on the map.
+      for (const h of view.rivalHqs ?? []) box(h.cellX, h.cellY, mark("rivalHq"), 2.8);
       // Pinned contracts (playtest 3): a steady double ring over the site
       // token, distinct from the objective's PULSING ring — the pulse means
       // "current", the steady ring means "watched".
@@ -162,7 +174,7 @@ export function createMinimap(canvas) {
         ctx.stroke();
       }
       for (const r of view.rivals) {
-        dot(r.x / CELL, r.y / CELL, mark("rival"), 2);
+        shape(r.x / CELL, r.y / CELL, mark("rival"), [[0, -3], [3, 0], [0, 3], [-3, 0]]);
         if (!r.protected) continue;
         ctx.strokeStyle = mark("protected"); ctx.lineWidth = 1.2;
         ctx.beginPath(); ctx.arc((r.x / CELL) * s, (r.y / CELL) * s, 4, 0, Math.PI * 2); ctx.stroke();
@@ -180,6 +192,7 @@ export function createMinimap(canvas) {
         const colour = mark(detectionMark(a.detection));
         dot(a.x / CELL, a.y / CELL, colour, 2.6);
       }
+      if (keyCell) box(keyCell.x + 0.5, keyCell.y + 0.5, mark("keyMark"), 3.6);
     },
   };
 }

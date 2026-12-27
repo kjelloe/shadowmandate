@@ -14,6 +14,9 @@ const FIRST_PACE = 0.1;                  // seconds a tick, until two views have
 const SLOWEST = 0.6, FASTEST = 0.02;
 const RESTART = 20;                      // ticks missed: a pause or a new world, not a walk
 
+// Views that came late, with everything that happened meanwhile: the shots in them are over.
+export const isLate = (last, view) => !!last && view.tick - last.tick > RESTART;
+
 export function createPlayback({ behind = 1.25 } = {}) {
   let last = null, count = 0, arrived = 0, pace = FIRST_PACE, at = 0, timed = 0;
   return {

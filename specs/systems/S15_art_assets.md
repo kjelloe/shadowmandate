@@ -405,6 +405,9 @@ gardens, masts and tanks were already in (playtest 5); this pass closes the
 - **Lamps by rule**: one each 1.4 cells, on alternating sides, one in ten dead.
 - **The operative's ring** is a third smaller and stays under his shoulders at
   street zoom. **The cut-away** thins out toward its rim.
+- **Marks added with CF-9**: `keyMark` (the arrow keys' mark and Tab's target), blue, at least 25 degrees of hue
+  from every other mark, and the one square thing among the rings; drawn over houses like them. Rings of places go
+  down to a fifth while he stands in them.
 
 **The reference set (ruling Q56).** `debugging/look/`, tracked: a street in each of
 the six districts by night and by day, and the commercial one in all four views,

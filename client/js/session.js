@@ -8,7 +8,12 @@
 // This file is the REMOTE implementation. A local/offline session would
 // implement the same three members and the UI would not notice.
 
-export function createRemoteSession({ url, token }) {
+// A view comes ten times a second for as long as he has a seat. Nothing at all for this many
+// looks, one every two seconds, and the line is dead, whatever the browser believes. Looks
+// are counted and not seconds: a page that was busy or asleep has not listened.
+const LOOK_MS = 2000, QUIET_LOOKS = 5;
+
+export function createRemoteSession({ url }) {
   const listeners = new Set();
   let socket = null;
   let backoff = 500;
@@ -20,7 +25,9 @@ export function createRemoteSession({ url, token }) {
     firmId: null,
     briefing: null,
     connected: false,
+    lost: false,         // from losing the connection until the welcome that brings it back
     elsewhere: false,    // from losing the seat until the welcome that gives it back
+    firmNews: null,      // "released" or "season": why his Firm is another than last time, until he lands
     recoveryCode: null,
     debrief: null,
     content: null,
@@ -31,10 +38,11 @@ export function createRemoteSession({ url, token }) {
 
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
 
+    // False when there is nobody to send it to.
     send(command) {
-      if (socket?.readyState === WebSocket.OPEN) {
-        socket.send(JSON.stringify({ type: "command", command }));
-      }
+      if (session.lost || socket?.readyState !== WebSocket.OPEN) return false;
+      socket.send(JSON.stringify({ type: "command", command }));
+      return true;
     },
 
     requestDropZones() {
@@ -57,8 +65,9 @@ export function createRemoteSession({ url, token }) {
       if (!parked) return;
       parked = false;
       backoff = 500;
-      socket.close();
+      const old = socket;
       connect();
+      old?.close();
     },
   };
 
@@ -71,6 +80,43 @@ export function createRemoteSession({ url, token }) {
     return true;
   }
 
+  // Which Firm he had in which season is kept in the browser: a Firm that nobody has come back
+  // to for a week may be somebody else's (D86/Q143), and the server does not say so.
+  function noteFirm({ briefing, firmId, recoveryCode }) {
+    const season = `${briefing?.worldId}/${briefing?.standing?.season}`;
+    const was = JSON.parse(localStorage.getItem("sm.firm") ?? "null");
+    if (was && !recoveryCode && was.firmId !== firmId) session.firmNews = was.season === season ? "released" : "season";
+    localStorage.setItem("sm.firm", JSON.stringify({ season, firmId }));
+  }
+
+  let quiet = 0, watch = null;
+  function listenFor(mine) {
+    clearInterval(watch);
+    quiet = 0;
+    watch = setInterval(() => {
+      quiet += 1;
+      if (quiet < QUIET_LOOKS) return;
+      // Its own "close" can take minutes when nobody answers.
+      mine.close();
+      gone(mine);
+    }, LOOK_MS);
+  }
+
+  function gone(mine) {
+    if (mine !== socket) return;
+    socket = null;
+    clearInterval(watch);
+    session.connected = false;
+    claimRefused("offline");
+    if (parked) return;
+    session.lost = true;
+    emit([{ type: "disconnected" }]);
+    // Reconnect with backoff: D31 gives 120s of grace, so a blip must not
+    // cost the deployment. The world keeps running either way.
+    setTimeout(connect, backoff);
+    backoff = Math.min(backoff * 2, 8000);
+  }
+
   function connect() {
     const mine = socket = new WebSocket(url);
     mine.addEventListener("open", () => {
@@ -79,12 +125,16 @@ export function createRemoteSession({ url, token }) {
     });
     mine.addEventListener("message", (ev) => {
       if (mine !== socket) return;
+      quiet = 0;
       let msg;
       try { msg = JSON.parse(ev.data); } catch { return; }
       switch (msg.type) {
         case "welcome":
           backoff = 500;               // not when it opens: a server may open and refuse
           session.elsewhere = false;
+          session.lost = false;
+          listenFor(mine);
+          noteFirm(msg);
           session.firmId = msg.firmId;
           session.briefing = msg.briefing;
           session.view = msg.view;
@@ -120,6 +170,7 @@ export function createRemoteSession({ url, token }) {
         // stale view must be dropped rather than left on screen: a diorama
         // still showing a city that has been redrawn is worse than no diorama.
         case "seasonRotated":
+          localStorage.removeItem("sm.firm");      // the page says it itself
           session.view = null;
           session.tiles = null;
           session.districtMap = null;
@@ -129,6 +180,7 @@ export function createRemoteSession({ url, token }) {
           break;
         case "claimed":
           localStorage.setItem("sm.token", msg.token);
+          localStorage.removeItem("sm.firm");
           location.reload();
           break;
         case "error":
@@ -142,17 +194,7 @@ export function createRemoteSession({ url, token }) {
         default: break;
       }
     });
-    mine.addEventListener("close", () => {
-      if (mine !== socket) return;
-      session.connected = false;
-      claimRefused("offline");
-      if (parked) return;
-      emit([{ type: "disconnected" }]);
-      // Reconnect with backoff: D31 gives 120s of grace, so a blip must not
-      // cost the deployment. The world keeps running either way.
-      setTimeout(connect, backoff);
-      backoff = Math.min(backoff * 2, 8000);
-    });
+    mine.addEventListener("close", () => gone(mine));
   }
 
   connect();

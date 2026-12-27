@@ -4,11 +4,12 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   rescueCommand, captureCommand, capturePress, cancelEvacCommand, abandonCommand, raidLine, pactRows,
-  alarmLine, standoffAnswer, hotDistricts, contestedLine, firmLabel,
+  pactLine, createAlarmWatch, alarmLine, standoffAnswer, hotDistricts, contestedLine, firmLabel,
 } from "../client/js/controls.js";
-import { toastsFor, journalLine, boardRows, activeRows, evacAvailable } from "../client/js/models.js";
+import { toastsFor, journalLine, boardRows, activeRows, evacAvailable, districtUnder, TRAIT_KEYS } from "../client/js/models.js";
 import { apply } from "../engine/reducer.js";
 import { buildView } from "../engine/view.js";
 import { validate, CMD_ADVANCE_TICK, CMD_ACCEPT_CONTRACT, CMD_DRAW, CMD_STANDOFF_CHOICE } from "../engine/commands.js";
@@ -20,6 +21,7 @@ import { worldNews } from "../engine/dormancy.js";
 import { World, relevantTo } from "../server/world.js";
 import { RULES, makeWorld, placeAgent } from "./helpers.js";
 import { json } from "./feel_scene.js";
+import { whereIs, placeText } from "../client/js/places.js";
 
 const EN = json("client/i18n/en.json"), NO = json("client/i18n/no.json");
 const both = (key) => { assert.ok(EN[key], `en has no ${key}`); assert.ok(NO[key], `no has no ${key}`); };
@@ -298,4 +300,88 @@ test("a raid says what it is after: the HQ, or the site being defended", () => {
   assert.equal(raid(TARGET_SITE).key, "toast.raidOnPost");
   assert.ok(raid(TARGET_SITE).alarm);
   both("toast.raidOnPost");
+});
+
+// ── Alarms, places and short lines (CF-9) ──────────────────────────────────
+
+test("an alarm at a site he can see is told when it goes up, once, from the view alone", () => {
+  const state = street(1), site = state.sites[0], alarms = state.rules.security.alarm;
+  const news = createAlarmWatch(), told = () => news(viewOf(state)).map((n) => n.key);
+  assert.deepEqual(told(), []);
+  raiseAlarm(state, site, alarms, 1, "test");
+  assert.deepEqual(told(), [], "it is out of his sight");
+  Object.assign(state.agents[0], { x: site.cellX * 256 + 128, y: site.cellY * 256 + 128 });
+  assert.deepEqual(told(), ["toast.alarmRaised"]);
+  assert.deepEqual(told(), []);
+  raiseAlarm(state, site, alarms, 2, "test");
+  assert.deepEqual(told(), ["toast.alarmEscalated"]);
+  const away = state.agents[0].x;
+  state.agents[0].x = (site.cellX < 32 ? 50 : 6) * 256; state.tick += 20;
+  assert.deepEqual(told(), []);
+  state.agents[0].x = away; state.tick += 20;
+  assert.deepEqual(told(), [], "at the edge of his sight it would be told at every step");
+  assert.deepEqual(createAlarmWatch()({ ...viewOf(state), active: [{ siteId: site.id, siteIdB: -1 }] }).map((n) => n.key), ["toast.alarmOnJob"]);
+  for (const key of ["toast.alarmRaised", "toast.alarmEscalated", "toast.alarmOnJob"]) both(key);
+});
+
+test("the engine's own alarm events are not waited for: no seat gets one", () => {
+  for (const type of ["alarmRaised", "alarmEscalated"]) {
+    const event = { type, siteId: 3, stage: 1, from: 0, reason: "beam" };
+    assert.equal(relevantTo(event, 0, () => 0, () => true), false, "it is sent now: the client says it from the view already");
+    assert.deepEqual(toastsFor([event], 0), []);
+  }
+});
+
+test("a looted cache and a new tier say what they are, with their number", () => {
+  const said = (event, texts) => { const [x] = toastsFor([event], 0); return x.args.reduce((s, a, i) => s.replaceAll(`{${i}}`, a), texts[x.key]); };
+  assert.match(said({ type: "cacheLooted", firmId: 0, byFirmId: 1, amount: 120 }, EN), /cache.*120/i);
+  assert.match(said({ type: "tierUnlocked", firmId: 0, tier: 2 }, EN), /tier 2 /i);
+  assert.match(said({ type: "surveillancePass", firmId: 0, pass: 1, of: 2 }, NO), /1 av 2/);
+  for (const type of ["cacheLooted", "tierUnlocked", "carryDropped", "surveillancePass"]) both(toastsFor([{ type }], 0)[0].key);
+});
+
+test("a place is a district and a distance from him, on the map the client was given", () => {
+  const state = street(1), view = viewOf(state), [me] = view.agents, x = me.x >> 8, y = me.y >> 8;
+  const map = { owner: Array.from(state.districtOwner), traits: state.districts.map((d) => d.trait) };
+  const t = (key, ...args) => { assert.ok(EN[key], key); return EN[key].replace(/\{(\d)\}/g, (_, i) => args[i]); };
+  for (const [dx, dy, wind] of [[8, 0, "east"], [0, 8, "south"], [-3, -3, "north-west"], [6, 1, "east"], [0, -3, "north"]]) {
+    const where = whereIs(view, map, x + dx, y + dy), trait = map.traits[map.owner[(y + dy) * view.size + x + dx]];
+    const district = EN[`trait.${["industrial", "residential", "commercial", "government", "research", "port"][trait]}`];
+    assert.equal(placeText(where, t, true), `${district}, ${Math.abs(dx) + Math.abs(dy)} cells ${wind}`);
+    assert.equal(placeText(where, t), `${district}, ${Math.abs(dx) + Math.abs(dy)} cells`);
+  }
+  assert.match(placeText(whereIs(view, map, x, y), t), /right here/);
+  // A district is what the map says and not the nearest core.
+  const odd = map.owner.findIndex((id, i) => map.traits[id] !== districtUnder(view, i % view.size, Math.floor(i / view.size)).trait);
+  assert.ok(odd >= 0, "the test needs a cell where the two differ");
+  assert.equal(whereIs(view, map, odd % view.size, Math.floor(odd / view.size)).traitKey, TRAIT_KEYS[map.traits[map.owner[odd]]]);
+  // In custody he is counted from his HQ; with neither, there is no distance to tell.
+  const held = { ...view, agents: [{ ...me, state: HELD }], hq: { cellX: 5, cellY: 5 } };
+  assert.equal(whereIs(held, map, 9, 5).cells, 4);
+  assert.ok(!/\d/.test(placeText(whereIs({ ...held, hq: null }, map, 9, 5), t)));
+});
+
+test("nowhere on the page is a place given in cell numbers", () => {
+  const code = readFileSync(new URL("../client/js/main.js", import.meta.url), "utf8").replace(/^\s*\/\/.*$/gm, "");
+  assert.ok(!/\$\{[^}]*cellX\}\s*,/.test(code) && !/t\("[^"]+", *\w+\.cellX, *\w+\.cellY\)/.test(code));
+  for (const texts of [EN, NO]) for (const [key, text] of Object.entries(texts)) assert.ok(!/\{0\},\{1\}/.test(text), key);
+});
+
+test("in a narrow stack the raid and the pact are short, and still have their clocks", () => {
+  const view = { tick: 0, raid: { state: 0, ticksToDispatch: 550 }, pacts: [{ withFirmId: 2, expiresTick: 2500 }, { withFirmId: 3, expiresTick: 100 }] };
+  const say = ({ key, args }, texts) => texts[key].replace(/\{(\d)\}/g, (_, i) => args[i]);
+  for (const texts of [EN, NO]) {
+    const [raid, pact] = [raidLine(view, true), pactLine(view, () => "The Consensus Bureau", true)].map((line) => say(line, texts));
+    assert.match(raid, /0:55$/);
+    assert.match(pact, /4:10 \(\+1\)$/);
+    assert.ok(raid.length <= 16 && pact.length <= 16, `${raid} | ${pact}`);
+    assert.match(say(pactLine(view, () => "The Consensus Bureau"), texts), /The Consensus Bureau: 4:10/);
+  }
+  assert.equal(pactLine({ pacts: [] }, () => ""), null);
+});
+
+test("what the page says of a lost connection is what the rules do (D31, Q89)", () => {
+  assert.equal(RULES.season.reconnectGraceTicks, 1200, "the text says two minutes");
+  assert.match(EN["offline.field"], /2 minutes.*fight/s);
+  assert.match(NO["offline.field"], /2 minutter.*kamp/s);
 });

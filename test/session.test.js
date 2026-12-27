@@ -13,15 +13,15 @@ function connected(t) {
     addEventListener(type, fn) { this.on[type] = fn; }
     send(raw) { this.sent.push(JSON.parse(raw)); }
     open() { this.readyState = 1; this.on.open(); }
-    say(msg) { this.on.message({ data: JSON.stringify(msg) }); }
+    say(msg) { this.seated ||= msg.type === "welcome"; this.on.message({ data: JSON.stringify(msg) }); }
     drop() { this.readyState = 3; this.on.close(); }
     close() { this.closing = true; }
   }
   const had = { WebSocket: globalThis.WebSocket, localStorage: globalThis.localStorage };
   const kept = { "sm.token": "mine" };
   globalThis.WebSocket = FakeSocket;
-  globalThis.localStorage = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } };
-  mock.timers.enable({ apis: ["setTimeout"] });
+  globalThis.localStorage = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; }, removeItem: (k) => { delete kept[k]; } };
+  mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
   t.after(() => { mock.timers.reset(); Object.assign(globalThis, had); });
 
   const events = [];
@@ -29,7 +29,15 @@ function connected(t) {
   session.onChange((s, more) => events.push(...more.map((e) => e.type)));
   sockets[0].open();
   sockets[0].say({ type: "welcome", firmId: 3, token: "mine", view: { tick: 1 } });
-  return { session, sockets, events, wait: (ms) => mock.timers.tick(ms) };
+  // The city goes on and is heard, as long as he has a seat and a connection.
+  const wait = (ms) => {
+    for (let left = ms; left > 0; left -= 1000) {
+      const on = sockets.at(-1);
+      if (on.seated && on.readyState === 1 && !on.closing && !session.elsewhere) on.say({ type: "view", view: { tick: 2 }, events: [] });
+      mock.timers.tick(Math.min(left, 1000));
+    }
+  };
+  return { session, sockets, events, kept, wait, silence: (ms) => mock.timers.tick(ms) };
 }
 const taken = { type: "error", reason: "seat_taken" };
 
@@ -52,9 +60,11 @@ test("a tab whose seat was taken stays away, however long and however it is clos
   sockets[0].say(taken);
   assert.equal(session.elsewhere, true);
   assert.deepEqual(events, ["seatTaken"]);
+  wait(60_000);
   sockets[0].drop();
   wait(3_600_000);
   assert.equal(sockets.length, 1, "it went back for the seat");
+  assert.equal(session.lost, false, "it is parked, not lost");
   assert.equal(session.elsewhere, true);
 });
 
@@ -130,4 +140,65 @@ test("once he is let in, the next wait is the short one again", (t) => {
   sockets[2].drop();
   wait(500);
   assert.equal(sockets.length, 4);
+});
+
+test("from the loss of the connection to the welcome after it the page can say that it is lost", (t) => {
+  const { session, sockets, events, wait } = connected(t);
+  assert.equal(session.lost, false);
+  assert.equal(session.send({ type: 20 }), true);
+  sockets[0].drop();
+  assert.equal(session.lost, true);
+  assert.deepEqual(events, ["disconnected"]);
+  assert.equal(session.send({ type: 20 }), false, "an order that goes nowhere has to be told");
+  wait(500);
+  sockets[1].open();
+  assert.equal(session.lost, true, "an open line is no seat");
+  assert.equal(session.send({ type: 20 }), false);
+  sockets[1].say({ type: "welcome", firmId: 3, token: "mine", view: { tick: 5 } });
+  assert.equal(session.lost, false);
+  assert.equal(session.send({ type: 20 }), true);
+});
+
+test("a line on which nothing comes any more is given up, though nobody closed it", (t) => {
+  const { session, sockets, events, silence, wait } = connected(t);
+  wait(3_600_000);
+  assert.equal(sockets.length, 1, "it hung up on a city that was talking");
+  silence(7000);
+  assert.equal(session.lost, false, "a slow moment is no loss");
+  silence(3000);
+  assert.deepEqual([session.lost, sockets[0].closing, events.filter((e) => e === "disconnected").length], [true, true, 1]);
+  silence(500);
+  assert.equal(sockets.length, 2);
+  sockets[0].drop();
+  assert.equal(events.filter((e) => e === "disconnected").length, 1, "its late good-bye is no second loss");
+  sockets[1].open();
+  silence(3_600_000);
+  assert.equal(sockets.length, 2, "without a seat there is nothing to wait for");
+});
+
+test("the server closes a connection it takes for dead: he comes back like after any other loss", (t) => {
+  const { session, sockets, wait } = connected(t);
+  sockets[0].drop();
+  wait(500);
+  sockets[1].open();
+  sockets[1].say({ type: "welcome", firmId: 3, token: "mine", view: { tick: 9 } });
+  assert.deepEqual([session.lost, session.connected, sockets.length], [false, true, 2]);
+});
+
+test("a Firm that is another than last time is news, and says whether the season or a week did it", (t) => {
+  const { session, sockets, wait, kept } = connected(t);
+  const come = (firmId, season, more = {}) => {
+    sockets.at(-1).drop();
+    wait(500);
+    sockets.at(-1).open();
+    sockets.at(-1).say({ type: "welcome", firmId, token: "mine", view: { tick: 5 }, briefing: { worldId: "sample", standing: { season } }, ...more });
+    const news = session.firmNews;
+    session.firmNews = null;
+    return news;
+  };
+  delete kept["sm.firm"];
+  assert.deepEqual([come(3, 1), come(3, 1), come(5, 1), come(5, 1), come(6, 2)], [null, null, "released", null, "season"]);
+  assert.equal(come(7, 2, { recoveryCode: "one-two" }), null, "a new person had no Firm before");
+  sockets.at(-1).say({ type: "seasonRotated", closed: { season: 2 }, opened: {} });
+  assert.equal(come(1, 3), null, "the end of the season has told him");
 });

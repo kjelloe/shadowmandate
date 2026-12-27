@@ -65,6 +65,12 @@ const SCENES = {
     beside(state, firmId, nobodys(state, firmId), { detection: NOTICED });
     state.agents.find((a) => a.firmId === firmId && a.state === ACTIVE).detection = NOTICED;
   },
+  // Somebody he may shoot at: long landed, his weapon out already, so that no standoff opens.
+  target(state, firmId) {
+    const theirs = nobodys(state, firmId);
+    beside(state, firmId, theirs, { drawn: 3 });
+    Object.assign(state.firms[theirs], { protectedUntil: 0, shieldUntil: 0, graceTicks: 0 });
+  },
   news(state, firmId) {
     const site = state.sites[0];
     clearStreet(state, firmId, site);

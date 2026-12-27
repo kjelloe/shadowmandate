@@ -50,13 +50,34 @@ export async function setNotch(cdp, { width, height }, on = true) {
   await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets });
 }
 
-// `show`: ids to unhide for the measurement only. { controls, smallest, small, overlaps, outside, cut }
-export const readLayout = (page, { show = [], tap = 44 } = {}) => page.evaluate(({ show, tap }) => {
+// The page's socket, through the tool: `drop()` cuts the line and keeps it cut until `mend()`,
+// after which the page comes back by itself. `orders`: how many orders to walk have left the
+// page. Before the page is opened.
+export async function wireOf(page) {
+  const lines = new Set(), wire = { cut: false, orders: 0,
+    drop() { wire.cut = true; for (const line of lines) { line.close(); lines.delete(line); } }, mend() { wire.cut = false; } };
+  await page.routeWebSocket(/\/ws$/, (line) => {
+    if (wire.cut) { line.close(); return; }
+    const server = line.connectToServer();
+    lines.add(line);
+    line.onMessage((raw) => { if (/"command":\{"type":20,/.test(raw)) wire.orders++; server.send(raw); });
+    line.onClose(() => { lines.delete(line); server.close(); });
+  });
+  return wire;
+}
+
+// What can be wrong with a state, by the name of its list in `readLayout`.
+export const FAULTS = ["overlaps", "small", "outside", "cut", "tiny", "unseen"];
+// The least size of a letter, in CSS pixels (S12).
+export const LEAST_TEXT = 11;
+
+// `show`: ids to unhide for the measurement only. { controls, smallest, and a list for each of FAULTS }
+export const readLayout = (page, { show = [], tap = 44 } = {}) => page.evaluate(({ show, tap, least }) => {
   const forced = show.map((id) => document.getElementById(id)).filter((el) => el?.hidden);
   for (const el of forced) el.hidden = false;
   const CONTROL = "button, input, [role=button], [role=tab], #zone-districts li, #zone-map";
-  const PANE = ".overlay, #standoff, #evac, #intro-card, .intro-note";
-  const SIGN = ".pill, #mission-banner, #minimap, .toast, #recovery, #sound-note, #refused, #splash-terminal, #debrief-terminal, #zone-hint, #claim-error, .screen > h1, .screen > h2, .screen > p";
+  const PANE = ".overlay, #standoff, #evac, #offline, #intro-card, .intro-note";
+  const SIGN = ".pill, #mission-banner, #minimap, .toast, #recovery, #sound-note, #refused, #splash-terminal, #debrief-terminal, #zone-hint, #zone-near, #claim-error, .screen > h1, .screen > h2, .screen > p";
   const css = getComputedStyle(document.documentElement);
   const inset = (side) => parseFloat(css.getPropertyValue(`--safe-${side}`)) || 0;
   const safe = { left: inset("l"), top: inset("t"), right: innerWidth - inset("r"), bottom: innerHeight - inset("b") };
@@ -95,19 +116,32 @@ export const readLayout = (page, { show = [], tap = 44 } = {}) => page.evaluate(
   const small = controls.filter((c) => Math.min(...size(c)) < tap).map((c) => `${c.name} ${size(c).join("x")}`);
   const whole = (x) => { const b = boxOf(x.el); return x.kind !== "him" && !x.el.closest("#city-body, #city-tabs, .overlay ul") && (b.left < safe.left - 1 || b.top < safe.top - 1 || b.right > safe.right + 1 || b.bottom > safe.bottom + 1); };
   const cutOff = ({ el, kind }) => kind !== "pane" && !/minimap|zone-map/.test(el.id) && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 2);
+  // Letters, wherever there are some, and the ones the stylesheet adds.
+  const tiny = new Set(), letters = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  let text = Infinity;
+  const sized = (el, style) => { const px = parseFloat(style.fontSize); text = Math.min(text, px); if (px < least) tiny.add(`${nameOf(el)} ${px}px`); };
+  while (letters.nextNode()) {
+    const el = letters.currentNode.parentElement;
+    if (letters.currentNode.data.trim() && !/SCRIPT|STYLE/.test(el.tagName) && there(el)) sized(el, getComputedStyle(el));
+  }
+  for (const el of document.querySelectorAll("[data-key]")) { const after = getComputedStyle(el, "::after"); if (there(el) && !/^(none|normal)$/.test(after.content)) sized(el, after); }
+  // A line that is there for the page and that nobody can see, because its stack is full.
+  const unseen = [...document.querySelectorAll("#notices .pill")].filter(there).filter((el) => { const a = boxOf(el), b = seen(el); return !real(b) || (b.right - b.left) * (b.bottom - b.top) < 0.98 * (a.right - a.left) * (a.bottom - a.top); }).map(nameOf);
   const out = {
+    text, tiny: [...tiny], unseen,
     controls: controls.length, smallest: controls.length ? Math.min(...controls.flatMap(size)) : null,
     small, overlaps, outside: things.filter(whole).map((x) => x.name), cut: things.filter(cutOff).map((x) => x.name),
     sideways: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
   };
   for (const el of forced) el.hidden = true;
   return out;
-}, { show, tap });
+}, { show, tap, least: LEAST_TEXT });
 
 // Every state a player gets to, one after the other, in the shipped page on a real server.
 // `visit(name, options)` looks at each; options go on to readLayout. `tap`: with a finger,
-// which also proves that nothing lies over what is tapped.
-export async function walkThrough(page, proc, url, visit, { tap = false } = {}) {
+// which also proves that nothing lies over what is tapped. `wire`: from wireOf, for the
+// states without a connection.
+export async function walkThrough(page, proc, url, visit, { tap = false, wire = null } = {}) {
   const press = (selector) => (tap ? page.tap(selector) : page.evaluate((s) => document.querySelector(s).click(), selector));
   const seen = (selector) => page.waitForSelector(selector, { state: "visible", timeout: 30000 });
   const gone = (selector) => page.waitForSelector(selector, { state: "hidden", timeout: 30000 });
@@ -170,9 +204,24 @@ export async function walkThrough(page, proc, url, visit, { tap = false } = {}) 
   }
   await seen("#active-list button.abandon");
   await visit("city-running");
+  // The line is cut, once with City Info open and once without. A press then says that it goes nowhere.
+  const without = async (name) => {
+    if (!wire) return;
+    wire.drop();
+    await seen("#offline");
+    await press("#stance button:nth-child(1)");
+    await seen(".toast");
+    await settled();
+    await visit(name);
+    wire.mend();
+    await gone("#offline");
+  };
+  await without("city-offline");
   await press("#cityinfo .close");
   await quiet();
   await visit("mission");
+  await without("offline");
+  await quiet();
 
   await askFor(proc, "news", firm);
   await seen("#raid");
@@ -197,6 +246,7 @@ export async function walkThrough(page, proc, url, visit, { tap = false } = {}) 
   await seen("#standoff");
   await settled();
   await visit("standoff");
+  await visit("standoff-offline", { show: ["offline"] });
   for (let i = 0; i < 6 && !await drawn(); i++) { await press('#hand [data-item="2"]'); await sleep(700); }
   await seen("#standoff-answer");
   await visit("standoff-answered");
