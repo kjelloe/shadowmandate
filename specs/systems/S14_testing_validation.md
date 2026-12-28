@@ -408,7 +408,7 @@ A run between two of these steps said 5.9%, four runs, and 4.7%, one.
 **What is left, 33 worlds in 1200.** Again rescues: 40 of 54 captures there are on one, against 8 of 21 elsewhere. In six of these
 cities 90% of the rescues were taken with **no ordinary job on the board**: each man in custody takes one of the five places (D18, D51), and
 with five there is nothing else to choose. 92% of those caught on one were caught in a locked-down district. In the three cities followed closest, four of five
-captures were within eight cells of the HQ, and half of the men were caught within 20 seconds of landing. Tried in a scratch copy of era 13, **not built (Q159)**:
+captures were within eight cells of the HQ, and half of the men were caught within 20 seconds of landing. Tried in a scratch copy of era 13, **not built then; built in era 14 (Q159)**:
 
 | | Runs | never tier 3 | Against era 13 | Ordinary jobs | Caught | Rescues completed |
 |---|---|---|---|---|---|---|
@@ -418,7 +418,38 @@ So it gives more work and fewer captures, and whether more worlds arrive three r
 heat 3 or more was tried once, on the era before the last steps above: 9.3% against 5.9%, no help. What is left untried is the
 landing itself: a replacement steps out at the same HQ, in the same locked-down district, at once.
 
-**What this cannot say**: nobody has watched an AI Firm of era 13 for a sortie, and there are no people in these worlds. The
+**Era 14, the same instrument on the same day** (`sm_worldday`, 300 cities, 60000 ticks, four runs each, difference city by city). The era-13 runs were made
+again and came out as above, cell for cell.
+
+| Mean of a world | Era 13 | Era 14 | Difference |
+|---|---|---|---|
+| **never tier 3**, runs of 300 | 7, 8, 8, 10: **2.8%** ± 1.4 | 8, 4, 5, 8: **2.1%** ± 1.2 | −0.7 ± 1.1 points |
+| Jobs completed | 23.9 | 23.9 | 0.0 ± 0.5 |
+| … without rescues | 19.6 | 22.0 | +2.3 ± 0.4 |
+| Rescues completed | 4.3 | 1.9 | −2.4 |
+| Caught | 21.6 | 19.5 | −2.1 ± 0.7 |
+| Burns | 47.1 | 46.2 | −0.9 ± 0.9 |
+| Bail paid | 0 | 2.4 | +2.4 ± 0.4 |
+| Replacements | 8.1 | 7.4 | −0.6 ± 0.2 |
+| Banked | 5362 | 5731 | +369 ± 100 |
+| Sabotage completed | 1.13 | 1.20 | +0.07 ± 0.07 |
+| Standoffs; with an ENGAGE | 1.1; 0.6 | 1.2; 0.8 | within chance |
+| … NEGOTIATE met by ENGAGE | 0.18 | 0.07 | −0.11 ± 0.03 |
+| Shots between AI Firms | 0 | 0.07 | +0.07 ± 0.03 |
+| Taken prisoner by a Firm | 0 | 0.01 | 11 in 1200 worlds |
+| Pacts, pacts broken, upgrades bought, men helped up | 0 | 0 | |
+
+- **The share has not risen.** Rescues are rarer because they no longer crowd the board (what the trial above said); more of the ordinary work is done.
+- Completed by type, share in %, era 13 → 14: courier 11.9 → 12.9, surveillance 27.2 → 32.0, extraction 15.3 → 16.0, sabotage 4.7 → 5.0, acquisition 3.9 → 3.4,
+  defend 18.9 → 22.6, rescues 17.9 → 8.0.
+- **Fights are as rare as they were**, and nearly every one is one Firm that ENGAGEs and one that walks: with three AI Firms there is one of each temperament,
+  so two that fight never meet, and no pact comes about. This says nothing about people. `test/engage.test.js` runs those cases.
+- `sm_worldday 12`, one item at a time: the board moves nine rows, bail three (1000, 1548, 1959); fights, hands, the charge and who is played move none alone.
+  Together ten; completed 51 → 51, caught 34 → 36.
+- Alone over 300 cities: **the board does nearly all of it** (two runs, 8 and 5 never arrive; ordinary jobs +2.2 ± 0.4, caught −3.6 ± 0.8, rescues 4.3 → 1.9).
+  **Bail alone brings nothing that shows** (one run, 7; jobs −0.3 ± 0.5, caught +1.7 ± 0.9: he is out again, and is caught again). It is in because it is ruled.
+
+**What this cannot say**: nobody has watched an AI Firm of era 13 or 14 for a sortie, and there are no people in these worlds. The
 reading of 2026-12-26 below was one run for each variant; it agrees in direction everywhere.
 
 `sm_worldday 12`, era 12 → 13: all twelve rows move, completed 47 → 51, caught 39 → 34. Alone on era 12, the waiting moves all twelve, the

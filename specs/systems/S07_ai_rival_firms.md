@@ -74,8 +74,8 @@ two. Three rules, each measured alone and together (S14):
 - **A rescue is weighed like any other job**: pay against way, work and heat (`recoveryPriority` 1). It is still
   taken when it is the best there is.
 - **Of two operatives it plays the one who has the job** (`aiLawfulView`). It played the lower slot, often the man
-  just freed, and the rescuer stood at the holding site with the job. Without a job it is the first, as `leadAgent` has it.
-  The other one stands where he is until then. A client still picks the first one on his feet.
+  just freed, and the rescuer stood at the holding site with the job. Since era 14 `leadAgent` says it for everybody (S05).
+  The other one stands where he is until then.
 - **Burned, he waits where he can cool down** (`waitingPlace`): outside the alarm radius of every site, out of sight of guards
   and cameras, and not in a locked-down district, where nobody cools; on the way to a site he stops short of it. With the whole
   city locked down he hides. A post is held all the same, and somebody with goods in his hands walks on.
@@ -126,14 +126,25 @@ discovery of the drop-zone stranding bug (S01/S05). Watch this number.
 
 ## AS BUILT — a weapon in the hand (WH-1, 2026-12-25, `sm-era-6`; D76)
 
-- **The AI never draws first.** When a rival within reach has a weapon out, the
+- **Outside a standoff the AI never draws first**; in one its ENGAGE draws (era 14, S08). When a rival within reach has a weapon out, the
   temperament with `standoffPolicy: engage` draws and shoots back while its condition
   is above the hurt band; the others walk on (Q83). Running home comes with WH-2.
-- It leaves a pact partner alone. What a pact means for a shot is ruled (Q107, D80) and not built: slice WH-3a.
+- It leaves a pact partner alone. When a partner shoots at it the pact is over (S04), and it answers like anybody.
 - It asks the reducer's own gates (`drawRefusal`, `itemRefusal`, `reachRefusal`), so it
   keeps to range, line, cadence, protection and the street setting without a refusal.
 - **So no AI-only battery measures weapons**: a census of 24 worlds found two
   standoffs and no weapon drawn. Staged tests in `test/hand.test.js` run the fight.
+
+## AS BUILT — hands, bail, a fight (2026-12-28, `sm-era-14`)
+
+- **It helps its own man up** when he lies within `hands.rescueCells` (10), and **takes a rival prisoner** who lies within `hands.captureCells` (2),
+  if its temperament fights; the others walk on, and a pact partner is left alone. The same commands, the same 30 and 25 ticks,
+  standing still.
+- **It pays bail** (D17, D30; D87 keeps the cache open to it for that). With nobody left in the field it buys its man out of the
+  cache at its HQ, a tier-priced share as for a person, before it thinks of a replacement or of folding. The branch had stood where
+  it was never reached since D51: 0 bails in every world measured. **Not while a patrol is within 8 cells of the door, nor in a district
+  of heat 3 or more**: he comes out at the tent, and was caught there again 26 times in a row in one world-day until the cache was empty.
+- In a standoff and after it: S08.
 
 ## To pin
 

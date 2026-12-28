@@ -3,7 +3,7 @@
 **Project codename:** multisyndicate
 **Game title:** Shadow Mandate
 **Status:** In production — design of record established 2026-07-31; M0–M6 and M8 built, M7 built
-but for the deploy, the street plan (`10`) mostly built on the client's side; era `sm-era-13`, 1280 tests (updated 2026-12-28)
+but for the deploy, the street plan (`10`) mostly built on the client's side; era `sm-era-14`, 1345 tests (updated 2026-12-28)
 
 ## Reading order
 
@@ -205,8 +205,8 @@ but for the deploy, the street plan (`10`) mostly built on the client's side; er
 | D77 | The guard and the hand (Q80, Q87–Q95) | Landing protection follows the agent and ends with his own hostile act; no D31 grace out of a fight; one rule for AI and people; patrols get a facing (CE-1); suppressor button; camera eases out; lamps 1.4 cells apart |
 | D78 | Disconnects, seats, the drawn view (Q96–Q102) | No later grace for a disconnect in a fight; a fight starts with the first shot; a rival in the perimeter is one; a population **band** instead of a count; an other-tab screen; at least 4.5 cells across and 2.9 high while drawn |
 | D79 | Whose Firm it is (Q103–Q105) | A Firm that has dropped in is kept for its player for the season; a world may say that it sleeps; limits per address and a random free Firm before the public deploy. Built (`3026d86`) |
-| D80 | Seven rulings from the audit (Q106–Q112) | Random seats and names from a secret; careers follow the person; six-word codes; the world is saved: **built** (SV-1, SV-2). A shot at a pact partner ends the pact (WH-3a) and what the three upgrades do (UP-1): **not built**. One slice for the 36%, then street pace goes ahead |
-| D81 | Before the baseline (Q113–Q121) | The mark on a rival is for landings only; AI Firms pause and go home when the city sleeps; a job given up is released whole, a contested one has progress per Firm; tokens hashed. Built, era 11. The 25 ticks of a capture wait for UP-1 |
+| D80 | Seven rulings from the audit (Q106–Q112) | Random seats and names from a secret; careers follow the person; six-word codes; the world is saved: **built** (SV-1, SV-2). A shot at a pact partner ends the pact, and the three upgrades work: **built**, era 14. One slice for the 36%, then street pace goes ahead |
+| D81 | Before the baseline (Q113–Q121) | The mark on a rival is for landings only; AI Firms pause and go home when the city sleeps; a job given up is released whole, a contested one has progress per Firm; tokens hashed. Built, era 11. The 25 ticks of a capture: era 14 |
 | D82 | Four faults (Q122–Q125) | Raids roll their dice, goods come back, both operatives fly home, a Defend post is attacked. Built, era 12 |
 | D83 | The look approved (Q126–Q134) | With paler day walls; `debugging/look/` is the approved set. Baseline on era 12, then A/Bs with several runs, then ONE era with the rescue loop, one load for each job and the looter fault (RL-1). Built, era 13 |
 | D84 | Meanwhile (Q135) | A signage slice, sound (CF-5) and the interface tidy-up (CF-8). Built |

@@ -27,7 +27,7 @@ import {
 } from "./agents.js";
 import { stepDetection, stepHeat, agentCell } from "./detection.js";
 import {
-  rescueAgent, takePrisoner, useItem, drawItem, holsterItem, stepArrests, payBail, ITEM_SIDEARM,
+  beginHands, stepHands, targetOf, useItem, drawItem, holsterItem, stepArrests, payBail, ITEM_SIDEARM,
 } from "./combat.js";
 import { dropIn, activateEvac, cancelEvac, extract, stepHqs, hqOf, redropAgent } from "./hq.js";
 import {
@@ -41,7 +41,7 @@ import {
   enterBuilding, exitBuilding, buyCover, payloadFor, applyEffect,
 } from "./buildings.js";
 import {
-  stepStandoffs, submitChoice, engageByHand, endStandoffByShot, CHOICE_ENGAGE,
+  stepStandoffs, submitChoice, engageByHand, endStandoffByShot, breakPact, CHOICE_ENGAGE,
 } from "./standoff.js";
 import { endGrace, endProtection, noteFight, shieldEverybody, startGrace } from "./protection.js";
 import { stepAlarms, cutJunction, alarmStageOf } from "./security.js";
@@ -212,8 +212,8 @@ function applyUseItem(next, command) {
   if (agent.state !== AGENT_ACTIVE) return reject(next, command, "agent_not_active");
   const r = next.rules;
   if (!r) return reject(next, command, "no_ruleset");
-  const err = useItem(next, agent, command.slot, command.cellX, command.cellY,
-    r.combat, r.detection, r.agents);
+  const at = targetOf(next, agent, command.slot, command, sightOf(next, agent.firmId));
+  const err = useItem(next, agent, command.slot, at, r.combat, r.detection, r.agents);
   if (err) return reject(next, command, err);
   // Here rather than in combat.js, which standoff.js already imports.
   for (const e of [...next.events]) {
@@ -245,23 +245,13 @@ function applyHolster(next, command) {
   return next;
 }
 
-function applyRescue(next, command) {
+// Q77: the order begins it; stepHands ends it.
+function applyHands(next, command, act) {
   const actor = next.agents[command.agentId];
   const target = next.agents[command.targetAgentId];
   if (!actor || !target) return reject(next, command, "no_such_agent");
   if (actor.state !== AGENT_ACTIVE) return reject(next, command, "agent_not_active");
-  const err = rescueAgent(next, actor, target, next.rules.agents);
-  if (err) return reject(next, command, err);
-  return next;
-}
-
-function applyCapture(next, command) {
-  const actor = next.agents[command.agentId];
-  const target = next.agents[command.targetAgentId];
-  if (!actor || !target) return reject(next, command, "no_such_agent");
-  if (actor.state !== AGENT_ACTIVE) return reject(next, command, "agent_not_active");
-  if (actor.firmId === target.firmId) return reject(next, command, "not_a_rival");
-  const err = takePrisoner(next, actor, target, next.rules.detection, next.rules.agents);
+  const err = beginHands(next, actor, target, act, next.rules.combat);
   if (err) return reject(next, command, err);
   return next;
 }
@@ -472,7 +462,8 @@ function applyConnection(next, command, change) {
 function applyStandoffChoice(next, command) {
   const agent = next.agents[command.agentId];
   if (!agent) return reject(next, command, "no_such_agent");
-  const err = submitChoice(next, command.standoffId, command.agentId, command.choice);
+  if (agent.state !== AGENT_ACTIVE) return reject(next, command, "agent_not_active");
+  const err = submitChoice(next, command.standoffId, command.agentId, command.choice, next.rules.combat);
   if (err) return reject(next, command, err);
   return next;
 }
@@ -557,6 +548,9 @@ function applyAdvanceTick(next) {
   // perception — occupants move, guards see, alarms breathe; the street
   // systems below all SKIP agents who are inside an area.
   stepAreas(next, r.areas, r.detection);
+  // Q77: everybody has moved, so whoever stood still did. Before the arrests, so that a man who
+  // is on his feet again on this tick is not taken lying down.
+  stepHands(next, r.combat, r.detection, r.agents);
   stepDetection(next, r.detection, r.agents);
   // D39: attribute burns to the contracts they happened during. Done here,
   // from the events detection just emitted, rather than by having detection
@@ -574,7 +568,7 @@ function applyAdvanceTick(next) {
   // perimeter must have been stepped first; the roll is handed the state's own
   // seeded stream so the engine keeps exactly one.
   stepRaids(next, r.security?.raids, (lo, hi) => rollFrom(next, lo, hi));
-  stepStandoffs(next, r.standoff, r.detection, r.agents);
+  stepStandoffs(next, r.standoff);
   stepContracts(next, r.contracts, r.detection);
   if (reapContracts(next) > 0) refillPool(next, r.contracts, r.detection);
   // The other half of the raids, on whoever defends a site: from what the contracts just
@@ -622,6 +616,7 @@ function aggressorOf(state, e) {
     case "shotFired":
     case "subdueFailed": return state.agents[e.agentId].firmId;
     case "agentSubdued": return state.agents[e.byAgentId].firmId;
+    case "handsStarted": return e.act === "capture" ? state.agents[e.agentId].firmId : -1;
     case "standoffChoice": return e.choice === CHOICE_ENGAGE ? state.agents[e.agentId].firmId : -1;
     case "agentCaptured":     // -1 when the Authority took him
     case "agentDumped":
@@ -648,20 +643,47 @@ function fightersIn(state, e) {
     }
     case "standoffCombat":
     case "standoffWithdrawn": return [e.firmA, e.firmB];
+    case "standoffBetrayed": return [e.byFirmId, e.againstFirmId];
+    case "handsStarted": return e.act === "capture" ? [firmOf(e.agentId), firmOf(e.targetAgentId)] : [];
     case "agentCaptured": return e.byFirmId < 0 ? [] : [e.firmId, e.byFirmId];
     case "agentDumped": return [e.firmId, e.byFirmId];
     default: return [];
   }
 }
 
+// Q107: who has attacked whom with his own hands, a hit or a try that failed. A prisoner and an
+// empty tent are not in it: S08 says that a pact is not trust.
+function attackIn(state, e) {
+  switch (e.type) {
+    case "shotFired": return e.slot === ITEM_SIDEARM && e.targetAgentId >= 0 ? [e.agentId, e.targetAgentId] : null;
+    case "subdueFailed": return [e.agentId, e.targetAgentId];
+    case "agentSubdued": return [e.byAgentId, e.agentId];
+    default: return null;
+  }
+}
+function endPact(state, e) {
+  const [by, against] = e.type === "agentDumped" ? [e.byFirmId, e.firmId]
+    : (attackIn(state, e) ?? []).map((id) => state.agents[id].firmId);
+  if (by !== undefined && by !== against) breakPact(state, by, against, state.rules.standoff);
+}
+
+// Whom a Firm plays is whom it gives orders (leadAgent in hq.js). An order that names the Firm
+// is about somebody, not to him: bail.
+function noteLead(state, command) {
+  const firm = command?.firmId === undefined && state.firms[state.agents[command?.agentId]?.firmId];
+  if (firm && !state.events.some((e) => e.type === "rejected")) firm.leadId = command.agentId;
+}
+
 export function apply(state, command) {
   const next = dispatch(copyState(state), command);
+  noteLead(next, command);
   // D39/Q146: an order that gives him away, a loud shot, costs like being seen. The world
   // tick has counted its own burns, before its contracts were stepped.
   if (command?.type !== CMD_ADVANCE_TICK) noteBurns(next);
   for (const e of [...next.events]) {
     endProtection(next, aggressorOf(next, e));
     noteFight(next, fightersIn(next, e));
+    endPact(next, e);
   }
   return next;
 }
@@ -683,9 +705,9 @@ function dispatch(next, command) {
     case CMD_HOLSTER:
       return applyHolster(next, command);
     case CMD_RESCUE:
-      return applyRescue(next, command);
+      return applyHands(next, command, "rescue");
     case CMD_CAPTURE:
-      return applyCapture(next, command);
+      return applyHands(next, command, "capture");
     case CMD_DROP_IN:
       return applyDropIn(next, command);
     case CMD_ACTIVATE_EVAC:
@@ -713,7 +735,7 @@ function dispatch(next, command) {
       return err ? reject(next, command, err) : next;
     }
     case CMD_TAKEDOWN: {
-      const err = takedown(next, next.agents[command.agentId], next.rules.areas, next.rules.combat);
+      const err = takedown(next, next.agents[command.agentId], next.rules.areas, next.rules.combat, command);
       return err ? reject(next, command, err) : next;
     }
     case CMD_HACK_TERMINAL: {

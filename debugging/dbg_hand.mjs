@@ -45,7 +45,7 @@ function pair(state, blocked, steps = [[2, 0], [0, 2], [1, 1], [-1, 1], [1, -1]]
       for (const [dx, dy] of steps) {
         if (!fits(x + dx, y + dy)) continue;
         const actor = placeAgent(state, { cellX: x, cellY: y });
-        const why = reachRefusal(state, actor, SIDEARM, x + dx, y + dy, RULES.combat);
+        const why = reachRefusal(state, actor, SIDEARM, { x: x + dx, y: y + dy, victim: null }, RULES.combat);
         if (why === blocked) return [[x, y], [x + dx, y + dy]];
       }
     }

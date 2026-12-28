@@ -1,6 +1,6 @@
 {
   "era": "sm-era-0",
-  "reason": "era sm-era-13: the loop of rescues, goods for a job, the looter at a tent, the informant, burns by an order, bail from the bank (RL-1; D83, D86, D87). The era is in the hash; the pinned script has no ruleset, so no hash and no event may move",
+  "reason": "era 14 (UP-1, WH-3a): upgrades, hands that take time, aim by name, ENGAGE draws; the script deploys nobody",
   "seed": 20260804,
   "size": 64,
   "steps": [

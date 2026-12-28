@@ -864,14 +864,37 @@ async function main() {
       return { capture: !document.getElementById("capture-btn").hidden, rescue: !document.getElementById("rescue-btn").hidden,
         shield: v.agents.find((a) => a.state === 1)?.protectedTicks ?? 0,
         rivals: v.rivals.map((r) => r.state), own: v.agents.map((a) => a.state),
+        banner: document.getElementById("mission-banner").hidden ? "" : document.getElementById("mission-banner").textContent.trim(),
         toasts: [...document.querySelectorAll(".toast")].map((el) => el.textContent) };
     }, undefined, "read the street");
+    // A few readings of how far he is while it goes on: they must grow.
+    const howFar = async (word) => {
+      const seen = [];
+      await until(async () => {
+        const { banner } = await lying(), at = Number(banner.match(new RegExp(`${word}\\s*(\\d+)%`, "i"))?.[1] ?? -1);
+        if (at > (seen.at(-1) ?? -1)) seen.push(at);
+        return seen;
+      }, (x) => x.length >= 4, 40);
+      return seen;
+    };
     await askFor(proc, "prisoner", firm);
     let street2 = await until(lying, (x) => x.capture, 60);
     check("beside a rival who is down there is a button to take him", street2.capture && !street2.rescue, JSON.stringify(street2));
     const captureHit = await hitTest("capture-btn");
     check("and it is not buried", captureHit.ok, captureHit.why);
     await evalT(() => document.getElementById("capture-btn").click(), undefined, "take him prisoner");
+    let far = await howFar("taking him prisoner");
+    check("it takes time, and the page says how far he is", far.length >= 4, JSON.stringify(far));
+    // One step, and he has let go.
+    await evalT(() => {
+      const { agents, leadId } = window.__smView, a = agents.find((x) => x.id === leadId);
+      window.__smSend({ type: 20, agentId: a.id, cellX: (a.x >> 8) + 2, cellY: a.y >> 8 });
+    }, undefined, "take a step");
+    street2 = await until(lying, (x) => x.toasts.some((s) => /took a step/i.test(s)), 40);
+    check("a step breaks it off, and the page says why", street2.toasts.some((s) => /took a step/i.test(s)) && street2.rivals.includes(2), JSON.stringify(street2));
+    await askFor(proc, "prisoner", firm);
+    await until(lying, (x) => x.capture && !x.banner.match(/prisoner/i), 60);
+    await evalT(() => document.getElementById("capture-btn").click(), undefined, "take him prisoner again");
     street2 = await until(lying, (x) => !x.capture && x.toasts.some((s) => /prisoner taken/i.test(s)), 60);
     check("he is taken, and the page says so", !street2.capture && !street2.rivals.includes(2)
       && street2.toasts.some((s) => /prisoner taken/i.test(s)), JSON.stringify(street2));
@@ -882,6 +905,8 @@ async function main() {
     const rescueHit = await hitTest("rescue-btn");
     check("and it is not buried", rescueHit.ok, rescueHit.why);
     await evalT(() => document.getElementById("rescue-btn").click(), undefined, "help him up");
+    far = await howFar("helping him up");
+    check("a rescue shows its progress", far.length >= 4, JSON.stringify(far));
     street2 = await until(lying, (x) => !x.rescue && x.toasts.some((s) => /back on his feet/i.test(s)), 60);
     check("he is up again, and the page says so", street2.own.filter((s) => s === 1).length === 2 && !street2.own.includes(2)
       && street2.toasts.some((s) => /back on his feet/i.test(s)), JSON.stringify(street2));
@@ -910,6 +935,53 @@ async function main() {
     check("drawing answers ENGAGE, the panel says that it did, and no button can answer again",
       /ENGAGE.*weapon/i.test(words.answer) && words.off.every((x) => x), JSON.stringify(words));
     await pressHand(SIDEARM);
+
+    // --- a fight, from ENGAGE to its end (Q85) --------------------------------
+    await askFor(proc, "standoff", firm);
+    await until(talk, (x) => x.open && !x.answer, 60);
+    const engaged = async () => ({ ...await talk(), ...await hand(SIDEARM) });
+    for (let i = 0; i < 2 && (await hand(SIDEARM)).drawn === 0; i++) {
+      await evalT(() => document.querySelector('#standoff [data-choice="0"]').click(), undefined, "press ENGAGE");
+      await sleep(900);
+    }
+    words = await until(engaged, (x) => x.answer && x.drawn === SIDEARM + 1, 40);
+    check("ENGAGE puts the weapon in his hand, and the panel says what to do with it", words.drawn === SIDEARM + 1 && /tap them to fire/i.test(words.answer), JSON.stringify(words));
+    let shots = 0, over = false, fight = await lying();
+    for (; shots < 8 && !fight.rivals.includes(2); shots++) {
+      await until(async () => ({ ready: !((await hand(SIDEARM)).waits > 0), aims: await evalT(() => window.__smAims().length, undefined, "count the marks") }), (x) => x.ready && x.aims > 0, 60);
+      await evalT(() => {
+        const t = window.__smAims().find((a) => !a.blocked), r = document.getElementById("view").getBoundingClientRect();
+        if (t) document.getElementById("view").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, pointerType: "mouse", clientX: r.left + t.sx, clientY: r.top + t.sy }));
+      }, undefined, "fire at him");
+      over ||= (await until(async () => ({ open: (await talk()).open }), (x) => !x.open, 12)).open === false;
+      fight = await until(lying, (x) => x.rivals.includes(2), 6);
+    }
+    check("the shots decide it: four of them, and the first one ends the talking", over && shots === 4 && fight.rivals.includes(2), JSON.stringify({ over, shots, fight }));
+    await pressHand(SIDEARM);
+    fight = await until(lying, (x) => x.capture, 40);
+    check("and whoever is left standing can take the other", fight.capture, JSON.stringify(fight));
+
+    // --- an upgrade that does something (Q64, Q109) ---------------------------
+    await askFor(proc, "market", firm);
+    await until(() => evalT(() => window.__smView.atDoor?.kind ?? -1, undefined, "read the door"), (x) => x === 1, 60);
+    // How long he says a way takes him, with what he carries, standing in the same place.
+    const wayOf = () => evalT(async () => {
+      const { secondsFor } = await import("/js/places.js"), { art } = await import("/js/assets.js");
+      return secondsFor(window.__smView, 40, art().tokens.walk);
+    }, undefined, "read a walking time");
+    const laden = await wayOf();
+    await evalT(() => document.getElementById("enter-btn").click(), undefined, "go into the market");
+    const shelf = () => evalT(() => ({ bank: window.__smView.bank, upgrades: window.__smView.firm.upgrades,
+      rows: [...document.querySelectorAll("#building-options li")].map((li) => ({ text: li.textContent, owned: !!li.querySelector(".owned"), button: !!li.querySelector("button:not(:disabled)") })) }), undefined, "read the shelf");
+    let goods = await until(shelf, (x) => x.rows.some((r) => /harness/i.test(r.text)), 60);
+    const harness = goods.rows.findIndex((r) => /harness/i.test(r.text)), had = goods.bank;
+    check("the shop says what an upgrade does", /no longer slows/i.test(goods.rows[harness]?.text ?? "") && goods.rows[harness].button, JSON.stringify(goods));
+    await evalT((i) => document.querySelectorAll("#building-options li")[i].querySelector("button").click(), harness, "buy the harness");
+    goods = await until(shelf, (x) => x.rows[harness]?.owned, 60);
+    check("bought, it is paid for and shown as owned, with nothing left to press", goods.rows[harness].owned && !goods.rows[harness].button && goods.bank === had - 90 && goods.upgrades.includes("carry"), JSON.stringify(goods));
+    const light = await wayOf();
+    check("and with the same load every way is shorter by what the load used to cost", light < laden * 0.85 && light > laden * 0.7, `${laden} -> ${light}`);
+    await evalT(() => document.querySelector("#building .close").click(), undefined, "leave the market");
 
     // --- a browser that has lost everything gets its Firm back (criterion 12) --
     const fresh = await browser.newContext({ viewport: { width: 640, height: 360 } });

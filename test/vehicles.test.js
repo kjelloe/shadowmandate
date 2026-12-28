@@ -98,9 +98,9 @@ test("THE TRADE: a vehicle is loud however carefully you drive", () => {
   // Sneaking in a van is not a thing. Without this, vehicles dominate.
   const { state } = withVehicle(2);   // cargoVan
   const agent = { ...state.agents[0], stance: 0, moveProgress: 1, targetX: 999 };
-  const onFoot = noiseRadiusFor(RULES.detection, RULES.agents, agent, null);
+  const onFoot = noiseRadiusFor(state, RULES.agents, agent, null);
   const spec = RULES.vehicles[VEHICLE_KINDS[2]];
-  const driving = noiseRadiusFor(RULES.detection, RULES.agents, agent, spec);
+  const driving = noiseRadiusFor(state, RULES.agents, agent, spec);
   assert.equal(onFoot, RULES.agents.stances.sneak.noiseRadius,
     "precondition: sneaking on foot is quiet");
   assert.ok(driving > onFoot,

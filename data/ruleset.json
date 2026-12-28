@@ -1,6 +1,6 @@
 {
- "version": "sm-era-13",
- "note": "Era 13 (2026-12-28, slice RL-1; D83 Q132-Q134, D86 Q144 and Q146, D87 Q151): the loop of rescues. An AI Firm weighs a rescue like any other job (ai_firms.recoveryPriority 2 to 1), plays the operative who has the job, and once burned waits where he can cool down: away from every site, unseen, not in a locked-down district; burned again on the same job he goes through with it (ai_firms.burned). A job is completed with its goods in hand, and one load does one job; without them it goes back to its first step (engine/goods.js). Of several rivals at a tent the one standing on it loots, and the time is his own (new hashed state hq.looterId). The informant sells the nearest rival the buyer does not know, and refuses without charge when all are known. A burn from an order of his own counts against his job. People pay bail from the bank only.",
+ "version": "sm-era-14",
+ "note": "Era 14 (2026-12-28, slices UP-1 and WH-3a; D75 Q64 and Q77, D76 Q85 and Q86, D80 Q107 and Q109, D81 Q116, D83 Q134, D90 Q158 and Q159): the three upgrades work (upgrades.json, read by engine/upgrades.js alone). Helping a man up takes 30 ticks and taking a prisoner 25, beside him and standing still, broken by a hit or a step (engine/hands.js; new hashed state agent.handsOn, handsTicks). A shot, the suppressor and a takedown name their target. ENGAGE draws the sidearm and the shots decide; detection.standoffDamage is gone (new hashed state agent.caughtId). An attack on a pact partner ends the pact and costs standing (standoff.pactBreakReputation). A charge is planted only while he is at the site. Rescues stand beside the five jobs. The operative who is played is state (firm.leadId), and which upgrades a Firm has is hashed, not only how many. AI Firms help their own up, take prisoners if their temperament fights (ai_firms.hands), and pay bail from the cache, which they never did.",
  "files": [
   "terrain.json",
   "agents.json",
@@ -17,6 +17,7 @@
   "security.json",
   "areas.json",
   "civilians.json",
+  "upgrades.json",
   "server.json"
  ]
 }

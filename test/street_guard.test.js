@@ -104,7 +104,8 @@ test("off leaves the rest alone: patrols, an empty street, and the standoff", ()
     w = apply(w, { type: CMD_STANDOFF_CHOICE, agentId, standoffId, choice: CHOICE_ENGAGE });
   }
   w = apply(w, { type: CMD_ADVANCE_TICK });
-  assert.ok(w.agents.slice(0, 2).every((a) => a.condition < FULL), "the standoff was switched off too");
+  assert.ok(w.events.some((e) => e.type === "standoffCombat"), "the standoff was switched off too");
+  assert.ok(w.agents.slice(0, 2).every((a) => a.condition === FULL && a.drawn > 0), "weapons out, and no shot allowed");
 });
 
 test("the setting is world state: copied, in both hashes, carried by the mirror", () => {

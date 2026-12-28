@@ -250,3 +250,10 @@ with it (S10). What was completed before 2026-12-26 is not in any career and can
 Only the rival in the highest agent slot was looked at: with a second one in the perimeter, the one who stood on the
 tent could not loot. Now **whoever stands on it loots, and the time is his own** (`hq.looterId`, new hashed state). A second one
 neither takes it over nor inherits it: he waits until the first has gone, and then the full `lootTicks`.
+
+## Who is played (2026-12-28, era `sm-era-14`; D83/Q132)
+
+With two operatives in the field one is played, and there is one function for it, `leadAgent` in `engine/hq.js`: whoever is at work;
+without a job the one the last order was for (`firm.leadId`, hashed); else somebody on his feet, else whoever lies there; never
+a prisoner. The page (`view.leadId`), the AI, the beacon, the door and the badge in the view all ask it. So the rescuer brings
+his man home, stays the one who is played when he is done, and the beacon asks for him, not for the man he left at the holding site.

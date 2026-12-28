@@ -197,6 +197,7 @@ export function dropIn(state, firmId, cellX, cellY, cfg, agentsCfg, ledger = nul
     agent.targetX = agent.x;
     agent.targetY = agent.y;
     agent.condition = agentsCfg.conditionMax;
+    firm.leadId = agent.id;
   }
   // D51: anyone this Firm left in custody becomes a job waiting on arrival.
   offerRecoveries(state, firmId, state.rules?.contracts);
@@ -255,6 +256,7 @@ export function redropAgent(state, firmId, hqCfg, combatCfg, agentsCfg) {
   slot.targetX = slot.x;
   slot.targetY = slot.y;
   slot.condition = agentsCfg.conditionMax;
+  firm.leadId = slot.id;
   protectLanding(state, firm, hqCfg);
 
   offerRecoveries(state, firmId, state.rules?.contracts);
@@ -313,14 +315,19 @@ export function cancelEvac(state, firmId) {
   return null;
 }
 
-// The Firm's operative IN THE FIELD. A held agent is deliberately excluded
-// (D51): they are in a Holding Site, they cannot act, and treating them as the
-// lead made a Firm redeploy onto its own prisoner and fold again immediately —
-// 18 extractions in one world-day before this rule was written down. Bail and
-// the recovery contract address a held agent by id, never through this.
+// The operative who is PLAYED, on the page as by an AI, and the one the beacon asks for. The
+// one place for that. Whoever is at work comes first; without a job it is the one the last
+// order was for (`firm.leadId`), so that whoever brought a man home is not left standing for
+// the one he freed (Q132). Somebody who lies there counts when there is nobody else.
+//
+// Never one in custody (D51): he cannot act, and treating him as the lead made a Firm redeploy
+// onto its own prisoner and fold again at once, 18 extractions in one world-day.
 export function leadAgent(state, firmId) {
-  return state.agents.find((a) =>
-    a.firmId === firmId && a.state !== AGENT_ABSENT && a.state !== AGENT_HELD) ?? null;
+  const mine = state.agents.filter((a) => a.firmId === firmId && a.state !== AGENT_ABSENT && a.state !== AGENT_HELD);
+  const up = mine.filter((a) => a.state !== AGENT_DOWNED);
+  const last = up.find((a) => a.id === state.firms[firmId]?.leadId);
+  if (last?.contractIds.length) return last;
+  return up.find((a) => a.contractIds.length) ?? last ?? up.find((a) => a.state === AGENT_ACTIVE) ?? up[0] ?? mine[0] ?? null;
 }
 
 // Everyone this Firm has left behind (D51). A debt, not a loss.
@@ -533,6 +540,7 @@ function foldHq(state, hq, firm) {
   state.hqs = state.hqs.filter((h) => h.id !== hq.id);
   firm.state = FIRM_UNDEPLOYED;
   firm.hqId = -1;
+  firm.leadId = -1;
   firm.cacheResources = 0;
 }
 

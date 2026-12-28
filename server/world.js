@@ -588,6 +588,11 @@ export class World {
         this.ledger?.spendStanding(this.id, e.firmId, e.reputationCost);
         this.saveDue = true;
       }
+      // Q107: what it cost him to shoot at a partner.
+      if (e.type === "pactBroken" && !this.state.firms[e.byFirmId].isAi) {
+        this.ledger?.spendStanding(this.id, e.byFirmId, e.reputationCost);
+        this.saveDue = true;
+      }
       if (e.type === "firmExtracted") {
         this.sendDebrief(e.firmId, {
           firmId: e.firmId, banked: e.banked | 0, emergency: e.emergency | 0,

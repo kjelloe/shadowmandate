@@ -11,6 +11,7 @@ import { worldToCellFloor } from "../shared/fixedmath.js";
 // Acyclic: cameras.js imports only agents.js, which imports no detection code.
 import { cameraCoversCell } from "./cameras.js";
 import { sightPctAt } from "./season.js";
+import { cameraReachPct, stepNoise } from "./upgrades.js";
 
 export const HEAT_MAX = 5;
 
@@ -51,7 +52,7 @@ export function effectiveSightRadius(cfg, map, agent, heat, sightPct = 100) {
 // Noise is transient: it is computed per tick from what agents are doing and
 // consumed by hearing checks in the same tick. Deliberately NOT stored — a
 // history of noise would be hashed state that nothing ever reads again.
-export function noiseRadiusFor(cfg, agentsCfg, agent, vehicleSpec = null) {
+export function noiseRadiusFor(state, agentsCfg, agent, vehicleSpec = null) {
   if (agent.state !== AGENT_ACTIVE) return 0;
   if (agent.moveProgress === 0 && agent.targetX === agent.x) return 0;
   // A moving vehicle is loud whatever the driver intends — you cannot sneak
@@ -59,7 +60,7 @@ export function noiseRadiusFor(cfg, agentsCfg, agent, vehicleSpec = null) {
   if (vehicleSpec) return vehicleSpec.noiseRadius | 0;
   const stance = agent.stance === STANCE_SNEAK ? "sneak"
     : agent.stance === STANCE_HURRY ? "hurry" : "move";
-  return agentsCfg.stances[stance].noiseRadius | 0;
+  return stepNoise(state, agentsCfg, agent, stance);
 }
 
 // Kept local rather than importing agents.js: detection must not depend on the
@@ -82,7 +83,7 @@ export function perceivedBy(state, cfg, agentsCfg, agent, heat) {
   const sight = effectiveSightRadius(cfg, state.map, agent, heat, pct);
   const vehicleSpec = (agent.vehicleId >= 0 && state.rules)
     ? vehicleSpecFor(state, agent) : null;
-  const noise = noiseRadiusFor(cfg, agentsCfg, agent, vehicleSpec);
+  const noise = noiseRadiusFor(state, agentsCfg, agent, vehicleSpec);
   for (const p of state.patrols) {
     const d = manhattan(p.x, p.y, cell.x, cell.y);
     if (d <= sight && hasLineOfSight(state.map, p.x, p.y, cell.x, cell.y)) return p;
@@ -97,8 +98,9 @@ export function perceivedBy(state, cfg, agentsCfg, agent, heat) {
   // Cameras are checked last so a patrol is still reported in preference when
   // both can see you: "who saw me" drives the converge-on-last-known-position
   // behaviour, and a camera has nowhere to converge from.
+  const reach = Math.trunc((pct * cameraReachPct(state, agent)) / 100);
   for (const cam of state.cameras ?? []) {
-    if (!cameraCoversCell(cam, cell.x, cell.y, state.tick, pct)) continue;
+    if (!cameraCoversCell(cam, cell.x, cell.y, state.tick, reach)) continue;
     if (hasLineOfSight(state.map, cam.cellX, cam.cellY, cell.x, cell.y)) return cam;
   }
   return null;

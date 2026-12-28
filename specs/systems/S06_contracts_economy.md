@@ -163,6 +163,15 @@ D39 takes Recognition for burns during a job, and counted those of the world tic
 counts too now: a loud shot, a takedown that was seen coming. Once, against whoever did it, and not when he was
 burned already.
 
+## A charge wants its man, and debts beside the board (2026-12-28, era `sm-era-14`; D90/Q158, Q159)
+
+- **A sabotage charge is planted only while he is at the site** (within one cell, or inside its compound). Gone, the count begins
+  again, as at a vault: a pause would let him plant it in slices between two patrols. Each charge counts for itself, one that is planted stays planted.
+- **Rescues stand beside the five jobs, not among them**, for people and AI Firms: `rebuildOffers` fills up to five ordinary
+  ones whatever is owed. They still come first (D51). `board.contracts[].recovery` says which they are, and the page calls them by another name.
+- **Where a job wants him has one answer**, `goalCellOf`: the AI walks there, and the view hands it to the page (`active[].goalX/goalY`).
+  The page had worked it out for itself: an acquisition on its way back pointed to the HQ instead of the drop-off, a rescue nowhere.
+
 ## To pin
 
 `⚙ tune` everything listed — all in data, battery-verdicted. (Teaser row and

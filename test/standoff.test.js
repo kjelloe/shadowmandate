@@ -58,7 +58,7 @@ test("THE COUNTERPLAY: an unseen agent is not part of the encounter", () => {
     "an unseen agent was dragged into a standoff");
 });
 
-test("MATRIX engage/engage: both take damage and the district heats up", () => {
+test("MATRIX engage/engage: it comes to a fight, weapons in both hands, and nobody is hurt by the answers (Q85)", () => {
   const { state, standoff } = startStandoff(facingOff());
   let s = state;
   const heatBefore = Math.max(...s.districts.map((d) => d.heat));
@@ -66,10 +66,8 @@ test("MATRIX engage/engage: both take damage and the district heats up", () => {
   s = apply(s, { type: CMD_STANDOFF_CHOICE, agentId: 1, standoffId: standoff.id, choice: CHOICE_ENGAGE });
   const run = tickCollecting(s, apply, 3);
   assert.ok(run.saw("standoffCombat"), "mutual engage did not resolve to combat");
-  assert.ok(run.state.agents[0].condition < RULES.agents.conditionMax, "A took no damage");
-  assert.ok(run.state.agents[1].condition < RULES.agents.conditionMax, "B took no damage");
-  assert.ok(Math.max(...run.state.districts.map((d) => d.heat)) > heatBefore,
-    "a firefight did not raise heat");
+  for (const a of run.state.agents.slice(0, 2)) assert.deepEqual([a.condition, a.drawn], [RULES.agents.conditionMax, 3]);
+  assert.equal(Math.max(...run.state.districts.map((d) => d.heat)), heatBefore, "what is loud is a shot");
 });
 
 test("MATRIX engage/withdraw: the withdrawer disengages and takes no damage", () => {
@@ -99,7 +97,7 @@ test("MATRIX negotiate/negotiate: a pact forms and suppresses re-triggering", ()
     "a standoff re-triggered between Firms under a pact");
 });
 
-test("MATRIX engage/negotiate: the negotiator is hit but gets away", () => {
+test("MATRIX engage/negotiate: the negotiator is betrayed and gets the first step away (Q85)", () => {
   const { state, standoff } = startStandoff(facingOff());
   let s = state;
   const bBefore = s.agents[1].condition;
@@ -107,7 +105,8 @@ test("MATRIX engage/negotiate: the negotiator is hit but gets away", () => {
   s = apply(s, { type: CMD_STANDOFF_CHOICE, agentId: 1, standoffId: standoff.id, choice: CHOICE_NEGOTIATE });
   const run = tickCollecting(s, apply, 3);
   assert.ok(run.saw("standoffBetrayed"), "betrayal did not resolve as such");
-  assert.ok(run.state.agents[1].condition < bBefore, "the betrayed party took no damage");
+  assert.equal(run.state.agents[1].condition, bBefore, "whether he is hit, a shot decides");
+  assert.ok(run.state.agents[1].route.length > 0);
   assert.equal(run.state.agents[0].condition, RULES.agents.conditionMax,
     "a one-sided ambush should not hurt the ambusher");
 });
@@ -148,15 +147,16 @@ test("D22: AI policies differ, and aggression still knows when to back off", () 
   const stepped = apply(s, { type: CMD_ADVANCE_TICK });
   const standoff = stepped.standoffs[0];
   const [cautious, greedy, aggressive] = RULES.ai_firms.personalities;
+  stepped.agents[1].x = stepped.agents[0].x;       // beyond a wall he could not hit him
 
-  assert.equal(aiStandoffChoice(stepped, standoff, 0, cautious, RULES.agents), CHOICE_WITHDRAW);
-  assert.equal(aiStandoffChoice(stepped, standoff, 0, greedy, RULES.agents), CHOICE_NEGOTIATE);
-  assert.equal(aiStandoffChoice(stepped, standoff, 0, aggressive, RULES.agents), CHOICE_ENGAGE);
+  assert.equal(aiStandoffChoice(stepped, standoff, 0, cautious, RULES), CHOICE_WITHDRAW);
+  assert.equal(aiStandoffChoice(stepped, standoff, 0, greedy, RULES), CHOICE_NEGOTIATE);
+  assert.equal(aiStandoffChoice(stepped, standoff, 0, aggressive, RULES), CHOICE_ENGAGE);
 
   // A temperament is a disposition, not a death wish: badly hurt, it withdraws.
   const hurt = { ...stepped, agents: stepped.agents.map((a) => ({ ...a })) };
   hurt.agents[0].condition = 5;
-  assert.equal(aiStandoffChoice(hurt, standoff, 0, aggressive, RULES.agents), CHOICE_WITHDRAW,
+  assert.equal(aiStandoffChoice(hurt, standoff, 0, aggressive, RULES), CHOICE_WITHDRAW,
     "an aggressive Firm charged in at 5% condition");
 });
 

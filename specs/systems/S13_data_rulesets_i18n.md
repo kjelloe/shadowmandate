@@ -27,6 +27,7 @@ the firepower data tree correctly.
 | `data/security.json` | alarms, cameras, beams, junctions, credentials, raids | S16 |
 | `data/areas.json` | compounds: size, guards, terminals | S17 |
 | `data/civilians.json` | ambient crowd: density, pace, fleeing | S17 |
+| `data/upgrades.json` | what the vendor's three upgrades change | S09 |
 
 - Ruleset is **versioned**: `data/ruleset.json` manifests the set with a
   version string + content hash; server and replays name the ruleset version
@@ -51,9 +52,26 @@ M0: layout exists with firepower-derived seed values where reused; ruleset
 manifest hash test; i18n parity test; D8 grep test. Every later slice adds
 its keys here first.
 
-## Era 13 (2026-12-28) — the current ruleset
+## Era 14 (2026-12-28) — the current ruleset
 
-`data/ruleset.json` is **`sm-era-13`** (slice RL-1: D83/Q132–Q134, D86/Q144, Q146, D87/Q151): the loop of rescues and what
+`data/ruleset.json` is **`sm-era-14`** (slices UP-1 and WH-3a: D75/Q64, Q77, D76/Q85, Q86, D80/Q107, Q109, D81/Q116, D83/Q134, D90/Q158, Q159).
+Rules in S04 to S09. A reading of 300 cities in S14.
+
+| File | Key | Change |
+|---|---|---|
+| `upgrades.json` | `sneak.moveNoiseRadius` 1, `carry.speedMul` 256, `jammer.cameraReachPct` 80 | new |
+| `combat.json` | `downed.rescueTicks` 30, `downed.captureTicks` 25 | unchanged; have a reader now |
+| `detection.json` | `standoffDamage` 55 | gone |
+| `standoff.json` | `pactBreakReputation` 8 | new |
+| `ai_firms.json` | `hands.rescueCells` 10, `hands.captureCells` 2 | new |
+
+New hashed state, none of it positional: `agent.handsOn`, `handsTicks`, `caughtId`, `firm.leadId`; `firm.upgrades` is hashed by name, it was
+by number. `useItem` and `takedown` name their target. New events `handsStarted`, `handsStopped`, `pactBroken`; `standoffCombat` hurts nobody. New refusals
+`which_target`, `target_down`, `hands_on_him`.
+
+## Era 13 (2026-12-28)
+
+`data/ruleset.json` was **`sm-era-13`** (slice RL-1: D83/Q132–Q134, D86/Q144, Q146, D87/Q151): the loop of rescues and what
 was ruled to go with it. Rules in S04, S05, S06, S07 and S09.
 
 | File | Key | Change |

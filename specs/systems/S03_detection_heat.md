@@ -88,6 +88,9 @@ relationship in mind.
 
 **Since `sm-era-7`** every loud act (a shot, a suppressor that fails) starts the burn
 cooldown again, and one by somebody already burned still costs heat (S04).
+**Two upgrades change what is noticed** (era `sm-era-14`, S09): with soft-soled boots a step at MOVE is heard at one cell,
+with jammer II a camera has 80% of its reach, after the night's 70%. Both are asked per operative in `perceivedBy`.
+
 **Ruled, not built:** street patrols slow to human pace and get a facing with a
 shorter reach behind them, in one era (D75/Q62, D77/Q80; slice CE-1). Today they
 notice you all round, though they are drawn facing where they walk. Sight will

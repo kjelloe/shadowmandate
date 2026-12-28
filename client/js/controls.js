@@ -112,6 +112,7 @@ const ANSWERS = ["standoff.engage", "standoff.withdraw", "standoff.negotiate"];
 export function standoffAnswer(view, byHand) {
   const { id, myChoice } = view?.standoff ?? {};
   if (!(myChoice >= 0)) return null;
+  if (byHand !== id && myChoice === 0) return { choice: myChoice, key: "standoff.engaged", args: [] };
   return byHand === id && myChoice === 0
     ? { choice: myChoice, key: "standoff.byHand", args: [] }
     : { choice: myChoice, key: "standoff.answered", args: [ANSWERS[myChoice]] };

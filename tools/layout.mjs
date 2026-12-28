@@ -255,6 +255,30 @@ export async function walkThrough(page, proc, url, visit, { tap = false, wire = 
   await seen("#rescue-btn");
   await quiet();
   await visit("wounded");
+  await press("#rescue-btn");
+  await page.waitForFunction(() => document.getElementById("mission-banner").className === "good");
+  await visit("hands");
+  await gone("#rescue-btn");
+  await quiet();
+  // A shop with an upgrade that he owns among the others, and a board with all that he owes.
+  await askFor(proc, "market", firm);
+  await page.waitForFunction(() => window.__smView.atDoor?.kind === 1);
+  await press("#enter-btn");
+  await seen("#building-options .opt-note");
+  await page.evaluate(() => [...document.querySelectorAll("#building-options li")][1].querySelector("button").click());
+  await seen("#building-options .owned");
+  await settled();
+  await visit("shop");
+  await press("#building .close");
+  await gone("#building");
+  await askFor(proc, "owed", firm);
+  await page.waitForFunction(() => window.__smView.board.contracts.filter((c) => c.recovery).length === 6);
+  await press("#city-btn");
+  await seen("#board-list button");
+  await settled();
+  await visit("city-owed");
+  await press("#cityinfo .close");
+  await quiet();
 
   // The first press may only warn; then it is in his hand.
   const drawn = () => page.evaluate(() => window.__smView.agents.find((a) => a.state === 1)?.drawn > 0);

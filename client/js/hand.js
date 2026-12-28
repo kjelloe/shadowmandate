@@ -77,6 +77,18 @@ export function insidePicture(point, width, height, buttons = []) {
   return { sx, sy };
 }
 
+// Two who stand together have a mark each, side by side, so that a finger can say which.
+const APART = { x: 56, y: 30 };
+export function apart(points) {
+  const out = [];
+  for (const p of points) {
+    let { sx } = p;
+    while (out.some((q) => Math.abs(q.sx - sx) < APART.x && Math.abs(q.sy - p.sy) < APART.y)) sx += APART.x;
+    out.push({ ...p, sx });
+  }
+  return out;
+}
+
 // The marked target under a tap, or null. `points` carry screen places; a thumb
 // is 44 pixels wide, hence the reach.
 export function targetUnder(points, x, y, reach = 24) {
@@ -93,7 +105,9 @@ export function targetUnder(points, x, y, reach = 24) {
 export function fireCommand(view, target) {
   const agent = armedAgent(view);
   if (!agent || !agent.drawn) return null;
-  return { type: CMD_USE_ITEM, agentId: agent.id, slot: agent.drawn - 1, cellX: target.cellX, cellY: target.cellY };
+  // By name (Q86): whoever is marked is whoever is hit, whoever shares his cell.
+  const whom = target.kind === "patrol" ? { patrolId: target.id } : { targetAgentId: target.id };
+  return { type: CMD_USE_ITEM, agentId: agent.id, slot: agent.drawn - 1, ...whom };
 }
 
 // Whether the muzzle may flash before the server has answered: only for a shot the
@@ -116,7 +130,7 @@ export function suppressorUse(view, items) {
   const [rival] = (view.rivals ?? []).filter((r) => r.state === 1 && away(r) <= item.range)
     .sort((a, b) => away(a) - away(b) || a.id - b.id);
   return rival ? { rivalId: rival.id,
-    command: { type: CMD_USE_ITEM, agentId: agent.id, slot: item.slot, cellX: cell(rival.x), cellY: cell(rival.y) } } : null;
+    command: { type: CMD_USE_ITEM, agentId: agent.id, slot: item.slot, targetAgentId: rival.id } } : null;
 }
 
 // ── Protection (Q63, Q88) ──────────────────────────────────────────────────

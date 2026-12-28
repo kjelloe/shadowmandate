@@ -149,10 +149,10 @@ test("PLAYTEST 3: pinned contracts resolve to their CURRENT objective, capped an
     ...VIEW,
     sites: [{ id: 7, cellX: 20, cellY: 21 }, { id: 8, cellX: 40, cellY: 41 }],
     active: [
-      { id: 1, kind: 1, stage: 1, siteId: 7 },
-      { id: 2, kind: 1, stage: 3, siteId: 8 },              // return leg -> the HQ
-      { id: 3, kind: 1, stage: 1, siteId: 8 },
-      { id: 4, kind: 1, stage: 1, siteId: 7 },
+      { id: 1, kind: 1, stage: 1, siteId: 7, goalX: 20, goalY: 21 },
+      { id: 2, kind: 1, stage: 3, siteId: 8, goalX: 10, goalY: 10 },              // return leg -> the HQ
+      { id: 3, kind: 1, stage: 1, siteId: 8, goalX: 40, goalY: 41 },
+      { id: 4, kind: 1, stage: 1, siteId: 7, goalX: 20, goalY: 21 },
     ],
   };
   const pins = pinnedCells(view, new Set([1, 2]));
@@ -832,7 +832,7 @@ test("an active contract outranks an offered one at the same site", async () => 
 test("the objective bearing points the right way and reports distance", async () => {
   const { objectiveBearing } = await import("../client/js/models.js");
   const view = {
-    active: [{ id: 1, kind: 1, siteId: 5, siteIdB: -1, stage: 1 }],
+    active: [{ id: 1, kind: 1, siteId: 5, siteIdB: -1, stage: 1, goalX: 30, goalY: 10 }],
     sites: [{ id: 5, cellX: 30, cellY: 10 }],
     hq: { cellX: 2, cellY: 2 },
   };
@@ -840,25 +840,18 @@ test("the objective bearing points the right way and reports distance", async ()
   assert.equal(east.distance, 20);
   assert.ok(Math.abs(east.angle) < 0.01, "due east should be angle 0");
 
-  const south = objectiveBearing({ ...view, sites: [{ id: 5, cellX: 10, cellY: 30 }] }, 10, 10);
+  const south = objectiveBearing({ ...view, active: [{ ...view.active[0], goalX: 10, goalY: 30 }] }, 10, 10);
   assert.ok(Math.abs(south.angle - Math.PI / 2) < 0.01, "due south should be +PI/2");
 
   assert.equal(objectiveBearing({ active: [], sites: [] }, 0, 0), null,
     "no contract means no pointer");
 });
 
-test("the objective follows the contract stage to its destination", async () => {
+// Which cell that is at every step of every job: test/debts.test.js.
+test("the objective is the cell the engine names, and none when it names none", async () => {
   const { objectiveCell } = await import("../client/js/models.js");
-  const base = {
-    sites: [{ id: 5, cellX: 30, cellY: 10 }, { id: 6, cellX: 40, cellY: 40 }],
-    hq: { cellX: 2, cellY: 2 },
-  };
-  // Travelling: head for the pickup.
-  assert.equal(objectiveCell({ ...base, active: [{ kind: 0, siteId: 5, siteIdB: 6, stage: 1 }] }).cellX, 30);
-  // Carrying a courier package: head for the drop.
-  assert.equal(objectiveCell({ ...base, active: [{ kind: 0, siteId: 5, siteIdB: 6, stage: 3 }] }).cellX, 40);
-  // Carrying anything else home: head for the HQ.
-  assert.equal(objectiveCell({ ...base, active: [{ kind: 2, siteId: 5, siteIdB: -1, stage: 3 }] }).cellX, 2);
+  assert.deepEqual(objectiveCell({ active: [{ kind: 4, stage: 3, goalX: 40, goalY: 41 }] }), { cellX: 40, cellY: 41 });
+  assert.equal(objectiveCell({ active: [{ kind: 4, stage: 3, goalX: -1, goalY: -1 }] }), null);
 });
 
 test("the debrief prints the numbers that make an extraction feel like one", async () => {
@@ -1177,16 +1170,17 @@ test("S17: area actions are adjacency decisions", async () => {
   assert.ok(areaView(view), "agent inside must resolve their area");
   const acts = areaActions(view);
   assert.equal(acts.exit, true, "door adjacent");
-  assert.equal(acts.takedown, true, "guard adjacent");
+  assert.equal(acts.takedown, null, "the engine names nobody");
   assert.equal(acts.hack, false, "terminal far away");
-  // A downed guard is not a takedown target; a rival occupant is.
-  view.areas[0].guards[0].down = 1;
-  assert.equal(areaActions(view).takedown, false);
-  view.areas[0].occupants = [{ x: 9, y: 8, state: 1 }];
-  assert.equal(areaActions(view).takedown, true);
+  // Whom a takedown would take is the engine's list; whoever carries the goods comes first.
+  view.areas[0].takedown = [{ guardId: 2 }, { targetAgentId: 7 }, { targetAgentId: 9 }];
+  view.areas[0].occupants = [{ id: 7, carrying: 0 }, { id: 9, carrying: 7 }];
+  assert.deepEqual(areaActions(view).takedown, { targetAgentId: 9 });
+  view.areas[0].occupants[1].carrying = 0;
+  assert.deepEqual(areaActions(view).takedown, { guardId: 2 });
   // On the street there are no indoor actions.
   view.agents[0].insideAreaId = -1;
-  assert.deepEqual(areaActions(view), { exit: false, takedown: false, hack: false });
+  assert.deepEqual(areaActions(view), { exit: false, takedown: null, hack: false });
 });
 
 test("S17: transit lanes are the avenues", async () => {

@@ -13,6 +13,7 @@ import { scheduleRaid } from "../engine/raids.js";
 import { raiseAlarm } from "../engine/security.js";
 import { newRun } from "../engine/jobs.js";
 import { captureAgent } from "../engine/combat.js";
+import { leadAgent, offerRecoveries } from "../engine/hq.js";
 import { seasonEndTick } from "../engine/season.js";
 
 const ACTIVE = 1, DOWNED = 2, NOTICED = 1, STREET = 1;
@@ -28,7 +29,7 @@ function nobodys(state, firmId) {
 
 // He stands in a clear street, alone and unknown, with `gap` free cells beside him.
 function clearStreet(state, firmId, near = null) {
-  const { size, map } = state, me = state.agents.find((a) => a.firmId === firmId && a.state === ACTIVE);
+  const { size, map } = state, me = leadAgent(state, firmId);
   const far = (x, y, points) => points.every((p) => Math.abs(p.x - x) + Math.abs(p.y - y) > 14);
   const others = state.agents.filter((a) => a !== me && a.state === ACTIVE).map((a) => ({ x: a.x >> 8, y: a.y >> 8 }));
   const hqs = state.hqs.map((h) => ({ x: h.cellX, y: h.cellY }));
@@ -47,7 +48,7 @@ function clearStreet(state, firmId, near = null) {
 function stand(agent, x, y, more = {}) {
   Object.assign(agent, { x: cellToWorld(x), y: cellToWorld(y), targetX: cellToWorld(x), targetY: cellToWorld(y), route: [], routeIdx: 0,
     state: ACTIVE, drawn: 0, detection: 0, detectTimer: 0, itemReadyTick: 0, retreatUntil: 0, condition: 100,
-    insideAreaId: -1, insideBuildingId: -1, ...more });
+    insideAreaId: -1, insideBuildingId: -1, handsOn: -1, handsTicks: 0, caughtId: -1, ...more });
 }
 function beside(state, firmId, theirFirm, more) {
   // Whoever an earlier scene left lying there is gone.
@@ -63,7 +64,7 @@ const SCENES = {
   standoff(state, firmId) {
     state.pacts = [];
     beside(state, firmId, nobodys(state, firmId), { detection: NOTICED });
-    state.agents.find((a) => a.firmId === firmId && a.state === ACTIVE).detection = NOTICED;
+    leadAgent(state, firmId).detection = NOTICED;
   },
   // Somebody he may shoot at: long landed, his weapon out already, so that no standoff opens.
   target(state, firmId) {
@@ -83,6 +84,29 @@ const SCENES = {
     const { contractIds } = state.offers.find((o) => o.firmId === firmId);
     const job = state.contractPool.find((c) => c.id === contractIds[0]);
     Object.assign(job, { contested: 1, contestedBy: [firmId, 0], runs: [newRun(job, 0)], reservedBy: -1 });
+  },
+  // Two of them, of two Firms, on one cell beside him, their weapons out.
+  two(state, firmId) {
+    SCENES.target(state, firmId);
+    const first = state.agents.find((a) => a.drawn === 3 && a.firmId !== firmId), second = state.agents.find((a) => a.state === 0);
+    second.firmId = nobodys(state, firmId);
+    stand(second, first.x >> 8, first.y >> 8, { drawn: 3 });
+  },
+  // At the door of a market with something in his hands, and the money for the shop.
+  market(state, firmId) {
+    const { me } = clearStreet(state, firmId), shop = state.buildings.find((b) => b.kind === 1);
+    stand(me, shop.entranceX, shop.entranceY, { carryKind: 1, carryRef: -1 });
+  },
+  // Six of his are in Holding Sites, and he owes for all of them.
+  owed(state, firmId) {
+    const slots = state.agents.filter((a) => a.state === 0).slice(-6);
+    slots.forEach((a, i) => {
+      const pen = state.holdingSites[i % state.holdingSites.length];
+      a.firmId = firmId;
+      stand(a, pen.cellX, pen.cellY, { state: 3, holdingSiteId: pen.id });
+      pen.heldAgentIds.push(a.id);
+    });
+    offerRecoveries(state, firmId, state.rules.contracts);
   },
   // His whole crew is in a Holding Site.
   custody(state, firmId) {

@@ -19,7 +19,8 @@ const afoot = (him) => him && (him.state === 1 || him.state === 4);
 // slower than a street, or a way round, takes longer.
 export function secondsFor(view, cells, walk) {
   const him = ownAgent(view), [speed] = walk.steps[afoot(him) ? him.stance : MOVE] ?? walk.steps[MOVE];
-  return cells / (speed * (afoot(him) && him.carryKind > 0 ? walk.laden : 1));
+  const slowed = afoot(him) && him.carryKind > 0 && !view.firm?.upgrades?.includes("carry");   // Q109: the harness
+  return cells / (speed * (slowed ? walk.laden : 1));
 }
 // In steps of five seconds, and of half a minute from a minute and a half on.
 export function timeText(seconds, t) {

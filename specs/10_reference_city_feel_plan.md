@@ -1016,7 +1016,7 @@ audit after it Q106–Q110, which are open. The text of all of them is in `dev-q
 
 ## 12. What is built, what is left, and the list before a public deploy
 
-As of 2026-12-27, `ea9c93d`, era `sm-era-12`, suite 1089, after a second audit of everything above (its list is in the
+As of 2026-12-28, era `sm-era-14`; the list was made on 2026-12-27 at `ea9c93d`, era `sm-era-12`, suite 1089, after a second audit of everything above (its list is in the
 private `dev-log.md`; here only the subjects are named). Sizes are S, M, L relative to the slices already built.
 
 ### 12.1 What is built since section 8.4
@@ -1033,7 +1033,8 @@ private `dev-log.md`; here only the subjects are named). Sizes are S, M, L relat
 | LS-1a | Paler walls by day, light that goes with its sign; the look approved (D83) | `674cb2d` | 2026-12-26 | — |
 | **CF-6b, CF-5, CF-8** | Signage; sound; the interface tidy-up with zoom steps, keys and four phone screens (D84) | `2c6c068` | 2026-12-27 | — |
 | — | No view louder than about 3%, tubes that keep a width, the fade of the sound (D85) | `ea9c93d` | 2026-12-27 | — |
-| **HS-1, RL-1** | The loop of rescues measured and broken, goods for a job, the looter, the informant, burns by an order, bail from the bank (D83, D86, D87) | — | 2026-12-28 | `sm-era-13` |
+| **HS-1, RL-1** | The loop of rescues measured and broken, goods for a job, the looter, the informant, burns by an order, bail from the bank (D83, D86, D87) | `354e0c8` | 2026-12-28 | `sm-era-13` |
+| **UP-1, WH-3a** | Three upgrades that work, hands that take time, aim by name, ENGAGE that draws, a pact that a shot ends, a charge that wants its man, rescues beside the board (D90) | — | 2026-12-28 | `sm-era-14` |
 
 With that CF-0 to CF-8 are built, but for what CF-9 collects. The stop of 8.3 was held on pictures (the look is approved,
 D83); **nobody but its makers has walked in the city since, and nobody has listened to the sound.**
@@ -1050,9 +1051,9 @@ is queued no engine era is pushed**: the worker runs what it pulls.
 | 3 | **CF-9** What the client leaves out | A lost connection said on the page; walking and aiming by key (Q145); the page's language for screen readers, pinch zoom; two alarm toasts that never appear, a looted cache that is called a perimeter alarm; a pact and a ring that lie behind something; places in cells; what CF-8 names as not built (3.6, 5.6); the test in `restart.test.js` that waits a fixed time | Q145 for the keys | M | HUD room on phones | `ui`, `mobile`; one sortie played without a pointer | no | **built 2026-12-27** |
 | 3b | **CF-10** Client polish | A smaller mark with a camera that keeps him in the picture, keys printed where there is room, distances as walking times, a door that is seen from behind, the arrow clear of the panels | CF-9 | S | — | `ui`, `mobile` | no | **built 2026-12-28** |
 | 4 | **A playtest with ears** | Two minutes of walking, one sortie with sound, a phone in the hand, Safari or Firefox once | Owner | S | More work on something he does not want | Yes or no to each; Q137 decided | — | **now** |
-| 5 | **RL-1** The loop of rescues | What holds up of 2, with one load for each job (Q133), the looter at a tent (Q134), the informant (Q144) Recognition for a loud shot (Q146) and bail from the bank (Q151), in ONE era (D83) | 2 | M | Several causes in one era; the A/Bs separate them | The A/B's numbers again on the finished era; AI rejections 0 | `sm-era-13` | **built 2026-12-28**, not pushed before the word on 2 |
-| 6 | **UP-1** Upgrades and hands | The three upgrades work and last the season (Q64, Q109); rescue 30 and capture 25 ticks (Q77, Q116). Until then the shop sells three things that do nothing | 5 | M | Values are guesses | Each upgrade changes a measured value; both acts broken by a hit or a step | bump | after 5 |
-| 7 | **WH-3a** Fights repaired | Aim by target id (Q86, Q134); ENGAGE draws and the shots decide (Q85, closes Q90); a shot at a pact partner (Q107) | 5 | M | Changes AI against AI | Same seed, same fight; whoever is marked is whoever is hit; protection stops ENGAGE; AI rejections 0 | bump | after 5; 6 and 7 can share an era |
+| 5 | **RL-1** The loop of rescues | What holds up of 2, with one load for each job (Q133), the looter at a tent (Q134), the informant (Q144) Recognition for a loud shot (Q146) and bail from the bank (Q151), in ONE era (D83) | 2 | M | Several causes in one era; the A/Bs separate them | The A/B's numbers again on the finished era; AI rejections 0 | `sm-era-13` | **built 2026-12-28** |
+| 6 | **UP-1** Upgrades and hands | The three upgrades work and last the season (Q64, Q109); rescue 30 and capture 25 ticks (Q77, Q116). Until then the shop sells three things that do nothing | 5 | M | Values are guesses | Each upgrade changes a measured value; both acts broken by a hit or a step | `sm-era-14` | **built 2026-12-28** |
+| 7 | **WH-3a** Fights repaired | Aim by target id (Q86, Q134); ENGAGE draws and the shots decide (Q85, closes Q90); a shot at a pact partner (Q107) | 5 | M | Changes AI against AI | Same seed, same fight; whoever is marked is whoever is hit; protection stops ENGAGE; AI rejections 0 | `sm-era-14` | **built 2026-12-28** |
 | 8 | **OP-1** The deploy (7e) | OP-1a **built 2026-12-28**: daily copies and restore, HTTP limits, `tools/deploy/`, `npm run preflight`. Left: Runbook, proxy, copies of the ledger, the archive of a season on the disk (S10), two people on two machines and two phones | 1, 7 or `STREET_ATTACKS=off`, the word on 2 | M | The first strangers | The list in 12.3 | no | after 1 |
 | 9 | **CE-1** Street pace | As in 8.2, with the patrols' facing and shorter reach behind (Q80) | 6, 7 and a fresh baseline | L | Patrols get easier twice in one era | As in 8.2, against a baseline of the era just before it | bump, battery | — |
 | 10 | **CE-2** The crowd | As in 8.2 | 9 | L | Drawing 40 figures: people already cost 8 to 15 draw calls each, and a tall phone goes over 120 in 10 of 384 views | As in 8.2 | bump | — |
@@ -1063,9 +1064,12 @@ is queued no engine era is pushed**: the worker runs what it pulls.
 | 15 | **WH-4** Three more weapons | As in 8.2 | 13 played | M | — | As in 8.2 | bump, battery | — |
 
 - **In parallel now:** 1 (`server/`) and 3 (`client/`) share no file but `test/restart.test.js`. One owner per file, agreed before the start (`CLAUDE.md`).
-- **6 and 7 are next, in one era**, with Q157 to Q159 (D90).
-- **One cause per battery** still holds: 5, 9, 11, 12, 14 and 15 are six eras with a battery of their own. 6 and 7 need none, but
-  they void the one before. So CE-1 gets a fresh baseline, `pacing 300 60000`, queued when both have landed.
+- **6 and 7 are built in one era** (`sm-era-14`), with Q157 to Q159 (D90). A reading of 300 cities, four runs, is in S14.
+- **What CE-1 needs now:** a baseline of era 14 just before it, `pacing 300 60000`, from the batch worker or, as for eras 12 to 14, from local runs (S14 has
+  them, so it can start from those if nothing else moves in between); its own reading of the soft-soled boots, because a slower patrol that
+  hears one cell instead of two is easier twice; and AI Firms measure a street without upgrades, as ruled (Q161, D91). Nothing else holds it.
+- **One cause per battery** still holds: 5, 9, 11, 12, 14 and 15 are six eras with a battery of their own. 6 and 7 needed none, but
+  they void the one before.
 - **CE-2 before CE-3.** The street plan first would tune the crowd once instead of twice, but it has to wait for a
   battery, and people are what the street lacks most: 0.1 in view, against 3 to 6 wanted.
 - **In no slice, on purpose:** the rest of `09` (squad, Pace, following, territory; Q59 to Q61, Q65) waits for M9, and both
@@ -1081,8 +1085,9 @@ is queued no engine era is pushed**: the worker runs what it pulls.
 - [x] The look approved (D83).
 - [x] **SV-3** done (2026-12-27); the daily copy of the ledger and the limit on HTTP requests followed in OP-1a (2026-12-28).
 - [x] A Firm is released after 7 days away when no other is free (Q143, D86).
-- [ ] **UP-1** done, or the three upgrades taken out of the shop until it is.
-- [ ] **WH-3a** done, or `STREET_ATTACKS=off` on the official world until it is.
+- [x] **UP-1** done (2026-12-28, era 14).
+- [x] **WH-3a** done (2026-12-28, era 14).
+- [ ] Paid upgrades kept in the ledger for the season, so that an era bump does not take them (Q162, D91). Server only.
 - [x] The 36% ruled acceptable at 2.8% on era 13 (D73, Q110, D90); what is left has a name (S14, Q159).
 - [x] CF-9's first item: the page says when the connection is gone.
 - [x] Ledger and world copied every day, old copies deleted, a restore that is tested (OP-1a).

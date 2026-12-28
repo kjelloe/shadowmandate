@@ -100,6 +100,27 @@ try {
   await sleep(1500);
   await shoot("wounded");
   await click("#rescue-btn");
+  await sleep(3000);
+  await shoot("helping");
+  await askFor(server, "two", firm);
+  for (let i = 0; i < 3 && !await page.evaluate(() => window.__smAims?.().length); i++) { await click('#hand [data-item="2"]'); await sleep(1500); }
+  await shoot("two-marks");
+  await click('#hand [data-item="2"]');
+  await askFor(server, "market", firm);
+  await page.waitForFunction(() => window.__smView.atDoor?.kind === 1);
+  await click("#enter-btn");
+  await seen("#building-options .opt-note");
+  await page.evaluate(() => [...document.querySelectorAll("#building-options li")][1].querySelector("button").click());
+  await seen("#building-options .owned");
+  await sleep(600);
+  await shoot("shop");
+  await click("#building .close");
+  await askFor(server, "owed", firm);
+  await page.waitForFunction(() => window.__smView.board.contracts.some((c) => c.recovery));
+  await click("#city-btn");
+  await sleep(600);
+  await shoot("owed");
+  await click("#cityinfo .close");
   await askFor(server, "news", firm);
   await seen("#raid");
   await sleep(1500);

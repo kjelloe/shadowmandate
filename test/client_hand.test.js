@@ -193,7 +193,7 @@ function reasons() {
     for (const file of readdirSync(new URL(dir, root)).filter((f) => f.endsWith(".js"))) {
       const code = readFileSync(new URL(`${dir}/${file}`, root), "utf8").replace(/^\s*\/\/.*$/gm, "");
       for (const pattern of [/\breject\([^;]*?"([a-z]+_[a-z_]+)"/g, /\breturn "([a-z]+_[a-z_]+|unlandable)"/g,
-        /\breturn [^;"]*\? null : "([a-z]+_[a-z_]+)"/g, /\breturn [^;"]*\? "([a-z]+_[a-z_]+)"/g, /\berror: "([a-z]+_[a-z_]+)"/g,
+        /\breturn [^;"]*\? null : "([a-z]+_[a-z_]+)"/g, /\breturn [^;"]*\? "([a-z]+_[a-z_]+)"/g, /\berror: "([a-z]+_[a-z_]+)"/g, /\brefusal: "([a-z]+_[a-z_]+)"/g, /\? "([a-z]+_[a-z_]+)" : null\)/g,
         /\b(?:ok: false|type: "error"), reason: "([a-z]+_[a-z_]+)"/g]) {
         for (const m of code.matchAll(pattern)) out.add(m[1]);
       }

@@ -89,11 +89,11 @@ test("Q133: with the goods in hand the job is done where it ends, and they leave
 test("Q133: without them it is not: whoever went down on the way begins again at the first step, and is told", () => {
   for (const [kind, load] of Object.entries(LOADED)) {
     const s = city(), id = load(s);
-    put(s, { cellX: 30, cellY: 30 });
+    const there = goal(s, id);          // where he would be paid, had he anything to bring
+    put(s, there);
     downAgent(s, s.agents[0], RULES.detection);
-    placeAgent(s, { agentId: 1, firmId: 0, cellX: 30, cellY: 30 });
-    const up = done(s, { type: CMD_RESCUE, agentId: 1, targetAgentId: 0 });
-    put(up, goal(up, id));
+    placeAgent(s, { agentId: 1, firmId: 0, ...there });
+    const up = ticks(done(s, { type: CMD_RESCUE, agentId: 1, targetAgentId: 0 }), RULES.combat.downed.rescueTicks - 1).s;
     const after = ticks(up);
     assert.equal(after.of("contractCompleted").length, 0, `${kind}: paid for nothing`);
     assert.deepEqual([jobIn(after.s, id).stage, jobIn(after.s, id).stageTicks], [STAGE_TRAVEL, 0], kind);

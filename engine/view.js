@@ -10,12 +10,15 @@
 //  - D18: a Firm sees ITS OWN five offers, never the pool or a rival's board.
 //  - Fog: rival agents and HQs only within your own sensor reach.
 
-import { AGENT_ACTIVE, AGENT_DOWNED, AGENT_INSIDE, AGENT_HELD } from "./state.js";
+import { AGENT_ACTIVE, AGENT_DOWNED, AGENT_HELD } from "./state.js";
 import { heatBandFor, agentCell } from "./detection.js";
-import { reachRefusal, ITEM_SIDEARM } from "./combat.js";
+import { aimedAt, reachRefusal, ticksFor, ITEM_SIDEARM } from "./combat.js";
+import { actOf, handsOf, handsUpon } from "./hands.js";
+import { leadAgent } from "./hq.js";
+import { cameraReachPct } from "./upgrades.js";
 import { landingTicksLeft, protectionTicksLeft } from "./protection.js";
 import { hasHeatIntel } from "./buildings.js";
-import { stageTargetTicks } from "./contracts.js";
+import { goalCellOf, stageTargetTicks } from "./contracts.js";
 import { asSeenBy, isOn } from "./jobs.js";
 import { waitsForHands } from "./goods.js";
 import { alarmStageOf } from "./security.js";
@@ -23,7 +26,7 @@ import { cameraFacingAt, isDisabled } from "./cameras.js";
 import { beamLiveAt } from "./sensors.js";
 import { worldToCellFloor } from "../shared/fixedmath.js";
 import { lightPhase, ticksUntilNight } from "./season.js";
-import { occupantsOf, areaGridFor, areaTemplateFor, areaEntryDoors } from "./areas.js";
+import { occupantsOf, takedownReach, areaGridFor, areaTemplateFor, areaEntryDoors } from "./areas.js";
 import { credentialTier } from "./access.js";
 
 const SIGHT = 10;          // what your own agent can make out, in cells
@@ -51,11 +54,11 @@ function aimOf(state, agent, visible) {
   const slot = agent.drawn - 1;
   const at = slot === ITEM_SIDEARM
     ? state.agents.filter((a) => a.firmId >= 0 && a.firmId !== agent.firmId
-      && a.state === AGENT_ACTIVE && a.insideAreaId < 0).map((a) => ({ id: a.id, ...agentCell(a) }))
-    : state.patrols.map((p) => ({ id: p.id, x: p.x, y: p.y }));
+      && a.state === AGENT_ACTIVE && a.insideAreaId < 0).map((a) => ({ id: a.id, ...aimedAt(a) }))
+    : state.patrols.map((p) => ({ id: p.id, x: p.x, y: p.y, victim: null }));
   return at.filter((t) => visible(t.x, t.y)).map((t) => ({
     kind: slot === ITEM_SIDEARM ? "agent" : "patrol", id: t.id, cellX: t.x, cellY: t.y,
-    blocked: unlessHidden(state, t.id, reachRefusal(state, agent, slot, t.x, t.y, state.rules.combat)),
+    blocked: unlessHidden(state, t.id, reachRefusal(state, agent, slot, t, state.rules.combat)),
   }));
 }
 
@@ -79,8 +82,8 @@ export function buildView(state, firmId, detCfg) {
   const visible = sightOf(state, firmId);
   // The operative in the field, hoisted: several blocks below want it, and the
   // credential row needs it before any of them run.
-  const leadAgent = own.find((a) => a.state === AGENT_ACTIVE)
-    ?? own.find((a) => a.state === AGENT_INSIDE) ?? null;
+  const lead = leadAgent(state, firmId);
+  const need = (a) => ticksFor(state.rules.combat, actOf(a, state.agents[a.handsOn]));
 
   const phase = lightPhase(state.tick, state.rules?.season?.dayNight);
 
@@ -103,7 +106,9 @@ export function buildView(state, firmId, detCfg) {
     // the map to a secured site with no way to know whether the job was
     // possible. Paying for something invisible is a defect this project has
     // shipped more than once.
-    credentialTier: leadAgent ? credentialTier(state, leadAgent.id) : 0,
+    credentialTier: lead ? credentialTier(state, lead.id) : 0,
+    // Whom the page plays: the engine says it, so that the beacon and the page mean the same one.
+    leadId: lead?.id ?? -1,
 
     // CI-3: YOUR RANK, NOT THEIRS (owner-ruled). Position by reputation among
     // the Firms currently deployed, ties broken by id so it is deterministic.
@@ -192,6 +197,9 @@ export function buildView(state, firmId, detCfg) {
       aim: aimOf(state, a, visible),
       // Q79: walking away from a standoff, and not to be stopped again yet.
       withdrawing: state.tick < a.retreatUntil ? 1 : 0,
+      // Q77: the man he has his hands on, and whoever has his hands on him; how long still.
+      hands: handsOf(state, a, need),
+      inHands: handsUpon(state, a, need),
       // Q63: ticks until he can be attacked in the street.
       protectedTicks: protectionTicksLeft(state, a.firmId),
       contractIds: a.contractIds.slice(),
@@ -210,6 +218,9 @@ export function buildView(state, firmId, detCfg) {
         // A weapon in the hand is there for everybody to see. Never his
         // cooldown, his aim or his condition.
         drawn: a.drawn,
+        // That he kneels by somebody is there to be seen. How far he is, only those it is about
+        // are told (specs/10, 6.8: what he does, never how long it takes him).
+        atHands: a.handsOn >= 0 ? 1 : 0,
         // Yes or no, and for a landing only (Q113).
         protected: landingTicksLeft(state, a.firmId) > 0 ? 1 : 0,
       })),
@@ -283,7 +294,7 @@ export function buildView(state, firmId, detCfg) {
       .map((c) => ({
         id: c.id, siteId: c.siteId, cellX: c.cellX, cellY: c.cellY,
         facing: cameraFacingAt(c, state.tick),
-        arc: c.arc, range: c.range,
+        arc: c.arc, range: Math.trunc((c.range * cameraReachPct(state, { firmId })) / 100),
         disabled: isDisabled(c, state.tick) ? 1 : 0,
       })),
     // S16 8c. A beam is sent with its endpoints and whether it is LIVE RIGHT
@@ -353,6 +364,12 @@ export function buildView(state, firmId, detCfg) {
           alerted: g.alertTicks > 0 ? 1 : 0,
         })),
         terminals: ar.terminals.map((t) => ({ id: t.id, x: t.x, y: t.y })),
+        // Whom a takedown would take where he stands, as the order names them (Q134).
+        takedown: (() => {
+          if (lead?.insideAreaId !== ar.id || lead.state !== AGENT_ACTIVE) return [];
+          const { guards, rivals } = takedownReach(state, ar, lead, state.rules.areas);
+          return [...guards.map((g) => ({ guardId: g.id })), ...rivals.map((r) => ({ targetAgentId: r.id }))];
+        })(),
         // Everyone else in the compound — same room, no fog indoors.
         occupants: occupantsOf(state, ar.id)
           .filter((o) => o.firmId !== firmId)
@@ -366,8 +383,7 @@ export function buildView(state, firmId, detCfg) {
     // The door the operative is standing on, if any — the client cannot offer
     // "go inside" without knowing there is an inside to go into.
     atDoor: (() => {
-      const lead = own.find((a) => a.state === AGENT_ACTIVE);
-      if (!lead) return null;
+      if (lead?.state !== AGENT_ACTIVE) return null;
       const cell = agentCell(lead);
       const b = state.buildings.find((x) =>
         (x.entranceX === cell.x && x.entranceY === cell.y)
@@ -377,8 +393,7 @@ export function buildView(state, firmId, detCfg) {
 
     // Which building the operative is INSIDE, so the overlay knows to open.
     inside: (() => {
-      const lead = own.find((a) => a.insideBuildingId >= 0);
-      if (!lead) return null;
+      if (!lead || lead.insideBuildingId < 0) return null;
       const b = state.buildings.find((x) => x.id === lead.insideBuildingId);
       return b ? { id: b.id, kind: b.kind, districtId: b.districtId, agentId: lead.id } : null;
     })(),
@@ -403,6 +418,8 @@ export function buildView(state, firmId, detCfg) {
         // S17: recovery extractions stay a street/persuasion job — the client
         // must not offer BEGIN for them.
         recovery: (c.recoverAgentId ?? -1) >= 0 ? 1 : 0,
+        // Where it wants him now; -1 when nowhere (his HQ is gone).
+        ...(({ x, y }) => ({ goalX: x, goalY: y }))(goalCellOf(state, c, firmId) ?? { x: -1, y: -1 }),
         // Q133: he has the goods of another job, and cannot take these.
         handsFull: own.some((a) => waitsForHands(state, a, c)) ? 1 : 0,
         // 8g: a job leaves the board when it is taken, and the race starts then.
@@ -422,6 +439,7 @@ export function buildView(state, firmId, detCfg) {
           siteId: c.siteId, siteIdB: c.siteIdB, reward: c.reward,
           expiresTick: c.expiresTick, stage: c.stage, legsDone: c.legsDone ?? 0,
           acceptedByMe: isOn(c, firmId) ? 1 : 0,
+          recovery: (c.recoverAgentId ?? -1) >= 0 ? 1 : 0,
           // S16 8g. The flag is the informed-choice half of D18: better pay,
           // someone else is coming. WITHOUT it a contested contract is just a
           // job that mysteriously vanishes, which is exactly the experience
@@ -463,6 +481,7 @@ export function buildView(state, firmId, detCfg) {
         id: mine.id, ticksLeft: mine.ticksLeft,
         myChoice: meIsA ? mine.choiceA : mine.choiceB,
         rivalFirmId: them?.firmId ?? -1,
+        rivalAgentId: themId,
         rivalReputation: state.firms[them?.firmId]?.reputation ?? 0,
       };
     })(),

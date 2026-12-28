@@ -19,7 +19,7 @@ import { scheduleRaid, stepRaids, TARGET_HQ, TARGET_SITE } from "../engine/raids
 import { raiseAlarm } from "../engine/security.js";
 import { worldNews } from "../engine/dormancy.js";
 import { World, relevantTo } from "../server/world.js";
-import { RULES, makeWorld, placeAgent } from "./helpers.js";
+import { RULES, makeWorld, placeAgent, runTicks } from "./helpers.js";
 import { json } from "./feel_scene.js";
 import { whereIs, placeText, secondsFor, timeText } from "../client/js/places.js";
 import { stepSpeed } from "../engine/agents.js";
@@ -56,7 +56,7 @@ const lying = (gap, firmId) => {
 
 test("TAKE PRISONER is there beside a rival who is down, and takes him", () => {
   const state = lying(1, 1);
-  const after = played(state, captureCommand(viewOf(state)));
+  const after = runTicks(played(state, captureCommand(viewOf(state))), apply, RULES.combat.downed.captureTicks);
   assert.equal(after.agents[1].state, HELD);
   assert.equal(captureCommand(viewOf(lying(2, 1))), null, "two cells is not beside him");
   assert.equal(captureCommand(viewOf(street(1))), null, "he is on his feet");
@@ -77,12 +77,12 @@ test("taking a prisoner is hostile: under protection the first press only says s
   assert.deepEqual(first.warn, { key: "hand.warnFire", seconds: 30 });
   const second = capturePress(viewOf(state), first.armed, 1500);
   assert.ok(second.command && !second.warn);
-  assert.equal(capturePress(viewOf(played(state, second.command)), null, 1600).command, null);
+  assert.equal(capturePress(viewOf(played(state, second.command)), null, 1600).warn, null, "it ended his protection");
 });
 
 test("HELP HIM UP is there beside your own man who is down, and gets him up", () => {
   const state = lying(1, 0);
-  const after = played(state, rescueCommand(viewOf(state)));
+  const after = runTicks(played(state, rescueCommand(viewOf(state))), apply, RULES.combat.downed.rescueTicks);
   assert.equal(after.agents[1].state, ACTIVE);
   assert.equal(rescueCommand(viewOf(lying(2, 0))), null);
   assert.equal(rescueCommand(viewOf(lying(1, 1))), null, "a rival is not helped up");
@@ -262,8 +262,10 @@ test("a standoff says what you answered, and that drawing answered for you", () 
   assert.equal(standoffAnswer(viewOf(drawn), id).key, "standoff.byHand");
   assert.equal(toastsFor([event], 0)[0].key, "toast.choseByHand");
   assert.deepEqual(toastsFor([{ ...event, byHand: undefined }], 0), [], "a button needs no telling");
-  assert.equal(standoffAnswer(viewOf(drawn), id + 1).key, "standoff.answered", "an earlier standoff");
-  for (const key of ["standoff.answered", "standoff.byHand", "toast.choseByHand"]) both(key);
+  assert.equal(standoffAnswer(viewOf(drawn), id + 1).key, "standoff.engaged", "an earlier standoff");
+  const pressed = played(start(), { type: CMD_STANDOFF_CHOICE, agentId: 0, standoffId: id, choice: 0 });
+  assert.deepEqual(standoffAnswer(viewOf(pressed), -1), { choice: 0, key: "standoff.engaged", args: [] }, "the button is the weapon (Q85)");
+  for (const key of ["standoff.engaged", "standoff.whoArmed", "standoff.answered", "standoff.byHand", "toast.choseByHand"]) both(key);
 });
 
 test("the splash names the hot districts, worst first, by the band and never the number", () => {
@@ -347,7 +349,7 @@ const WALK = JSON.parse(readFileSync(new URL("../client/assets/metadata/style_to
 test("walking times are told by the engine's own speeds on a street, for every way to walk", () => {
   const { map, size } = makeWorld(), i = map.cells.indexOf(T_STREET), him = { x: (i % size) * 256 + 128, y: Math.floor(i / size) * 256 + 128 };
   for (const stance of [0, 1, 2]) for (const carryKind of [0, 1]) {
-    const real = (stepSpeed(RULES.agents, map, { ...him, stance, carryKind }) * 10) / 256;       // cells a second
+    const real = (stepSpeed({ map }, RULES.agents, { ...him, stance, carryKind }) * 10) / 256;       // cells a second
     const told = 60 / secondsFor({ agents: [{ id: 0, state: 1, stance, carryKind }] }, 60, WALK);
     assert.ok(Math.abs(told / real - 1) < 0.07, `stance ${stance}, hands ${carryKind ? "full" : "free"}: ${told.toFixed(3)} for ${real.toFixed(3)}`);
   }

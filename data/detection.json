@@ -31,6 +31,5 @@
     "downedAlways": true,
     "burnedAtHeat": 3,
     "arrestTicks": 20
-  },
-  "standoffDamage": 55
+  }
 }

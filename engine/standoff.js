@@ -10,8 +10,8 @@
 // stealth pillar restated at the level of rival contact.
 
 import { AGENT_ACTIVE, DET_UNSEEN, tileAt } from "./state.js";
-import { agentCell, districtAt, raiseHeat } from "./detection.js";
-import { damageAgent } from "./combat.js";
+import { agentCell } from "./detection.js";
+import { aimedAt, drawItem, drawRefusal, reachRefusal, ITEM_SIDEARM } from "./combat.js";
 import { nearestStandableCell, followRoute } from "./agents.js";
 import { isPassable } from "./terrain.js";
 
@@ -27,6 +27,16 @@ export const CHOICE_NAMES = ["engage", "withdraw", "negotiate"];
 export function pactBetween(state, firmA, firmB) {
   return state.pacts.find((p) =>
     (p.firmA === firmA && p.firmB === firmB) || (p.firmA === firmB && p.firmB === firmA)) ?? null;
+}
+
+// Q107: whoever attacks a partner ends the pact by it, at once, and it costs him standing.
+export function breakPact(state, byFirmId, againstFirmId, cfg) {
+  const broken = pactBetween(state, byFirmId, againstFirmId);
+  if (!broken) return;
+  const cost = cfg.pactBreakReputation;
+  state.pacts = state.pacts.filter((p) => p !== broken);
+  state.firms[byFirmId].reputation = (state.firms[byFirmId].reputation - cost) | 0;
+  state.events.push({ type: "pactBroken", firmA: byFirmId, firmB: againstFirmId, byFirmId, reputationCost: cost });
 }
 
 export function inStandoff(state, agentId) {
@@ -55,7 +65,7 @@ function canBeStopped(state, agent) {
   return onStreet(agent) && agent.drawn === 0 && state.tick >= agent.retreatUntil;
 }
 
-export function stepStandoffs(state, cfg, detCfg, agentsCfg) {
+export function stepStandoffs(state, cfg) {
   // Expire pacts.
   state.pacts = state.pacts.filter((p) => {
     if (state.tick < p.expiresTick) return true;
@@ -109,7 +119,7 @@ export function stepStandoffs(state, cfg, detCfg, agentsCfg) {
   }
 
   for (const standoff of finished) {
-    resolveStandoff(state, standoff, cfg, detCfg, agentsCfg);
+    resolveStandoff(state, standoff, cfg);
     state.standoffs = state.standoffs.filter((s) => s.id !== standoff.id);
   }
 }
@@ -240,7 +250,14 @@ function settled(choice) {
   return choice === CHOICE_NONE ? CHOICE_WITHDRAW : choice;
 }
 
-export function resolveStandoff(state, standoff, cfg, detCfg, agentsCfg) {
+// Q85: an answer hurts nobody. Whoever ENGAGEs has his weapon in his hand since he said so,
+// and from here on it is shots, by the rules of any shot (S04), with whatever protects
+// somebody from one (Q90).
+//   both ENGAGE        it has come to a fight
+//   the other WITHDRAWs, or says nothing: he walks, and no standoff stops him for a while
+//   the other NEGOTIATEs: he walks as well, but he stood there with an open hand
+//                      (`caughtId`): an AI Firm has one shot at him and none at who withdrew
+export function resolveStandoff(state, standoff, cfg) {
   const a = state.agents[standoff.agentA];
   const b = state.agents[standoff.agentB];
   if (!a || !b) return;
@@ -253,15 +270,13 @@ export function resolveStandoff(state, standoff, cfg, detCfg, agentsCfg) {
   const someoneEngaged = choiceA === CHOICE_ENGAGE || choiceB === CHOICE_ENGAGE;
 
   if (bothEngage) {
-    combat(state, a, b, detCfg, agentsCfg);
+    state.events.push({ type: "standoffCombat", standoffId: standoff.id, ...parties });
   } else if (someoneEngaged) {
     const aggressor = choiceA === CHOICE_ENGAGE ? a : b;
     const other = aggressor === a ? b : a;
     const otherChoice = aggressor === a ? choiceB : choiceA;
     if (otherChoice === CHOICE_NEGOTIATE) {
-      // Caught mid-handshake: the negotiator takes the hit but gets the first
-      // step away — an ambush should hurt without being an execution (D6).
-      combat(state, aggressor, other, detCfg, agentsCfg, { oneSided: true });
+      aggressor.caughtId = other.id;
       orderRetreat(state, other, aggressor, cfg);
       state.events.push({
         type: "standoffBetrayed", standoffId: standoff.id,
@@ -287,47 +302,32 @@ export function resolveStandoff(state, standoff, cfg, detCfg, agentsCfg) {
   }
 }
 
-function combat(state, x, y, detCfg, agentsCfg, { oneSided = false } = {}) {
-  const cell = agentCell(x);
-  const districtId = districtAt(state, cell.x, cell.y);
-  state.events.push({
-    type: "standoffCombat", firmA: x.firmId, firmB: y.firmId, oneSided: oneSided ? 1 : 0,
-  });
-  const damage = detCfg.standoffDamage ?? 55;
-  damageAgent(state, y, damage, agentsCfg, detCfg);
-  if (!oneSided) damageAgent(state, x, damage, agentsCfg, detCfg);
-  if (districtId >= 0) raiseHeat(state, districtId, detCfg.heat.sources.standoffCombat, detCfg);
-}
-
-export function submitChoice(state, standoffId, agentId, choice) {
+export function submitChoice(state, standoffId, agentId, choice, combatCfg) {
   const standoff = state.standoffs.find((s) => s.id === standoffId);
   if (!standoff) return "no_such_standoff";
-  if (standoff.agentA === agentId) {
-    if (standoff.choiceA !== CHOICE_NONE) return "already_chosen";
-    standoff.choiceA = choice;
-  } else if (standoff.agentB === agentId) {
-    if (standoff.choiceB !== CHOICE_NONE) return "already_chosen";
-    standoff.choiceB = choice;
-  } else {
-    return "not_in_this_standoff";
+  const side = standoff.agentA === agentId ? "choiceA" : standoff.agentB === agentId ? "choiceB" : null;
+  if (!side) return "not_in_this_standoff";
+  if (standoff[side] !== CHOICE_NONE) return "already_chosen";
+  // Q85: the button is the weapon, and one that cannot be drawn is no answer yet.
+  if (choice === CHOICE_ENGAGE) {
+    const refusal = drawItem(state, state.agents[agentId], ITEM_SIDEARM, combatCfg);
+    if (refusal) return refusal;
   }
+  standoff[side] = choice;
   state.events.push({ type: "standoffChoice", standoffId, agentId, choice });
   return null;
 }
 
-// D22: the AI answers by its temperament's declared policy. Aggressive Firms
-// still back off when they are clearly the weaker party — a temperament is a
-// disposition, not a death wish.
-export function aiStandoffChoice(state, standoff, agentId, personality, agentsCfg) {
+// D22: the AI answers by its temperament's declared policy. A temperament is a disposition,
+// not a death wish: whoever is hurt (Q83) or could not hit anyway backs off, and nobody holds
+// out his hand to a weapon. CHOICE_NONE: he would draw, and his hands are busy for a moment.
+export function aiStandoffChoice(state, standoff, agentId, personality, rules) {
   const me = state.agents[agentId];
-  const themId = standoff.agentA === agentId ? standoff.agentB : standoff.agentA;
-  const them = state.agents[themId];
-  const policy = personality.standoffPolicy;
-  if (policy === "engage") {
-    if (!me || !them) return CHOICE_WITHDRAW;
-    const advantage = me.condition - them.condition;
-    return advantage >= -(agentsCfg.conditionMax / 4) ? CHOICE_ENGAGE : CHOICE_WITHDRAW;
+  const them = state.agents[standoff.agentA === agentId ? standoff.agentB : standoff.agentA];
+  if (!me || !them) return CHOICE_WITHDRAW;
+  if (personality.standoffPolicy === "engage" && me.condition > rules.agents.conditionBands.hurt
+    && reachRefusal(state, me, ITEM_SIDEARM, aimedAt(them), rules.combat) === null) {
+    return drawRefusal(state, me, ITEM_SIDEARM, rules.combat) === null ? CHOICE_ENGAGE : CHOICE_NONE;
   }
-  if (policy === "negotiate") return CHOICE_NEGOTIATE;
-  return CHOICE_WITHDRAW;
+  return personality.standoffPolicy === "negotiate" && them.drawn === 0 ? CHOICE_NEGOTIATE : CHOICE_WITHDRAW;
 }

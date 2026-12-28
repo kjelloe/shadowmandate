@@ -10,6 +10,7 @@ import {
 import { speedMultiplier, isPassable } from "./terrain.js";
 import { tileAt } from "./state.js";
 import { findPath } from "./pathfind.js";
+import { loadedSpeedMul } from "./upgrades.js";
 import { cellToWorld, worldToCellFloor } from "../shared/fixedmath.js";
 
 export const CARRY_NONE = 0;
@@ -35,13 +36,13 @@ function stanceKey(stance) {
 }
 
 // Speed in world units per tick, after stance, terrain and carrying.
-export function stepSpeed(cfg, map, agent) {
+export function stepSpeed(state, cfg, agent) {
   const stance = cfg.stances[stanceKey(agent.stance)];
   let speed = Math.trunc((cfg.baseSpeed * stance.speedMul) / 256);
   const cx = worldToCellFloor(agent.x), cy = worldToCellFloor(agent.y);
-  speed = Math.trunc((speed * speedMultiplier(tileAt(map, cx, cy))) / 256);
+  speed = Math.trunc((speed * speedMultiplier(tileAt(state.map, cx, cy))) / 256);
   if (agent.carryKind !== CARRY_NONE) {
-    speed = Math.trunc((speed * cfg.carry.speedMul) / 256);
+    speed = Math.trunc((speed * loadedSpeedMul(state, cfg, agent)) / 256);
   }
   return Math.max(1, speed);
 }
@@ -119,7 +120,7 @@ export function stepAgent(state, cfg, agent) {
     agent.moveProgress = 0;
     return;
   }
-  let speed = agent.state === AGENT_DOWNED ? crawlSpeed(cfg) : stepSpeed(cfg, state.map, agent);
+  let speed = agent.state === AGENT_DOWNED ? crawlSpeed(cfg) : stepSpeed(state, cfg, agent);
   if (agent.state !== AGENT_DOWNED && agent.vehicleId >= 0 && state.rules) {
     const spec = vehicleSpeedFor(agent, state, state.rules.vehicles);
     if (spec) {

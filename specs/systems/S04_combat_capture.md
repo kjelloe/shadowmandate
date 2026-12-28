@@ -1,6 +1,6 @@
 # S04 — Combat, Downed & Capture
 
-*Feeds: M2, M4 (exits) · Depends on: S02, S03 · Status: **AS BUILT** to WH-1c (`sm-era-8`). The first part is the design; where an AS BUILT section differs, that section holds*
+*Feeds: M2, M4 (exits) · Depends on: S02, S03 · Status: **AS BUILT** to WH-3a (`sm-era-14`). The first part is the design; where an AS BUILT section differs, that section holds*
 
 ## Purpose
 
@@ -197,21 +197,15 @@ reason or null, so an aim line cannot disagree with the shot. Rivals and
 compound occupants: `drawn` only.
 
 **Not built:** charge and refill, noise radius of a shot, spread, bodies
-stopping shots, aiming by target id (**Q86**, WH-3); what the street does about a
-drawn weapon (WH-2); push, stun, cover (WH-3). A shot goes to a CELL: with two
-people in it the lower number is hit, also when he is down already. Aiming by
-target id cures that and is the first part of WH-3 to do (WH-3a).
+stopping shots (**Q86**, WH-3); what the street does about a
+drawn weapon (WH-2); push, stun, cover (WH-3). Aiming by name: era 14, below.
 
-**Still without a reader:** `downed.rescueTicks`, `downed.captureTicks`,
-`npcWakeTicks` (**Q77**), `disruptor.disableTicks` (the code uses `stunTicks`),
+**Still without a reader:** `npcWakeTicks` (**Q77**), `disruptor.disableTicks` (the code uses `stunTicks`),
 `downed.crawlSpeed` (the code uses the one in `agents.json`), `bleedoutTicks`
-and the whole `tools` block. Rescue and capture are still instant; D75 (Q77)
-rules 30 and 25 ticks standing still, broken by a step or a hit (slice UP-1).
-The client offers both beside somebody who is down (PL-0b, S12). Since `sm-era-9` the
-engine refuses both beyond one cell (`not_adjacent`, `beside` in `engine/combat.js`): up,
-down, left or right, in the street, and inside a compound in the compound's own cells,
-never through its wall (**Q116**). An arrest by the Authority has its own rule, a patrol
-within one cell. AI Firms never capture or rescue.
+and the whole `tools` block. Rescue and capture take their time since era 14 (below). Both need
+one cell (`not_adjacent`, `beside` in `engine/combat.js`, since `sm-era-9`): up, down, left or right, in the
+street, and inside a compound in the compound's own cells, never through its wall (**Q116**). An arrest by the
+Authority is instant and has its own rule, a patrol within one cell.
 
 ## AS BUILT — who may be attacked in the street (WH-1b, 2026-12-25, era `sm-era-7`; D75/Q63, D76/Q86)
 
@@ -245,8 +239,8 @@ the reducer, the AI and the aim line get one answer. Two more refusals of
   item on a rival, a shot, ENGAGE, capturing a rival, a takedown on a rival,
   entering a rival's HQ perimeter, looting. Event `protectionEnded {firmId}`.
   Walking, WITHDRAW, holstering and entering a compound do not.
-- The flat 55 of ENGAGE is not an item and is not stopped by protection (**Q90**).
-- A non-aggression pact (S08) stops new standoffs, not items. Ruled (Q107, D80): the shot goes, ends the pact at once and costs standing. **Not built**, slice WH-3a.
+- ENGAGE hurts nobody by itself since era 14: its shots are items, so protection covers the standoff (closes **Q90**).
+- A non-aggression pact (S08) stops new standoffs, not items. An item used on a partner ends it (era 14, below).
 
 ### No grace out of a fight (WH-1c, 2026-12-25, era `sm-era-8`; D77/Q89)
 
@@ -258,7 +252,7 @@ season.fightWindowTicks` (100) for BOTH Firms by:
 | A shot with the sidearm. One that hits nobody counts for the shooter only | `shotFired` |
 | The suppressor on somebody, whether it works or fails | `agentSubdued`, `subdueFailed` |
 | ENGAGE in a standoff, by button or by drawing, from the moment it is chosen; again when it ends in blows or the other withdraws from it | `standoffChoice`, `standoffCombat`, `standoffWithdrawn` |
-| Taking a downed rival | `agentCaptured` with a Firm |
+| Laying hands on a downed rival, from the first tick; again when he is taken | `handsStarted` with `act: capture`, `agentCaptured` with a Firm |
 | A takedown on a rival in a compound | `agentDumped` |
 | A rival on his feet inside the HQ perimeter, every tick he is there (looting included) | `stepPerimeter` |
 
@@ -282,6 +276,48 @@ victim gives nothing away. A suppressor that works is silent; one that fails
 costs `burn`, now also when its user was burned already, which used to be free.
 A loud act starts the burn cooldown again, or somebody could cool off while
 shooting. The `noise` values of the items still have no reader (WH-3).
+
+## AS BUILT — hands take time (UP-1, 2026-12-28, era `sm-era-14`; D75/Q77, D81/Q116)
+
+`rescue` and `capture` begin an act; `stepHands` ends it after `downed.rescueTicks` (30) or `captureTicks` (25) world ticks.
+He stands beside the man, still: whatever route he had is dropped. State: `agent.handsOn` (who) and `handsTicks`, hashed,
+not positional; which of the two it is, the Firms say.
+
+| It breaks off | `handsStopped.reason` |
+|---|---|
+| He is hit by a shot (a miss does nothing) | `hit` |
+| Either of the two takes a step, or he goes through a door | `step` |
+| He draws or uses an item: one pair of hands | `let_go` |
+| He goes down himself | `down` |
+| The man is gone: on his feet, arrested, taken by somebody else | `gone` |
+
+- Begun again it starts from nothing. Pressing twice goes on. An order to the cell he stands on is no step.
+- **One of a kind at a time** (`hands_on_him`): a friend and a rival may race for the same man, two captors may not. When
+  both are done on the same tick **the friend has him**: his act is longer, so he began first. No slot and no Firm number decides.
+- Beginning a capture is hostile (ends his own protection, Q88) and a fight (Q89). A rescue is neither.
+- Placed after movement and before the watchers and the arrests, so a man helped up on this tick is not taken lying down.
+- **Who is told.** Both Firms get `handsStarted` and `handsStopped`; the view has the progress (`agents[].hands`, `agents[].inHands`)
+  for the one at it and the one it is about. **Somebody who looks on sees that he kneels there (`rivals[].atHands`, yes or no) and
+  not how far he is**: what a rival does is public like a drawn weapon, how long he needs is not (specs/10, 6.8; D45).
+- The AI does both by the same commands (S07).
+
+## AS BUILT — whoever is named is whoever is hit (WH-3a, 2026-12-28, era `sm-era-14`; D76/Q86, D83/Q134)
+
+- `useItem` names `targetAgentId` (sidearm, suppressor) or `patrolId` (disruptor). The shot goes to where that one is NOW, and
+  whoever shares his cell has nothing to do with it: nobody who lies there absorbs it, and a protected operative shields only himself.
+- **For somebody he cannot see there is one answer, `no_target`**, wherever that one is: far off, indoors, in custody, or nobody (D68).
+  In sight: `target_down` when he lies there, else the refusals of the table above.
+- **Orders without a name still work, for a page that was open over an update**: by cell, whoever is on his feet there. With two of
+  them the engine does not choose: `which_target`. A shot at an empty cell stays a miss. The game itself sends names only.
+- **Takedown** in a compound names `targetAgentId` or `guardId`; without a name it takes the only one there is, else `which_target`.
+  The view lists who is in reach (`areas[].takedown`).
+
+### A shot at a partner (D80/Q107)
+
+A shot, the suppressor (also when it fails) or a takedown on a pact partner goes, ends the pact on the spot and costs the attacker
+`standoff.pactBreakReputation` (8) standing: event `pactBroken`, told to both. A refused one breaks nothing, nor does a shot at somebody
+beside him. A person's standing is written down at once (`World.settle`). Taking a partner prisoner and emptying his tent
+leave the pact alone, as S08 has it that a pact is not trust (**Q160**).
 
 ## To pin
 

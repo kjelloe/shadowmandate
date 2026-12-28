@@ -16,7 +16,7 @@ import {
 } from "../engine/state.js";
 import { ITEM_SUPPRESSOR, ITEM_SIDEARM } from "../engine/combat.js";
 import { findPath } from "../engine/pathfind.js";
-import { makeWorld, placeAgent, quietCell, cellNearPatrol, coveredCellNearPatrol, reachableDestination, RULES } from "./helpers.js";
+import { makeWorld, placeAgent, runTicks, quietCell, cellNearPatrol, coveredCellNearPatrol, reachableDestination, RULES } from "./helpers.js";
 import { worldToCellFloor, cellToWorld } from "../shared/fixedmath.js";
 
 const cellOf = (a) => ({ x: worldToCellFloor(a.x), y: worldToCellFloor(a.y) });
@@ -142,7 +142,7 @@ test("SCENARIO: a downed agent can be captured to a Holding Site", () => {
     cellX: spot.x, cellY: spot.y });
   assert.equal(s.agents[0].state, AGENT_DOWNED, "sidearm did not down the target");
 
-  s = apply(s, { type: CMD_CAPTURE, agentId: 1, targetAgentId: 0 });
+  s = runTicks(apply(s, { type: CMD_CAPTURE, agentId: 1, targetAgentId: 0 }), apply, RULES.combat.downed.captureTicks);
   assert.equal(s.agents[0].state, AGENT_HELD, "capture did not hold the agent");
   const site = s.holdingSites.find((h) => h.id === s.agents[0].holdingSiteId);
   assert.ok(site.heldAgentIds.includes(0), "holding site does not list the captive");
@@ -155,15 +155,16 @@ test("a friendly agent can rescue a downed one instead", () => {
   const victim = placeAgent(s, { agentId: 0, firmId: 0, cellX: spot.x, cellY: spot.y });
   placeAgent(s, { agentId: 1, firmId: 0, cellX: spot.x, cellY: spot.y });
   victim.state = AGENT_DOWNED;
-  s = apply(s, { type: CMD_RESCUE, agentId: 1, targetAgentId: 0 });
+  s = runTicks(apply(s, { type: CMD_RESCUE, agentId: 1, targetAgentId: 0 }), apply, RULES.combat.downed.rescueTicks);
   assert.equal(s.agents[0].state, AGENT_ACTIVE, "rescue failed");
   assert.ok(s.events.some((e) => e.type === "agentRescued"));
 });
 
 // S04: rescue and capture are for somebody within one cell, in the street and inside a
 // compound, where everybody has the same cell of the street.
+// How long it takes is test/hands.test.js.
 test("whoever is down is rescued or taken from at most one cell away, on the same side of the door", () => {
-  for (const [type, firmId, done] of [[CMD_RESCUE, 0, AGENT_ACTIVE], [CMD_CAPTURE, 1, AGENT_HELD]]) {
+  for (const [type, firmId] of [[CMD_RESCUE, 0], [CMD_CAPTURE, 1]]) {
     const attempt = (place) => {
       const s = makeWorld(), spot = quietCell(s);
       for (const [agentId, firm] of [[0, 0], [1, firmId]]) placeAgent(s, { agentId, firmId: firm, cellX: spot.x, cellY: spot.y });
@@ -172,7 +173,7 @@ test("whoever is down is rescued or taken from at most one cell away, on the sam
       place(actor, down);
       const next = apply(s, { type, agentId: 1, targetAgentId: 0 });
       const refused = next.events.find((e) => e.type === "rejected");
-      assert.equal(next.agents[0].state, refused ? AGENT_DOWNED : done);
+      assert.deepEqual([next.agents[0].state, next.agents[1].handsOn], [AGENT_DOWNED, refused ? -1 : 0]);
       return refused?.reason ?? "done";
     };
     const street = (dx, dy) => (a) => { a.x += dx * 256; a.y += dy * 256; };

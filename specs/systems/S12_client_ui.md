@@ -691,3 +691,16 @@ are printed, at 844x390 and 640x360 nearly none are, in both languages (`npm run
 - "Without the goods the job starts again" and "He is out already: that job is over" are messages and lines in the log.
 - The informant has a line of his own for somebody who knows every rival (S09). PAY BAIL with an empty bank says that there is
   nothing in it and that the cache does not count (S04).
+
+## Hands, a mark for each, the shop (UP-1 and WH-3a, 2026-12-28)
+
+- **The mission banner says how far he is** while he helps somebody up or takes a prisoner, and "YOUR MAN IS BEING TAKEN" to whoever's man it is.
+  It is the place that shows work already, so no screen had to make room. HELP HIM UP and TAKE PRISONER stay in place, off, until it is over. A message says
+  why it broke off; his own order needs none. Whoever has his hands on somebody keeps down, seen by all.
+- **A tap fires at the person of the mark** (`fireCommand` sends his number). Two who stand together have their marks side by side
+  (`apart` in `hand.js`), a thumb's width apart.
+- **ENGAGE** says "Your weapon is out. Tap them to fire", and the panel says WEAPON OUT when the other has drawn. A broken pact is told to each side for what it is.
+- **The shop** says under each upgrade what it does, and an owned one has OWNED in the place of its price and button. KIT lists them.
+  Walking times with a load go by the harness (`places.js`).
+- **The board** has what is owed above the five offers, as "Bring back your man". It scrolls inside City Info; `npm run mobile` looks at it with six of them.
+- Beacon, arrow and pins go where the engine says (`goalX`, `goalY`, S06), and the page plays whom the engine names (`leadId`, S05).

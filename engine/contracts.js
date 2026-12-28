@@ -278,8 +278,10 @@ export function rebuildOffers(state, cfg, detCfg) {
     // ~18 cells apart, while phase 1 reaches 8), which produced empty boards.
     // The promise outranks the geometry: the radius progression shapes what
     // you are offered FIRST, it does not get to leave a player with no work.
+    // Q159: what the Firm owes for its men stands beside the five and takes no place of theirs.
+    const owed = board.contractIds.filter((id) => isRecovery(state.contractPool.find((c) => c.id === id))).length;
     const fill = (predicate) => {
-      while (board.contractIds.length < cfg.offersShown) {
+      while (board.contractIds.length < cfg.offersShown + owed) {
         const candidates = state.contractPool.filter((c) => {
           if (c.stage !== STAGE_OFFERED) return false;
           if (c.tier > firm.tierUnlocked) return false;
@@ -544,6 +546,17 @@ export function objectiveCellOf(state, contract) {
     return pen ? { x: pen.cellX, y: pen.cellY } : null;
   }
   return siteCell(state, contract.siteId);
+}
+
+// Where a job wants him NOW, or null: the one answer for the AI, the page and its arrow.
+// `job` is the contract as his Firm sees it (engine/jobs.js, asSeenBy).
+export function goalCellOf(state, job, firmId) {
+  if (job.stage !== STAGE_RETURN) return isRecovery(job) ? objectiveCellOf(state, job) : siteCell(state, job.siteId);
+  const { dropOff } = state.rules.contracts.types[KIND_NAMES[job.kind]];
+  const second = job.kind === KIND_COURIER || dropOff === true ? siteCell(state, job.siteIdB) : null;
+  if (second) return second;
+  const hq = hqOf(state, firmId);
+  return hq ? { x: hq.cellX, y: hq.cellY } : null;
 }
 
 function atObjective(state, agent, contract, job, radius = 1) {
@@ -866,6 +879,8 @@ function stepJob(state, contract, job, firmId, cfg, detCfg) {
       if (job.stage === STAGE_TRAVEL && atSite(state, agent, job.siteId)) {
         job.stage = STAGE_WORK; job.stageTicks = 0;
       } else if (job.stage === STAGE_WORK) {
+        // Q158: planted by somebody who is there. Gone, the count begins again, as at a vault.
+        if (!atSite(state, agent, job.siteId)) { job.stageTicks = 0; break; }
         if (!windowOpen(state, job.siteId, cfg)) break;   // wait for the pass
         if (job.stageTicks >= (spec.plantTicks ?? 100)) {
           job.legsDone = (job.legsDone | 0) + 1;

@@ -1,6 +1,6 @@
 # S09 — Building Entry, Dialogue & Shop
 
-*Feeds: M5 (informant), M6 (vendor) · Depends on: S01 · Status: **AS BUILT**, but for what the three upgrades do (UP-1)*
+*Feeds: M5 (informant), M6 (vendor) · Depends on: S01 · Status: **AS BUILT***
 
 ## Purpose
 
@@ -90,9 +90,18 @@ double-selling an owned upgrade).
 
 Firm-level state added: `heatIntel` (expiring), `knownRivalHqs`, `upgrades`.
 
-**The three upgrades do nothing.** They are charged and remembered in `firm.upgrades`,
-which no rule reads and no ledger saves. D75 (Q64) rules that they must work, and D80 (Q109) what
-each does; slice UP-1, **not built**. Until then the vendor takes money for nothing (acceptance criterion 11).
+**What the three upgrades do** (UP-1, 2026-12-28, era `sm-era-14`; D75/Q64, D80/Q109). Values in `data/upgrades.json`, read
+by `engine/upgrades.js` and nowhere else:
+
+| Upgrade | Changes | From → to |
+|---|---|---|
+| Soft-soled boots (`sneak`) | How far a step at MOVE is heard; running is as loud as before | 2 → 1 cell |
+| Cargo harness (`carry`) | Speed with a load | 205/256 → 256/256 |
+| Sensor jammer II (`jammer`) | A camera's reach against this Firm's operatives, on top of the night | 100 → 80% |
+
+The Firm's, not the operative's, until the season ends; saved with the world, so an era bump takes them (S10). The same for people
+and AI Firms; AI Firms do not buy any (**Q161**). The shop says what each does and shows an owned one as owned. The view
+shows its owner the shorter reach of a camera. Starting values, unmeasured.
 
 **The informant sells the nearest rival he does not know** (era `sm-era-13`, D86/Q144), measured from where the
 buyer stands. Known is what he has paid for and what he or his HQ has in sight at that moment, so nothing that is

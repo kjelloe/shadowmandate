@@ -1,0 +1,6 @@
+{
+  "note": "S09, D75/Q64, D80/Q109. What the three upgrades of the vendor do; which one a shop sells is the effect's `slot` in buildings/payloads.json. Owned by the Firm until the season ends. Starting values, unmeasured. Read by engine/upgrades.js and nowhere else. sneak: soft-soled boots, the noise radius at MOVE (agents.json says 2 without them). carry: cargo harness, the speed with a load in 256ths (agents.json says 205). jammer: sensor jammer II, how much of its reach a camera has against this Firm's operatives, on top of the night.",
+  "sneak": { "moveNoiseRadius": 1 },
+  "carry": { "speedMul": 256 },
+  "jammer": { "cameraReachPct": 80 }
+}

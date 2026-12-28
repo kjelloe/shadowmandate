@@ -13,6 +13,7 @@ import { agentCell, burnAgent, districtAt, hasLineOfSight, raiseHeat } from "./d
 import { isPassable } from "./terrain.js";
 import { clearCredentials } from "./access.js";
 import { streetAttackRefusal } from "./protection.js";
+import { actOf, freeHands, layHandsOn, letGo } from "./hands.js";
 import { worldToCellFloor, cellToWorld } from "../shared/fixedmath.js";
 
 export const ITEM_SUPPRESSOR = 0;
@@ -32,10 +33,12 @@ export function damageAgent(state, target, amount, cfg, detCfg) {
   target.condition = Math.max(0, target.condition - amount);
   state.events.push({ type: "agentHurt", agentId: target.id, condition: target.condition });
   if (target.condition === 0) downAgent(state, target, detCfg);
+  else letGo(state, target, "hit");
 }
 
 export function downAgent(state, target, detCfg) {
   if (target.state !== AGENT_ACTIVE) return;
+  letGo(state, target, "down");
   target.state = AGENT_DOWNED;
   target.downTicks = 0;
   target.route = [];
@@ -62,23 +65,62 @@ function beside(a, b) {
   return manhattanCells(from, to) <= 1;
 }
 
-// Rescue: a friendly agent brings a downed one back to its feet.
-export function rescueAgent(state, rescuer, target, cfg) {
+// Q77: both take time, beside him and standing still. Why he may not begin, or null; the AI
+// asks the same. One of a kind at a time: a friend and a rival may race for him.
+export function handsRefusal(state, actor, target, act) {
   if (target.state !== AGENT_DOWNED) return "not_downed";
-  if (rescuer.firmId !== target.firmId) return "not_friendly";
-  if (!beside(rescuer, target)) return "not_adjacent";
+  if (actor.firmId !== target.firmId && act === "rescue") return "not_friendly";
+  if (actor.firmId === target.firmId && act === "capture") return "not_a_rival";
+  if (!beside(actor, target)) return "not_adjacent";
+  return state.agents.some((a) => a !== actor && a.handsOn === target.id && actOf(a, target) === act)
+    ? "hands_on_him" : null;
+}
+
+export const ticksFor = (combatCfg, act) => (act === "rescue" ? combatCfg.downed.rescueTicks : combatCfg.downed.captureTicks);
+
+export function beginHands(state, actor, target, act, combatCfg) {
+  const refusal = handsRefusal(state, actor, target, act);
+  if (refusal) return refusal;
+  if (actor.handsOn !== target.id) layHandsOn(state, actor, target, ticksFor(combatCfg, act));
+  return null;
+}
+
+const onHisWay = (a) => (a.routeIdx ?? 0) < (a.route ?? []).length;
+
+function whyLetGo(actor, target) {
+  if (actor.state === AGENT_DOWNED || actor.state === AGENT_HELD) return "down";
+  if (target.state !== AGENT_DOWNED) return "gone";
+  if (actor.state !== AGENT_ACTIVE || onHisWay(actor) || onHisWay(target) || !beside(actor, target)) return "step";
+  return null;
+}
+
+// One tick of everybody's hands, after everybody has moved and before anybody is arrested.
+export function stepHands(state, combatCfg, detCfg, agentsCfg) {
+  const done = [];
+  for (const actor of state.agents) {
+    if (actor.handsOn < 0) continue;
+    const target = state.agents[actor.handsOn], why = whyLetGo(actor, target);
+    if (why) { letGo(state, actor, why); continue; }
+    actor.handsTicks += 1;
+    if (actor.handsTicks >= ticksFor(combatCfg, actOf(actor, target))) done.push(actor);
+  }
+  // On the same tick the friend has him: he began first, his act is the longer one. Two of a
+  // kind cannot be at it, so no slot and no number decides.
+  const helps = (a) => actOf(a, state.agents[a.handsOn]) === "rescue";
+  for (const actor of [...done.filter(helps), ...done.filter((a) => !helps(a))]) {
+    const target = state.agents[actor.handsOn];
+    if (target.state !== AGENT_DOWNED) { letGo(state, actor, "gone"); continue; }
+    if (helps(actor)) helpUp(state, actor, target, agentsCfg);
+    else captureAgent(state, target, actor.firmId, detCfg, agentsCfg);
+    freeHands(actor);
+  }
+}
+
+function helpUp(state, rescuer, target, cfg) {
   target.state = AGENT_ACTIVE;
   target.condition = Math.max(1, Math.trunc(cfg.conditionMax / 3));
   target.downTicks = 0;
   state.events.push({ type: "agentRescued", agentId: target.id, byAgentId: rescuer.id });
-  return null;
-}
-
-// A rival takes him. The Authority's patrols have a rule of their own (stepArrests).
-export function takePrisoner(state, actor, target, detCfg, cfg) {
-  if (target.state !== AGENT_DOWNED) return "not_downed";
-  if (!beside(actor, target)) return "not_adjacent";
-  return captureAgent(state, target, actor.firmId, detCfg, cfg);
 }
 
 // Capture: any rival agent (or an Authority patrol, D27) can take a downed
@@ -120,21 +162,49 @@ export function releaseAgent(state, agent, cfg, atCellX, atCellY) {
   return null;
 }
 
-// Why this agent may not use this item on this cell right now, or null. One
+// Whom or what an order means: { x, y, victim } as it is NOW, or { refusal }.
+//
+// By name (Q86): the operative, or the patrol for the disruptor. Whoever stands on the same
+// cell has nothing to do with it. `sees` is what his Firm can make out, asked before anything
+// else is said: for somebody he cannot see there is one answer, wherever that one is (D68).
+//
+// By place alone, as it was before orders had names (a page that was open over an update):
+// whoever is on his feet there. Two of them and the engine does not choose (`which_target`).
+export function targetOf(state, actor, slot, order, sees = () => true) {
+  const named = slot === ITEM_DISRUPTOR ? order.patrolId : order.targetAgentId;
+  if (named !== undefined) {
+    const target = slot === ITEM_DISRUPTOR ? state.patrols.find((p) => p.id === named) : state.agents[named];
+    const there = target && target !== actor && (slot === ITEM_DISRUPTOR || inTheStreet(target));
+    const at = !there ? null : slot === ITEM_DISRUPTOR ? { x: target.x, y: target.y } : agentCell(target);
+    if (!at || !sees(at.x, at.y)) return { refusal: "no_target" };
+    if (target.state === AGENT_DOWNED) return { refusal: "target_down" };
+    return slot === ITEM_DISRUPTOR ? { ...at, victim: null } : { ...at, victim: target };
+  }
+  if (!Number.isInteger(order.cellX) || !Number.isInteger(order.cellY)) return { refusal: "no_target" };
+  const there = slot === ITEM_DISRUPTOR ? [] : state.agents.filter((a) => a !== actor && a.state === AGENT_ACTIVE
+    && inTheStreet(a) && worldToCellFloor(a.x) === order.cellX && worldToCellFloor(a.y) === order.cellY);
+  return { x: order.cellX, y: order.cellY, victim: there.length === 1 ? there[0] : null, unclear: there.length > 1 };
+}
+export const aimedAt = (agent) => ({ ...agentCell(agent), victim: agent });
+
+// An agent in a compound keeps the site's street cell as its x/y, and is not standing there (S17).
+const inTheStreet = (a) => a.insideAreaId < 0 && (a.state === AGENT_ACTIVE || a.state === AGENT_DOWNED);
+
+// Why this agent may not use this item there right now, or null. `at` is from targetOf. One
 // function because the AI must ask the same question the reducer answers.
 //
 // Shots follow the rule for SIGHT (hasLineOfSight, shooter first), so whoever
 // can be shot at could also have been seen. The target cell itself must be open
 // as well: sight never looks AT a wall, but an area effect aimed into one would
 // come out on the other side.
-export function itemRefusal(state, actor, slot, targetCellX, targetCellY, combatCfg) {
+export function itemRefusal(state, actor, slot, at, combatCfg) {
   const spec = combatCfg.items[ITEM_KEYS[slot]];
   if (!spec) return "unknown_item";
   if (actor.insideAreaId >= 0) return "agent_inside_area";
   const hand = handRefusal(actor, slot, spec);
   if (hand) return hand;
   if (state.tick < (actor.itemReadyTick | 0)) return "item_not_ready";
-  return reachRefusal(state, actor, slot, targetCellX, targetCellY, combatCfg);
+  return at.refusal ?? reachRefusal(state, actor, slot, at, combatCfg) ?? (at.unclear ? "which_target" : null);
 }
 
 // Whether the hand is right for this item. The suppressor is worked from a
@@ -148,17 +218,15 @@ function handRefusal(actor, slot, spec) {
 // Everything but the hand: distance, line, and whether whoever stands there may
 // be attacked at all (Q63). What the aim line shows, and what the AI asks before
 // it decides to draw.
-export function reachRefusal(state, actor, slot, targetCellX, targetCellY, combatCfg) {
+export function reachRefusal(state, actor, slot, at, combatCfg) {
   const spec = combatCfg.items[ITEM_KEYS[slot]];
   const here = agentCell(actor);
-  if (manhattanCells(here, { x: targetCellX, y: targetCellY }) > spec.range) return "out_of_range";
-  if (!isPassable(tileAt(state.map, targetCellX, targetCellY))
-    || !hasLineOfSight(state.map, here.x, here.y, targetCellX, targetCellY)) {
+  if (manhattanCells(here, at) > spec.range) return "out_of_range";
+  if (!isPassable(tileAt(state.map, at.x, at.y))
+    || !hasLineOfSight(state.map, here.x, here.y, at.x, at.y)) {
     return "no_line_of_fire";
   }
-  // The disruptor works on patrols; a rival standing beside one is not its target.
-  if (slot === ITEM_DISRUPTOR) return null;
-  return streetAttackRefusal(state, actor, agentAtCell(state, targetCellX, targetCellY, actor.id));
+  return streetAttackRefusal(state, actor, at.victim);
 }
 
 // WH-1. Drawing is visible at once and usable after `drawTicks`; swapping costs
@@ -182,6 +250,7 @@ export function drawItem(state, actor, slot, combatCfg) {
   const ticks = hand.drawTicks + (actor.drawn === 0 ? 0 : hand.holsterTicks);
   actor.drawn = slot + 1;
   actor.itemReadyTick = Math.max(actor.itemReadyTick, state.tick + ticks) | 0;
+  letGo(state, actor, "let_go");
   state.events.push({ type: "weaponDrawn", agentId: actor.id, slot });
   if (actor.stance === STANCE_HURRY) {
     actor.stance = STANCE_MOVE;
@@ -195,6 +264,7 @@ export function holsterItem(state, actor, combatCfg) {
   if (actor.drawn === 0) return;
   const slot = actor.drawn - 1;
   actor.drawn = 0;
+  actor.caughtId = -1;
   actor.itemReadyTick = Math.max(actor.itemReadyTick, state.tick + combatCfg.hand.holsterTicks) | 0;
   state.events.push({ type: "weaponHolstered", agentId: actor.id, slot });
 }
@@ -209,25 +279,26 @@ export function itemCatalog(combatCfg) {
 
 // Using a primary. The suppressor is the stealth tool — silent, but it fails
 // loudly if the target can see it coming (D6/S04).
-export function useItem(state, actor, slot, targetCellX, targetCellY, combatCfg, detCfg, agentsCfg) {
-  const refusal = itemRefusal(state, actor, slot, targetCellX, targetCellY, combatCfg);
+export function useItem(state, actor, slot, at, combatCfg, detCfg, agentsCfg) {
+  const refusal = itemRefusal(state, actor, slot, at, combatCfg);
   if (refusal) return refusal;
   const spec = combatCfg.items[ITEM_KEYS[slot]];
-  const here = agentCell(actor);
+  const here = agentCell(actor), { victim } = at;
   const districtId = districtAt(state, here.x, here.y);
   // Shared by every item: hands are busy, whichever tool they held (Q76).
   const startCadence = () => {
     actor.itemReadyTick = (state.tick + (spec.ticks | 0)) | 0;
     if (spec.standTicks) actor.standUntil = (state.tick + spec.standTicks) | 0;
+    actor.caughtId = -1;
+    letGo(state, actor, "let_go");
   };
   // The shot as anybody who sees it sees it. No condition: that is the victim's.
   const shotFired = (hit, targetAgentId) => state.events.push({
     type: "shotFired", agentId: actor.id, slot, fromX: actor.x, fromY: actor.y,
-    cellX: targetCellX, cellY: targetCellY, hit, targetAgentId,
+    cellX: at.x, cellY: at.y, hit, targetAgentId,
   });
 
   if (slot === ITEM_SUPPRESSOR) {
-    const victim = agentAtCell(state, targetCellX, targetCellY, actor.id);
     if (!victim) return "no_target";
     startCadence();
     // A rival in a standoff with you is looking straight at you (Q82).
@@ -255,7 +326,7 @@ export function useItem(state, actor, slot, targetCellX, targetCellY, combatCfg,
     // Disables patrol perception locally: the patrol loses its alert and
     // stands down for a while. Cheap, quiet, and buys a window.
     for (const p of state.patrols) {
-      if (Math.abs(p.x - targetCellX) + Math.abs(p.y - targetCellY) <= 1) {
+      if (Math.abs(p.x - at.x) + Math.abs(p.y - at.y) <= 1) {
         p.alertTicks = 0; p.targetX = -1; p.targetY = -1;
         // A disrupted patrol is now DISTINGUISHABLE from a calm one. It was
         // not: this set alertTicks to 0, which is exactly what an untroubled
@@ -274,7 +345,6 @@ export function useItem(state, actor, slot, targetCellX, targetCellY, combatCfg,
   }
 
   startCadence();
-  const victim = agentAtCell(state, targetCellX, targetCellY, actor.id);
   // Loud, always: firing is the loudest thing an agent can do.
   giveAway(state, actor, detCfg, districtId);
   if (districtId >= 0) raiseHeat(state, districtId, detCfg.heat.sources.standoffCombat, detCfg);
@@ -288,18 +358,6 @@ export function useItem(state, actor, slot, targetCellX, targetCellY, combatCfg,
 function giveAway(state, actor, detCfg, districtId) {
   burnAgent(state, actor, detCfg, districtId);
   actor.detectTimer = 0;
-}
-
-// Who is ON THE STREET at this cell. An agent in a compound keeps the site's
-// street cell as its x/y, and is not standing there (S17).
-export function agentAtCell(state, cellX, cellY, exceptId = -1) {
-  for (const a of state.agents) {
-    if (a.id === exceptId) continue;
-    if (a.insideAreaId >= 0) continue;
-    if (a.state !== AGENT_ACTIVE && a.state !== AGENT_DOWNED) continue;
-    if (worldToCellFloor(a.x) === cellX && worldToCellFloor(a.y) === cellY) return a;
-  }
-  return null;
 }
 
 // D17 + D40: bail. Paid from the BANK (D30), scaled by the Firm's tier, and

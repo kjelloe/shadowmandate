@@ -1,6 +1,6 @@
 # S08 — Standoff & Encounters
 
-*Feeds: M5 · Depends on: S04, S07 · Status: **AS BUILT** to WH-1 (`sm-era-6`); ENGAGE will be reworked in WH-3a (Q85)*
+*Feeds: M5 · Depends on: S04, S07 · Status: **AS BUILT** to WH-3a (`sm-era-14`); the last section holds where it differs*
 
 ## Purpose
 
@@ -93,8 +93,7 @@ ENGAGE too (**Q82**).
 
 **A sidearm shot ends it (Q72)**: fired by either side, or into either side by
 anybody. No matrix, no retreat. A miss counts; the disruptor does not, or it
-would be a free way out. **ENGAGE by button** still resolves as before, 55
-condition at once (**Q85**).
+would be a free way out. **ENGAGE by button** is the same act since era 14 (below).
 
 **Somebody leaves the street** (down, held, in a building or a compound): it
 ends with `reason: "left"` and nothing else happens. Before, the matrix still
@@ -129,9 +128,8 @@ counts as ENGAGE, the matrix still runs, only the items are refused.
 **What the client shows** (PL-0b, S12): your answer, and that reaching for a weapon gave
 it; a running pact with its partner and the time left.
 
-**A pact and a shot.** A pact keeps standoffs from opening. It does not stop an item
-and does not end when one is used. Ruled otherwise (Q107, D80: the shot goes, ends the pact at once
-and costs standing); **not built**, slice WH-3a.
+**A pact and a shot.** A pact keeps standoffs from opening. It does not stop an item; one
+used on a partner ends it at once and costs standing (Q107, D80; S04).
 
 ## To pin
 
@@ -142,3 +140,27 @@ and costs standing); **not built**, slice WH-3a.
 `test/who_is_who.test.js` compares, to the letter, what somebody is sent who faces a person's Firm
 and who faces an AI's, also when that person's connection drops in the middle of it. Nothing
 differs. A standoff ends when the city falls asleep, because both are on their way home.
+
+## AS BUILT — ENGAGE draws and the shots decide (WH-3a, 2026-12-28, era `sm-era-14`; D76/Q85)
+
+**ENGAGE by button is the sidearm in the hand, at once**, the same act as drawing it. An answer hurts nobody: the flat 55 is
+gone, and with it "both burned, heat +1", which every shot costs anyway. From there on it is range, line, time and protection of
+any shot (S04), also before the other has answered: a shot ends the talking (Q72). Hands that are busy cannot ENGAGE
+(`item_not_ready`); the answer stays open.
+
+| Against an ENGAGE | What happens |
+|---|---|
+| ENGAGE | `standoffCombat`: it is over, both have a weapon out, the shots decide |
+| WITHDRAW, or no answer | He walks 3 cells away and no standoff stops him for 100 ticks. The matrix's "A cannot pursue" means that (Q81); it is no shield, and a shot at his back is an ordinary shot at its ordinary price |
+| NEGOTIATE | `standoffBetrayed`: he has the same first step away. The matrix's "combat" is what the other makes of it: the weapon is out and he stood there with an open hand |
+
+The difference between the last two is kept in `agent.caughtId` (hashed, not positional): whom he caught with an open hand. The next
+shot, holstering or going down clears it. For a person it changes nothing, he fires or he does not. **An AI Firm has one shot
+at whom it caught, and none at who withdrew**: an ambush hurts without being an execution (D6).
+
+**What an AI answers** (`aiStandoffChoice`): the temperament that fights ENGAGEs if its condition is above the hurt band (Q83) and a shot
+would be allowed and could hit; it no longer asks for the other's condition, which it cannot know. The one that talks does
+not hold out its hand to a drawn weapon. It does not shoot before the other has answered.
+
+**Landing protection and the shield after a restart cover the standoff** (Q90): the shots are refused. With street attacks off nobody
+can shoot, so ENGAGE is a gesture, and an AI does not make it.

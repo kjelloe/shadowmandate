@@ -20,7 +20,8 @@ export const CONTRACT_KEYS = [
 
 export function ownAgent(view) {
   if (!view) return null;
-  return view.agents.find((a) => a.state === 1) ?? view.agents[0] ?? null;
+  // Whom he plays is said by the engine (S05): with two in the field it is the one at work.
+  return view.agents.find((a) => a.id === view.leadId) ?? view.agents.find((a) => a.state === 1) ?? view.agents[0] ?? null;
 }
 
 // D20: the band is what a player normally sees; the exact number appears only
@@ -41,11 +42,14 @@ export function districtUnder(view, cellX, cellY) {
   return best;
 }
 
+// A man in custody is fetched, not extracted: the same machine, another word.
+const kindKeyOf = (c) => (c.recovery ? "contract.recovery" : CONTRACT_KEYS[c.kind] ?? "contract.courier");
+
 // The board as rows the UI can render directly, teaser included and marked.
 export function boardRows(view) {
   if (!view?.board) return [];
   const rows = view.board.contracts.map((c) => ({
-    id: c.id, kindKey: CONTRACT_KEYS[c.kind] ?? "contract.courier",
+    id: c.id, kindKey: kindKeyOf(c), owed: !!c.recovery,
     tier: c.tier, reward: c.reward, accepted: !!c.acceptedByMe, locked: false,
     contested: !!c.contested, rivals: c.rivals | 0,
   }));
@@ -67,7 +71,7 @@ export const STAGE_KEYS = [
 export function activeRows(view) {
   return (view?.active ?? []).map((c) => ({
     id: c.id,
-    kindKey: CONTRACT_KEYS[c.kind] ?? "contract.courier",
+    kindKey: kindKeyOf(c),
     tier: c.tier, reward: c.reward,
     contested: !!c.contested, rivals: c.rivals | 0,
     stageKey: c.handsFull ? "stage.handsFull" : STAGE_KEYS[c.stage] ?? "stage.travel",
@@ -122,16 +126,11 @@ export function objectiveBearing(view, fromCellX, fromCellY) {
   return { dx, dy, distance, angle: Math.atan2(dy, dx), cellX: target.cellX, cellY: target.cellY };
 }
 
-// The cell an active contract currently wants the operative at — so the HUD
-// can point somewhere rather than leaving them to guess.
+// Where a running job wants the operative. The engine says it (contracts.js, goalCellOf): the
+// page once worked it out for itself, and sent him home with what belonged somewhere else.
 export function objectiveFor(view, contract) {
-  if (!view || !contract) return null;
-  const site = (id) => view.sites?.find((s) => s.id === id) ?? null;
-  if (contract.stage === 3) {
-    if (contract.kind === 0 && contract.siteIdB >= 0) return site(contract.siteIdB);
-    return view.hq ? { cellX: view.hq.cellX, cellY: view.hq.cellY } : null;
-  }
-  return site(contract.siteId);
+  if (!view || !contract || !(contract.goalX >= 0)) return null;
+  return { cellX: contract.goalX, cellY: contract.goalY };
 }
 
 export function evacDisplay(view) {
@@ -312,11 +311,14 @@ export function payloadForBuilding(content, building, heatBand) {
 // The rows an overlay renders, whether it is a conversation or a shop.
 // No "leave" rows: leaving is the overlay's own Leave button (playtest 5 —
 // two Leave controls that did different things, and the dialogue one won).
-export function overlayRows(payload, night = false) {
+// `owned`: the upgrades his Firm has. They are bought once, so there is nothing to press.
+export function overlayRows(payload, night = false, owned = []) {
   if (!payload) return [];
   if (payload.kind === "shop") {
     return payload.catalog.map((item, idx) => ({
       idx, key: item.key, cost: item.cost, kind: "buy",
+      noteKey: item.effect.type === "upgrade" ? `${item.key}.what` : null,
+      owned: item.effect.type === "upgrade" && owned.includes(item.effect.slot),
     }));
   }
   // dayOnly options (S09 wait-for-dark) vanish after nightfall — cosmetic
@@ -371,12 +373,21 @@ const TOASTS = {
   // Q63: it ends with your own first hostile act, and only then is it sent.
   protectionEnded: { key: "toast.protectionEnded", alarm: true },
   // S08: a standoff that simply vanishes from the screen explains nothing.
-  standoffBetrayed: { key: "toast.standoffBetrayed", alarm: true },
+  standoffCombat: { key: "toast.standoffCombat", alarm: true },
   pactAgreed: { key: "toast.pactAgreed" },
   agentRescued: { key: "toast.agentRescued" },
   evacCancelled: { key: "toast.evacCancelled" },
   contractAbandoned: { key: "toast.contractAbandoned" },
 };
+// Why he let go (Q77), and only to whoever had his hands on somebody, or whose man was taken.
+const LET_GO = ["hit", "step", "gone"];
+function handsToast(e, own) {
+  const mine = own?.has(e.agentId), his = own?.has(e.targetAgentId);
+  if (e.type === "handsStarted") return !mine && his ? { key: "toast.beingTaken", alarm: true, event: e } : null;
+  if (mine) return LET_GO.includes(e.reason) ? { key: `toast.letGo.${e.reason}`, alarm: true, event: e } : null;
+  return his && e.act === "capture" && e.reason !== "gone" ? { key: "toast.letGoOfYours", event: e } : null;
+}
+
 const RAID_ON_POST = 1;              // engine/raids.js TARGET_SITE; 0 is the HQ
 const STANDOFF_ENDS = ["withdrawn", "left", "shot"];
 
@@ -384,8 +395,17 @@ const STANDOFF_ENDS = ["withdrawn", "left", "shot"];
 const tookPrisoner = (e, firmId) => e.type === "agentCaptured" && firmId !== undefined
   && e.byFirmId === firmId && e.firmId !== firmId;
 
-export function toastsFor(events, firmId) {
+// `own`: the numbers of his operatives.
+export function toastsFor(events, firmId, own = null) {
   return events.map((e) => {
+    if (e.type === "handsStarted" || e.type === "handsStopped") return handsToast(e, own);
+    if (e.type === "standoffBetrayed") {
+      return e.byFirmId === firmId ? { key: "toast.standoffCaught", event: e } : { key: "toast.standoffBetrayed", alarm: true, event: e };
+    }
+    if (e.type === "pactBroken") {
+      return e.byFirmId === firmId ? { key: "toast.pactBrokenByYou", args: [e.reputationCost], alarm: true, event: e }
+        : { key: "toast.pactBroken", alarm: true, event: e };
+    }
     if (e.type === "raidIncoming" && e.targetKind === RAID_ON_POST) return { key: "toast.raidOnPost", alarm: true, event: e };
     if (tookPrisoner(e, firmId)) return { key: "toast.tookPrisoner", event: e };
     // Q72: his weapon answered for him. A button he pressed himself needs no telling.
@@ -572,6 +592,16 @@ export function missionBanner(view) {
     atRisk: r.atRisk,
     others: rows.length - 1,
   };
+}
+
+// Hands on a man who lies there (Q77): his own man's danger first, then what he does himself.
+export function handsLine(view) {
+  for (const a of view?.agents ?? []) {
+    const taken = (a.inHands ?? []).find((h) => h.act === "capture");
+    if (taken) return { key: "hands.taken", progress: taken.ticks / taken.of, bad: true };
+  }
+  const own = ownAgent(view)?.hands;
+  return own ? { key: `hands.${own.act}`, progress: own.ticks / own.of, bad: false } : null;
 }
 
 // Where the operative is HEADING, as a cell — or null when they are already
@@ -769,6 +799,7 @@ export function journalLine(e, firmId) {
     // seconds — the one thing a log is for.
     case "credentialGained": return { key: "journal.credential", args: [e.tier ?? 0] };
     case "protectionEnded": return { key: "journal.protectionEnded", args: [] };
+    case "pactBroken": return e.byFirmId === firmId ? { key: "journal.pactBrokenByYou", args: [e.reputationCost] } : { key: "journal.pactBroken", args: [] };
     case "agentRescued": return { key: "journal.agentRescued", args: [] };
     case "contractAbandoned": return { key: "journal.contractAbandoned", args: [] };
     case "goodsLost": return { key: "journal.goodsLost", args: [] };
@@ -899,14 +930,15 @@ export function areaView(view) {
 // toast, which is honest ("you were seen coming").
 export function areaActions(view) {
   const av = areaView(view);
-  if (!av) return { exit: false, takedown: false, hack: false };
+  if (!av) return { exit: false, takedown: null, hack: false };
   const { area, self } = av;
   const near = (x, y) =>
     Math.max(Math.abs(x - self.areaCol), Math.abs(y - self.areaRow)) <= 1;
   return {
     exit: (area.doors ?? []).some((d) => near(d.x, d.y)),
-    takedown: (area.guards ?? []).some((g) => !g.down && near(g.x, g.y))
-      || (area.occupants ?? []).some((o) => o.state === 1 && near(o.x, o.y)),
+    // Whom: the engine lists who is in reach. Whoever has the goods first, then a guard.
+    takedown: (area.takedown ?? []).find((x) => area.occupants.find((o) => o.id === x.targetAgentId)?.carrying)
+      ?? area.takedown?.[0] ?? null,
     hack: (area.terminals ?? []).some((t) => near(t.x, t.y)),
   };
 }
@@ -1157,6 +1189,8 @@ export function kitPanel(view, content) {
     ["kit.carrying", CARRY_KEYS[agent?.carryKind ?? 0] ?? "kit.carry.something"],
     ["kit.stance", STANCES[agent?.stance ?? 1]?.key ?? "hud.stance.move"],
     ["kit.condition", agent?.condition ?? 0],
+    ...(content?.payloads?.shops ?? []).flatMap((s) => s.catalog)
+      .filter((i) => i.effect.type === "upgrade" && view?.firm?.upgrades?.includes(i.effect.slot)).map((i) => [i.key, `${i.key}.what`]),
   ];
 }
 

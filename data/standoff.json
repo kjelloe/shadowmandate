@@ -4,5 +4,7 @@
   "disengageCells": 3,
   "noPursueTicks": 100,
   "pactTicks": 3000,
+  "pactBreakReputation": 8,
+  "note_pactBreak": "D80/Q107. Standing it costs to attack a partner: the attack goes, the pact is over at once. Starting value, like a redrop.",
   "triggerRequiresMutualAwareness": true
 }

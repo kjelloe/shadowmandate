@@ -122,6 +122,7 @@ test("holstering is never refused for being busy, and never shortens it", () => 
 
 test("repeating yourself is not an order: no event, no time", () => {
   const { s } = pair(2);
+  s.firms[0].leadId = 0;               // he is the one who is played already
   assert.equal(hashState(holster(s)), hashState(s));
   const armed = draw(s);
   const again = draw(armed);
@@ -266,7 +267,7 @@ test("a drawn weapon is seen by whoever sees the man, and by nobody else", () =>
   const near = buildView(armed, 1, RULES.detection).rivals.find((r) => r.id === 0);
   assert.equal(near.drawn, ITEM_SIDEARM + 1);
   assert.deepEqual(Object.keys(near).sort(),
-    ["detection", "drawn", "facing", "firmId", "id", "protected", "state", "x", "y"], "a new field about a rival");
+    ["atHands", "detection", "drawn", "facing", "firmId", "id", "protected", "state", "x", "y"], "a new field about a rival");
   assert.equal(buildView(s, 1, RULES.detection).rivals[0].drawn, 0);
 
   const away = quietCellFarFrom(armed, armed.agents[0]);

@@ -69,6 +69,8 @@ export function createAgent(id) {
     standUntil: 0,            // S04/WH-1: last tick he stands still after firing
     retreatUntil: 0,          // S08/Q79: no standoff opens with him before this tick
     downTicks: 0,
+    handsOn: -1, handsTicks: 0,   // S04/Q77: the man he helps up or takes prisoner, and since when
+    caughtId: -1,             // S08: who held out his hand to this one's weapon (standoff.js)
     holdingSiteId: -1,
     vehicleId: -1,
     contractIds: [],          // accepted contracts (D29: max 2)
@@ -86,6 +88,7 @@ export function resetHands(agent) {
   agent.drawn = 0;
   agent.standUntil = 0;
   agent.retreatUntil = 0;
+  agent.caughtId = -1;
 }
 
 export function createFirm(id) {
@@ -94,6 +97,7 @@ export function createFirm(id) {
     nameId: -1,               // index into data/firms.json curated list
     state: FIRM_UNDEPLOYED,
     hqId: -1,
+    leadId: -1,               // S05: the operative the last order was for (leadAgent in hq.js)
     reputation: 0,
     recognition: 0,
     tierUnlocked: 1,

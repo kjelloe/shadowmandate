@@ -76,6 +76,9 @@ function populatedWorld() {
   // WH-1: the hand. Three different values, so a twin that swapped two of them
   // would still be caught.
   insider.drawn = 3; insider.standUntil = 997; insider.retreatUntil = 998;
+  insider.handsOn = 5; insider.handsTicks = 6; insider.caughtId = 7;
+  s.firms[0].leadId = 8;
+  s.firms[0].upgrades = ["jammer", "sneak"];
   s.firms[0].graceTicks = 77;
   s.firms[0].fightUntil = 88;
   s.firms[0].shieldUntil = 99;
@@ -114,6 +117,8 @@ test("the populated world actually populates — otherwise this file proves noth
     "no agent is between item uses — the cadence field goes uncompared at its default");
   assert.ok(s.agents.some((a) => a.drawn > 0 && a.standUntil > 0 && a.retreatUntil > 0),
     "nobody has a weapon in the hand — the WH-1 fields go uncompared at their defaults");
+  assert.ok(s.agents.some((a) => a.handsOn > 0 && a.handsTicks > 0 && a.caughtId > 0) && s.firms.some((f) => f.leadId > 0 && f.upgrades.length > 1),
+    "nobody has his hands on anybody, or no Firm has an upgrade — the era-14 fields go uncompared at their defaults");
   assert.ok(s.streetAttacks > 0 && s.firms.some((f) => f.protectedUntil > 0 && f.shieldUntil > 0 && f.graceTicks > 0 && f.fightUntil > 0),
     "no Firm is shielded or fighting — protectedUntil, shieldUntil, graceTicks and fightUntil go uncompared at their defaults");
   assert.ok(s.firms.some((f) => f.nameId >= 0 && f.state === 0 && !f.isAi) && s.firms.some((f) => f.isAi && f.aiOffset !== f.id),

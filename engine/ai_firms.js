@@ -13,19 +13,21 @@
 //     it, a player can, and vice versa.
 
 import {
-  AGENT_ACTIVE, AGENT_DOWNED, AGENT_HELD, AGENT_INSIDE,
+  AGENT_ACTIVE, AGENT_DOWNED, AGENT_INSIDE,
   FIRM_UNDEPLOYED, FIRM_DEPLOYED, FIRM_EVACUATING,
   STANCE_SNEAK, STANCE_MOVE, STANCE_HURRY, DET_BURNED, DET_UNSEEN,
 } from "./state.js";
 import { agentCell, districtAt, perceivedBy } from "./detection.js";
 import { nearestStandableCell } from "./agents.js";
-import { hqOf, dropIn, activateEvac, extract } from "./hq.js";
-import { acceptContract, KIND_NAMES, requiresCredential, objectiveCellOf,
+import { hqOf, leadAgent, dropIn, activateEvac, extract } from "./hq.js";
+import { acceptContract, KIND_NAMES, requiresCredential, objectiveCellOf, goalCellOf,
   KIND_DEFEND, STAGE_WORK, STAGE_RETURN, STAGE_DONE, STAGE_FAILED } from "./contracts.js";
 import { asSeenBy, isOn } from "./jobs.js";
 import { loadedFirst } from "./goods.js";
 import { hasCredential, isDisrupted } from "./access.js";
-import { itemRefusal, reachRefusal, drawRefusal, ITEM_DISRUPTOR, ITEM_SIDEARM } from "./combat.js";
+import {
+  aimedAt, bailQuote, drawRefusal, handsRefusal, itemRefusal, reachRefusal, ITEM_DISRUPTOR, ITEM_SIDEARM,
+} from "./combat.js";
 import { raidBy, RAID_INBOUND } from "./raids.js";
 import { abandonedAgents } from "./hq.js";
 import { findDropZones, autoSelectDropZone } from "./citygen.js";
@@ -57,16 +59,8 @@ function roll(state, lo, hi) {
 export function aiLawfulView(state, firmId) {
   const firm = state.firms[firmId];
   const hq = hqOf(state, firmId);
-  // The operative IN THE FIELD, matching `leadAgent` (D51). Picking any
-  // non-absent agent meant a Firm that had redeployed after leaving somebody in
-  // custody still saw its PRISONER as its agent — so it folded again on the
-  // spot, over and over: 20-32 deployments in a world-day, each one ending the
-  // moment it began. A prisoner is addressed by id, through bail or the
-  // recovery contract, never as the Firm's current operative.
-  // With two of them, after a rescue, it is the one who has the job (Q132): the man just
-  // freed used to be played, and his rescuer stood at the holding site with the job.
-  const mine = state.agents.filter((a) => a.firmId === firmId && a.state !== 0 && a.state !== AGENT_HELD);
-  const agent = mine.find((a) => a.state === AGENT_ACTIVE && a.contractIds.length) ?? mine[0] ?? null;
+  // Never a prisoner: he is addressed by id, through bail or the recovery contract (D51).
+  const agent = leadAgent(state, firmId);
   const board = state.offers.find((o) => o.firmId === firmId);
   const myContracts = agent
     ? loadedFirst(state, agent, state.contractPool.filter((c) => agent.contractIds.includes(c.id))).map((c) => asSeenBy(c, firmId)) : [];
@@ -102,10 +96,21 @@ export function aiLawfulView(state, firmId) {
       if (other.state !== AGENT_ACTIVE || other.insideAreaId >= 0) continue;
       if (pactBetween(state, firmId, other.firmId)) continue;
       const at = agentCell(other);
-      if (Math.abs(at.x - cell.x) + Math.abs(at.y - cell.y) <= 10) armedRivals.push({ id: other.id, ...at });
+      if (Math.abs(at.x - cell.x) + Math.abs(at.y - cell.y) <= 10) armedRivals.push(other);
     }
   }
-  return { firm, hq, agent, offered, myContracts, myAccepted, visibleRivalHqs, armedRivals };
+  // S08: the one who held out his hand to this one's weapon.
+  const caught = agent && agent.caughtId >= 0 ? state.agents[agent.caughtId] : null;
+  // Who lies in the street: his own man wherever he is, a rival where he can make him out.
+  const fallen = !agent || agent.state !== AGENT_ACTIVE ? [] : state.agents.filter((a) => a.state === AGENT_DOWNED
+    && a.insideAreaId === agent.insideAreaId && a.firmId >= 0
+    && (a.firmId === firmId || (cellsApart(agent, a) <= 10 && !pactBetween(state, firmId, a.firmId))));
+  return { firm, hq, agent, offered, myContracts, myAccepted, visibleRivalHqs, armedRivals, caught, fallen };
+}
+
+function cellsApart(a, b) {
+  const from = agentCell(a), to = agentCell(b);
+  return Math.abs(from.x - to.x) + Math.abs(from.y - to.y);
 }
 
 // Is there a reason to want a badge at all (S16 8k)? One definition: the errand
@@ -127,8 +132,10 @@ function useFromHand(state, agent, slot, target, rules) {
     return drawRefusal(state, agent, slot, rules.combat) === null
       ? { type: 38, agentId: agent.id, slot } : null;                       // DRAW
   }
-  return itemRefusal(state, agent, slot, target.x, target.y, rules.combat) === null
-    ? { type: 30, agentId: agent.id, slot, cellX: target.x, cellY: target.y } : null;   // USE_ITEM
+  const byName = slot === ITEM_SIDEARM;
+  const at = byName ? aimedAt(target) : { x: target.x, y: target.y, victim: null };
+  return itemRefusal(state, agent, slot, at, rules.combat) === null
+    ? { type: 30, agentId: agent.id, slot, ...(byName ? { targetAgentId: target.id } : { patrolId: target.id }) } : null;   // USE_ITEM
 }
 
 // S16 8f follow-up (2026-08-27, owner-ruled): the cheapest PURCHASABLE
@@ -337,8 +344,19 @@ export function aiDecide(state, firmId, rules) {
     //
     // Folding sends the HQ home, the prisoner stays in the Holding Site, and
     // the next drop-in offers the recovery contract that gets them back.
-    if (abandonedAgents(state, firmId).length > 0 && view.hq) {
+    const held = abandonedAgents(state, firmId);
+    if (held.length > 0 && view.hq) {
       if (view.hq.evacActive === 0) {
+        // D17: BAIL. An AI has no bank, so it pays from the cache at its HQ (D87); a share of it, as a
+        // person pays a share of his bank. First of all, because inside D40's window it saves the job
+        // as well. This stood in a branch for an agent in custody, and the view has no such agent
+        // since D51: 0 bails in every world ever measured. Not into the arms of the patrol that
+        // has just taken him: he comes out at the tent (see `doorIsClear`).
+        if (bailQuote(firm, rules.combat, view.hq.cacheResources).affordable && doorIsClear(state, view.hq, rules)) {
+          const man = held.find((a) => a.contractIds.length) ?? held[0];
+          debug("paying_bail", { agentId: man.id, cache: view.hq.cacheResources });
+          return { command: { type: 33, firmId, agentId: man.id }, telemetry };
+        }
         // Q48: THE AI GETS THE REDROP TOO. "No AI-only mechanics — if the AI can
         // do it, a player can, and vice versa" cuts both ways, and a player-only
         // option would quietly make every AI Firm fold where a human would
@@ -383,35 +401,6 @@ export function aiDecide(state, firmId, rules) {
   }
 
   // ── Out of action ──
-  if (agent.state === AGENT_HELD) {
-    // BAIL OUT, or the Firm is finished. A captured agent cannot act, and
-    // `stepEvac` cancels the beacon when the lead is held — so the Firm can
-    // neither work nor leave. On seed 1411 that produced 724 consecutive ticks
-    // of "agent_held" and a Firm that never extracted again: capture was a
-    // permanent death sentence rather than the recoverable setback D40 designs
-    // (a grace window, then rescue or bail restores the contract).
-    //
-    // Funded from the HQ cache, which is the only money an AI has in-engine.
-    if (view.hq && (view.hq.cacheResources | 0) > 0) {
-      debug("paying_bail", { agentId: agent.id, cache: view.hq.cacheResources });
-      return { command: { type: 33, firmId, agentId: agent.id }, telemetry };
-    }
-    // Cannot afford bail: FOLD UP (D51). The operative stays in custody and
-    // becomes a recovery contract on the next deployment. This churned badly
-    // when first attempted — the Firm redeployed onto its own prisoner, 18
-    // extractions in a world-day — because `leadAgent` then matched any state
-    // except absent. It excludes held agents now, so the redeploy lands a fresh
-    // operative and the fold is safe.
-    if (view.hq && view.hq.evacActive === 0) {
-      debug("folding_agent_lost");
-      return { command: { type: 11, firmId }, telemetry };        // ACTIVATE_EVAC
-    }
-    if (view.hq && (view.hq.evacTicks | 0) <= 0) {
-      return { command: { type: 13, firmId }, telemetry };        // EXTRACT
-    }
-    debug("agent_held_broke");
-    return { command: null, telemetry };
-  }
   if (agent.state === AGENT_DOWNED) { debug("agent_downed"); return { command: null, telemetry }; }
   if (agent.state === AGENT_INSIDE) {
     // Inside ON PURPOSE? The credential errand buys here — this early rule
@@ -453,7 +442,8 @@ export function aiDecide(state, firmId, rules) {
   if (standoff) {
     const mine = standoff.agentA === agent.id ? standoff.choiceA : standoff.choiceB;
     if (mine === CHOICE_NONE) {
-      const choice = aiStandoffChoice(state, standoff, agent.id, personality, rules.agents);
+      const choice = aiStandoffChoice(state, standoff, agent.id, personality, rules);
+      if (choice === CHOICE_NONE) return { command: null, telemetry };
       debug("standoff_choice", { standoffId: standoff.id, choice });
       return {
         command: { type: 50, agentId: agent.id, standoffId: standoff.id, choice },
@@ -464,25 +454,46 @@ export function aiDecide(state, firmId, rules) {
   }
 
   // ── The hand (WH-1) ──
-  // The AI never draws first. A temperament that would ENGAGE answers a weapon
-  // it could be hit with, unless it is badly hurt (Q83); everybody else keeps
+  // Outside a standoff the AI never draws first. A temperament that would ENGAGE answers a
+  // weapon it could be hit with, unless it is badly hurt (Q83), and has one shot at somebody who
+  // held out his hand to its own (S08); whoever withdrew it lets go. Everybody else keeps
   // walking. With no use for it the weapon goes away BEFORE anything else is
   // ordered, because a building does not admit a drawn one.
   if (agent.insideAreaId < 0) {
     const threat = personality.standoffPolicy === "engage"
       && agent.condition > rules.agents.conditionBands.hurt
-      ? view.armedRivals.find((r) =>
-        reachRefusal(state, agent, ITEM_SIDEARM, r.x, r.y, rules.combat) === null) : null;
+      ? [view.caught, ...view.armedRivals].find((r) => r?.state === AGENT_ACTIVE && r.insideAreaId < 0
+        && reachRefusal(state, agent, ITEM_SIDEARM, aimedAt(r), rules.combat) === null) : null;
     if (threat) {
       debug("answering_weapon", { targetAgentId: threat.id });
       return { command: useFromHand(state, agent, ITEM_SIDEARM, threat, rules), telemetry };
     }
+    if (agent.handsOn >= 0) return { command: null, telemetry };             // Q77: he stands still for it
     const onErrand = agent.drawn === ITEM_DISRUPTOR + 1
       && firm.state !== FIRM_EVACUATING && (agent.contractIds ?? []).length === 0
       && wantsPassFor(state, view, rules);
     if (agent.drawn !== 0 && !onErrand) {
       return { command: { type: 39, agentId: agent.id }, telemetry };       // HOLSTER
     }
+  }
+
+  // ── Somebody lies there (Q77) ──
+  // His own man he helps up, if it is not far. A rival is taken prisoner by a temperament that
+  // fights, when he lies as good as at its feet; the others walk on.
+  const { rescueCells, captureCells } = rules.ai_firms.hands;
+  for (const man of agent.insideAreaId < 0 ? view.fallen : []) {
+    const own = man.firmId === firmId, act = own ? "rescue" : "capture";
+    if (cellsApart(agent, man) > (own ? rescueCells : captureCells) || (!own && personality.standoffPolicy !== "engage")) continue;
+    const refusal = handsRefusal(state, agent, man, act);
+    if (refusal === null) {
+      debug(`${act}_begins`, { targetAgentId: man.id });
+      return { command: { type: own ? 31 : 32, agentId: agent.id, targetAgentId: man.id }, telemetry };
+    }
+    const at = agentCell(man);
+    if (refusal !== "not_adjacent" || !reachable(state, agentCell(agent), at)) continue;
+    if (agent.routeIdx < agent.route.length && agent.route.at(-1).x === at.x && agent.route.at(-1).y === at.y) return { command: null, telemetry };
+    debug(`${act}_walks`, { targetAgentId: man.id });
+    return { command: { type: 20, agentId: agent.id, cellX: at.x, cellY: at.y }, telemetry };
   }
 
   // ── Evacuating: hold and get out ──
@@ -719,7 +730,7 @@ export function aiDecide(state, firmId, rules) {
     const here = agentCell(agent);
     const near = (p, r) => Math.abs(p.x - here.x) + Math.abs(p.y - here.y) <= r;
     const canDisrupt = (p) => !isDisrupted(p, state.tick)
-      && reachRefusal(state, agent, ITEM_DISRUPTOR, p.x, p.y, rules.combat) === null;
+      && reachRefusal(state, agent, ITEM_DISRUPTOR, { x: p.x, y: p.y, victim: null }, rules.combat) === null;
 
     // Already down and within reach? Take the badge.
     const downed = state.patrols.find((p) => isDisrupted(p, state.tick) && near(p, 1));
@@ -971,7 +982,7 @@ export function aiDecide(state, firmId, rules) {
       }
       return { command: null, telemetry };
     }
-    const target = targetCellFor(state, contract, view, rules);
+    const target = goalCellOf(state, contract, firmId);
     if (target) {
       const here = agentCell(agent);
       if (!reachable(state, here, target)) {
@@ -1040,7 +1051,7 @@ export function aiDecide(state, firmId, rules) {
       // Checking reachability here rather than remembering past abandons keeps
       // it stateless and symmetric with the abandon rule: the same question,
       // asked before committing instead of after walking.
-      const target = targetCellFor(state, contract, view, rules);
+      const target = goalCellOf(state, contract, firmId);
       if (target && !reachable(state, from, target)) continue;
       const score = scoreContract(state, view, contract, personality, rules, agent);
       if (score > bestScore) { bestScore = score; best = contract; }
@@ -1062,6 +1073,14 @@ export function aiDecide(state, firmId, rules) {
 
   debug("idle");
   return { command: null, telemetry };
+}
+
+// Whether somebody can step out of his own HQ: no patrol by the door, as for a landing (S05), and
+// not a district where whoever is seen is taken. Without this a man was bought out and caught
+// again on the doorstep, 26 times in a row, until the cache was empty.
+function doorIsClear(state, hq, rules) {
+  return (state.districts[districtAt(state, hq.cellX, hq.cellY)]?.heat ?? 0) < rules.detection.arrest.burnedAtHeat
+    && state.patrols.every((p) => Math.abs(p.x - hq.cellX) + Math.abs(p.y - hq.cellY) >= rules.hq.dropZoneMinClearRadius);
 }
 
 // Where somebody who is burned goes to cool down, or null when he is there or on his way: no
@@ -1099,31 +1118,6 @@ function arrivedAt(here, target) {
 function reachable(state, here, target) {
   if (arrivedAt(here, target)) return true;
   return findPath(state.map, here.x, here.y, target.x, target.y).length > 0;
-}
-
-// Where a contract currently wants the operative. This MUST agree with
-// engine/contracts.js — when D41 gave acquisition a separate drop-off and this
-// function was not told, the AI walked home while the contract waited at the
-// drop, and acquisition completed 0% of the time across 24 world-days. A rule
-// the actor does not know is a rule nobody follows.
-function targetCellFor(state, contract, view, rules) {
-  // D51 recovery: the objective is a Holding Site, not a contract site. Told
-  // here because `objectiveCellOf` is the single definition and the AI must
-  // read the SAME one — when D41 moved acquisition's delivery and this function
-  // was not updated, acquisition completed 0% for 24 world-days.
-  if ((contract.recoverAgentId ?? -1) >= 0 && contract.stage !== 3) {
-    return objectiveCellOf(state, contract);
-  }
-  const site = state.sites.find((s) => s.id === contract.siteId);
-  const siteB = state.sites.find((s) => s.id === contract.siteIdB);
-  const spec = rules?.contracts?.types?.[KIND_NAMES[contract.kind]] ?? null;
-  // stage: 1 TRAVEL, 2 WORK, 3 RETURN
-  if (contract.stage === 3) {
-    const deliversToSiteB = contract.kind === 0 || spec?.dropOff === true;
-    if (deliversToSiteB && siteB) return { x: siteB.cellX, y: siteB.cellY };
-    if (view.hq) return { x: view.hq.cellX, y: view.hq.cellY };
-  }
-  return site ? { x: site.cellX, y: site.cellY } : null;
 }
 
 // The scheduler: staggered so the AI never costs a whole tick at once, and so

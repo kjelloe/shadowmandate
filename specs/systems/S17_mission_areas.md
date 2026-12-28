@@ -161,3 +161,6 @@ era-1 battery baselines for no measured reason.
 The goods of a compound go only into free hands: whoever carries the load of another job leaves them where they are,
 with no event. A load nobody asked him for he puts down first. They are in their place again when he loses them on the way
 home, and for his own next job at that site once the first is delivered. Everything else in S06.
+
+A takedown names whom it means (era `sm-era-14`, D83/Q134; S04), and the page's button takes whoever has the goods first, then a guard.
+It is there only when the engine lists somebody it would take (`areas[].takedown`): a guard who faces him is not on the list.

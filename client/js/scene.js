@@ -39,7 +39,7 @@ import { createPlayback, createFollow, springTo, startTrack, noteTrack, playTrac
 import { createPixelPass } from "./pixelpass.js";
 import { lightFrom } from "./lighting.js";
 import { createHandLayer } from "./handlayer.js";
-import { aimMarks, armedAgent, insidePicture } from "./hand.js";
+import { aimMarks, apart, armedAgent, insidePicture } from "./hand.js";
 import { createCutaway, figureBehindMass } from "./cutaway.js";
 import { defaultZoom, nextStep, nearestStep } from "./zoom.js";
 import { markSide, openHalf, cellsForBoth, middleFor } from "./keymark.js";
@@ -1057,7 +1057,7 @@ export function createScene(canvas) {
     for (const r of view.rivals) {
       const seen = smoothPos(`rival:${r.id}`, r.x / CELL, r.y / CELL);
       const sr = drawPerson(`rival:${r.id}`, "rival", seen.x, seen.z,
-        { heading: octantToRadians(r.facing), ground: onStreet, drawn: r.drawn, down: r.state === 2 });
+        { posture: r.atHands ? "sneak" : null, heading: octantToRadians(r.facing), ground: onStreet, drawn: r.drawn, down: r.state === 2 });
       at(takeRing(tokens.marks.rival, npcRing), sr.x, sr.z, sr.y);
       if (r.protected) at(takeRing(tokens.marks.protected, npcRing * 1.45, true), sr.x, sr.z, sr.y);
     }
@@ -1091,7 +1091,7 @@ export function createScene(canvas) {
       drawDoorway(a, way, tokens.marks[stateMark]);
       if (way.share >= 1) continue;                    // he is inside
       const p = drawPerson(`agent:${a.id}`, "agent", at.x + lane.x + way.dx, at.z + lane.z + way.dz,
-        { mark: stateMark, posture: POSTURE[a.stance], heading: octantToRadians(a.facing), ground: onStreet,
+        { mark: stateMark, posture: a.hands ? "sneak" : POSTURE[a.stance], heading: octantToRadians(a.facing), ground: onStreet,
           facing: a === own ? facingAim(`agent:${a.id}`, aims) : null, drawn: a.drawn, down: a.state === 2 });
       if (a === own) hero = p;
       if (a.protectedTicks > 0) put(takeRing(tokens.marks.protected, figureRing * 1.35, true), p.x, p.z, p.y);
@@ -1469,7 +1469,7 @@ export function createScene(canvas) {
     // What the page writes over the picture: aim marks and words, in pixels.
     overlay(buttons = []) {
       return {
-        aims: aimed.map((a) => ({ ...a, ...insidePicture(onScreen(placeOf(a.at) ?? a.spot, 0.1), width, height, buttons) })),
+        aims: apart(aimed.map((a) => ({ ...a, ...insidePicture(onScreen(placeOf(a.at) ?? a.spot, 0.1), width, height, buttons) }))),
         words: hand.words(performance.now(), placeOf).map((w) => ({ ...w, ...insidePicture(onScreen(w.place, 0.26 + 0.08 * w.age), width, height) })),
       };
     },

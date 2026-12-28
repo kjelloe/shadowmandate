@@ -17,7 +17,7 @@ import {
   kitPanel, placesPanel, districtsPanel, historyPanel,
   legendRows, LEGEND_STANCES,
   cuttableJunction, liftableGuard, dropshipFlight, DROPSHIP_MS, MAX_PINS,
-  beginMission, areaView, areaActions, captureSituation, pixelLookOn,
+  beginMission, areaView, areaActions, handsLine, captureSituation, pixelLookOn,
   HEAT_CLASS as HEAT_CLASSES,
 } from "./models.js";
 
@@ -538,8 +538,12 @@ function paint(s, events) {
   noteFirmsSeen(view);
   // EVAC is offered only where the reducer would accept it (playtest 12).
   $("#evac-btn").hidden = !evacAvailable(view);
-  $("#rescue-btn").hidden = !rescueCommand(view);
-  $("#capture-btn").hidden = !captureCommand(view);
+  // While he is at it there is nothing to press: the banner says how far he is (Q77).
+  const atIt = !!agent?.hands;
+  for (const [id, command] of [["#rescue-btn", rescueCommand(view)], ["#capture-btn", captureCommand(view)]]) {
+    $(id).hidden = !command;
+    $(id).disabled = atIt;
+  }
   renderNews(view);
   renderActive(view);
   renderArea(view);
@@ -554,7 +558,7 @@ function paint(s, events) {
   printHints();
   if (!canMark()) clearMark();
   else if (chosen && !renderer.targets().some((x) => x.at === chosen)) choose(null);
-  for (const toast of [...toastsFor(events, s.firmId), ...alarmNews(view)]) addToast(t(toast.key, ...(toast.args ?? [])), toast.alarm);
+  for (const toast of [...toastsFor(events, s.firmId, new Set(view.agents.map((a) => a.id))), ...alarmNews(view)]) addToast(t(toast.key, ...(toast.args ?? [])), toast.alarm);
 }
 const alarmNews = createAlarmWatch();
 
@@ -716,7 +720,14 @@ function renderBanner(view, events) {
       bannerFlash = { key: "banner.failed", cls: "bad", until: Date.now() + 4000 };
     }
   }
-  const el = $("#mission-banner");
+  const el = $("#mission-banner"), hands = handsLine(view);
+  if (hands) {
+    el.hidden = false;
+    el.className = hands.bad ? "bad" : "good";
+    $("#mission-kind").textContent = t(hands.key);
+    $("#mission-stage").textContent = `${Math.round(hands.progress * 100)}%`;
+    return;
+  }
   if (bannerFlash) {
     if (Date.now() < bannerFlash.until) {
       el.hidden = false;
@@ -1303,10 +1314,11 @@ function renderBuilding(view) {
   const agent = ownAgent(view);
   const district = view.districts.find((d) => d.id === view.inside.districtId);
   const payload = payloadForBuilding(session.content, view.inside, district?.heatBand ?? 0);
-  const rows = overlayRows(payload, !!view.night);
+  const owned = view.firm?.upgrades ?? [];
+  const rows = overlayRows(payload, !!view.night, owned);
   // The bank is part of the signature: affordability greys rows, so a balance
   // change must re-render the list (and only then — see boardSignature).
-  const signature = `${view.inside.id}:${payload?.quiet ? 1 : 0}:${rows.length}:${agent?.disguiseId ?? 0}:${view.bank ?? 0}:${view.night ? 1 : 0}`;
+  const signature = `${view.inside.id}:${payload?.quiet ? 1 : 0}:${rows.length}:${agent?.disguiseId ?? 0}:${view.bank ?? 0}:${view.night ? 1 : 0}:${owned}`;
   if (panel.hidden) { panel.hidden = false; if (byKey) focusOn(panel); }
   // The greeting line doubles as the NPC's mouth (playtest 8): for a few
   // seconds after a refusal it carries the in-character answer, then falls
@@ -1355,7 +1367,21 @@ function renderBuilding(view) {
     const li = document.createElement("li");
     const label = document.createElement("span");
     label.textContent = t(row.key);
+    if (row.noteKey) {                               // what it does, before he pays for it (Q109)
+      const note = document.createElement("div");
+      note.className = "opt-note";
+      note.textContent = t(row.noteKey);
+      label.appendChild(note);
+    }
     li.appendChild(label);
+    if (row.owned) {
+      const have = document.createElement("span");
+      have.className = "tag owned";
+      have.textContent = t("shop.owned");
+      li.appendChild(have);
+      list.appendChild(li);
+      continue;
+    }
     if (row.cost > 0) {
       const cost = document.createElement("span");
       cost.className = "cost";
@@ -1474,7 +1500,8 @@ function renderStandoff(view) {
   }
   if (panel.hidden) pageReadAt = 0;
   panel.hidden = false;
-  $("#standoff-who").textContent = t("standoff.who",
+  const armed = view.rivals?.find((r) => r.id === view.standoff.rivalAgentId)?.drawn;
+  $("#standoff-who").textContent = t(armed ? "standoff.whoArmed" : "standoff.who",
     firmLabel(session.content, view, view.standoff.rivalFirmId, t), view.standoff.rivalReputation);
   const pct = Math.max(0, Math.min(100, (view.standoff.ticksLeft / 100) * 100));
   $("#standoff-timer span").style.width = `${pct}%`;
@@ -1978,7 +2005,7 @@ $("#exit-area-btn").addEventListener("click", () => {
 });
 $("#takedown-btn").addEventListener("click", () => {
   const a = ownAgent(session.view);
-  if (a) session.send({ type: 47, agentId: a.id });
+  if (a) session.send({ type: 47, agentId: a.id, ...areaActions(session.view).takedown });
 });
 $("#hack-btn").addEventListener("click", () => {
   const a = ownAgent(session.view);

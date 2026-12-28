@@ -436,14 +436,29 @@ export function orderAreaMove(state, agent, cfg, cellX, cellY) {
 // Guards go DOWN for a window; a rival AGENT goes down and is DUMPED at the
 // street door — "left for the guards" is literal (the street arrest machine
 // takes over), and that is what sabotage means.
-export function takedown(state, agent, cfg, combatCfg) {
+// Whom he could take down where he stands. The view tells the page the same.
+export function takedownReach(state, area, agent, cfg) {
+  const near = (x, y) =>
+    Math.max(Math.abs(x - agent.areaCol), Math.abs(y - agent.areaRow)) <= (cfg.takedownRange | 0);
+  return {
+    guards: area.guards.filter((g) => (g.downedUntil | 0) <= state.tick && near(g.x, g.y) && !guardFacing(g, agent)),
+    rivals: occupantsOf(state, area.id).filter((o) => o.id !== agent.id && o.firmId !== agent.firmId
+      && o.state === AGENT_ACTIVE && near(o.areaCol, o.areaRow)),
+  };
+}
+
+// `order` names the guard or the rival (Q134). Without a name it takes the only one there is,
+// and does not choose between two.
+export function takedown(state, agent, cfg, combatCfg, order = {}) {
   if (!agent || agent.insideAreaId < 0) return "not_in_area";
   if (agent.state !== AGENT_ACTIVE) return "agent_not_active";
   const area = state.areas.find((a) => a.id === agent.insideAreaId);
-  const near = (x, y) =>
-    Math.max(Math.abs(x - agent.areaCol), Math.abs(y - agent.areaRow)) <= (cfg.takedownRange | 0);
-  const guard = area.guards.find((g) =>
-    (g.downedUntil | 0) <= state.tick && near(g.x, g.y) && !guardFacing(g, agent));
+  const named = order.guardId !== undefined || order.targetAgentId !== undefined;
+  const reach = takedownReach(state, area, agent, cfg);
+  const guards = reach.guards.filter((g) => !named || g.id === order.guardId);
+  const rivals = reach.rivals.filter((o) => !named || o.id === order.targetAgentId);
+  if (guards.length + rivals.length > 1) return "which_target";
+  const [guard] = guards, [rival] = rivals;
   if (guard) {
     guard.downedUntil = state.tick + (cfg.guardDownTicks | 0);
     guard.alertTicks = 0;
@@ -451,9 +466,6 @@ export function takedown(state, agent, cfg, combatCfg) {
       byAgentId: agent.id, byFirmId: agent.firmId });
     return null;
   }
-  const rival = occupantsOf(state, area.id).find((o) =>
-    o.id !== agent.id && o.firmId !== agent.firmId
-    && o.state === AGENT_ACTIVE && near(o.areaCol, o.areaRow));
   if (rival) {
     rival.state = AGENT_DOWNED;
     if (rival.carryKind === CARRY_AREA_ASSET) {

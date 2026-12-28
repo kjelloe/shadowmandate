@@ -25,7 +25,7 @@ export const SERVER_ONLY = Object.freeze([
 // command is played (World.play), because what is true now may not be then.
 export const CLIENT_FIELDS = Object.freeze([
   "type", "firmId", "agentId", "cellX", "cellY", "stance", "slot",
-  "junctionId", "patrolId", "targetAgentId", "optionIdx", "itemIdx",
+  "junctionId", "patrolId", "guardId", "targetAgentId", "optionIdx", "itemIdx",
   "contractId", "siteId", "standoffId", "choice",
 ]);
 

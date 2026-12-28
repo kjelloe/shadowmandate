@@ -4,7 +4,7 @@ Drop-in/drop-out covert-ops game. Sibling of Fireline Command
 (`~/GIT/firepower` — the fork source, never modified from here).
 
 **Status: M0–M6 and M8 complete; M7 done but for the deploy, and PLAYABLE in a browser.
-`npm test` = 1280 green, era `sm-era-13`** (2026-12-28), plus four browser gates (`smoke`, `ui`,
+`npm test` = 1345 green, era `sm-era-14`** (2026-12-28), plus four browser gates (`smoke`, `ui`,
 `mobile`, `gallery`). The battery lane runs through GIT (`batch/README.md`). **What is next, and what a
 public server still needs: `specs/10`, section 12.** The battery for era 12 (`0006-pacing`)
 was withdrawn on 2026-12-28 (D90): the same instrument was run here instead, five runs of 300 (HS-1, S14).
@@ -242,6 +242,7 @@ was planned). Eight eras in two days, each with its rules in the spec named:
 | `sm-era-11` | D81 | AI Firms pause 1-10 min; the city falls asleep (`fallAsleep` 65) and ages; a job let go of leaves nothing behind; a contested job has progress per Firm (S04, S06, S07, S10) |
 | `sm-era-12` | D82 | Raids roll their dice and draw target and raider; a compound's goods come back with the next job; extraction takes both operatives; a Defend post is attacked (S05, S06, S07, S16) |
 | `sm-era-13` | D83, D86, D87 | An AI weighs a rescue like other work, plays who has the job, waits out a burn out of sight; goods for a job; the looter at a tent; the informant; burns by an order; bail from the bank (S04–S07, S09) |
+| `sm-era-14` | D75, D76, D80, D81, D90 | Upgrades work; rescue and capture take time; aim by name; ENGAGE draws, the shots decide; a shot at a partner ends the pact; a charge wants its man; rescues beside the five jobs; AI Firms pay bail (S04–S09) |
 
 - **A restart is not an end** (S10): the state every minute and at SIGTERM, loaded if the
   era matches. **An era bump ends every sortie in the field**, so it is a cost to players
@@ -263,19 +264,27 @@ was planned). Eight eras in two days, each with its rules in the spec named:
   draw first and never disconnect, so an AI-only battery cannot measure any of this.
 
 **Open**: **the 36% spiral is 2.8% on era 13** (17.8% on era 12; S14, HS-1), by local runs. What is left is a board full of men in
-custody in a locked-down district (Q159, next era). **Ruled acceptable (D90)**: it no longer holds the deploy, CE-1 or CE-3.
-**Ruled and not built**, each with its slice in `specs/10`, section 12: Q64/Q109 (three upgrades that are
-sold and do nothing) and Q77/Q116 (rescue and capture take time), UP-1; Q85 (ENGAGE draws), Q107 (a pact
-and a shot), Q134 (aim by id), WH-3a; Q80 (a patrol's
+custody in a locked-down district (Q159, repaired in era 14: 2.1% ± 1.2, S14). **Ruled acceptable (D90)**: it no longer holds the deploy, CE-1 or CE-3.
+**Ruled and not built**, each with its slice in `specs/10`, section 12: Q80 (a patrol's
 facing), CE-1; Q75/Q78 (lines over water, both ways), SL-1. Q54 (the band for D19's time unit)
 stands; `unlockCompletions` stays untouched.
+
+**Built 2026-12-28, era `sm-era-14`** (slices UP-1 and WH-3a; rules in S04 to S09, reading in S14), and with it:
+- **What an upgrade changes is asked in `engine/upgrades.js` alone**, and its values are in `data/upgrades.json`.
+- **Who is played is `leadAgent` in `engine/hq.js`** (state: `firm.leadId`, the last order): the AI, the page (`view.leadId`), the
+  beacon and the door ask it. **Where a job wants him is `goalCellOf` in `contracts.js`**; the page never works that out.
+- **An attack names its target** (`targetAgentId`, `patrolId`, `guardId`). Nothing in the engine picks a victim from a list, and a
+  named target he cannot see gets `no_target`, whatever the truth is.
+- An act of the hands that takes time goes through `engine/hands.js`; it is broken off there and nowhere else.
+- **An AI rule that REPEATS needs a test for its second time**: bail was right once, and bought the same man out 26 times into the same patrol.
+- Tests: `upgrades`, `hands`, `aim_by_name`, `engage`, `debts`, `page_era14`. Questions run to Q162.
 
 **Built 2026-12-28, era `sm-era-13`** (slice RL-1; D83, D86, D87): the loop of rescues (S07, S14), and with it:
 - **Whose a load is stands in `engine/goods.js` alone.** A job is done with its goods in hand, one load does one job,
   and a recovery's goods are the man (S06). Contracts, compounds, the view and the AI ask it; a new job with goods goes there too.
 - **`noteBurns` runs once for the world tick, before the contracts, and once after any other command** (Q146).
 - A purchase that is refused costs nothing, in the engine and in `World.play`; bail is from the bank only, for people.
-- Tests: `goods`, `rescue_loop`; the rest in `hq`, `dialogue`, `money`, `weapons`. Questions run to Q159.
+- Tests: `goods`, `rescue_loop`; the rest in `hq`, `dialogue`, `money`, `weapons`.
 
 ## Read first
 
@@ -337,9 +346,9 @@ node tools/repin_fixture.mjs "<reason>"     # deliberate fixture re-pin
 | Path | Contents |
 |---|---|
 | `shared/` | prng, canonical byte writer + FNV-1a 64, fixedmath — **verbatim from firepower**, do not edit |
-| `engine/` | pure reducer and subsystems: state, commands, reducer, snapshot, terrain, citygen, worldprobes, pathfind, agents, detection, combat, protection, hq, contracts, jobs, goods, buildings, access, areas, civilians, raids, standoff, ai_firms, security, cameras, sensors, season, dormancy, view, mirror |
+| `engine/` | pure reducer and subsystems: state, commands, reducer, snapshot, terrain, citygen, worldprobes, pathfind, agents, detection, combat, protection, hq, contracts, jobs, goods, hands, upgrades, buildings, access, areas, civilians, raids, standoff, ai_firms, security, cameras, sensors, season, dormancy, view, mirror |
 | `server/` | all I/O: `ruleset.js` (loads `data/`), `ledger.js`, `identity.js`, `code_key.js`, `save.js` (the world on disk), `files.js`, `seating.js`, `limits.js`, `world.js` (pump, seats, event routing), `admit.js` (what a seat may send), `population.js`, `version.js`, `index.js` (HTTP and socket) |
-| `data/` | every tuned number, 15 files + `buildings/` + the `ruleset.json` manifest with an era version |
+| `data/` | every tuned number, 17 files + `buildings/` + the `ruleset.json` manifest with an era version |
 | `client/js/` | the browser client: `main.js`, `scene.js` (diorama), `minimap.js`, `terrain3d.js`, `models.js` (view-model decisions, unit-tested), `hand.js` + `handlayer.js` (weapons), `controls.js` (which button is there), `motion.js` + `smooth.js`, `cutaway.js`, `lighting.js`, `session.js` (the socket). The city: `cityscape.js`, `dressing.js`, `signs.js` + `signage.js` + `loudness.js`, `glow.js`, `citylook.js`, `bake.js`, `atmosphere.js`, `effects.js`, `traffic.js` + `trafficview.js`, `quality.js`. Interface: `zoom.js`, `toasts.js`, `keys.js`, `panes.js`, `keymark.js`, `keyhints.js`, `places.js`. Sound: `sound*.js` (S15) |
 | `client/assets/metadata/` | **all art direction**: `style_tokens.json` (materials, marks, body, Firm identity, tile palette, triangle budgets, lighting) + `asset_manifest.json` (role → builder) |
 | `client/i18n/` | `en.json` / `no.json`, key-parity enforced |
@@ -366,7 +375,7 @@ only sanctioned occurrence. `test/guards.test.js` fails the suite on a violation
   `data/*.json`, loaded by `server/ruleset.js` and passed in as `state.rules`
   (shared by reference, never hashed except its version).
 - Disable-only combat (D6): no entity-deletion event may exist. Guard-enforced.
-- **The tick order in `applyAdvanceTick` is a contract**: move → areas → perceive →
+- **The tick order in `applyAdvanceTick` is a contract**: move → areas → hands → perceive →
   alarms → heat → arrests → HQs → raids → standoffs → contracts → assaults. Reordering changes outcomes and the hash;
   `test/contracts_engine.test.js` asserts the call sequence.
 - **Keep the module graph acyclic.** When a subsystem needs to react to another

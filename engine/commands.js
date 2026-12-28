@@ -71,6 +71,7 @@ export const CMD_RESUME = 64;
 export const CMD_FALL_ASLEEP = 65;
 
 const INT = (v) => Number.isInteger(v);
+const MAYBE = (v) => v === undefined || INT(v);
 const isAiSeat = (a) => INT(a?.firmId) && INT(a.personality) && INT(a.deployTick) && INT(a.offset);
 
 // Validation is an allowlist: an unknown type or a malformed field is rejected
@@ -102,15 +103,17 @@ export function validate(command) {
     case CMD_EXIT_VEHICLE:
     case CMD_ENTER_AREA:
     case CMD_EXIT_AREA:
-    case CMD_TAKEDOWN:
     case CMD_HACK_TERMINAL:
     case CMD_HOLSTER:
       return INT(command.agentId);
     case CMD_DRAW:
       return INT(command.agentId) && INT(command.slot);
+    // Q86: whom he means, by name. A place alone is how it was said before (combat.js, targetOf).
     case CMD_USE_ITEM:
-      return INT(command.agentId) && INT(command.slot)
-        && INT(command.cellX) && INT(command.cellY);
+      return INT(command.agentId) && INT(command.slot) && MAYBE(command.targetAgentId) && MAYBE(command.patrolId)
+        && (INT(command.targetAgentId ?? command.patrolId) || (INT(command.cellX) && INT(command.cellY)));
+    case CMD_TAKEDOWN:
+      return INT(command.agentId) && MAYBE(command.targetAgentId) && MAYBE(command.guardId);
     case CMD_CUT_JUNCTION:
       return INT(command.agentId) && INT(command.junctionId);
     case CMD_LIFT_CREDENTIAL:
