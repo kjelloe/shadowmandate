@@ -1034,7 +1034,7 @@ private `dev-log.md`; here only the subjects are named). Sizes are S, M, L relat
 | **CF-6b, CF-5, CF-8** | Signage; sound; the interface tidy-up with zoom steps, keys and four phone screens (D84) | `2c6c068` | 2026-12-27 | — |
 | — | No view louder than about 3%, tubes that keep a width, the fade of the sound (D85) | `ea9c93d` | 2026-12-27 | — |
 | **HS-1, RL-1** | The loop of rescues measured and broken, goods for a job, the looter, the informant, burns by an order, bail from the bank (D83, D86, D87) | `354e0c8` | 2026-12-28 | `sm-era-13` |
-| **UP-1, WH-3a** | Three upgrades that work, hands that take time, aim by name, ENGAGE that draws, a pact that a shot ends, a charge that wants its man, rescues beside the board (D90) | — | 2026-12-28 | `sm-era-14` |
+| **UP-1, WH-3a** | Three upgrades that work, hands that take time, aim by name, ENGAGE that draws, a pact that a shot ends, a charge that wants its man, rescues beside the board (D90) | `116aac1` | 2026-12-28 | `sm-era-14` |
 
 With that CF-0 to CF-8 are built, but for what CF-9 collects. The stop of 8.3 was held on pictures (the look is approved,
 D83); **nobody but its makers has walked in the city since, and nobody has listened to the sound.**
