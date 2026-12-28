@@ -4,7 +4,7 @@ Drop-in/drop-out covert-ops game. Sibling of Fireline Command
 (`~/GIT/firepower` — the fork source, never modified from here).
 
 **Status: M0–M6 and M8 complete; M7 done but for the deploy, and PLAYABLE in a browser.
-`npm test` = 1201 green, era `sm-era-12`** (2026-12-27), plus four browser gates (`smoke`, `ui`,
+`npm test` = 1242 green, era `sm-era-12`** (2026-12-28), plus four browser gates (`smoke`, `ui`,
 `mobile`, `gallery`). The battery lane runs through GIT (`batch/README.md`). **What is next, and what a
 public server still needs: `specs/10`, section 12.** The baseline for era 12 is queued
 (`batch/tasks/0006-pacing.json`), without a response on 2026-12-27; no battery has run since era 3.
@@ -51,7 +51,25 @@ strangers play (`server/clock.js`, `ground.js`, `homeward.js`, `line.js`, `lock.
 - **Every key goes in `client/js/keys.js`.** No text under 11px, no state by colour
   alone, places never as cell numbers. A rebuilt list gives the focus back
   (`heldFocus`). A tool that cuts the connection uses `wireOf`.
-- Questions run to Q153.
+- Questions run to Q156.
+
+**Built 2026-12-28 (D88), no era:** OP-1a, ready to deploy (`server/copies.js`,
+`restore.js`, `paths.js`, `requests.js`, `preflight.js`, `tools/deploy/`; tests of the
+same names). `npm run preflight` checks the settings, `npm run restore` lists or puts
+back a daily copy, `npm run deploy` is a dry run without `--go`. Rules:
+- **Ledger and world are copied and restored together**, never one alone; the key is
+  in no copy.
+- File locations come only from `server/paths.js`. A test that starts a server
+  indirectly ends it with `endsBefore`.
+- Host values live in the gitignored `tools/deploy/deploy.env`; the remote is public.
+
+**Built 2026-12-28, no era:** CF-10, client polish (`client/js/keyhints.js`; tests in
+`keyboard`, `controls`, `art_pipeline`). Rules:
+- A key is printed on a button only where the measured layout has room.
+- **Distances are walking times at the present stance, never cells.** A speed changed in
+  `data/agents.json` also changes `tokens.walk.steps` and `laden`; a test holds them together.
+- Whatever stands over the picture goes in `overPicture()` in `main.js`, so the
+  objective arrow keeps clear of it.
 
 **Remaining in M7**: the VM deploy (7e) and native GPU perf (7f) — both need the owner's hardware.
 **M8 — opposition and site security — done** (alarms, cameras, beams, junctions, credentials, secured
@@ -316,7 +334,7 @@ node tools/repin_fixture.mjs "<reason>"     # deliberate fixture re-pin
 | `engine/` | pure reducer and subsystems: state, commands, reducer, snapshot, terrain, citygen, worldprobes, pathfind, agents, detection, combat, protection, hq, contracts, jobs, buildings, access, areas, civilians, raids, standoff, ai_firms, security, cameras, sensors, season, dormancy, view, mirror |
 | `server/` | all I/O: `ruleset.js` (loads `data/`), `ledger.js`, `identity.js`, `code_key.js`, `save.js` (the world on disk), `files.js`, `seating.js`, `limits.js`, `world.js` (pump, seats, event routing), `admit.js` (what a seat may send), `population.js`, `version.js`, `index.js` (HTTP and socket) |
 | `data/` | every tuned number, 15 files + `buildings/` + the `ruleset.json` manifest with an era version |
-| `client/js/` | the browser client: `main.js`, `scene.js` (diorama), `minimap.js`, `terrain3d.js`, `models.js` (view-model decisions, unit-tested), `hand.js` + `handlayer.js` (weapons), `controls.js` (which button is there), `motion.js` + `smooth.js`, `cutaway.js`, `lighting.js`, `session.js` (the socket). The city: `cityscape.js`, `dressing.js`, `signs.js` + `signage.js` + `loudness.js`, `glow.js`, `citylook.js`, `bake.js`, `atmosphere.js`, `effects.js`, `traffic.js` + `trafficview.js`, `quality.js`. Interface: `zoom.js`, `toasts.js`, `keys.js`, `panes.js`. Sound: `sound*.js` (S15). `render.js` is dead, only a test reads it |
+| `client/js/` | the browser client: `main.js`, `scene.js` (diorama), `minimap.js`, `terrain3d.js`, `models.js` (view-model decisions, unit-tested), `hand.js` + `handlayer.js` (weapons), `controls.js` (which button is there), `motion.js` + `smooth.js`, `cutaway.js`, `lighting.js`, `session.js` (the socket). The city: `cityscape.js`, `dressing.js`, `signs.js` + `signage.js` + `loudness.js`, `glow.js`, `citylook.js`, `bake.js`, `atmosphere.js`, `effects.js`, `traffic.js` + `trafficview.js`, `quality.js`. Interface: `zoom.js`, `toasts.js`, `keys.js`, `panes.js`, `keymark.js`, `keyhints.js`, `places.js`. Sound: `sound*.js` (S15) |
 | `client/assets/metadata/` | **all art direction**: `style_tokens.json` (materials, marks, body, Firm identity, tile palette, triangle budgets, lighting) + `asset_manifest.json` (role → builder) |
 | `client/i18n/` | `en.json` / `no.json`, key-parity enforced |
 | `test/` | suite + `helpers.js` + `fixture_hash.js` (the paired hash) + `fixtures/` |
