@@ -113,7 +113,7 @@
    "symbol": "dot"
   }
  ],
- "note_terrain": "The TILE look — the other half of Q41c, retuned 2026-08-18 to the dystopian night reference (playtest 3, finding 3; debugging/dystopia-city-01.png): colder, darker, streets kept a step brighter than the mass so navigation survives the murk, warm sodium reserved for entrances and checkpoints. Values are the authored hex; consumers convert with a plain /255, NOT through THREE.Color — colour management would sRGB-decode them and darken the ground by a factor of five.",
+ "note_terrain": "The TILE look — the other half of Q41c, retuned 2026-08-18 to the dystopian night reference (playtest 3, finding 3): colder, darker, streets kept a step brighter than the mass so navigation survives the murk, warm sodium reserved for entrances and checkpoints. Values are the authored hex; consumers convert with a plain /255, NOT through THREE.Color — colour management would sRGB-decode them and darken the ground by a factor of five.",
  "terrain": {
   "tiles": {
    "0": "#282B2E",
@@ -318,7 +318,7 @@
    "beacon": "#FF3FA4",
    "tank": "#3A4046"
   },
-  "note_districtRound2": "DC-2 (2026-08-27, ref cyperpunk-example.png): facade NEON per district - commercial pink-dominant and dense, research cool cyan, port/residential sparse and warm; INDUSTRIAL grows external pipe runs. Densities are look judgements refined against screenshots, like the massing weights.",
+  "note_districtRound2": "DC-2 (2026-08-27; the look: a rain-dark city at night, lit by pink and cyan tubes): facade NEON per district - commercial pink-dominant and dense, research cool cyan, port/residential sparse and warm; INDUSTRIAL grows external pipe runs. Densities are look judgements refined against screenshots, like the massing weights.",
   "note_park": "District character round three (playtest 13, finding 7): 'industrial area needs piping with smoke coming out, residential areas should have some parks'. Smoke is a drifting plume above the works stacks, keyed off the world tick like the faulty lamps. A park is a lawn patch with trees and a path, grown on OPEN and YARD ground inside residential districts only — the one district whose identity was still carried entirely by window temperature. density is the share of eligible open cells that become parkland."
  },
  "note_dressing": "What stands about (dressing.js). Colours are written raw, like the tiles. Shares are per cell: screens per commercial street wall, parked per street cell, vents and overhead per road cell; faulty: share of signs that flicker. rimShade: the edge of a roof against its own wall. No neon near a mark's hue (test/look_order.test.js).",
@@ -419,7 +419,7 @@
   "marker": 0.5,
   "structure": 1.0
  },
- "note_walk": "How figures move (specs/10, 3.1). turnSeconds: time to face a new direction. steps: [speed in cells a second, step in cells] for SNEAK, MOVE and HURRY; steps follow distance, never time. maxSwing: the furthest a leg swings, radians. bob: lift of the body in cells. leanHurry and leanSneak: degrees forward. sneakHeight: how far a sneaking figure keeps down, as a share of its height. sway, breathe, glance: radians, of somebody who stands about. fallSeconds: going down and getting up. doorOpens: how near, in cells, the player's own people have to come for a door to open. doorSeconds: how long he takes through it, in or out; the panel of the house waits for that. behindTicks: how far behind the newest view everybody is drawn, so that they walk at an even pace. laneSeconds: about how long a change of pavement takes.",
+ "note_walk": "How figures move (specs/10, 3.1). turnSeconds: time to face a new direction. steps: [speed in cells a second, step in cells] for SNEAK, MOVE and HURRY; steps follow distance, never time. maxSwing: the furthest a leg swings, radians. bob: lift of the body in cells. leanHurry and leanSneak: degrees forward. sneakHeight: how far a sneaking figure keeps down, as a share of its height. sway, breathe, glance: radians, of somebody who stands about. fallSeconds: going down and getting up. doorOpens: how near, in cells, the player's own people have to come for a door to open. doorSeconds: how long he takes through it, in or out; the panel of the house waits for that. behindTicks: how far behind the newest view everybody is drawn, so that they walk at an even pace. laneSeconds: about how long a change of pavement takes. laden: his speed with something in his hands, as a share. The speeds in steps and laden are the engine's on a street (data/agents.json), which walking times are told by; a test holds them to it.",
  "walk": {
   "turnSeconds": 0.1,
   "behindTicks": 1.25,
@@ -435,7 +435,8 @@
   "glance": 0.85,
   "fallSeconds": 0.6,
   "doorOpens": 0.45,
-  "doorSeconds": 0.45
+  "doorSeconds": 0.7,
+  "laden": 0.78
  },
  "note_camera": "follow: how the camera goes after the operative (specs/10, 4.3): steps shorter than deadZone cells do not move it, it looks lead cells ahead of him while he walks, and both glide. Q93. drawn: the least the picture shows while a weapon is drawn, in cells: across on a narrow screen, down on a wide one (measured on the screen, not along the ground). A target at full range (2 cells) stands 1.0 to 1.2 cells up or down the picture, and a head is 0.13 more. overscroll: how far past its usual stop at the edge of the map the camera may go meanwhile, in cells. easeSeconds: time to get there and back. The player's own zoom is never overruled (S12). steps: the zooms there are, in cells across; wheel, buttons and keys go from one to the next, a pinch ends on the nearest. default: before he has chosen, the first step that shows at least so many cells across and down, so a very wide, low window begins one step out. stepSeconds: how fast the picture goes there.",
  "camera": {
@@ -542,7 +543,7 @@
   "screen": "#6060FF",
   "backdrop": "#0B0E14"
  },
- "note_splash": "SP-1 (owner-directed, ref debugging/cyperpunk-example.png): the loadscreen's cyberpunk-dystopia grade. Street-level perspective camera; three depth layers (foreground street stage, tower skyline silhouettes, haze sky); neon signage on the facades. skyTop->skyGlow is the vertical haze gradient; skyline holds the two parallax silhouette layers (near darker, far pinker); neon is the sign palette - pink, cyan, amber, in the reference's proportions (pink dominant, cyan secondary, amber sparse).",
+ "note_splash": "SP-1 (owner-directed; the look: a street between towers at night in magenta haze, lit by pink and cyan signs): the loadscreen's cyberpunk-dystopia grade. Street-level perspective camera; three depth layers (foreground street stage, tower skyline silhouettes, haze sky); neon signage on the facades. skyTop->skyGlow is the vertical haze gradient; skyline holds the two parallax silhouette layers (near darker, far pinker); neon is the sign palette - pink, cyan, amber, in these proportions (pink dominant, cyan secondary, amber sparse).",
  "splash": {
   "skyTop": "#12102E",
   "skyMid": "#4A1C62",

@@ -5,10 +5,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { ARROWS, createKeyMark, openIn, targetAfter } from "../client/js/keymark.js";
+import { ARROWS, createKeyMark, openIn, targetAfter, markSide, MARK_SIDE, cellsForBoth, openHalf, middleFor } from "../client/js/keymark.js";
 import { isTaken, rowAfter, shortcutFor, SHORTCUTS } from "../client/js/keys.js";
 import { arrowPlace } from "../client/js/panes.js";
-import { ringShows, markLead } from "../client/js/scene.js";
+import { ringShows, DOORWAY } from "../client/js/scene.js";
+import { roomForKeys } from "../client/js/keyhints.js";
+import { FIGURE_HEIGHT } from "../client/js/asset_factory.js";
 import { json, openScene, operative, streetView, at } from "./feel_scene.js";
 import { makeWorld, placeAgent, RULES } from "./helpers.js";
 import { isPassable, TILE_COUNT } from "../engine/terrain.js";
@@ -118,24 +120,116 @@ test("SCENE: the mark stands on its cell in its own colour, and looks the same w
   assert.deepEqual(looks[0], looks[1], "it tells that somebody stands there");
 });
 
-test("SCENE: the camera goes along with the mark, in all four views, and back to him without it", async () => {
-  for (const [width, height] of [[640, 360], [390, 844]]) {
-    const stage = await flat(width, height), place = (x, y) => stage.client.groundOnScreen(x, y);
+// ── How large it is, and what the camera does about it (CF-10) ─────────────
+
+test("SCENE: the mark is of a figure's size and no cell's, and at no zoom under so many pixels", async () => {
+  const steps = TOKENS.camera.steps, tall = FIGURE_HEIGHT * TOKENS.scale.figure;
+  assert.ok(MARK_SIDE > tall && MARK_SIDE < 2 * tall, `${MARK_SIDE} of a cell beside somebody ${tall} high`);
+  for (const [width, height] of [[640, 360], [1280, 720]]) {
+    for (const cells of steps) {
+      const stage = await flat(width, height), v = view();
+      stage.client.setMark({ x: 16, y: 15 });
+      settle(stage, v, 5);
+      stage.client.zoomBy(cells / stage.client.inspect().shownCells);
+      settle(stage, v);
+      const mark = squareOf(stage), at = [];
+      mark.updateWorldMatrix(true, false);
+      const spots = mark.geometry.attributes.position;
+      for (let i = 0; i < spots.count; i++) at.push(mark.position.clone().fromBufferAttribute(spots, i).applyMatrix4(mark.matrixWorld));
+      const sideOf = Math.max(...at.map((p) => p.x)) - Math.min(...at.map((p) => p.x)), pixels = (sideOf * width) / cells;
+      assert.ok(pixels >= 15.9, `${cells} cells across ${width}: ${pixels.toFixed(1)} pixels`);
+      assert.ok(Math.abs(sideOf - markSide(cells / width)) < 0.01 && (cells > 8 || Math.abs(sideOf - Math.max(MARK_SIDE, (16 * cells) / width)) < 0.01), `${sideOf} at ${cells}`);
+      assert.ok(Math.abs(stage.client.markAcross() - pixels * Math.SQRT2) < 0.1);
+    }
+  }
+});
+
+const bothOpen = (stage, [width, height], him, mark, note) => {
+  for (const [who, [x, y]] of Object.entries({ him, mark })) {
+    const { sx, sy } = stage.client.groundOnScreen(x + 0.5, y + 0.5);
+    assert.ok(Math.abs(sx - width / 2) <= width * 0.275 && Math.abs(sy - height / 2) <= height * 0.34, `${note}: ${who} at ${sx.toFixed()},${sy.toFixed()} of ${width}x${height}`);
+  }
+};
+
+test("SCENE: the camera keeps him and the mark in the open part of the picture, in all four views, and goes back", async () => {
+  for (const size of [[640, 360], [1280, 720], [390, 844]]) {
+    const stage = await flat(...size), usual = stage.client.inspect().shownCells, home = {};
     for (let turn = 0; turn < 4; turn++) {
       settle(stage, view());
-      const home = place(16.5, 16.5);
-      stage.client.setMark({ x: 22, y: 12 });
-      settle(stage, view());
-      const { sx, sy } = place(22.5, 12.5);
-      assert.ok(Math.abs(sx - width / 2) < width * 0.28 && Math.abs(sy - height / 2) < height * 0.28, `${width}x${height}, view ${turn}: ${sx.toFixed()},${sy.toFixed()}`);
+      home[turn] = stage.client.groundOnScreen(16.5, 16.5);
+      for (const mark of [[17, 16], [18, 14], [22, 12], [16, 26], [2, 16], [1, 1]]) {
+        stage.client.setMark({ x: mark[0], y: mark[1] });
+        settle(stage, view());
+        bothOpen(stage, size, [16, 16], mark, `view ${turn}, mark ${mark}`);
+      }
       stage.client.setMark(null);
       settle(stage, view());
-      const back = place(16.5, 16.5);
-      assert.ok(Math.hypot(back.sx - home.sx, back.sy - home.sy) < 1, "the camera stayed out there");
+      const back = stage.client.groundOnScreen(16.5, 16.5);
+      assert.ok(Math.hypot(back.sx - home[turn].sx, back.sy - home[turn].sy) < 1, "the camera stayed out there");
+      assert.equal(stage.client.inspect().shownCells, usual, "and so did the zoom");
       stage.client.rotateBy(1);
     }
   }
-  assert.equal(markLead(0.2, 1.75), 0, "near him the picture does not move");
+});
+
+test("SCENE: at the edge of the city too, where the camera has its usual stop", async () => {
+  for (let turn = 0; turn < 4; turn++) {
+    const stage = await flat(), v = view({ x: at(1), y: at(1), targetX: at(1), targetY: at(1) });
+    stage.client.rotateBy(turn);
+    settle(stage, v);
+    stage.client.setMark({ x: 0, y: 5 });
+    settle(stage, v);
+    bothOpen(stage, [640, 360], [1, 1], [0, 5], `view ${turn}`);
+  }
+});
+
+test("SCENE: and in a compound", async () => {
+  const width = 24, height = 16, compound = { id: 3, width, height, tiles: new Array(width * height).fill(1), guards: [], terminals: [], occupants: [], doors: [], objective: { x: 12, y: 8 }, assetTaken: false };
+  const stage = await flat(), v = { ...view({ insideAreaId: 3, areaCol: 3, areaRow: 3 }), areas: [compound] };
+  for (let turn = 0; turn < 4; turn++) {
+    stage.client.setMark({ x: 20, y: 5 });
+    settle(stage, v);
+    for (const [x, y] of [[3, 3], [20, 5]]) {
+      const { sx, sy } = stage.client.inAreaOnScreen(x + 0.5, y + 0.5);
+      assert.ok(Math.abs(sx - 320) <= 640 * 0.275 && Math.abs(sy - 180) <= 360 * 0.34, `view ${turn}: ${x},${y} at ${sx.toFixed()},${sy.toFixed()}`);
+    }
+    stage.client.setMark(null);
+    settle(stage, v);
+    stage.client.rotateBy(1);
+  }
+});
+
+test("SCENE: the player's own zoom wins over that, and then the mark is what stays in the picture", async () => {
+  const stage = await flat(), v = view(), shown = () => stage.client.inspect().shownCells, seen = (x, y) => { const { sx, sy } = stage.client.groundOnScreen(x + 0.5, y + 0.5); return sx > 0 && sx < 640 && sy > 0 && sy < 360; };
+  settle(stage, v);
+  stage.client.setMark({ x: 24, y: 12 });
+  settle(stage, v);
+  assert.ok(shown() > 8);
+  stage.client.zoomBy(3.5 / shown());
+  settle(stage, v);
+  assert.ok(Math.abs(shown() - 3.5) < 1e-9, `${shown()} cells, and he had chosen 3.5`);
+  assert.ok(seen(24, 12) && !seen(16, 16));
+  // Until the next mark: then the camera helps again.
+  stage.client.setMark(null);
+  settle(stage, v);
+  assert.ok(Math.abs(shown() - 3.5) < 1e-9);
+  stage.client.setMark({ x: 24, y: 12 });
+  settle(stage, v);
+  assert.ok(seen(24, 12) && seen(16, 16));
+});
+
+test("near him the picture does not move for the mark, and where both cannot be had the mark wins", () => {
+  assert.equal(middleFor(0, 0, 0.5, 1), 0);
+  assert.equal(middleFor(0, 0, 1.6, 1), 0.6000000000000001);
+  assert.equal(middleFor(0, 0, 9, 1), 8);
+  assert.equal(middleFor(0, 0, -9, 1), -8);
+  assert.equal(middleFor(5, 0, 1, 1), 1, "it looks elsewhere: at the edge of the city, or because he has dragged it");
+  const picture = { width: 640, height: 360 };
+  for (const apart of [{ right: 9, down: 0 }, { right: -1, down: 6 }]) {
+    const half = openHalf(cellsForBoth(apart, picture), picture);
+    assert.ok(Math.abs(apart.right) <= 2 * half.right + 1e-9 && Math.abs(apart.down) <= 2 * half.down + 1e-9, JSON.stringify({ apart, half }));
+  }
+  assert.ok(cellsForBoth({ right: 4, down: 0 }, { ...picture, shiftX: -100 }) > cellsForBoth({ right: 4, down: 0 }, picture), "a pane takes its room");
 });
 
 test("Tab goes through the engine's targets both ways and then lets go", () => {
@@ -196,6 +290,20 @@ test("every key that the page listens for is in the list of keys", () => {
   for (const key of named) assert.ok(listed.has(key) || key === " ", `"${key}" does something and is in no list`);
 });
 
+test("a key is printed on a button only where every word of its row stays as it was", () => {
+  const row = (more = {}, bottom = 90, top = 40) => ({ top, bottom, buttons: [{ high: 44, lines: 1, top: 14, cut: false }, { high: 44, lines: 1, top: 14, cut: false, ...more }] });
+  assert.ok(roomForKeys(row(), row(), 720));
+  assert.ok(!roomForKeys(row(), row({ cut: true }), 720), "a word is cut off");
+  assert.ok(!roomForKeys(row(), row({ lines: 2, top: 7 }), 720), "it takes a second line");
+  assert.ok(!roomForKeys(row(), row({ top: 6 }), 720), "the key went under the word and pushed it up");
+  assert.ok(!roomForKeys(row(), row({ high: 58 }), 720), "the button grew");
+  assert.ok(roomForKeys(row({ lines: 2, top: 7 }), row({ lines: 1, top: 14 }), 720), "fewer lines are no harm");
+  assert.ok(roomForKeys(row({}, 700), row({}, 700), 720) && roomForKeys(row({}, 300), row({}, 350), 720) && !roomForKeys(row({}, 450), row({}, 500), 720), "the stack grows into the lower third");
+  assert.ok(!roomForKeys(row({}, 350, 300), row({}, 350, 250), 720), "the standoff stands on the lower edge and grows up over him");
+  const css = readFileSync(new URL("../client/style.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  for (const rule of css.match(/[^{}]*data-key[^{}]*\{/g)) assert.ok(rule.split(",").filter((x) => x.includes("data-key")).every((x) => /\.hinted > button|\.keys p/.test(x)), `prints a key without asking: ${rule.trim()}`);
+});
+
 // ── What gives way in the picture ──────────────────────────────────────────
 
 test("SCENE: the arrow to the objective points where it is on the screen, whichever way the camera looks", async () => {
@@ -209,7 +317,7 @@ test("SCENE: the arrow to the objective points where it is on the screen, whiche
     stage.client.rotateBy(1);
   }
   assert.equal(new Set(angles).size, 4, `the same way in several views: ${angles.join(" ")}`);
-  assert.match(MAIN, /angle: angleTo\(renderer\.groundOnScreen\(own\.x \/ 256, own\.y \/ 256\), renderer\.groundOnScreen\(arrowTo\.cellX \+ 0\.5, arrowTo\.cellY \+ 0\.5\)\)/);
+  assert.match(MAIN, /angle: angle \?\? angleTo\(renderer\.groundOnScreen\(own\.x \/ 256, own\.y \/ 256\), renderer\.groundOnScreen\(arrowTo\.cellX \+ 0\.5, arrowTo\.cellY \+ 0\.5\)\)/);
 });
 
 test("the arrow to the objective lies on nobody he could shoot at", () => {
@@ -223,10 +331,34 @@ test("the arrow to the objective lies on nobody he could shoot at", () => {
     assert.ok(apart(place, { x, y: 0 }) >= 40, `target at ${x}`);
     if (place.tip.x !== free.tip.x) moved++;
   }
-  const pane = { left: 60, right: 300, top: -100, bottom: 100 };
-  assert.equal(arrowPlace({ angle: 0, width: 640, height: 360, pane }), null, "half behind a pane");
-  assert.deepEqual(arrowPlace({ angle: Math.PI, width: 640, height: 360, pane }).tip.x, -free.tip.x);
+  const behind = [{ left: 30, right: 300, top: -100, bottom: 100 }];
+  assert.equal(arrowPlace({ angle: 0, width: 640, height: 360, behind }), null, "half behind a pane");
+  assert.deepEqual(arrowPlace({ angle: Math.PI, width: 640, height: 360, behind }).tip.x, -free.tip.x);
   assert.ok(moved > 0 && none > 0 && none < 20, `${moved} moved, ${none} left out`);
+});
+
+test("neither the arrow nor what is written at it lies on anything of the page, whichever way it points", () => {
+  // A standoff at the lower edge, the stacks and the radar, as they stand at 640x360.
+  const label = { width: 52, height: 14 }, size = { width: 640, height: 360 };
+  const behind = [{ left: -128, right: 128, top: 84, bottom: 172 }, { left: -312, right: -164, top: -134, bottom: -40 }, { left: 164, right: 312, top: -134, bottom: 50 }, { left: -312, right: -204, top: 64, bottom: 172 }, { left: -136, right: 170, top: -172, bottom: -136 }];
+  const over = (q, wide, high, b) => q.x + wide > b.left && q.x - wide < b.right && q.y + high > b.top && q.y - high < b.bottom;
+  let moved = 0;
+  for (let i = 0; i < 72; i++) {
+    const angle = (i / 72) * 2 * Math.PI, place = arrowPlace({ angle, ...size, behind, label }), alone = arrowPlace({ angle, ...size, label });
+    assert.ok(place, `no arrow at ${i * 5} degrees`);
+    for (const b of behind) assert.ok(!over(place.tip, 11, 11, b) && !over(place.text, 26, 7, b), `at ${i * 5} degrees`);
+    // The triangle begins at the tip's place and goes 11 pixels on.
+    const middle = { x: place.tip.x + 5.5 * Math.cos(angle), y: place.tip.y + 5.5 * Math.sin(angle) };
+    const [wide, high] = [[11, 14], [14, 11]].map(([a, b]) => (a * Math.abs(Math.cos(angle)) + b * Math.abs(Math.sin(angle))) / 2);
+    assert.ok(!over(middle, wide, high, { left: place.text.x - 26, right: place.text.x + 26, top: place.text.y - 7, bottom: place.text.y + 7 }), `the arrow lies on its own words at ${i * 5} degrees`);
+    if (Math.hypot(place.tip.x - alone.tip.x, place.tip.y - alone.tip.y) > 1) moved++;
+  }
+  assert.ok(moved > 5 && moved < 72, `${moved}`);
+  // Something that only the words would lie on.
+  const thin = arrowPlace({ angle: 0, ...size, label, behind: [{ left: 66, right: 72, top: -20, bottom: 20 }] }), free = arrowPlace({ angle: 0, ...size, label });
+  assert.ok(free.text.x - 26 < 72 && free.tip.x > 100 && thin.tip.x !== free.tip.x, "the words lie on it");
+  const asked = MAIN.slice(MAIN.indexOf("function overPicture("), MAIN.indexOf("function placeArrow("));
+  for (const what of ["#hud button", "#standoff", ".overlay", ".toast", "#minimap", "#evac"]) assert.ok(asked.includes(what), `${what} is not asked about`);
 });
 
 const ringsOf = (stage, colour) => { const out = []; stage.scene.traverseVisible((o) => { if (o.userData.role === "hud" && o.material.color && `#${o.material.color.getHexString().toUpperCase()}` === colour) out.push(o); }); return out; };
@@ -286,6 +418,39 @@ test("SCENE: he goes in through the door that opens for him, and comes out of it
   const later = await flat(640, 360, tiles);
   later.draw(inside);
   assert.equal(later.people("agent").length, 0);
+});
+
+test("SCENE: the doorway he uses is framed, in front of any wall, in all four views, and only while he is in it", async () => {
+  const tiles = new Array(SIZE * SIZE).fill(4);
+  for (let x = 0; x < SIZE; x++) tiles[17 * SIZE + x] = 1;
+  tiles[16 * SIZE + 16] = 5;
+  const house = { id: 7, kind: 0, cellX: 16, cellY: 16, exitX: -1, exitY: -1 }, half = Math.round(TOKENS.walk.doorSeconds * 30);
+  const outside = { ...view({ detection: 1 }), buildings: [house] }, inside = { ...view({ state: 4, insideBuildingId: 7, detection: 1 }), buildings: [house] };
+  const stage = await flat(640, 360, tiles);
+  const doorway = () => { let d = null; stage.scene.traverseVisible((o) => { if (o.userData.role === "doorway") d = o; }); return d; };
+  for (let turn = 0; turn < 4; turn++) {
+    settle(stage, outside);
+    assert.equal(doorway(), null, "there is a frame before he goes");
+    for (let i = 0; i < half; i++) stage.draw(inside);
+    const d = doorway();
+    assert.ok(d, `view ${turn}: not framed`);
+    for (const part of d.children) assert.ok(part.material.depthTest === false && part.material.opacity > 0.3, "a wall may not hide it");
+    assert.equal(`#${d.userData.frame.material.color.getHexString().toUpperCase()}`, TOKENS.marks.agentNoticed, "it is in the colour of his own ring");
+    // Round the door that stands there, and seen from the front or from behind, never edge on.
+    let leaf = null;
+    stage.scene.traverseVisible((o) => { if (o.name === "leafL") leaf = o; });
+    const at_ = leaf.getWorldPosition(leaf.position.clone());
+    assert.ok(Math.abs(at_.z - d.position.z) < 0.05 && Math.abs(at_.x - d.position.x) < DOORWAY.wide, `${at_.x},${at_.z} and ${d.position.x},${d.position.z}`);
+    const turned = d.rotation.y - (Math.PI / 4 + (turn * Math.PI) / 2);
+    assert.ok(Math.abs(Math.cos(turned)) > 0.6, `view ${turn} sees it edge on`);
+    settle(stage, inside);
+    assert.equal(doorway(), null, "it stays when he is inside");
+    stage.client.rotateBy(1);
+  }
+  // Nobody else has one: a rival who goes from the picture at a door leaves nothing.
+  const rival = { id: 5, firmId: 1, x: at(16), y: at(16), facing: 0, state: 1, detection: 0, drawn: 0, protected: 0 }, away = { ...view({ x: at(24), targetX: at(24), y: at(17), targetY: at(17) }), buildings: [house] };
+  settle(stage, { ...away, rivals: [rival] });
+  for (let i = 0; i < half; i++) { stage.draw(away); assert.equal(doorway(), null); }
 });
 
 test("SCENE: with less motion wanted, the mark, the camera and the door have no way to go", async () => {

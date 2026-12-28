@@ -141,11 +141,12 @@ button[aria-busy="true"] { border-bottom-color: var(--amber); filter: brightness
 button.asking { border-color: var(--amber); box-shadow: 0 0 0 1px var(--amber); }
 button.refused { border-color: var(--burn); box-shadow: 0 0 0 1px var(--burn); animation: refused .3s; }
 @keyframes refused { 25% { translate: -3px 0; } 75% { translate: 3px 0; } }
-/* The key that presses it, where there is a keyboard (keys.js). */
-.keys [data-key]::after, kbd { font: 600 .69rem/1.4 var(--type-body); letter-spacing: 0; color: var(--type-menu-dim);
+/* The key that presses it, where there is a keyboard (keys.js) and, on a button, room for it
+   (keyhints.js puts `hinted` on the buttons' parent). */
+.hinted > button[data-key]::after, .keys p[data-key]::after, kbd { font: 600 .69rem/1.4 var(--type-body); letter-spacing: 0; color: var(--type-menu-dim);
   border: 1px solid var(--line); border-radius: 2px; padding: 0 .3em; background: rgba(12,14,18,.6); }
-.keys [data-key]::after { content: attr(data-key); margin-left: .5em; }
-.keys button[aria-pressed="true"][data-key]::after { color: var(--ink); }
+.hinted > button[data-key]::after, .keys p[data-key]::after { content: attr(data-key); margin-left: .5em; }
+.hinted > button[aria-pressed="true"][data-key]::after { color: var(--ink); }
 /* Sentences among the columns: they wrap, the columns are short enough not to. */
 #debrief-terminal { margin: 0; max-width: 100%; white-space: pre-wrap; font-size: clamp(11px, 3vw, 15px); line-height: 1.5; }
 #elsewhere { text-align: center; }
@@ -245,7 +246,7 @@ button.refused { border-color: var(--burn); box-shadow: 0 0 0 1px var(--burn); a
   position: relative; overflow: hidden; min-width: 7.2rem; line-height: 1.1; }
 #hand .state { font-size: .69rem; opacity: .8; letter-spacing: normal; text-transform: none; }
 #hand .busy { position: absolute; left: 0; bottom: 0; height: 4px; width: 0; background: var(--amber); }
-.keys #hand [data-key]::after { position: absolute; right: .35rem; bottom: .35rem; }
+#hand.hinted button::after { grid-area: 1 / 2 / 3 / 3; align-self: center; }
 /* The first one matters most. What does not fit above the radar is not shown at all: it
    would begin a second column, and that one starts outside. */
 #notices { display: flex; flex-flow: column wrap; align-content: flex-start; align-items: flex-start; gap: var(--step) 40rem;
@@ -424,13 +425,6 @@ button.refused { border-color: var(--burn); box-shadow: 0 0 0 1px var(--burn); a
   #standoff-answer { margin: 0; font-size: .7rem; }
   .overlay { padding: .5rem .6rem; }
 }
-/* Where the chips are no wider than their words, the key stands under them. */
-@media (max-height: 480px), (max-width: 899px) {
-  .chips button, #actions button { position: relative; }
-  .keys :is(#stance, #actions) button { padding-bottom: 9px; }
-  .keys :is(#stance, #hand, #actions) [data-key]::after { position: absolute; right: .12rem; bottom: .12rem; margin: 0; line-height: 1; }
-  .keys #hand button { align-content: start; padding-top: .15rem; }
-}
 /* Upright: the banner has the second row to itself, and he stands in the lower middle. */
 @media (orientation: portrait) {
   #hud-top { grid-template-columns: auto 1fr; }
@@ -518,11 +512,12 @@ button.refused { border-color: var(--burn); box-shadow: 0 0 0 1px var(--burn); a
    the job, so the player is never left hunting for where to go. */
 #objective-arrow { position: absolute; left: 50%; top: 50%; width: 0; height: 0;
   pointer-events: none; }
-#objective-arrow span { position: absolute; display: block; width: 0; height: 0;
+/* Half of its height up, so that its middle is where it is put and turned about. */
+#objective-arrow span { position: absolute; top: -7px; display: block; width: 0; height: 0;
   border-left: 11px solid var(--teal); border-top: 7px solid transparent;
   border-bottom: 7px solid transparent; transform-origin: 0 50%;
   filter: drop-shadow(0 0 3px rgba(83,214,198,.7)); }
-#objective-distance { position: absolute; color: var(--teal); font-size: .72rem;
+#objective-distance { position: absolute; color: var(--teal); font-size: .72rem; white-space: nowrap; text-transform: none; letter-spacing: 0;
   transform: translate(-50%, -50%); text-shadow: 0 0 4px #0F1114; }
 
 /* The building overlay. The portrait is the D38 joke made visible — you should

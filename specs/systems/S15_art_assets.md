@@ -307,7 +307,9 @@ station et al) — the owner ruled anchors first; landmarks are a later slice.
   over the move order's actual endpoint, depth-free like the other HUD marks.
 
 
-## SP-1 + DC-2 — the cyberpunk grade (2026-08-27, ref debugging/cyperpunk-example.png)
+## SP-1 + DC-2 — the cyberpunk grade (2026-08-27)
+
+The look: a street between towers at night, wet and dark, in magenta haze, lit by pink and cyan signs
 
 **Splash (SP-1)**: street-level perspective camera over the existing
 choreography; canvas-painted parallax skylines (pixel windows, two
@@ -407,7 +409,9 @@ gardens, masts and tanks were already in (playtest 5); this pass closes the
   street zoom. **The cut-away** thins out toward its rim.
 - **Marks added with CF-9**: `keyMark` (the arrow keys' mark and Tab's target), blue, at least 25 degrees of hue
   from every other mark, and the one square thing among the rings; drawn over houses like them. Rings of places go
-  down to a fifth while he stands in them.
+  down to a fifth while he stands in them. Since CF-10 it is of a figure's size, not a cell's (S12).
+- **The doorway he uses** (CF-10): a flat frame in the colour of his ring with a pane of `body.indoors` in it, drawn over houses, for
+  `walk.doorSeconds`. Not a mark: it is there only while he is in the door, and has no line in the legend.
 
 **The reference set (ruling Q56).** `debugging/look/`, tracked: a street in each of
 the six districts by night and by day, and the commercial one in all four views,

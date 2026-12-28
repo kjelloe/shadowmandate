@@ -43,6 +43,24 @@ export const overTargets = (page, range = 2) => page.evaluate((range) => {
   return { places: places.length, used: [...used], out, messages: document.querySelectorAll(".toast").length };
 }, range);
 
+// The arrow to the objective in every direction there is: what of it lies over what. With a job
+// running and the objective off the picture. `shown`: in how many of them it had a place.
+export const roundTheArrow = (page, steps = 48) => page.evaluate((steps) => {
+  const others = [...document.querySelectorAll("#hud button, .pill, #mission-banner, #minimap, .toast, #evac, #offline, #standoff, .overlay")].filter((el) => el.checkVisibility()).map((el) => [el.id || el.textContent, el.getBoundingClientRect()]);
+  const him = window.__smFigure(), out = new Set();
+  if (him) others.push(["the operative", him]);
+  let shown = 0;
+  for (let i = 0; i < steps; i++) {
+    if (!window.__smPointAt((i / steps) * 2 * Math.PI)) continue;
+    shown++;
+    const parts = ["objective-tip", "objective-distance"].map((id) => [id, document.getElementById(id).getBoundingClientRect()]);
+    for (const [part, a] of parts) for (const [name, b] of [...others, ...parts.filter(([id]) => id !== part)]) {
+      if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) out.add(`${part} / ${name} at ${Math.round((i * 360) / steps)} degrees`);
+    }
+  }
+  return { shown, steps, out: [...out] };
+}, steps);
+
 // What a phone with a notch leaves free.
 export async function setNotch(cdp, { width, height }, on = true) {
   const insets = !on ? { left: 0, right: 0, top: 0, bottom: 0 }
@@ -75,9 +93,10 @@ export const LEAST_TEXT = 11;
 export const readLayout = (page, { show = [], tap = 44 } = {}) => page.evaluate(({ show, tap, least }) => {
   const forced = show.map((id) => document.getElementById(id)).filter((el) => el?.hidden);
   for (const el of forced) el.hidden = false;
+  if (forced.length) window.__smPointAt?.();              // the arrow gives way to what has come
   const CONTROL = "button, input, [role=button], [role=tab], #zone-districts li, #zone-map";
   const PANE = ".overlay, #standoff, #evac, #offline, #intro-card, .intro-note";
-  const SIGN = ".pill, #mission-banner, #minimap, .toast, #recovery, #sound-note, #refused, #splash-terminal, #debrief-terminal, #zone-hint, #zone-near, #claim-error, .screen > h1, .screen > h2, .screen > p";
+  const SIGN = "#objective-tip, #objective-distance, .pill, #mission-banner, #minimap, .toast, #recovery, #sound-note, #refused, #splash-terminal, #debrief-terminal, #zone-hint, #zone-near, #claim-error, .screen > h1, .screen > h2, .screen > p";
   const css = getComputedStyle(document.documentElement);
   const inset = (side) => parseFloat(css.getPropertyValue(`--safe-${side}`)) || 0;
   const safe = { left: inset("l"), top: inset("t"), right: innerWidth - inset("r"), bottom: innerHeight - inset("b") };
@@ -124,11 +143,13 @@ export const readLayout = (page, { show = [], tap = 44 } = {}) => page.evaluate(
     const el = letters.currentNode.parentElement;
     if (letters.currentNode.data.trim() && !/SCRIPT|STYLE/.test(el.tagName) && there(el)) sized(el, getComputedStyle(el));
   }
-  for (const el of document.querySelectorAll("[data-key]")) { const after = getComputedStyle(el, "::after"); if (there(el) && !/^(none|normal)$/.test(after.content)) sized(el, after); }
+  // The keys that are printed on buttons (keyhints.js): how many there are.
+  let hints = 0;
+  for (const el of document.querySelectorAll("[data-key]")) { const after = getComputedStyle(el, "::after"); if (there(el) && !/^(none|normal)$/.test(after.content)) { sized(el, after); hints++; } }
   // A line that is there for the page and that nobody can see, because its stack is full.
   const unseen = [...document.querySelectorAll("#notices .pill")].filter(there).filter((el) => { const a = boxOf(el), b = seen(el); return !real(b) || (b.right - b.left) * (b.bottom - b.top) < 0.98 * (a.right - a.left) * (a.bottom - a.top); }).map(nameOf);
   const out = {
-    text, tiny: [...tiny], unseen,
+    text, tiny: [...tiny], unseen, hints,
     controls: controls.length, smallest: controls.length ? Math.min(...controls.flatMap(size)) : null,
     small, overlaps, outside: things.filter(whole).map((x) => x.name), cut: things.filter(cutOff).map((x) => x.name),
     sideways: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,

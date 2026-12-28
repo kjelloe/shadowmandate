@@ -16,7 +16,7 @@ import { spawn } from "node:child_process";
 import { launchBrowser } from "./browser.mjs";
 import { claimPort } from "./port.mjs";
 import { askFor, QUIET } from "./stage.mjs";
-import { wireOf } from "./layout.mjs";
+import { wireOf, readLayout, roundTheArrow, FAULTS } from "./layout.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -186,9 +186,22 @@ async function keysOnly(browser, url, check, proc, failures) {
   check("in each of the four views an arrow moves the mark that way on the screen, and Esc takes it away", !wrong.length && x.mark === null && x.quarter === 0, wrong.join(" "));
   check("and none of it sent him anywhere", wire.orders === 0 && say(x.goal) === say(x.cell), `${wire.orders} orders, ${say(x)}`);
   for (let i = 0; i < 4; i++) await key(i % 2 ? "ArrowRight" : "ArrowDown");
-  await sleep(600);
+  await sleep(900);
   const aim = (await read()).mark, over = await page.evaluate(({ sx, sy }) => document.elementFromPoint(sx, sy)?.id, aim);
   check("the mark is in the open part of the picture, under no button", over === "view", say({ aim, over }));
+  // Eight cells out in each direction: he and the mark are both to be seen, and the mark is small.
+  const astray = [];
+  for (const arrow of Object.keys(ways)) {
+    await key("Escape");
+    for (let i = 0; i < 8; i++) await key(arrow);
+    await sleep(1200);
+    const y = await page.evaluate(() => { const him = window.__smFigure(), mark = window.__smMark(), on = (x, y) => document.elementFromPoint(x, y)?.id === "view"; return { him: on((him.left + him.right) / 2, (him.top + him.bottom) / 2), mark: on(mark.sx, mark.sy), share: mark.across / innerWidth, across: mark.across }; });
+    if (!y.him || !y.mark || y.share > 0.12 || y.across < 20) astray.push(say({ arrow, ...y }));
+  }
+  check("he stays in the picture, under nothing, while the mark goes away from him, and the mark is no wider than an eighth of it", !astray.length, astray.join(" "));
+  await key("Escape");
+  for (let i = 0; i < 4; i++) await key(i % 2 ? "ArrowRight" : "ArrowDown");
+  await sleep(300);
   const from = x.cell;
   await key("Enter");
   x = await until((y) => say(y.cell) !== say(from), 160);
@@ -247,9 +260,11 @@ async function keysOnly(browser, url, check, proc, failures) {
 
   await askFor(proc, "standoff", x.firm);
   await until((y) => y.standoff);                          // and at once, while it is still shut for a finger
+  const answers = await page.evaluate(() => new Set([...document.querySelectorAll("#standoff [data-choice]")].map((b) => Math.round(b.getBoundingClientRect().top))).size);
   await key("w");
   x = await until((y) => /WITHDRAW/.test(y.answer), 30);
   check("a standoff is answered with a key, in time", /WITHDRAW/.test(x.answer), say(x));
+  check("and its answers stand in one row in a low window, whatever is printed on them", answers === 1, `${answers} rows`);
 
   // The line is cut under him.
   wire.drop();
@@ -478,9 +493,34 @@ async function main() {
     const stance = () => page.evaluate(() => window.__smView.agents.find((a) => a.state === 1)?.stance);
     const cells = () => page.evaluate(() => window.__smCamera().cells);
     const settle = async (read, ok) => { let x = await read(); for (let i = 0; i < 40 && !ok(x); i++) { await sleep(150); x = await read(); } return x; };
-    const printed = await evalT(() => ({ on: document.documentElement.classList.contains("keys"),
-      sneak: getComputedStyle(document.querySelector("#stance button"), "::after").content }), undefined, "read the key on a button");
-    check("where there is a mouse the keys are printed on the buttons", printed.on && printed.sneak === '"1"', JSON.stringify(printed));
+    // The keys are printed where the words have room for them, and nothing is cut off or moved
+    // by them; in a low window they are in the list only (CF-10). In both languages.
+    const printed = (page) => page.evaluate(() => ({ on: document.documentElement.classList.contains("keys"),
+      sneak: getComputedStyle(document.querySelector("#stance button"), "::after").content, list: document.querySelectorAll("#key-list li").length,
+      lines: [...document.querySelectorAll("#stance button")].map((b) => { const r = document.createRange(); r.selectNodeContents(b); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; }) }));
+    const inWindow = async (page, language) => {
+      const wrong = [], rows = [];
+      for (const [width, height, room] of [[1280, 720, true], [1024, 600, true], [844, 390, false], [640, 360, false]]) {
+        await page.setViewportSize({ width, height });
+        await sleep(900);
+        const keys = await printed(page), got = await readLayout(page, { tap: 36 }), faults = FAULTS.flatMap((k) => got[k].map((x) => `${k}: ${x}`));
+        rows.push(`${width}x${height} ${keys.sneak}`);
+        if (!keys.on || (keys.sneak === '"1"') !== room || keys.list < 15 || keys.lines.some((n) => n !== 1) || faults.length) wrong.push(JSON.stringify({ width, height, keys, faults }));
+      }
+      check(`the keys are on the buttons where there is room, and else in the list only, ${language}`, !wrong.length, `${rows.join(", ")}: ${wrong.join(" ")}`);
+    };
+    await inWindow(page, "in English");
+    {
+      const other = await (await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: "nb-NO" })).newPage();
+      await other.goto(url, { waitUntil: "networkidle" });
+      await other.click("#drop-in");
+      await other.click("#zone-districts li");
+      await other.waitForSelector("#intro", { state: "visible" });
+      await other.click("#intro-dismiss");
+      await sleep(6000);
+      await inWindow(other, "in Norwegian");
+      await other.context().close();
+    }
     await page.keyboard.press("3");
     const hurried = await settle(stance, (x) => x === 2);
     await page.keyboard.press("1");
@@ -685,6 +725,11 @@ async function main() {
     });
     check("accepting a contract reveals the objective", !objective.hidden && objective.text.length > 0,
       JSON.stringify(objective));
+
+    check("how far it is, is said as a time to walk", /, \d+(½)? (s|min) walk$|right here$/.test(objective.text), objective.text);
+    await evalT(() => { document.querySelector("#cityinfo .close").click(); }, undefined, "close City Info");
+    const round = await roundTheArrow(page);
+    check("the arrow to it lies on nothing, whichever way it points", round.shown >= 36 && !round.out.length, JSON.stringify(round));
 
     // --- may anybody be attacked in this street? ---------------------------
     const street = await evalT(async () => {

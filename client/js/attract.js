@@ -119,7 +119,7 @@ function buildStage(canvas) {
   scene.add(key);
   scene.add(new THREE.AmbientLight(new THREE.Color(L.ambient.color), L.ambient.intensity));
 
-  // ── SP-1: the cyberpunk grade (tokens.splash; ref cyperpunk-example.png) ──
+  // ── SP-1: the cyberpunk grade (tokens.splash) ──
   // Three depth layers behind the stage: a vertical haze gradient sky, a FAR
   // skyline washed toward the glow, a NEAR skyline darker and sharper. Both
   // silhouettes are canvas-painted textures — towers with pinprick windows —

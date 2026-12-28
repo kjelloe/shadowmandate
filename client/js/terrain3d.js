@@ -536,7 +536,7 @@ export function blockMassing(tiles, size, seed, districts = null) {
         if (front && !shop && hash2(seed ^ 0xb125, x, y) < FACADE.binChance) {
           decor.push({ kind: "bin", ...on(front), along: hash2(seed ^ 0xb126, x, y) < 0.5 ? -0.3 : 0.3 });
         }
-        // DC-2 (ref cyperpunk-example.png): NEON on the street faces — the
+        // DC-2: NEON on the street faces — the
         // commercial identity lever. The roll picks colour and shape too, so
         // one hash decides the whole sign and reruns are stable.
         if (face && styleCfg?.neon && storeys >= 3

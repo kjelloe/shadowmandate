@@ -17,16 +17,20 @@ export function pictureShift({ width, height, left = 0, pane = null }) {
 }
 
 // Where the arrow to the objective stands: as far from the middle as it can be without lying
-// on somebody he could shoot at or half behind a pane, or null. `clear`: what has to be seen,
-// `pane`: its box, both from the middle, in pixels. The number of cells stands on the inner
-// side of it.
-const ARROW = [0.34, 0.27, 0.38], APART = 40, INNER = 26;
-export function arrowPlace({ angle, width, height, clear = [], pane = null }) {
-  const at = (r) => ({ x: Math.cos(angle) * r, y: Math.sin(angle) * r });
+// on somebody he could shoot at or over anything of the page (CF-10), or null. `clear`: who has
+// to be seen; `behind`: the boxes of what stands over the picture; `label`: the size of what is
+// written on the inner side of it. All from the middle, in pixels.
+const ARROW = [0.34, 0.27, 0.38, 0.22, 0.18], APART = 40, INNER = 26, TIP = 13, HALF = 9, GAP = 3;
+const within = (q, wide, high, b) => q.x + wide > b.left - GAP && q.x - wide < b.right + GAP && q.y + high > b.top - GAP && q.y - high < b.bottom + GAP;
+export function arrowPlace({ angle, width, height, clear = [], behind = [], label = { width: 0, height: 0 } }) {
+  const at = (r) => ({ x: Math.cos(angle) * r, y: Math.sin(angle) * r }), wide = label.width / 2, high = label.height / 2;
+  // As far in as the writing needs in this direction, not to lie under the arrow (which goes 11
+  // pixels on from its place, and is HALF of 18 to every side of its middle).
+  const inner = Math.max(INNER, Math.min((wide + HALF) / (Math.abs(Math.cos(angle)) || 1e-9), (high + HALF) / (Math.abs(Math.sin(angle)) || 1e-9)) - 4);
   for (const share of ARROW) {
-    const r = Math.min(width, height) * share, tip = at(r), text = at(r - INNER);
-    const behind = (q) => pane && q.x > pane.left - 14 && q.x < pane.right + 14 && q.y > pane.top - 14 && q.y < pane.bottom + 14;
-    if (![tip, text].some(behind) && clear.every((p) => [tip, text].every((q) => Math.hypot(p.x - q.x, p.y - q.y) >= APART))) return { tip, text };
+    const r = Math.min(width, height) * share, tip = at(r), text = at(r - inner);
+    if (behind.some((b) => within(tip, TIP, TIP, b) || within(text, wide, high, b))) continue;
+    if (clear.every((p) => [tip, text].every((q) => Math.hypot(p.x - q.x, p.y - q.y) >= APART))) return { tip, text };
   }
   return null;
 }

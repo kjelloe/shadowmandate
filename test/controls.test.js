@@ -21,7 +21,9 @@ import { worldNews } from "../engine/dormancy.js";
 import { World, relevantTo } from "../server/world.js";
 import { RULES, makeWorld, placeAgent } from "./helpers.js";
 import { json } from "./feel_scene.js";
-import { whereIs, placeText } from "../client/js/places.js";
+import { whereIs, placeText, secondsFor, timeText } from "../client/js/places.js";
+import { stepSpeed } from "../engine/agents.js";
+import { T_STREET } from "../engine/terrain.js";
 
 const EN = json("client/i18n/en.json"), NO = json("client/i18n/no.json");
 const both = (key) => { assert.ok(EN[key], `en has no ${key}`); assert.ok(NO[key], `no has no ${key}`); };
@@ -340,25 +342,44 @@ test("a looted cache and a new tier say what they are, with their number", () =>
   for (const type of ["cacheLooted", "tierUnlocked", "carryDropped", "surveillancePass"]) both(toastsFor([{ type }], 0)[0].key);
 });
 
-test("a place is a district and a distance from him, on the map the client was given", () => {
+const WALK = JSON.parse(readFileSync(new URL("../client/assets/metadata/style_tokens.json", import.meta.url), "utf8")).walk;
+
+test("walking times are told by the engine's own speeds on a street, for every way to walk", () => {
+  const { map, size } = makeWorld(), i = map.cells.indexOf(T_STREET), him = { x: (i % size) * 256 + 128, y: Math.floor(i / size) * 256 + 128 };
+  for (const stance of [0, 1, 2]) for (const carryKind of [0, 1]) {
+    const real = (stepSpeed(RULES.agents, map, { ...him, stance, carryKind }) * 10) / 256;       // cells a second
+    const told = 60 / secondsFor({ agents: [{ id: 0, state: 1, stance, carryKind }] }, 60, WALK);
+    assert.ok(Math.abs(told / real - 1) < 0.07, `stance ${stance}, hands ${carryKind ? "full" : "free"}: ${told.toFixed(3)} for ${real.toFixed(3)}`);
+  }
+  const t = (key, n) => EN[key].replace("{0}", n);
+  assert.deepEqual([0.4, 12, 43, 87, 88, 118, 151, 290].map((s) => timeText(s, t)), ["5 s", "10 s", "45 s", "85 s", "1\u00bd min", "2 min", "2\u00bd min", "5 min"]);
+});
+
+test("a place is a district and the walk to it, on the map the client was given", () => {
   const state = street(1), view = viewOf(state), [me] = view.agents, x = me.x >> 8, y = me.y >> 8;
   const map = { owner: Array.from(state.districtOwner), traits: state.districts.map((d) => d.trait) };
   const t = (key, ...args) => { assert.ok(EN[key], key); return EN[key].replace(/\{(\d)\}/g, (_, i) => args[i]); };
   for (const [dx, dy, wind] of [[8, 0, "east"], [0, 8, "south"], [-3, -3, "north-west"], [6, 1, "east"], [0, -3, "north"]]) {
-    const where = whereIs(view, map, x + dx, y + dy), trait = map.traits[map.owner[(y + dy) * view.size + x + dx]];
+    const where = whereIs(view, map, x + dx, y + dy, WALK), walk = timeText((Math.abs(dx) + Math.abs(dy)) / WALK.steps[me.stance][0], t), trait = map.traits[map.owner[(y + dy) * view.size + x + dx]];
     const district = EN[`trait.${["industrial", "residential", "commercial", "government", "research", "port"][trait]}`];
-    assert.equal(placeText(where, t, true), `${district}, ${Math.abs(dx) + Math.abs(dy)} cells ${wind}`);
-    assert.equal(placeText(where, t), `${district}, ${Math.abs(dx) + Math.abs(dy)} cells`);
+    assert.equal(placeText(where, t, true), `${district}, ${walk} walk ${wind}`);
+    assert.equal(placeText(where, t), `${district}, ${walk} walk`);
   }
-  assert.match(placeText(whereIs(view, map, x, y), t), /right here/);
+  assert.match(placeText(whereIs(view, map, x, y, WALK), t), /right here/);
   // A district is what the map says and not the nearest core.
   const odd = map.owner.findIndex((id, i) => map.traits[id] !== districtUnder(view, i % view.size, Math.floor(i / view.size)).trait);
   assert.ok(odd >= 0, "the test needs a cell where the two differ");
-  assert.equal(whereIs(view, map, odd % view.size, Math.floor(odd / view.size)).traitKey, TRAIT_KEYS[map.traits[map.owner[odd]]]);
+  assert.equal(whereIs(view, map, odd % view.size, Math.floor(odd / view.size), WALK).traitKey, TRAIT_KEYS[map.traits[map.owner[odd]]]);
   // In custody he is counted from his HQ; with neither, there is no distance to tell.
   const held = { ...view, agents: [{ ...me, state: HELD }], hq: { cellX: 5, cellY: 5 } };
-  assert.equal(whereIs(held, map, 9, 5).cells, 4);
-  assert.ok(!/\d/.test(placeText(whereIs({ ...held, hq: null }, map, 9, 5), t)));
+  assert.ok(Math.abs(whereIs(held, map, 9, 5, WALK).seconds - 4 / WALK.steps[1][0]) < 1e-9);
+  assert.ok(!/\d/.test(placeText(whereIs({ ...held, hq: null }, map, 9, 5, WALK), t)));
+});
+
+test("no line on the page counts in cells", () => {
+  for (const [texts, word] of [[EN, /\bcells?\b/i], [NO, /\b(ruter?|celler?)\b/i]]) {
+    for (const [key, text] of Object.entries(texts)) assert.ok(!word.test(text), `${key}: ${text}`);
+  }
 });
 
 test("nowhere on the page is a place given in cell numbers", () => {

@@ -35,7 +35,8 @@ import { createWheel } from "./zoom.js";
 import { createToasts, placeFor, PLACES } from "./toasts.js";
 import { SHORTCUTS, PRINTED, shortcutFor, isTaken, tabAfter, rowAfter } from "./keys.js";
 import { createKeyMark, openIn, targetAfter } from "./keymark.js";
-import { whereIs, placeText } from "./places.js";
+import { whereIs, placeText, secondsFor, timeText } from "./places.js";
+import { createKeyHints } from "./keyhints.js";
 import { pictureShift, arrowPlace } from "./panes.js";
 import { isLate } from "./smooth.js";
 
@@ -66,6 +67,7 @@ const show = (id) => {
   // rule that stopped the main diorama drawing behind hidden screens.
   if (id === "splash") attract?.start(); else attract?.stop();
   sound.screen(id);
+  printHints();
   if (byKey) focusOn({ splash: "#drop-in", debrief: "#debrief-return", elsewhere: "#take-over", world: "#view" }[id]);
 };
 // Whoever plays with the keyboard has the focus where he goes on; for a mouse or a finger it
@@ -74,6 +76,8 @@ let byKey = false;
 document.addEventListener("keydown", () => { byKey = true; }, true);
 document.addEventListener("pointerdown", () => { byKey = false; }, true);
 const focusOn = (to) => { const el = typeof to === "string" ? $(to) : to; if (el?.checkVisibility() && !el.closest("[inert]")) el.focus({ preventScroll: true }); };
+const keyHints = createKeyHints(PRINTED.map(([, , selector]) => selector).join());
+const printHints = () => { if (root.classList.contains("keys")) keyHints(); };
 // The focus went with what had it.
 const focusIsLost = () => !document.activeElement || document.activeElement === document.body || !document.activeElement.checkVisibility();
 // A list that is made anew takes the button he stands on with it. Returns what gives him the
@@ -117,7 +121,7 @@ $("#drop-in").textContent = t("splash.dropIn");
 // A pane never covers a control: the stylesheet gives each its place, and puts away what
 // would have been under it (`paned`, `city-open`). The city moves over so that he still
 // stands in the free part of the picture.
-let arranged = "", arrowMiddle = { x: 0, y: 0 }, arrowPane = null;
+let arranged = "", arrowMiddle = { x: 0, y: 0 };
 function arrange() {
   const open = ["cityinfo", "building", "captured"].filter((id) => !$(`#${id}`).hidden);
   const inWorld = !$("#world").hidden, intro = inWorld && !$("#intro").hidden;
@@ -136,10 +140,9 @@ function arrange() {
   renderer?.shiftPicture(at.x, at.y, pane);
   $("#objective-arrow").style.translate = `${at.x}px ${at.y}px`;
   arrowMiddle = { x: innerWidth / 2 + at.x, y: innerHeight / 2 + at.y };
-  arrowPane = pane && { left: pane.left - arrowMiddle.x, right: pane.right - arrowMiddle.x, top: pane.top - arrowMiddle.y, bottom: pane.bottom - arrowMiddle.y };
-  hudReadAt = 0;
+  hudReadAt = pageReadAt = 0;
 }
-window.addEventListener("resize", arrange);
+window.addEventListener("resize", () => { arrange(); printHints(); });
 
 const session = createRemoteSession({
   url: `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`,
@@ -423,7 +426,7 @@ session.onChange((s, events) => {
     if (chosen) { const a = overlayNow().aims.find((x) => x.at === chosen); return a ? { target: chosen, sx: a.sx, sy: a.sy } : null; }
     const cell = keyMark.cell;
     if (!cell) return null;
-    return { cell, ...(areaView(lastView) ? renderer.inAreaOnScreen(cell.x + 0.5, cell.y + 0.5) : renderer.groundOnScreen(cell.x + 0.5, cell.y + 0.5)) };
+    return { cell, across: renderer.markAcross(), ...(areaView(lastView) ? renderer.inAreaOnScreen(cell.x + 0.5, cell.y + 0.5) : renderer.groundOnScreen(cell.x + 0.5, cell.y + 0.5)) };
   };
   window.__smNear = (dx, dy) => {
     const own = ownAgent(lastView);
@@ -548,6 +551,7 @@ function paint(s, events) {
   renderCaptured(view);
   renderEvac(view);
   arrange();
+  printHints();
   if (!canMark()) clearMark();
   else if (chosen && !renderer.targets().some((x) => x.at === chosen)) choose(null);
   for (const toast of [...toastsFor(events, s.firmId), ...alarmNews(view)]) addToast(t(toast.key, ...(toast.args ?? [])), toast.alarm);
@@ -897,10 +901,10 @@ function renderCityInfo() {
     for (const p of places) {
       const li = document.createElement("li");
       const left = document.createElement("span");
-      left.textContent = `${t(p.labelKey)} · ${placeText({ ...whereIs(view, session.districtMap, p.cellX, p.cellY), cells: null }, t)}`;
+      left.textContent = `${t(p.labelKey)} · ${placeText({ ...placeOf(view, p.cellX, p.cellY), seconds: null }, t)}`;
       const right = document.createElement("span");
       right.className = "val";
-      right.textContent = t("places.cells", p.distance);
+      right.textContent = t("places.away", timeText(secondsFor(view, p.distance, art().tokens.walk), t));
       li.append(left, right);
       list.appendChild(li);
     }
@@ -947,7 +951,7 @@ function renderCityInfo() {
         // it. A blank would read as "this Firm has no base".
         meta.textContent = [
           t("city.firms.tier", f.tier),
-          f.hqKnown ? t("city.firms.hqAt", placeText(whereIs(view, session.districtMap, f.cellX, f.cellY), t, true)) : t("city.firms.hqUnknown"),
+          f.hqKnown ? t("city.firms.hqAt", placeText(placeOf(view, f.cellX, f.cellY), t, true)) : t("city.firms.hqUnknown"),
           t(f.met ? "city.firms.met" : "city.firms.unmet"),
           ...pactRows(view).filter((p) => p.firmId === f.id).map((p) => t("city.firms.pact", p.left)),
         ].join(" · ");
@@ -1128,7 +1132,7 @@ function renderActive(view) {
   const target = objectiveFor(view, first);
   if (!first || !target) { el.hidden = true; return; }
   el.hidden = false;
-  const place = placeText(whereIs(view, session.districtMap, target.cellX, target.cellY), t);
+  const place = placeText(placeOf(view, target.cellX, target.cellY), t);
   if (el.textContent !== place) el.textContent = place;
 }
 
@@ -1176,6 +1180,8 @@ $("#debrief-return").addEventListener("click", () => {
   show("splash");
 });
 
+const placeOf = (view, cellX, cellY) => whereIs(view, session.districtMap, cellX, cellY, art().tokens.walk);
+
 // What it points at: decided with each view, drawn with each frame, because the camera turns.
 let arrowTo = null;
 function renderObjectiveArrow(view) {
@@ -1183,27 +1189,38 @@ function renderObjectiveArrow(view) {
   const bearing = here && objectiveBearing(view, here.x, here.y);
   arrowTo = bearing && bearing.distance > 6 ? bearing : null;
 }
-function placeArrow(aims) {
-  const el = $("#objective-arrow"), own = arrowTo && ownAgent(lastView);
+// What of the page stands over the picture, from the arrow's middle. It changes rarely, and
+// asking costs a layout.
+let pageBoxes = [], pageReadAt = 0;
+const fromArrow = (r) => ({ left: r.left - arrowMiddle.x, right: r.right - arrowMiddle.x, top: r.top - arrowMiddle.y, bottom: r.bottom - arrowMiddle.y });
+function overPicture() {
+  if (Date.now() - pageReadAt < 250) return pageBoxes;
+  pageReadAt = Date.now();
+  pageBoxes = [...document.querySelectorAll("#hud button, #hud .pill, #mission-banner, #evac, #offline, .toast, #standoff, .overlay, #minimap")].filter((el) => el.checkVisibility()).map((el) => fromArrow(el.getBoundingClientRect()));
+  return pageBoxes;
+}
+function placeArrow(aims, angle = null) {
+  const el = $("#objective-arrow"), own = arrowTo && ownAgent(lastView), label = $("#objective-distance"), him = own && window.__smFigure();
+  if (own) {
+    const text = timeText(secondsFor(lastView, arrowTo.distance, art().tokens.walk), t);
+    if (label.textContent !== text) { label.textContent = text; labelSize = null; }
+    el.hidden = false;
+    labelSize ??= { width: label.offsetWidth, height: label.offsetHeight };
+  }
   const at = own && arrowPlace({
-    angle: angleTo(renderer.groundOnScreen(own.x / 256, own.y / 256), renderer.groundOnScreen(arrowTo.cellX + 0.5, arrowTo.cellY + 0.5)),
-    width: innerWidth, height: innerHeight, pane: arrowPane,
+    angle: angle ?? angleTo(renderer.groundOnScreen(own.x / 256, own.y / 256), renderer.groundOnScreen(arrowTo.cellX + 0.5, arrowTo.cellY + 0.5)),
+    width: innerWidth, height: innerHeight, behind: him ? [...overPicture(), fromArrow(him)] : overPicture(), label: labelSize ?? undefined,
     clear: aims.map((a) => ({ x: a.sx - arrowMiddle.x, y: a.sy - arrowMiddle.y })),
   });
   el.hidden = !at;
   if (!at) return;
-  el.querySelector("span").style.transform = `translate(${at.tip.x}px, ${at.tip.y}px) rotate(${Math.atan2(at.tip.y, at.tip.x)}rad)`;
-  let label = document.getElementById("objective-distance");
-  if (!label) {
-    label = document.createElement("div");
-    label.id = "objective-distance";
-    el.appendChild(label);
-  }
-  const text = String(arrowTo.distance);
-  if (label.textContent !== text) label.textContent = text;
+  $("#objective-tip").style.transform = `translate(${at.tip.x}px, ${at.tip.y}px) rotate(${Math.atan2(at.tip.y, at.tip.x)}rad)`;
   label.style.left = `${at.text.x}px`;
   label.style.top = `${at.text.y}px`;
 }
+let labelSize = null;
+// For the gate: as if the objective lay that way, or placed anew where it does lie. True when there is a place for the arrow.
+window.__smPointAt = (angle) => { pageReadAt = 0; if (arrowTo) placeArrow([], angle); return !!arrowTo && !$("#objective-arrow").hidden; };
 const angleTo = (from, to) => Math.atan2(to.sy - from.sy, to.sx - from.sx);
 
 // Portrait glyphs stand in until there is art. The point of the cover shop is
@@ -1385,7 +1402,7 @@ function renderCaptured(view) {
   capturedSignature = signature;
 
   $("#captured-where").textContent = sit.cellX >= 0
-    ? t("captured.where", placeText(whereIs(view, session.districtMap, sit.cellX, sit.cellY), t))
+    ? t("captured.where", placeText(placeOf(view, sit.cellX, sit.cellY), t))
     : t("captured.whereUnknown");
 
   const list = $("#captured-options"), focusBack = heldFocus(list);
@@ -1454,6 +1471,7 @@ function renderStandoff(view) {
     panel.inert = true;
     setTimeout(() => { panel.inert = false; }, 400);
   }
+  if (panel.hidden) pageReadAt = 0;
   panel.hidden = false;
   $("#standoff-who").textContent = t("standoff.who",
     firmLabel(session.content, view, view.standoff.rivalFirmId, t), view.standoff.rivalReputation);
@@ -1510,6 +1528,7 @@ function showToasts() {
     el.className = `toast${alarm ? " alarm" : ""}`;
     el.textContent = text;
     toastEls.set(id, $("#toasts").appendChild(el));
+    pageReadAt = 0;
   }
   placeToasts();
   clearTimeout(toastTimer);
@@ -1676,8 +1695,8 @@ for (const type of ["pointerup", "pointercancel"]) {
 }
 
 // ── The keyboard ──────────────────────────────────────────────────────────
-// The letters are printed only where there is a keyboard: a mouse says so, and so does
-// the first key that is pressed.
+// Letters are printed only where there is a keyboard: a mouse says so, and so does the first
+// key that is pressed. On a button only where there is room for one (keyhints.js).
 if (matchMedia("(hover: hover) and (pointer: fine)").matches) root.classList.add("keys");
 function printKeys() {
   for (const [, print, selector] of PRINTED) {
@@ -1790,6 +1809,7 @@ document.addEventListener("keydown", (ev) => {
   const hit = shortcutFor(ev);
   if (!hit) return;
   root.classList.add("keys");
+  printHints();
   if (ev.repeat && hit.act !== "mark" && !/zoom/.test(hit.selector ?? "")) return;
   if (hit.act && ACTS[hit.act](ev)) { ev.preventDefault(); return; }
   if (!hit.selector) return;

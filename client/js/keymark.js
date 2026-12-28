@@ -8,6 +8,11 @@
 //
 // It knows the ground and nothing else: no view is passed in, so nothing in the way of the
 // mark can tell who stands there.
+//
+// THE CAMERA KEEPS HIM AND THE MARK IN THE PICTURE (CF-10): it moves no more than that takes
+// and goes further out when it has to. Where both cannot be had (the zoom is the player's own,
+// Q93, or there is no step further out) the mark wins, because that is where Enter sends him;
+// he is on the radar.
 
 // Clockwise from up-right, in the first of the four views.
 const AROUND = [[0, -1], [1, 0], [0, 1], [-1, 0]];
@@ -50,4 +55,34 @@ export function createKeyMark() {
 export function targetAfter(targets, at, back = false) {
   const i = targets.findIndex((t) => t.at === at), to = i < 0 ? (back ? targets.length - 1 : 0) : i + (back ? -1 : 1);
   return targets[to]?.at ?? null;
+}
+
+// ── How large it is, and where the camera looks (CF-10) ────────────────────
+// A side of it as a share of a cell: half as much again as a figure is high. Far out it grows
+// past that, so that it is never under so many pixels. `pixel`: cells to one of them.
+export const MARK_SIDE = 0.28, LEAST_PIXELS = 16;
+export const markSide = (pixel) => Math.max(MARK_SIDE, LEAST_PIXELS * pixel);
+
+// The part of the picture that nothing stands over, as shares of it; and what a figure or the
+// mark needs round its middle there, in cells and in pixels.
+const OPEN = { across: 0.55, down: 0.68 }, ROUND = 0.24, ROUND_PIXELS = 12;
+const openShare = (open, moved, size) => Math.max(0.12, open - (2 * (Math.abs(moved) + ROUND_PIXELS)) / size);
+
+// `picture`: { width, height, shiftX, shiftY }, in pixels; the shift is a pane's. Distances
+// are in cells on the screen.
+export function openHalf(cells, { width, height, shiftX = 0, shiftY = 0 }) {
+  return { right: Math.max(0, (cells * openShare(OPEN.across, shiftX, width)) / 2 - ROUND),
+    down: Math.max(0, (((cells * height) / width) * openShare(OPEN.down, shiftY, height)) / 2 - ROUND) };
+}
+// How many cells across the picture has to be, for two that are so far apart.
+export function cellsForBoth({ right, down }, { width, height, shiftX = 0, shiftY = 0 }) {
+  return Math.max((Math.abs(right) + 2 * ROUND) / openShare(OPEN.across, shiftX, width),
+    (((Math.abs(down) + 2 * ROUND) / openShare(OPEN.down, shiftY, height)) * width) / height);
+}
+// Along one side of the picture: the nearest place to `base` for its middle that has both
+// within `half` of it, or the mark alone if there is none.
+export function middleFor(base, him, mark, half) {
+  const both = Math.abs(mark - him) <= 2 * half;
+  const low = (both ? Math.max(him, mark) : mark) - half, high = (both ? Math.min(him, mark) : mark) + half;
+  return Math.max(low, Math.min(high, base));
 }

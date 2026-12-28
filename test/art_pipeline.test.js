@@ -13,7 +13,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import {
   setStyleTokens, buildProcedural, proceduralKeys, applyTint, countTriangles,
 } from "../client/js/asset_factory.js";
@@ -481,4 +481,13 @@ test("D60: the world scale tokens exist, cover every class, and honour the 8x ru
       assert.ok(entry.scale > 0 && entry.scale <= 1, `role ${role} has a wild scale override`);
     }
   }
+});
+
+test("no file of the client names a picture that is not in the repository", () => {
+  const root = new URL("../", import.meta.url), seen = [];
+  const walk = (dir) => { for (const e of readdirSync(new URL(dir, root), { withFileTypes: true })) { if (e.isDirectory()) walk(`${dir}${e.name}/`); else if (/\.(js|json|css|html)$/.test(e.name)) seen.push(`${dir}${e.name}`); } };
+  walk("client/");
+  const ignored = readFileSync(new URL(".gitignore", root), "utf8").split("\n").filter((l) => l.endsWith(".png")).map((l) => l.split("/").at(-1));
+  assert.ok(ignored.length >= 3 && seen.length > 40);
+  for (const file of seen) { const text = readFileSync(new URL(file, root), "utf8"); for (const name of ignored) assert.ok(!text.includes(name), `${file} names ${name}`); }
 });

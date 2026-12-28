@@ -17,7 +17,7 @@ import { spawn } from "node:child_process";
 import { launchBrowser } from "./browser.mjs";
 import { claimPort } from "./port.mjs";
 import { askFor, QUIET } from "./stage.mjs";
-import { SCREENS, FAULTS, LEAST_TEXT, readLayout, overTargets, setNotch, walkThrough, wireOf } from "./layout.mjs";
+import { SCREENS, FAULTS, LEAST_TEXT, readLayout, overTargets, roundTheArrow, setNotch, walkThrough, wireOf } from "./layout.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -141,6 +141,9 @@ async function main() {
           console.log(`     messages stand ${used.join(", ")}`);
           check("neither the longest message nor the radar covers a target at full range, or him", places === 16 && messages > 0 && !out.length, out.join("; "));
         },
+        async mission() { await arrow("with a job running"); },
+        async standoff() { await arrow("in a standoff", 0.5); },
+        async news() { await arrow("with every notice up"); },
         async offline() {
           const said = await page.evaluate(() => ({ said: document.getElementById("offline").innerText, toast: document.querySelector(".toast")?.textContent, blocked: document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.id }));
           check("a lost connection is said, with what it means for him, and nothing is blocked", /connection lost.*reconnecting/i.test(said.said) && /2 minutes/.test(said.said) && /not sent/i.test(said.toast) && said.blocked === "view", JSON.stringify(said));
@@ -159,6 +162,14 @@ async function main() {
           });
           check("the tabs of City Info are one row, and it opens on the first", strip.rows === 1 && strip.high < 60 && strip.first === "true" && strip.tabs === 12, JSON.stringify(strip));
         },
+      };
+      // Whichever way the objective lies, neither the arrow to it nor its words are over anything.
+      // `least`: in what share of the directions it has a place. Under him in a low window stands
+      // the standoff, and there is none beside it.
+      const arrow = async (when, least = 0.75) => {
+        const { shown, steps, out } = await roundTheArrow(page);
+        console.log(`     the arrow has a place in ${shown} of ${steps} directions`);
+        check(`the arrow and its words lie on nothing ${when}, whichever way it points`, shown >= steps * least && !out.length, `${shown} of ${steps}; ${out.join("; ")}`);
       };
       // Whichever tab is chosen, it is in sight, and so is a piece of what comes next.
       const chosenTab = () => page.evaluate(() => {

@@ -49,10 +49,10 @@ try {
     const wire = await wireOf(page), rows = table[screen.name] = {};
     await walkThrough(page, server, `http://127.0.0.1:${PORT}/`, async (name, { show, tab } = {}) => {
       const got = rows[name] = await readLayout(page, { show });
-      console.log(`${screen.name} ${name}${tab ? ` (${tab})` : ""}: ${got.controls} controls, smallest ${got.smallest}`,
+      console.log(`${screen.name} ${name}${tab ? ` (${tab})` : ""}: ${got.controls} controls, smallest ${got.smallest}, ${got.hints} keys printed`,
         ...FAULTS.filter((k) => got[k].length).map((k) => `\n    ${k}: ${got[k].join("; ")}`), got.sideways ? "\n    scrolls sideways" : "");
       if (process.env.PHOTOS === "0") return;
-      const style = show && await page.addStyleTag({ content: show.map((id) => `#${id}[hidden]{display:inline-flex !important}`).join("") });
+      const style = show && await page.addStyleTag({ content: show.map((id) => `#${id}[hidden]{display:inline-block !important}`).join("") });
       await page.evaluate(() => window.__smFreeze?.(true));
       await page.screenshot({ path: join(OUT, `${LABEL}-${screen.name}-${name}.png`), timeout: 90000 });
       await page.evaluate(() => window.__smFreeze?.(false));

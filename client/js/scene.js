@@ -42,6 +42,7 @@ import { createHandLayer } from "./handlayer.js";
 import { aimMarks, armedAgent, insidePicture } from "./hand.js";
 import { createCutaway, figureBehindMass } from "./cutaway.js";
 import { defaultZoom, nextStep, nearestStep } from "./zoom.js";
+import { markSide, openHalf, cellsForBoth, middleFor } from "./keymark.js";
 import { resolveVisual, tintFor, detectionMark } from "./asset_resolver.js";
 import { art } from "./assets.js";
 
@@ -153,11 +154,11 @@ export function drawnZoom(own, { across, down }, aspect) {
 // A ring round a place lets go of whoever stands in it (specs/10, 5.6): on the landing
 // picture it used to cover him. `far`: how far off he is, in cells.
 export const ringShows = (far) => 0.22 + 0.78 * Math.max(0, Math.min(1, (far - 0.5) / 0.4));
-// How far the camera goes along with the mark of the arrow keys, so that it is never under
-// what stands at the edges: `off` from the middle of the picture, `half` of its size, and
-// half a cell on its corner of the mark itself.
-export const markLead = (off, half) => { const free = Math.max(0, half * 0.55 - 0.72); return off - Math.max(-free, Math.min(free, off)); };
 const sameList = (a, b) => a === b || (a?.length === b?.length && !!a && a.every((v, i) => v === b[i]));
+// The doorway of premises as they stand in the street (asset_factory.js, at the scale of the
+// manifest), in cells: how far behind the middle of its cell, how wide and high inside the
+// frame, how thick the frame; `least`: never under so many pixels high.
+export const DOORWAY = { back: 0.03, wide: 0.22, high: 0.23, edge: 0.022, least: 22 };
 export const RING_RADIUS = 0.62, RING_TUBE = 0.07;
 
 const FLINCH = 0.45;               // radians a figure leans back when it is hit
@@ -273,8 +274,9 @@ export function createScene(canvas) {
   // Mission-target circles are SLIM (playtest 11): a fat ring reads as a
   // zone, a thin one as a destination.
   const haloGeo = new THREE.TorusGeometry(1.25, 0.04, 6, 24);
-  // The mark of the arrow keys: the border of a cell. It is the one square thing among the rings.
-  const squareGeo = new THREE.RingGeometry(0.62, 0.69, 4, 1, Math.PI / 4), squareFarGeo = new THREE.RingGeometry(0.48, 0.69, 4, 1, Math.PI / 4);
+  // The mark of the arrow keys: the one square thing among the rings. One wide, before it is
+  // scaled; far out, where it is small, its edge is thicker.
+  const squareOf = (inner) => new THREE.RingGeometry(inner * Math.SQRT1_2, Math.SQRT1_2, 4, 1, Math.PI / 4), squareGeo = squareOf(0.8), squareFarGeo = squareOf(0.68);
   const ringSlimGeo = new THREE.TorusGeometry(0.62, 0.03, 6, 18);
   let beacon = null, halo = null;
   // The destination pin (playtest 6): where your move order is actually
@@ -497,7 +499,8 @@ export function createScene(canvas) {
   // main.js says where; it is drawn alike whatever stands there.
   let keyMark = null, chosenAt = null, square = null;
   const markPan = { x: 0, z: 0 };
-  function drawSquare(x, y, z, size = 1) {
+  const pixelNow = () => pictureCells / width;
+  function drawSquare(x, y, z, side = markSide(pixelNow())) {
     if (!square) {
       square = new THREE.Mesh(squareGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(tokens.marks.keyMark), depthTest: false, transparent: true }));
       square.renderOrder = 6;
@@ -506,21 +509,32 @@ export function createScene(canvas) {
       scene.add(square);
     }
     square.visible = true;
-    square.geometry = shownCells > 10 ? squareFarGeo : squareGeo;
-    square.scale.setScalar(size);
+    square.geometry = side / pixelNow() < 30 ? squareFarGeo : squareGeo;
+    square.scale.setScalar(side);
     square.position.set(x, y, z);
   }
-  // Where the camera looks: at him, moved by the hand that dragged it and by the mark.
-  function lookingAt(eye) {
-    const x = eye.x + (pan?.dx ?? 0), z = eye.z + (pan?.dy ?? 0), want = { x: 0, z: 0 };
+  // Where the camera looks: at him, moved by the hand that dragged it.
+  const lookingAt = (eye) => ({ x: eye.x + (pan?.dx ?? 0), y: eye.z + (pan?.dy ?? 0) });
+  // Where he was drawn last, in the cells that the mark is counted in; null when nobody is there.
+  let himAt = null;
+  // A place on the ground as it lies on the screen, to the right and down, in cells.
+  function onPicture(x, z) {
+    const c = Math.cos(drawnAzimuth), s = Math.sin(drawnAzimuth);
+    return { right: x * c - z * s, down: (x * s + z * c) * Math.sin(PITCH) };
+  }
+  const picture = () => ({ width, height, shiftX: shift.toX, shiftY: shift.toY });
+  // Where it looks while the mark is out (keymark.js): past the edge of the map if need be.
+  function withMark(base) {
+    const want = { x: 0, z: 0 };
     if (keyMark) {
-      const dx = keyMark.x + 0.5 - x, dz = keyMark.y + 0.5 - z, c = Math.cos(drawnAzimuth), s = Math.sin(drawnAzimuth), steep = Math.sin(PITCH);
-      const right = markLead(dx * c - dz * s, pictureCells / 2), down = markLead((dx * s + dz * c) * steep, (pictureCells * height) / width / 2) / steep;
+      const mark = onPicture(keyMark.x + 0.5, keyMark.y + 0.5), him = himAt ? onPicture(himAt.x, himAt.z) : mark, from = onPicture(base.x, base.y), half = openHalf(pictureCells, picture());
+      const right = middleFor(from.right, him.right, mark.right, half.right) - from.right, down = (middleFor(from.down, him.down, mark.down, half.down) - from.down) / Math.sin(PITCH);
+      const c = Math.cos(drawnAzimuth), s = Math.sin(drawnAzimuth);
       want.x = right * c + down * s; want.z = down * c - right * s;
     }
     const share = stillLegs ? 1 : slewAlpha(frameDt, 0.1);
     markPan.x += (want.x - markPan.x) * share; markPan.z += (want.z - markPan.z) * share;
-    return { x: x + markPan.x, y: z + markPan.z };
+    return { x: base.x + markPan.x, y: base.y + markPan.z };
   }
 
   // A soft round patch on the ground (specs/10, 5.2): dark under a figure or a
@@ -549,14 +563,42 @@ export function createScene(canvas) {
 
   // Going inside is seen (specs/10, 3.6): the engine has him inside at once; here he walks
   // through the door that stands open for him, and comes out of it again.
+  // Round the doorway he uses a frame of light stands in the picture, in front of whatever hides
+  // it, because from two of the four sides the house is in the way (CF-10). It is about him
+  // alone, who is always in his own view.
   const goingIn = new Map(), STEP_IN = 0.62;      // from the street side of his cell into the premises
+  let doorway = null;
+  function drawDoorway(a, { share, front }, colour) {
+    if (!front || share <= 0 || share >= 1) return;
+    if (!doorway) {
+      const { back, wide, high, edge } = DOORWAY, shape = new THREE.Shape(), hole = new THREE.Path();
+      const path = (to, w, h, y) => to.moveTo(-w / 2, y).lineTo(w / 2, y).lineTo(w / 2, h).lineTo(-w / 2, h).closePath();
+      path(shape, wide + 2 * edge, high + edge, 0); path(hole, wide, high, 0.0001);
+      shape.holes.push(hole);
+      const lit = (color, opacity) => new THREE.MeshBasicMaterial({ color: new THREE.Color(color), transparent: true, opacity, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+      const frame = new THREE.Mesh(new THREE.ShapeGeometry(shape), lit(tokens.marks.agentUnseen, 1)), inside = new THREE.Mesh(new THREE.PlaneGeometry(wide, high), lit(tokens.body.indoors, 0.4));
+      inside.position.y = high / 2;
+      doorway = new THREE.Group();
+      doorway.add(inside, frame);
+      doorway.userData = { role: "doorway", back, frame, inside };
+      frame.renderOrder = 7; inside.renderOrder = 6;
+      scene.add(doorway);
+    }
+    const { frame, inside, back } = doorway.userData, shown = Math.min(1, share * 6, (1 - share) * 6);
+    doorway.visible = true;
+    frame.material.color.set(colour); frame.material.opacity = shown; inside.material.opacity = 0.4 * shown;
+    const x = Math.floor(a.x / CELL) + 0.5 - front.dx * back, z = Math.floor(a.y / CELL) + 0.5 - front.dz * back;
+    doorway.position.set(x, onStreet(x, z), z);
+    doorway.rotation.y = Math.atan2(front.dx, front.dz);
+    doorway.scale.setScalar(Math.max(1, (DOORWAY.least * pixelNow()) / DOORWAY.high));
+  }
   function wayIn(view, a, dt) {
     const inside = a.insideBuildingId >= 0, was = goingIn.get(a.id) ?? (inside ? 1 : 0);
     const step = stillLegs ? 1 : dt / tokens.walk.doorSeconds, share = inside ? Math.min(1, was + step) : Math.max(0, was - step);
     goingIn.set(a.id, share);
-    if (!share) return { share, dx: 0, dz: 0 };
-    const front = doorFront(terrainTiles, mapSize, Math.floor(a.x / CELL), Math.floor(a.y / CELL)) ?? { dx: 0, dz: 0 };
-    return { share, dx: -front.dx * STEP_IN * share, dz: -front.dz * STEP_IN * share };
+    if (!share) return { share, front: null, dx: 0, dz: 0 };
+    const front = doorFront(terrainTiles, mapSize, Math.floor(a.x / CELL), Math.floor(a.y / CELL));
+    return { share, front, dx: -(front?.dx ?? 0) * STEP_IN * share, dz: -(front?.dz ?? 0) * STEP_IN * share };
   }
   const doorLight = { ...tokens.ground.doorLight };   // fades by day
   // The doors of premises slide open for the player's own people and for nobody else
@@ -710,7 +752,11 @@ export function createScene(canvas) {
     if (Math.abs(want - drawnShare) < 0.002) drawnShare = want;
     const out = drawnZoom(zoomCells, cfg, width / height);
     shownCells = zoomCells + (out - zoomCells) * drawnShare;
-    if (!armedAgent(view)?.drawn) zoomIsHis = false;
+    // And while the mark is out, as far as it takes to have him in the picture too.
+    if (keyMark && himAt && !zoomIsHis) {
+      shownCells = Math.max(shownCells, Math.min(tokens.camera.steps.at(-1), cellsForBoth(onPicture(keyMark.x + 0.5 - himAt.x, keyMark.y + 0.5 - himAt.z), picture())));
+    }
+    if (!armedAgent(view)?.drawn && !keyMark) zoomIsHis = false;
     pictureCells += (shownCells - pictureCells) * (stillLegs ? 1 : slewAlpha(dt, tokens.camera.stepSeconds));
     if (Math.abs(shownCells / pictureCells - 1) < 0.001) pictureCells = shownCells;
     for (const [at, to] of [["x", "toX"], ["y", "toY"]]) {
@@ -720,7 +766,7 @@ export function createScene(canvas) {
     fitCamera();
   }
   // THE PLAYER'S OWN ZOOM WINS. It starts from what he sees, ends the camera's help
-  // until he draws again, and is still his after he has holstered.
+  // until he draws or puts out the mark again, and is still his after that.
   let zoomIsHis = false, zoomChosen = false;
   function chooseZoom(cells) {
     const { steps } = tokens.camera;
@@ -759,7 +805,7 @@ export function createScene(canvas) {
     // With a weapon drawn the camera goes a little past the edge of the map: whoever
     // he can hit there must be in the picture, from his boots to his head.
     const margin = Math.max(0, clampMargin(halfX, halfY, PITCH, drawnAzimuth) - tokens.camera.drawn.overscroll * drawnShare);
-    const c = clampCamera(target, mapSize, margin, margin);
+    const c = withMark(clampCamera(target, mapSize, margin, margin));
     looksAt.x = c.x; looksAt.z = c.y;
     const back = HEIGHT / Math.tan(PITCH);
     camera.position.set(c.x + back * Math.sin(drawnAzimuth), HEIGHT, c.y + back * Math.cos(drawnAzimuth));
@@ -869,6 +915,7 @@ export function createScene(canvas) {
 
     for (const m of pool) { m.inUse = false; m.group.visible = false; }
     if (square) square.visible = false;
+    if (doorway) doorway.visible = false;
 
     // Every HUD ring breathes with the zoom (playtest 8): close in they
     // shrink to neat markers, zoomed out they grow so they stay findable.
@@ -905,6 +952,7 @@ export function createScene(canvas) {
     }
     easeLane(view, own, dt);
     footing.x = me.x + lane.x; footing.z = me.z + lane.z;
+    himAt = own ? footing : null;
     const eye = own ? lookAt(me.x + lane.x, me.z + lane.z, wayOf(`agent:${own.id}`), dt)
       : view.hq ? lookAt(view.hq.cellX + 0.5, view.hq.cellY + 0.5, NOWHERE, dt)
         : lookAt(view.size / 2, view.size / 2, NOWHERE, dt);
@@ -1040,6 +1088,7 @@ export function createScene(canvas) {
       const stateMark = detectionMark(a.detection);
       const at = a === own ? me : smoothPos(`agent:${a.id}`, a.x / CELL, a.y / CELL);
       const way = wayIn(view, a, dt);
+      drawDoorway(a, way, tokens.marks[stateMark]);
       if (way.share >= 1) continue;                    // he is inside
       const p = drawPerson(`agent:${a.id}`, "agent", at.x + lane.x + way.dx, at.z + lane.z + way.dz,
         { mark: stateMark, posture: POSTURE[a.stance], heading: octantToRadians(a.facing), ground: onStreet,
@@ -1057,7 +1106,7 @@ export function createScene(canvas) {
       at(takeRing(tokens.marks[a.blocked ? "aimBlocked" : "aimClear"], npcRing * 1.8, true), p.x, p.z, p.y);
     }
     const chosen = aims.find((a) => a.at === chosenAt);
-    if (chosen) { const p = placeOf(chosen.at) ?? chosen.spot; drawSquare(p.x, p.y + 0.01, p.z, npcRing * 2.6); }
+    if (chosen) { const p = placeOf(chosen.at) ?? chosen.spot; drawSquare(p.x, p.y + 0.01, p.z, npcRing * 2.54); }
     else if (keyMark) drawSquare(keyMark.x + 0.5, onStreet(keyMark.x + 0.5, keyMark.y + 0.5) + 0.02, keyMark.y + 0.5);
     hand.draw(now, { me: aims.length ? hero : null, heading: hero?.heading, aims, placeOf,
       pixel: pictureCells / width });
@@ -1235,7 +1284,8 @@ export function createScene(canvas) {
     if (!indoors) { indoors = true; follow.restart(); }
     const selfKey = `aself:${area.id}`, walked = stridePos(selfKey, ...inArea(self.areaCol, self.areaRow));
     const eye = lookAt(walked.x - AREA_ORIGIN.x, walked.z - AREA_ORIGIN.z, wayOf(selfKey), frameDt);
-    const c = clampCameraRect(lookingAt(eye), area.width, area.height, margin, margin);
+    himAt = { x: walked.x - AREA_ORIGIN.x, z: walked.z - AREA_ORIGIN.z };
+    const c = withMark(clampCameraRect(lookingAt(eye), area.width, area.height, margin, margin));
     const cx = AREA_ORIGIN.x + c.x, cz = AREA_ORIGIN.z + c.y;
     const back = HEIGHT / Math.tan(PITCH);
     camera.position.set(cx + back * Math.sin(drawnAzimuth), HEIGHT, cz + back * Math.cos(drawnAzimuth));
@@ -1353,6 +1403,8 @@ export function createScene(canvas) {
     // ── The keyboard (CF-9) ────────────────────────────────────────────────
     // The cell the arrow keys have got to, of the city or of the compound he is in; null: none.
     setMark(cell) { keyMark = cell; },
+    // From one corner of it to the other, in the picture's pixels.
+    markAcross: () => (markSide(pixelNow()) * Math.SQRT2) / pixelNow(),
     // Which of the marked targets Tab has got to, by its `at`.
     chooseTarget(at) { chosenAt = at; },
     targets: () => aimed.map(({ at, blocked }) => ({ at, blocked })),

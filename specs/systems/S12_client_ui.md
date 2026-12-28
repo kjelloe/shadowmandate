@@ -1,6 +1,6 @@
 # S12 — Client & UI
 
-*Feeds: M3–M7 · Depends on: all systems · Status: **AS BUILT** to CF-9 (2026-12-27); the oldest sections are history, "The layout" and what follows it hold*
+*Feeds: M3–M7 · Depends on: all systems · Status: **AS BUILT** to CF-10 (2026-12-28); the oldest sections are history, "The layout" and what follows it hold*
 
 ## Purpose
 
@@ -36,7 +36,8 @@ pointer but for the tabs of City Info in a desktop window (36px high).
 
 `models.js` holds most, `hand.js` the weapon, `controls.js` the buttons, `motion.js` the walk,
 `zoom.js`, `toasts.js`, `keys.js` and `panes.js` the interface (CF-8), `keymark.js` and
-`places.js` the keyboard's mark and where something is, in words (CF-9). Session seam:
+`places.js` the keyboard's mark and where something is, in words (CF-9), `keyhints.js` which
+buttons have their key printed on them (CF-10; it asks the page). Session seam:
 `session.js` — every module reads `session.view` and calls `session.send()`.
 
 ## Renderer
@@ -581,9 +582,9 @@ state, on two phones, upright and sideways, with and without a notch, in both la
 - **The legend's swatches have the shape of the mark** (dot, ring, line, dashes, frame, triangle,
   diamond, square), because several marks share a colour.
 - **Keys** (`keys.js`): a key presses a button and does nothing while the button is not there, so it
-  can never do what the page does not offer; what has no button is under "Playing without a pointer". Printed on the buttons, and listed under
+  can never do what the page does not offer; what has no button is under "Playing without a pointer". Listed under
   SETTINGS and with `?`, where there is a mouse or a key has been pressed; never in a
-  catalogue line. `M` is the sound.
+  catalogue line. Printed on the buttons where there is room ("Room for the keys"). `M` is the sound.
 - **Focus** goes top to bottom, left to right; into a pane when it opens and back when it closes.
   Districts are buttons too.
 - `--type-display-tracking` cannot be overridden in the stylesheet: `main.js` writes it on the root
@@ -610,13 +611,26 @@ fails when the page listens for a key that is not in it). New: `J` gives up the 
 - **It sends what a tap sends** (`move`, `useItem` through `fireAt`), with the same warning under protection.
 - **It shows nothing the view does not**: the module is given the ground and no view, the scene draws the mark
   alike whoever stands there, and the targets are the marks the engine's `aim[]` has put in the picture.
-- The mark is `marks.keyMark`, a square among rings, in the city, in a compound and on the radar. The camera goes
-  along (`markLead`), so it is never under the stacks. It is there while the picture has the focus.
+- The mark is `marks.keyMark`, a square among rings, in the city, in a compound and on the radar. It is there while the
+  picture has the focus.
+- **It is the size of a figure and not of a cell** (CF-10): a side is 0.28 of a cell, half as much again as he is high, and never
+  under 16 pixels. The frame round the target that Tab has chosen is as large.
+- **The camera keeps him and the mark in the picture** (CF-10), both in its open part: 55% of it across and 68% down, less where a
+  pane is open. It moves no more than that takes, past the edge of the map if need be, then goes further out, and glides back when
+  the mark is gone. **Where both cannot be had the mark wins**, because Enter sends him there, and he is on the radar. That is so
+  when the player has zoomed himself with the mark out (his zoom wins, Q93, until the next mark), and past 70 cells across.
 - The first advice after a landing names the keys, where there is a keyboard. It and the list are the only places that do.
 - **Focus**: every screen begins at its main control, City Info at its tab, a building or the custody at the panel and
   not at its first button (an Enter may have been meant for something else). It goes back to the picture. A list that is
   made anew gives it to the button that has come in the place of the old one. Only for whoever used a
   key last. It is always outlined, and nothing holds it.
+
+### Room for the keys (CF-10)
+
+A row or stack of buttons has its keys printed on it when every word in it stays whole, on no more lines and in the same place on
+its button, and the stack does not grow into the lower third of the window or upwards (the standoff would, over him). `keyhints.js` tries it on the page, with the keys and
+without, whenever buttons come or go or the window changes; it knows no device and no screen size. All or none in a row. At 1280x720 and 1024x600 they
+are printed, at 844x390 and 640x360 nearly none are, in both languages (`npm run ui`).
 
 ## A lost connection (CF-9)
 
@@ -642,14 +656,20 @@ fails when the page listens for a key that is not in it). New: `J` gives up the 
   engine's `alarmRaised` and `alarmEscalated` name no Firm and reach no seat. The view cannot say whether it is new or
   only new to him, so the words do not either.
 - A looted cache, a new tier, goods that fall and a surveillance pass say what they are.
-- **No place is a pair of numbers.** A job, the custody: district and distance. PLACES keeps to that (ruled: no
+- **No place is a pair of numbers.** A job, the custody: district and the walk to it. PLACES keeps to that (ruled: no
   bearing). The HQ of a rival has the direction too, north being up on the radar, and a mark on the radar: it was sold as
   "on your map" and was on none.
 - **The arrow to the objective** points where it is on the screen (it went by the grid, 45 degrees off and more
-  after a turn), lies on nobody he could shoot at, and not half behind a pane.
+  after a turn), lies on nobody he could shoot at, and neither it nor what is written at it lies over
+  anything of the page or over him (CF-10): panes, the standoff, messages, buttons, the radar. It moves in, or goes. `roundTheArrow` in
+  `tools/layout.mjs` turns it all the way round in the gates.
 - **Rings of places** (HQ, cover shop, pins) thin out for whoever stands in them, and go while a pane would cut them in half.
-- **Going inside is seen**: the figure walks through the open door, then the panel comes (`walk.doorSeconds`); the engine has
-  him inside at once. Nobody else opens a door: that would tell that somebody is there.
+- **Distances are times to walk** (CF-10): "45 s walk", "1½ min walk", as he walks now, so SNEAK makes them longer. The rules
+  give a cell no size in metres (Q156). The speeds are `tokens.walk.steps` and `laden`, held to the engine by a test, because the welcome
+  carries none. In 120 walks through three cities the real time was 0.98 to 1.03 of what is told. From the HQ, at MOVE, when nobody is on the street.
+- **Going inside is seen**: the figure walks through the open door, then the panel comes (`walk.doorSeconds`, 0.7); the engine has
+  him inside at once. While he is in the doorway a frame in the colour of his ring stands round it, in front of every wall, so that it
+  reads from behind too (CF-10). It is drawn for the player's own people only and says nothing that is not in the view. Nobody else opens a door: that would tell that somebody is there.
 
 **Not built**: the name of whoever is first in the way (specs/10, 6.6), which the view does not hold; doors for other people (above).
 
