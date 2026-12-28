@@ -17,12 +17,13 @@ import {
   FIRM_UNDEPLOYED, FIRM_DEPLOYED, FIRM_EVACUATING,
   STANCE_SNEAK, STANCE_MOVE, STANCE_HURRY, DET_BURNED, DET_UNSEEN,
 } from "./state.js";
-import { agentCell, districtAt } from "./detection.js";
-import { orderMove } from "./agents.js";
+import { agentCell, districtAt, perceivedBy } from "./detection.js";
+import { nearestStandableCell } from "./agents.js";
 import { hqOf, dropIn, activateEvac, extract } from "./hq.js";
 import { acceptContract, KIND_NAMES, requiresCredential, objectiveCellOf,
-  STAGE_DONE, STAGE_FAILED } from "./contracts.js";
+  KIND_DEFEND, STAGE_WORK, STAGE_RETURN, STAGE_DONE, STAGE_FAILED } from "./contracts.js";
 import { asSeenBy, isOn } from "./jobs.js";
+import { loadedFirst } from "./goods.js";
 import { hasCredential, isDisrupted } from "./access.js";
 import { itemRefusal, reachRefusal, drawRefusal, ITEM_DISRUPTOR, ITEM_SIDEARM } from "./combat.js";
 import { raidBy, RAID_INBOUND } from "./raids.js";
@@ -30,7 +31,7 @@ import { abandonedAgents } from "./hq.js";
 import { findDropZones, autoSelectDropZone } from "./citygen.js";
 import { findPath } from "./pathfind.js";
 import { inStandoff, pactBetween, aiStandoffChoice, CHOICE_NONE } from "./standoff.js";
-import { worldToCellFloor } from "../shared/fixedmath.js";
+import { cellToWorld, worldToCellFloor } from "../shared/fixedmath.js";
 import { sfc32Next } from "../shared/prng.js";
 import { ticksUntilNight } from "./season.js";
 import { areaGridFor, areaEntryDoors, CARRY_AREA_ASSET, AT_WALL, AT_COVER } from "./areas.js";
@@ -62,11 +63,13 @@ export function aiLawfulView(state, firmId) {
   // spot, over and over: 20-32 deployments in a world-day, each one ending the
   // moment it began. A prisoner is addressed by id, through bail or the
   // recovery contract, never as the Firm's current operative.
-  const agent = state.agents.find((a) =>
-    a.firmId === firmId && a.state !== 0 && a.state !== AGENT_HELD) ?? null;
+  // With two of them, after a rescue, it is the one who has the job (Q132): the man just
+  // freed used to be played, and his rescuer stood at the holding site with the job.
+  const mine = state.agents.filter((a) => a.firmId === firmId && a.state !== 0 && a.state !== AGENT_HELD);
+  const agent = mine.find((a) => a.state === AGENT_ACTIVE && a.contractIds.length) ?? mine[0] ?? null;
   const board = state.offers.find((o) => o.firmId === firmId);
   const myContracts = agent
-    ? state.contractPool.filter((c) => agent.contractIds.includes(c.id)).map((c) => asSeenBy(c, firmId)) : [];
+    ? loadedFirst(state, agent, state.contractPool.filter((c) => agent.contractIds.includes(c.id))).map((c) => asSeenBy(c, firmId)) : [];
   // A Firm's OWN accepted contracts, independent of whether it currently has
   // anyone to work them. `myContracts` hangs off the agent, so a Firm whose
   // operative is in custody could not see its own job list at all — and Q48's
@@ -290,16 +293,10 @@ export function scoreContract(state, view, contract, personality, rules, agent =
   // contract makes it nearly worthless, which is the truth.
   const netReward = Math.max(0, contract.reward - credentialCost);
   const score = Math.trunc((netReward * 256) / Math.max(1, risk));
-  // D51: GOING BACK FOR YOUR OWN OPERATIVE OUTRANKS ORDINARY WORK. Priced on
-  // extraction's reward, a recovery scored below a courier run and the AI never
-  // took one — 13 debts raised across eight world-days, none collected. That is
-  // a value judgement the scorer cannot derive from a payout, because the
-  // payout is not why you go: the reward for a recovery is getting your person
-  // back. The multiplier says so explicitly rather than by inflating the money,
-  // which would distort the economy to express a preference.
-  if ((contract.recoverAgentId ?? -1) >= 0) {
-    return score * (rules?.ai_firms?.recoveryPriority ?? 4);
-  }
+  // D51 let going back for your own operative outrank ordinary work, by a number of its own
+  // so that the pay stays honest. It is 1 since era 13: every rescue that failed made one more
+  // (Q132, S14).
+  if ((contract.recoverAgentId ?? -1) >= 0) return score * rules.ai_firms.recoveryPriority;
   return score;
 }
 
@@ -866,10 +863,31 @@ export function aiDecide(state, firmId, rules) {
     }
   }
 
-  // ── Burned and the district is hot: break off ──
+  // ── Burned: he waits where he can cool down ──
+  // Walking about near a site keeps its alarm up, the alarm heats the district, and in a hot
+  // district he is arrested (D74, S14). A post is held all the same, and goods are carried on.
   const cell = agentCell(agent);
+  const job = view.myContracts[0];
+  const holdsPost = job?.kind === KIND_DEFEND && job.stage === STAGE_WORK;
   const heatHere = state.districts[districtAt(state, cell.x, cell.y)]?.heat ?? 0;
-  if (agent.detection === DET_BURNED && heatHere >= personality.abortAtHeat) {
+  const locked = heatHere >= rules.detection.heat.checkpointsActiveAt;
+  const { hides, givesUp } = rules.ai_firms.burned;
+  // Burned more often than that on ONE job, something sees him every time he comes: he goes
+  // through with it. In a locked-down district he would stay burned, so there he gives it up.
+  const pressesOn = job && job.burnsTaken > hides && !locked;
+  if (agent.detection === DET_BURNED && !holdsPost && job?.stage !== STAGE_RETURN && !pressesOn) {
+    if (job && job.burnsTaken > givesUp) {
+      debug("giving_up_burned", { contractId: job.id });
+      return { command: { type: 41, agentId: agent.id, contractId: job.id }, telemetry };   // ABANDON
+    }
+    const wait = waitingPlace(state, agent, cell, rules);
+    if (!wait) { debug("cooling_off"); return { command: null, telemetry }; }
+    debug("stepping_away");
+    return { command: { type: 20, agentId: agent.id, cellX: wait.x, cellY: wait.y }, telemetry };
+  }
+
+  // ── Burned at his post and the district is hot: break off ──
+  if (holdsPost && agent.detection === DET_BURNED && heatHere >= personality.abortAtHeat) {
     if (view.hq) {
       const home = { x: view.hq.cellX, y: view.hq.cellY };
       // Already walking home: let it walk. This path had NO in-progress check,
@@ -1044,6 +1062,28 @@ export function aiDecide(state, firmId, rules) {
 
   debug("idle");
   return { command: null, telemetry };
+}
+
+// Where somebody who is burned goes to cool down, or null when he is there or on his way: no
+// facility reacts to him, no guard and no camera is looking, and the district is not locked
+// down, for there nobody cools (decayDetection). With the whole city locked down he hides.
+function waitingPlace(state, agent, cell, rules) {
+  const { radius } = rules.security.alarm;
+  const heatAt = (x, y) => state.districts[districtAt(state, x, y)]?.heat ?? 0;
+  const quiet = (x, y) => state.sites.every((s) => Math.max(Math.abs(s.cellX - x), Math.abs(s.cellY - y)) > radius);
+  const cools = (x, y) => heatAt(x, y) < rules.detection.heat.checkpointsActiveAt && quiet(x, y);
+  const unseen = (x, y) => perceivedBy(state, rules.detection, rules.agents,
+    { ...agent, x: cellToWorld(x), y: cellToWorld(y), targetX: cellToWorld(x), moveProgress: 0 }, heatAt(x, y)) === null;
+  const walking = agent.routeIdx < agent.route.length;
+  const end = walking ? agent.route.at(-1) : cell;
+  for (const fits of [cools, quiet]) {
+    if (fits(end.x, end.y) && (walking || unseen(cell.x, cell.y))) return null;
+    const from = fits(cell.x, cell.y) ? end : cell;
+    const to = nearestStandableCell(state, from.x, from.y, { from: 1,
+      accept: (x, y) => fits(x, y) && unseen(x, y) && reachable(state, cell, { x, y }) });
+    if (to) return to;
+  }
+  return null;
 }
 
 // "Arrived" must tolerate a cell of slop. Demanding an exact match made the AI

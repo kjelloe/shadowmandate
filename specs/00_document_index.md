@@ -3,7 +3,7 @@
 **Project codename:** multisyndicate
 **Game title:** Shadow Mandate
 **Status:** In production — design of record established 2026-07-31; M0–M6 and M8 built, M7 built
-but for the deploy, the street plan (`10`) mostly built on the client's side; era `sm-era-12`, 1092 tests (updated 2026-12-27)
+but for the deploy, the street plan (`10`) mostly built on the client's side; era `sm-era-13`, 1280 tests (updated 2026-12-28)
 
 ## Reading order
 
@@ -208,12 +208,12 @@ but for the deploy, the street plan (`10`) mostly built on the client's side; er
 | D80 | Seven rulings from the audit (Q106–Q112) | Random seats and names from a secret; careers follow the person; six-word codes; the world is saved: **built** (SV-1, SV-2). A shot at a pact partner ends the pact (WH-3a) and what the three upgrades do (UP-1): **not built**. One slice for the 36%, then street pace goes ahead |
 | D81 | Before the baseline (Q113–Q121) | The mark on a rival is for landings only; AI Firms pause and go home when the city sleeps; a job given up is released whole, a contested one has progress per Firm; tokens hashed. Built, era 11. The 25 ticks of a capture wait for UP-1 |
 | D82 | Four faults (Q122–Q125) | Raids roll their dice, goods come back, both operatives fly home, a Defend post is attacked. Built, era 12 |
-| D83 | The look approved (Q126–Q134) | With paler day walls; `debugging/look/` is the approved set. Baseline on era 12, then A/Bs with several runs, then ONE era with the rescue loop, one load for each job and the looter fault (RL-1): **not built** |
+| D83 | The look approved (Q126–Q134) | With paler day walls; `debugging/look/` is the approved set. Baseline on era 12, then A/Bs with several runs, then ONE era with the rescue loop, one load for each job and the looter fault (RL-1). Built, era 13 |
 | D84 | Meanwhile (Q135) | A signage slice, sound (CF-5) and the interface tidy-up (CF-8). Built |
 | D85 | Sound, zoom, the colour limit (Q136–Q142) | Sound on for a first visit, music a switch, steps heard to 1.6 cells, zoom 1.5 to 70, a standoff closes City Info, the limit is an average and a view stops at about 3%. Built |
 
-**Open owner questions:** Q54 (a band for time to tier 3) and Q143–Q148. **No battery has been run since era 3**; a
-baseline on era 12 is queued (`batch/tasks/0006-pacing.json`, `systems/S14`), and local readings stand in for it until then.
+**Open owner questions:** Q54 (a band for time to tier 3). **No battery has been run since era 3**; the one
+for era 12 was withdrawn (D90), and local runs of the same instrument stand in for it (`systems/S14`).
 
 ## Sibling project references
 

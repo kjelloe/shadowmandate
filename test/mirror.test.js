@@ -81,7 +81,7 @@ test("MIRROR AUDIT: every positional x-field in the state is declared and mirror
   const s = world(4711);
   s.hqs.push({ id: 0, firmId: 0, cellX: 10, cellY: 10, condition: 100,
     cacheResources: 0, evacActive: 0, evacTicks: 0, evacPaused: 0,
-    alarmTicks: 0, lootTicks: 0, lootedBy: -1 });
+    alarmTicks: 0, lootTicks: 0, looterId: -1, lootedBy: -1 });
   s.vehicles.push({ id: 0, kind: 0, firmId: 0, x: cellToWorld(5), y: cellToWorld(5),
     riderAgentId: -1, facing: 0, moveProgress: 0 });
   s.agents[0].state = 1;

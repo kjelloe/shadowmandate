@@ -393,6 +393,37 @@ test("a rival that reaches the tent loots the cache", () => {
   assert.equal(loot.byFirmId, 1);
 });
 
+// Two rivals inside the perimeter, in these agent slots: one on the tent, one beside it.
+function twoRivals([onTent, beside]) {
+  const { s } = deployed(), hq = s.hqs[0];
+  s.patrols = []; s.cameras = [];
+  hq.cacheResources = 250;
+  placeAgent(s, { agentId: onTent, firmId: 1, cellX: hq.cellX, cellY: hq.cellY });
+  placeAgent(s, { agentId: beside, firmId: 2, cellX: hq.cellX + 2, cellY: hq.cellY });
+  s.standoffs = []; s.rules = { ...RULES, standoff: { ...RULES.standoff, triggerRadius: -1 } };
+  return s;
+}
+const lootedIn = (s, n) => tickCollecting(s, apply, n).events.filter((e) => e.type === "cacheLooted").map((e) => [e.byFirmId, e.amount]);
+const moveTo = (s, agentId, { cellX, cellY }) => Object.assign(s.agents[agentId], { x: cellToWorld(cellX), y: cellToWorld(cellY) });
+
+test("Q134: of two rivals at a tent the one who stands on it loots, whichever slot he has", () => {
+  for (const slots of [[40, 41], [41, 40]]) {
+    assert.deepEqual(lootedIn(twoRivals(slots), RULES.hq.lootTicks), [[1, 250]], `slots ${slots}`);
+  }
+});
+
+test("Q134: the time on the tent is his who stood there: a second one neither takes it over nor inherits it", () => {
+  const half = RULES.hq.lootTicks / 2;
+  for (const slots of [[40, 41], [41, 40]]) {
+    let s = tickCollecting(twoRivals(slots), apply, half).state;
+    moveTo(s, slots[1], s.hqs[0]);
+    assert.deepEqual(lootedIn(s, half), [[1, 250]], "both on it: whoever came first");
+    moveTo(s, slots[0], { cellX: s.hqs[0].cellX + 2, cellY: s.hqs[0].cellY });
+    assert.deepEqual(lootedIn(s, half + 5), [], "the first one left, and the second has not been there long enough");
+    assert.deepEqual(lootedIn(s, RULES.hq.lootTicks), [[2, 250]]);
+  }
+});
+
 test("SCENARIO: a clean extraction banks the cache; an emergency evac does not", () => {
   // Clean.
   let { s } = deployed();

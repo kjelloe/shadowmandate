@@ -28,7 +28,7 @@ with gameplay-grade rigor).
    `reward / (distance + risk(heat, tier))`; personality weights per Firm
    `⚙` (one cautious, one greedy, one aggressive — gives worlds texture).
 3. **Execution**: navigate in Move; switch Sneak near patrols (S03 awareness
-   from own view); abort if burned and heat ≥4 (`return to HQ` doctrine).
+   from own view); burned: see "The loop of rescues" below.
 4. **Raiding**: aggressive personality may target a deployed rival HQ
    (including the player's) when its own board is weak: approach, trigger
    perimeter (accepted cost), loot after `lootTicks`, flee to own HQ. Fires
@@ -66,11 +66,24 @@ An AI operative who stands where the goods should be, with empty hands, gives th
 empty after the first extraction of the season (S06). He asks his own hand and nothing else, so it
 also covers a pass he has lost.
 
-### Two operatives (known, not repaired: Q132)
+### The loop of rescues (2026-12-28, `sm-era-13`; D83/Q132)
 
-After a rescue the AI plays the one in the lower slot. That is often the man just freed, and the rescuer
-stands at the Holding Site with the job in his hand until the Firm leaves: one Firm-tick in
-nine over 150 worlds of 60000. `aiLawfulView` picks him. Measured in S14; a client picks the same way.
+An AI Firm went for its man in custody because that job counted double, was caught on the way, and owed
+two. Three rules, each measured alone and together (S14):
+
+- **A rescue is weighed like any other job**: pay against way, work and heat (`recoveryPriority` 1). It is still
+  taken when it is the best there is.
+- **Of two operatives it plays the one who has the job** (`aiLawfulView`). It played the lower slot, often the man
+  just freed, and the rescuer stood at the holding site with the job. Without a job it is the first, as `leadAgent` has it.
+  The other one stands where he is until then. A client still picks the first one on his feet.
+- **Burned, he waits where he can cool down** (`waitingPlace`): outside the alarm radius of every site, out of sight of guards
+  and cameras, and not in a locked-down district, where nobody cools; on the way to a site he stops short of it. With the whole
+  city locked down he hides. A post is held all the same, and somebody with goods in his hands walks on.
+- **Burned again on the same job, he goes through with it** (`burned.hides` 1): something sees him every time he comes. In a locked-down
+  district he would stay burned, so there the job goes back after more than `burned.givesUp` 3 burns.
+- The rule that sent a burned man home from a hot district (doctrine 3) is for defenders only now. It turned him round at every decision.
+
+He asks `perceivedBy`, the rule that sees him, so he never takes a place for dark that is not.
 
 ### Telemetry (instrument-first doctrine)
 

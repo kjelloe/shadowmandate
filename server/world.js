@@ -556,8 +556,8 @@ export class World {
     return firm && !firm.isAi ? { ...command, bank: this.ledger.firmRecord(this.id, firm.id).bank } : command;
   }
 
-  // What the bank owes for an order. With nothing in it bail came out of the HQ's cache, and
-  // the engine has taken it there.
+  // What the bank owes for an order. An AI's comes without a bank: it pays from its cache, in
+  // the engine.
   costOf(order, events) {
     if (!(order.bank > 0) || !this.ledger) return 0;
     return events.reduce((sum, e) => sum + Math.max(0, e.cost | 0), 0);

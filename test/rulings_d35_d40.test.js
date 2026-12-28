@@ -184,6 +184,6 @@ test("D39: a burn during a contract is attributed to it", () => {
   s.agents[agent.id].detectTimer = RULES.detection.burnTicks;
   const run = tickCollecting(s, apply, 40);
   assert.ok(run.saw("agentBurned"), "precondition: the agent never burned");
-  assert.ok(run.state.contractPool.find((c) => c.id === id).burnsTaken > 0,
-    "the burn was not attributed to the running contract");
+  assert.equal(run.state.contractPool.find((c) => c.id === id).burnsTaken, run.events.filter((e) => e.type === "agentBurned").length,
+    "each burn is counted against the running contract, once");
 });

@@ -14,6 +14,7 @@ import { hqOf } from "./hq.js";
 import { sfc32Next } from "../shared/prng.js";
 import { worldToCellFloor } from "../shared/fixedmath.js";
 import { areaGridFor, CARRY_AREA_ASSET } from "./areas.js";
+import { carriesFor, handsFull, putDown, restore } from "./goods.js";
 import { isOn, jobOf, newRun } from "./jobs.js";
 
 export const KIND_COURIER = 0;
@@ -380,17 +381,62 @@ function letGo(state, contract, agent) {
 }
 
 // The goods of THIS job fall where he stands, as they do when he goes down (S04). The
-// job begins at its first step for whoever takes it next, so they are at the site again:
-// a compound's asset is there to be taken, as after a takedown (S17).
+// job begins at its first step for whoever takes it next, so they are at the site again.
 function dropGoods(state, contract, agent) {
-  const asset = agent.carryKind === CARRY_AREA_ASSET;
-  const its = asset ? contract.kind === KIND_EXTRACTION && agent.carryRef === contract.siteId : agent.carryRef === contract.id;
-  if (agent.carryKind === 0 || !its) return;
-  const { x, y } = agentCell(agent);
-  state.events.push({ type: "carryDropped", agentId: agent.id, kind: agent.carryKind, cellX: x, cellY: y });
-  if (asset) state.areas.find((a) => a.siteId === contract.siteId).assetTaken = 0;
+  if (carriesFor(state, agent, contract)) putDown(state, agent);
+}
+
+// Goods into his hands. A load that none of his jobs asks for makes room.
+function take(state, agent, contract, carryKind) {
+  putDown(state, agent);
+  agent.carryKind = carryKind;
+  agent.carryRef = contract.id;
+}
+
+function deliver(state, agent, contract) {
+  if (!carriesFor(state, agent, contract)) return;
+  const site = agent.carryKind === CARRY_AREA_ASSET ? agent.carryRef : -1;
   agent.carryKind = 0;
   agent.carryRef = -1;
+  // His next job at that compound has goods of its own.
+  const another = (c) => c.id !== contract.id && agent.contractIds.includes(c.id)
+    && c.kind === KIND_EXTRACTION && c.siteId === site;
+  if (site >= 0 && state.contractPool.some(another)) restore(state, site);
+}
+
+// The man a recovery is about, while he is in custody. He walks home by himself once he is
+// out, so he is not in anybody's hands.
+function prisonerOf(state, contract) {
+  const man = state.agents[contract.recoverAgentId];
+  return man?.state === AGENT_HELD ? man : null;
+}
+const isRecovery = (contract) => (contract.recoverAgentId ?? -1) >= 0;
+
+// Q133: on the way back with nothing to bring. He begins at the first step.
+function hasLostGoods(state, contract, job, agent) {
+  if (job.stage !== STAGE_RETURN || contract.kind === KIND_SABOTAGE) return false;
+  return isRecovery(contract) ? prisonerOf(state, contract) !== null : !carriesFor(state, agent, contract);
+}
+
+function startOver(state, contract, job, agent) {
+  dropGoods(state, contract, agent);
+  if (isRecovery(contract)) contract.holdingSiteId = prisonerOf(state, contract).holdingSiteId;
+  else if (contract.kind === KIND_EXTRACTION) restore(state, contract.siteId);
+  Object.assign(job, { stage: STAGE_TRAVEL, stageTicks: 0, accessNoted: 0 });
+  state.events.push({ type: "goodsLost", contractId: contract.id, firmId: agent.firmId, agentId: agent.id });
+}
+
+// Out by another way, on bail: there is nothing left to do for him, taken or not.
+function isOver(state, contract) {
+  if (!isRecovery(contract) || prisonerOf(state, contract)) return false;
+  if (contract.stage === STAGE_RETURN) return false;
+  const rescuer = state.agents.find((a) => a.contractIds.includes(contract.id));
+  if (rescuer) {
+    letGo(state, contract, rescuer);
+    state.events.push({ type: "recoveryOver", contractId: contract.id, firmId: rescuer.firmId });
+  }
+  contract.stage = STAGE_FAILED;
+  return true;
 }
 
 export function abandonContract(state, agent, contractId) {
@@ -539,11 +585,11 @@ export function siteAction(state, agent, siteId, cfg) {
   const job = jobOf(contract, agent.firmId);
 
   if (job.stage === STAGE_TRAVEL && atSite(state, agent, job.siteId)) {
+    if (contract.kind === KIND_COURIER && handsFull(state, agent)) return "hands_full";
     job.stage = STAGE_WORK;
     job.stageTicks = 0;
     if (contract.kind === KIND_COURIER) {
-      agent.carryKind = 1;                 // CARRY_PACKAGE
-      agent.carryRef = contract.id;
+      take(state, agent, contract, 1);     // CARRY_PACKAGE
       job.stage = STAGE_RETURN;
       state.events.push({ type: "packagePickedUp", contractId, agentId: agent.id });
     } else {
@@ -585,6 +631,7 @@ export function stepContracts(state, cfg, detCfg) {
       continue;
     }
     if (contract.stage === STAGE_DONE || contract.stage === STAGE_FAILED) continue;
+    if (isOver(state, contract)) continue;
     if (!contract.contested) {
       if (contract.acceptedBy >= 0) stepJob(state, contract, contract, contract.acceptedBy, cfg, detCfg);
       continue;
@@ -621,17 +668,23 @@ function stepJob(state, contract, job, firmId, cfg, detCfg) {
     state.events.push({ type: "contractRecovered", contractId: contract.id, firmId });
   }
 
+  if (hasLostGoods(state, contract, job, agent)) {
+    startOver(state, contract, job, agent);
+    return;
+  }
+
   job.stageTicks = (job.stageTicks + 1) | 0;
   const spec = cfg.types[KIND_NAMES[contract.kind]];
 
   switch (contract.kind) {
     case KIND_COURIER: {
       if (job.stage === STAGE_TRAVEL && atSite(state, agent, job.siteId)) {
-        agent.carryKind = 1; agent.carryRef = contract.id;
+        if (handsFull(state, agent)) break;
+        take(state, agent, contract, 1);
         job.stage = STAGE_RETURN; job.stageTicks = 0;
         state.events.push({ type: "packagePickedUp", contractId: contract.id, agentId: agent.id });
       } else if (job.stage === STAGE_RETURN && atSite(state, agent, job.siteIdB)) {
-        agent.carryKind = 0; agent.carryRef = -1;
+        deliver(state, agent, contract);
         completeContract(state, contract, agent, cfg);
       }
       break;
@@ -766,9 +819,7 @@ function stepJob(state, contract, job, firmId, cfg, detCfg) {
         // out of the compound carrying the goods flips the contract to its
         // return leg. Recoveries (D51) below keep the persuasion flow —
         // their objective is a Holding Site, which has no compound.
-        if (agent.insideAreaId < 0
-          && agent.carryKind === CARRY_AREA_ASSET
-          && agent.carryRef === job.siteId) {
+        if (agent.insideAreaId < 0 && carriesFor(state, agent, contract)) {
           job.stage = STAGE_RETURN;
           job.stageTicks = 0;
           state.events.push({ type: "assetExtracted", contractId: contract.id, agentId: agent.id });
@@ -782,9 +833,11 @@ function stepJob(state, contract, job, firmId, cfg, detCfg) {
           // S16 8f: the contact is BEHIND access control, so a grab at a
           // secured facility needs the pass before the persuasion can start.
           job.stageTicks = 0;
+        } else if (handsFull(state, agent)) {
+          job.stageTicks = 0;
         } else if (job.stageTicks >= (spec.secureTicks ?? 900)) {
           job.stage = STAGE_RETURN; job.stageTicks = 0;
-          agent.carryKind = 3; agent.carryRef = contract.id;   // CARRY_AGENT
+          take(state, agent, contract, 3);   // CARRY_AGENT
           // D51: on a recovery the "contact" is your own operative, and this
           // is the moment they walk out of the Holding Site.
           if ((contract.recoverAgentId ?? -1) >= 0) {
@@ -803,7 +856,7 @@ function stepJob(state, contract, job, firmId, cfg, detCfg) {
         const hq = hqOf(state, agent.firmId);
         const here = agentCell(agent);
         if (hq && Math.abs(hq.cellX - here.x) + Math.abs(hq.cellY - here.y) <= 2) {
-          agent.carryKind = 0; agent.carryRef = -1;
+          deliver(state, agent, contract);
           completeContract(state, contract, agent, cfg);
         }
       }
@@ -854,8 +907,10 @@ function stepJob(state, contract, job, firmId, cfg, detCfg) {
         if (!atSite(state, agent, job.siteId)) job.stageTicks = 0;
         else if (accessBlocked(state, agent, contract, job)) {
           job.stageTicks = 0;      // the door does not open; the clock does not run
+        } else if (handsFull(state, agent)) {
+          job.stageTicks = 0;
         } else if (job.stageTicks >= (spec.crackTicks ?? 200)) {
-          agent.carryKind = 2; agent.carryRef = contract.id;   // CARRY_INTEL
+          take(state, agent, contract, 2);   // CARRY_INTEL
           job.stage = STAGE_RETURN; job.stageTicks = 0;
           state.events.push({ type: "vaultCracked", contractId: contract.id, agentId: agent.id });
         }
@@ -871,7 +926,7 @@ function stepJob(state, contract, job, firmId, cfg, detCfg) {
             return hq && Math.abs(hq.cellX - here.x) + Math.abs(hq.cellY - here.y) <= 2;
           })();
         if (done) {
-          agent.carryKind = 0; agent.carryRef = -1;
+          deliver(state, agent, contract);
           completeContract(state, contract, agent, cfg);
         }
       }

@@ -155,3 +155,9 @@ The compound is no longer one floor plan and is no longer framed whole.
 Compound DIMENSIONS are unchanged (24x16, `data/areas.json`): the apparent-size
 complaint was the camera, and changing the tuned size would void the queued
 era-1 battery baselines for no measured reason.
+
+## Hands and goods (2026-12-28, era `sm-era-13`; D83/Q133)
+
+The goods of a compound go only into free hands: whoever carries the load of another job leaves them where they are,
+with no event. A load nobody asked him for he puts down first. They are in their place again when he loses them on the way
+home, and for his own next job at that site once the first is delivered. Everything else in S06.

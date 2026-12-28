@@ -367,7 +367,65 @@ field, delete it from ONE twin and confirm the suite goes red. It takes one run
 and it is the only thing that distinguishes "the twins agree" from "the twins
 were never asked".
 
-## Where the instruments stand (2026-12-26, `sm-era-12`)
+## HS-1: the 36%, measured (2026-12-28, eras 12 and 13)
+
+**Run on the development machine at `c002216`, the same instrument as `0006-pacing`** (`sm_worldday`, 300 cities, 60000
+ticks), because the batch worker has not answered. The task stays open, and its response stays the worker's. One city alone,
+the same city in another shard, and all 300 in 30 shards against a run of 2026-12-26 in 10: identical in every cell.
+
+**How to read the table.** A run is 300 cities with dice of its own (up to four extra rolls before the first landing). Every
+arm has three runs or more on the same cities (era 12 five). An effect is the difference city by city, with its 95% interval over the
+300 cities. Means per world of three AI Firms.
+
+| Arm | Runs, never tier 3 of 300 | never tier 3 | Against era 12, points | Completed | … without rescues | Caught | Rescues completed |
+|---|---|---|---|---|---|---|---|
+| **Era 12** | 64, 56, 48, 49, 50 | **17.8%** ± 3.0 | | 16.9 | 13.9 | 22.5 | 3.0 |
+| 1: a rescue counts like other work (`recoveryPriority` 1) | 37, 28, 34 | 11.0% | −6.8 ± 2.4 | 18.8 | 17.1 | 17.6 | 1.8 |
+| 0: only when there is nothing else | 41, 33, 30 | 11.6% | −6.2 ± 2.6 | 18.1 | 16.9 | 18.2 | 1.3 |
+| 2: the AI plays the one with the job | 47, 40, 42 | 14.3% | −3.5 ± 1.8 | 19.1 | 13.6 | 22.2 | 5.5 |
+| 3: burned, he waits outside the alarm radius | 47, 44, 41 | 14.7% | −3.1 ± 2.5 | 18.3 | 14.9 | 24.7 | 3.5 |
+| 1 and 2 | 34, 27, 25 | 9.6% | −8.2 ± 2.5 | 20.3 | 16.8 | 17.3 | 3.5 |
+| 1 and 3 | 27, 21, 21 | 7.7% | −10.1 ± 2.8 | 20.0 | 17.9 | 19.7 | 2.2 |
+| 2 and 3 | 38, 33, 30 | 11.2% | −6.6 ± 2.4 | 20.8 | 14.4 | 24.3 | 6.4 |
+| **1, 2 and 3** | 18, 18, 18 | **6.0%** | −11.8 ± 2.7 | 21.7 | 17.8 | 19.4 | 4.0 |
+| **Era 13 as built** | 7, 8, 8, 10 | **2.8%** ± 1.4 | **−15.1 ± 2.8** | 23.9 | 19.6 | 21.6 | 4.3 |
+
+- **Chosen: all three.** The next best is 1 and 3.
+- **It is no cure by leaving men behind.** Fewer rescues are begun (21.0 → 13.5 a world) and fewer men come out per capture (0.34 →
+  0.28), but more rescues are completed, 3.0 → 4.3. Priority 0 is that false cure: 1.3 completed, and no better.
+- **2 alone moves rescues only**: ordinary work stays where it was.
+- **3 alone has a price**: more captures, because he lives to be caught again.
+- Share of completed jobs, era 12 → 13: courier 12.7 → 11.9%, surveillance 31.6 → 27.2, extraction 13.1 → 15.3,
+  sabotage 4.4 → 4.7, acquisition 2.2 → 3.9, defend 18.3 → 18.9, rescues 17.7 → 17.9. No type has gone.
+- Banked 4033 → 5362 a world, lockdown 48100 → 35200 district-ticks, burns 38.6 → 47.1. Tier 3 after 44 minutes for those that arrive, as before.
+
+**From 6.0 to 2.8% by watching the worlds that were left.** Rule 3 as it had been tried stopped in the first good place. Four things
+came out when single cities were followed, and each has a test (S07): he waited in front of a guard; in a locked-down district nobody
+cools, and he stood there for the rest of the season; the older rule that sent a burned man home turned him round at every decision,
+on era 12 too (one operative burned for 49000 of 60000 ticks); and a camera on the way in burned him again every time he came back.
+A run between two of these steps said 5.9%, four runs, and 4.7%, one.
+
+**What is left, 33 worlds in 1200.** Again rescues: 40 of 54 captures there are on one, against 8 of 21 elsewhere. In six of these
+cities 90% of the rescues were taken with **no ordinary job on the board**: each man in custody takes one of the five places (D18, D51), and
+with five there is nothing else to choose. 92% of those caught on one were caught in a locked-down district. In the three cities followed closest, four of five
+captures were within eight cells of the HQ, and half of the men were caught within 20 seconds of landing. Tried in a scratch copy of era 13, **not built (Q159)**:
+
+| | Runs | never tier 3 | Against era 13 | Ordinary jobs | Caught | Rescues completed |
+|---|---|---|---|---|---|---|
+| Rescues stand beside the five jobs, not among them | 7, 5, 4 | 1.8% | −1.0 ± 1.2 | 19.6 → 21.8 | 21.6 → 18.1 | 4.3 → 1.8 |
+
+So it gives more work and fewer captures, and whether more worlds arrive three runs cannot say. An AI that takes no rescue into a district of
+heat 3 or more was tried once, on the era before the last steps above: 9.3% against 5.9%, no help. What is left untried is the
+landing itself: a replacement steps out at the same HQ, in the same locked-down district, at once.
+
+**What this cannot say**: nobody has watched an AI Firm of era 13 for a sortie, and there are no people in these worlds. The
+reading of 2026-12-26 below was one run for each variant; it agrees in direction everywhere.
+
+`sm_worldday 12`, era 12 → 13: all twelve rows move, completed 47 → 51, caught 39 → 34. Alone on era 12, the waiting moves all twelve, the
+priority seven, who is played one (2096), the goods two (1822, 2507). The looter, the informant, burns by an order and bail move none: AI
+Firms do not buy an address, do not shoot first, and never pay bail.
+
+## Era 12, the first reading (2026-12-26)
 
 **Era 12 is the one the baseline of HS-1 is measured on.** `sm_worldday 12`, era 11 → 12: 11 of the 12 rows moved.
 The dice of the raids alone move the same eleven; the goods alone move one (1959); two operatives and
@@ -440,8 +498,8 @@ So the 36% of era 3 is about 28% now, and **era 11 does not move it**: 28 worlds
 25 no longer do. The AI Firms complete 4% less; what fell is the coming and going, four fifths of
 the deployments, most of them a Firm that lost its man and was back a second later.
 
-**Queued for HS-1**: `batch/tasks/0006-pacing.json`, `pacing 300 60000`, at `94ca9b1` (2026-12-26). No response on
-2026-12-27. The same again right before CE-1. Then the A/Bs above, on the same worker (**Q132**).
+**Queued for HS-1**: `batch/tasks/0006-pacing.json`, `pacing 300 60000`, at `94ca9b1` (2026-12-26). **Withdrawn
+2026-12-28 (D90)**; baseline and A/Bs ran on the development machine (HS-1, above). A baseline again right before CE-1.
 
 **Batteries and the random seats (SV-1).** `sm_worldday` and the probes seat their AI Firms
 with `spawnAiFirms`, as before: numbers 0 to 2, from the seed. Nothing in them has to
@@ -449,8 +507,8 @@ change, and their rows did not. On a server the AI Firms have random numbers; a 
 no effect on play (S07), so a battery still measures the game that is played. Tests that
 name Firms by number say so with `SEATS` from `test/helpers.js`; the rest draw.
 
-**Held for the 36% (D73, D74, D75/Q66):** the public deploy, street pace (CE-1) and
-everything after it. The current era has the local reading above and no battery.
+**The 36% holds nothing any more (D90):** 2.8% on era 13 was ruled acceptable. The current era has the local reading
+above and no battery.
 
 **Promises that had no guarding test**, found by mutation: Q56, Q57, Q81, Q91, Q94, Q102.
 They have one now, `test/rulings_guarded.test.js` (PL-0b). So have Q74, Q138 and Q141, found the same way on

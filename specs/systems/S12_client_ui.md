@@ -683,3 +683,11 @@ are printed, at 844x390 and 640x360 nearly none are, in both languages (`npm run
 | Text | Nothing under 11 CSS pixels, measured in every state by `npm run mobile`. Two fingers enlarge the page wherever something is to be read; on the picture they are the game's zoom, and the page's again while it is enlarged, or nobody would get back |
 | Screen reader | `<html lang>` follows the language. The city itself says nothing |
 | Devices | Everything is measured in headless Chromium. **No phone, no Safari, no Firefox, and no GPU but one RTX 3090 through WSL** |
+
+## Hands full, and nothing in the bank (RL-1, 2026-12-28)
+
+- **Banner, beacon and arrow speak of the job he can go on with** (`jobAtHand` in `models.js`). With the goods of one
+  job in his hands the others say "hands full: deliver first" (`active[].handsFull`, S06).
+- "Without the goods the job starts again" and "He is out already: that job is over" are messages and lines in the log.
+- The informant has a line of his own for somebody who knows every rival (S09). PAY BAIL with an empty bank says that there is
+  nothing in it and that the cache does not count (S04).

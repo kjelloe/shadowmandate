@@ -125,7 +125,8 @@ export function hashState(state) {
     w.writeI32LE(h.buildingId);
     w.writeI32LE(h.condition); w.writeI32LE(h.cacheResources);
     w.writeI32LE(h.evacActive); w.writeI32LE(h.evacTicks); w.writeI32LE(h.evacPaused);
-    w.writeI32LE(h.alarmTicks); w.writeI32LE(h.lootTicks); w.writeI32LE(h.lootedBy);
+    w.writeI32LE(h.alarmTicks); w.writeI32LE(h.lootTicks); w.writeI32LE(h.looterId);
+    w.writeI32LE(h.lootedBy);
   }
   for (const ar of state.areas ?? []) {
     w.writeI32LE(ar.id); w.writeI32LE(ar.siteId);

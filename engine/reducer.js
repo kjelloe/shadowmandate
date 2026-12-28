@@ -49,6 +49,7 @@ import { stepCivilians } from "./civilians.js";
 import { lightPhase } from "./season.js";
 import { stepAssaults, stepRaids } from "./raids.js";
 import { liftCredentialFromGuard } from "./access.js";
+import { sightOf } from "./view.js";
 import { restBetweenSorties, seatFirms } from "./ai_firms.js";
 import { applyDormancy, fallAsleep } from "./dormancy.js";
 import { sfc32Next } from "../shared/prng.js";
@@ -357,7 +358,7 @@ function applyBuyItem(next, command) {
     return next;
   }
   const err = applyEffect(next, agent, firm, item.effect, {
-    districtId: building.districtId, conditionMax: next.rules.agents.conditionMax,
+    districtId: building.districtId, conditionMax: next.rules.agents.conditionMax, inSight: sightOf(next, firm.id),
   });
   if (err) return reject(next, command, err);
   if (fromCache) {
@@ -402,7 +403,7 @@ function applyDialogueChoice(next, command) {
   if ((option.cost ?? 0) > bank) return reject(next, command, "cannot_afford");
 
   const err = applyEffect(next, agent, firm, option.effect, {
-    districtId: building.districtId, conditionMax: next.rules.agents.conditionMax,
+    districtId: building.districtId, conditionMax: next.rules.agents.conditionMax, inSight: sightOf(next, firm.id),
   });
   if (err) return reject(next, command, err);
   if (fromCache) {
@@ -423,8 +424,8 @@ function applyPayBail(next, command) {
 
   // TWO FUNDING ROUTES, and they are genuinely different money.
   //
-  // A player pays from the BANK, which lives in the server ledger and reaches
-  // the engine only as `command.bank`; the server deducts it there. An AI has
+  // A player pays from the BANK and from nothing else (Q151): it lives in the server
+  // ledger and reaches the engine only as `command.bank`; the server deducts it. An AI has
   // no ledger — `stepAiFirms` runs inside the engine — so it pays from the HQ
   // CACHE, the at-risk field resources it is carrying. Buying an operative out
   // of custody with what you have on hand is exactly what that money is for,
@@ -434,7 +435,7 @@ function applyPayBail(next, command) {
   // computes a cost and never subtracts anything, because on the player path
   // the server does it. An AI paying from the cache with no deduction would
   // bail out for free, forever.
-  const fromCache = (command.bank ?? 0) <= 0 && hq;
+  const fromCache = firm.isAi && (command.bank ?? 0) <= 0 && hq;
   const bank = fromCache ? (hq.cacheResources | 0) : (command.bank ?? 0);
   const result = payBail(next, firm, agent, next.rules.combat, next.rules.agents, bank, hq);
   if (result.error) return reject(next, command, result.error);
@@ -502,6 +503,10 @@ function applySiteAction(next, command) {
   return next;
 }
 
+const noteBurns = (next) => {
+  for (const e of next.events) if (e.type === "agentBurned") noteBurn(next, e.agentId);
+};
+
 // The world tick. Subsystems hook in here in milestone order; each is a no-op
 // while its collection is empty, which is what keeps new systems hash-inert.
 //
@@ -556,7 +561,7 @@ function applyAdvanceTick(next) {
   // D39: attribute burns to the contracts they happened during. Done here,
   // from the events detection just emitted, rather than by having detection
   // import contracts — the module graph stays acyclic (specs/02).
-  for (const e of next.events) if (e.type === "agentBurned") noteBurn(next, e.agentId);
+  noteBurns(next);
   // Site alarms sit between perceive and heat because that is exactly what they
   // are: a consequence of being seen, and a source of heat. Running them after
   // stepHeat would delay a district spike by a full tick and — worse — let the
@@ -651,6 +656,9 @@ function fightersIn(state, e) {
 
 export function apply(state, command) {
   const next = dispatch(copyState(state), command);
+  // D39/Q146: an order that gives him away, a loud shot, costs like being seen. The world
+  // tick has counted its own burns, before its contracts were stepped.
+  if (command?.type !== CMD_ADVANCE_TICK) noteBurns(next);
   for (const e of [...next.events]) {
     endProtection(next, aggressorOf(next, e));
     noteFight(next, fightersIn(next, e));

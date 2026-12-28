@@ -93,6 +93,9 @@ the objective, carry home — because that is exactly the shape of the job.
 returns a Holding Site for a recovery; every stage check and the AI both read
 it, so there are no branches anywhere else.
 
+**People pay bail from the bank only** (era `sm-era-13`, D87/Q151). An empty bank opened the HQ's cache, which was
+meant for AI Firms, who have no bank. It still does for them. The page says that there is nothing in the bank.
+
 ### Five things that each made the feature silently do nothing
 
 Every one was found by measurement, not by reasoning, and none broke a test:

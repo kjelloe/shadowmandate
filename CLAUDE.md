@@ -4,10 +4,10 @@ Drop-in/drop-out covert-ops game. Sibling of Fireline Command
 (`~/GIT/firepower` — the fork source, never modified from here).
 
 **Status: M0–M6 and M8 complete; M7 done but for the deploy, and PLAYABLE in a browser.
-`npm test` = 1242 green, era `sm-era-12`** (2026-12-28), plus four browser gates (`smoke`, `ui`,
+`npm test` = 1280 green, era `sm-era-13`** (2026-12-28), plus four browser gates (`smoke`, `ui`,
 `mobile`, `gallery`). The battery lane runs through GIT (`batch/README.md`). **What is next, and what a
-public server still needs: `specs/10`, section 12.** The baseline for era 12 is queued
-(`batch/tasks/0006-pacing.json`), without a response on 2026-12-27; no battery has run since era 3.
+public server still needs: `specs/10`, section 12.** The battery for era 12 (`0006-pacing`)
+was withdrawn on 2026-12-28 (D90): the same instrument was run here instead, five runs of 300 (HS-1, S14).
 
 **Built 2026-12-27 (D84, D85), client only, no era:** signage (`signage.js`, `loudness.js`), sound CF-5
 (`sound*.js`, 80 synthesised sounds, silent until a gesture; nobody has listened to it) and the interface
@@ -51,7 +51,6 @@ strangers play (`server/clock.js`, `ground.js`, `homeward.js`, `line.js`, `lock.
 - **Every key goes in `client/js/keys.js`.** No text under 11px, no state by colour
   alone, places never as cell numbers. A rebuilt list gives the focus back
   (`heldFocus`). A tool that cuts the connection uses `wireOf`.
-- Questions run to Q156.
 
 **Built 2026-12-28 (D88), no era:** OP-1a, ready to deploy (`server/copies.js`,
 `restore.js`, `paths.js`, `requests.js`, `preflight.js`, `tools/deploy/`; tests of the
@@ -242,6 +241,7 @@ was planned). Eight eras in two days, each with its rules in the spec named:
 | `sm-era-10` | SV-2 | The world is saved and goes on, `resume` 64; HQ ids never used twice, agent slots emptied (S05, S10) |
 | `sm-era-11` | D81 | AI Firms pause 1-10 min; the city falls asleep (`fallAsleep` 65) and ages; a job let go of leaves nothing behind; a contested job has progress per Firm (S04, S06, S07, S10) |
 | `sm-era-12` | D82 | Raids roll their dice and draw target and raider; a compound's goods come back with the next job; extraction takes both operatives; a Defend post is attacked (S05, S06, S07, S16) |
+| `sm-era-13` | D83, D86, D87 | An AI weighs a rescue like other work, plays who has the job, waits out a burn out of sight; goods for a job; the looter at a tent; the informant; burns by an order; bail from the bank (S04–S07, S09) |
 
 - **A restart is not an end** (S10): the state every minute and at SIGTERM, loaded if the
   era matches. **An era bump ends every sortie in the field**, so it is a cost to players
@@ -262,14 +262,20 @@ was planned). Eight eras in two days, each with its rules in the spec named:
   measures (S14). AI Firms never
   draw first and never disconnect, so an AI-only battery cannot measure any of this.
 
-**Open**: **the 36% spiral** — 27% on era 11, **20% on era 12** by local readings (S14). What is
-left is mostly a loop of rescues: the AI goes for its man in custody, is caught, and owes two. The
-deploy and all engine balance (CE-1, CE-3) are HELD for it (D73, D75/Q66); slice HS-1, Q110, Q132.
+**Open**: **the 36% spiral is 2.8% on era 13** (17.8% on era 12; S14, HS-1), by local runs. What is left is a board full of men in
+custody in a locked-down district (Q159, next era). **Ruled acceptable (D90)**: it no longer holds the deploy, CE-1 or CE-3.
 **Ruled and not built**, each with its slice in `specs/10`, section 12: Q64/Q109 (three upgrades that are
 sold and do nothing) and Q77/Q116 (rescue and capture take time), UP-1; Q85 (ENGAGE draws), Q107 (a pact
-and a shot), Q134 (aim by id), WH-3a; Q132, Q133 and the looter of Q134, RL-1; Q80 (a patrol's
+and a shot), Q134 (aim by id), WH-3a; Q80 (a patrol's
 facing), CE-1; Q75/Q78 (lines over water, both ways), SL-1. Q54 (the band for D19's time unit)
 stands; `unlockCompletions` stays untouched.
+
+**Built 2026-12-28, era `sm-era-13`** (slice RL-1; D83, D86, D87): the loop of rescues (S07, S14), and with it:
+- **Whose a load is stands in `engine/goods.js` alone.** A job is done with its goods in hand, one load does one job,
+  and a recovery's goods are the man (S06). Contracts, compounds, the view and the AI ask it; a new job with goods goes there too.
+- **`noteBurns` runs once for the world tick, before the contracts, and once after any other command** (Q146).
+- A purchase that is refused costs nothing, in the engine and in `World.play`; bail is from the bank only, for people.
+- Tests: `goods`, `rescue_loop`; the rest in `hq`, `dialogue`, `money`, `weapons`. Questions run to Q159.
 
 ## Read first
 
@@ -331,7 +337,7 @@ node tools/repin_fixture.mjs "<reason>"     # deliberate fixture re-pin
 | Path | Contents |
 |---|---|
 | `shared/` | prng, canonical byte writer + FNV-1a 64, fixedmath — **verbatim from firepower**, do not edit |
-| `engine/` | pure reducer and subsystems: state, commands, reducer, snapshot, terrain, citygen, worldprobes, pathfind, agents, detection, combat, protection, hq, contracts, jobs, buildings, access, areas, civilians, raids, standoff, ai_firms, security, cameras, sensors, season, dormancy, view, mirror |
+| `engine/` | pure reducer and subsystems: state, commands, reducer, snapshot, terrain, citygen, worldprobes, pathfind, agents, detection, combat, protection, hq, contracts, jobs, goods, buildings, access, areas, civilians, raids, standoff, ai_firms, security, cameras, sensors, season, dormancy, view, mirror |
 | `server/` | all I/O: `ruleset.js` (loads `data/`), `ledger.js`, `identity.js`, `code_key.js`, `save.js` (the world on disk), `files.js`, `seating.js`, `limits.js`, `world.js` (pump, seats, event routing), `admit.js` (what a seat may send), `population.js`, `version.js`, `index.js` (HTTP and socket) |
 | `data/` | every tuned number, 15 files + `buildings/` + the `ruleset.json` manifest with an era version |
 | `client/js/` | the browser client: `main.js`, `scene.js` (diorama), `minimap.js`, `terrain3d.js`, `models.js` (view-model decisions, unit-tested), `hand.js` + `handlayer.js` (weapons), `controls.js` (which button is there), `motion.js` + `smooth.js`, `cutaway.js`, `lighting.js`, `session.js` (the socket). The city: `cityscape.js`, `dressing.js`, `signs.js` + `signage.js` + `loudness.js`, `glow.js`, `citylook.js`, `bake.js`, `atmosphere.js`, `effects.js`, `traffic.js` + `trafficview.js`, `quality.js`. Interface: `zoom.js`, `toasts.js`, `keys.js`, `panes.js`, `keymark.js`, `keyhints.js`, `places.js`. Sound: `sound*.js` (S15) |
@@ -630,6 +636,9 @@ is undeclared. A missed mirror field silently invalidates every future battery.
   it counted among the events of the queue what the world tick sends.
 - **One run of 300 worlds is one draw.** The same rules with other dice gave 64 and 49 worlds that
   never arrive. Run the base more than once before a variant is called an effect (S14).
+- **After the averages, follow the worlds that are left, one by one.** Era 13 stood at 6% with all three measured rules in;
+  four single cities showed operatives standing burned for the rest of the season, on era 12 too, and it went to 2.8% (S14).
+  An AI rule that WAITS needs a test that the wait ends: what if the thing it waits for never comes?
 - **A test that hands a function its dice does not test the dice.** Raids "rolled" 0 from August
   to December; go through the reducer, over many seeds, and count.
 - **A client that sends an event nobody reads is silent, and so is a server that sends one to nobody.** Three
@@ -641,7 +650,7 @@ is undeclared. A missed mirror field silently invalidates every future battery.
   had that fault for four milestones (S05).
 
 What the newer test files guard: `client_interface` (zoom, toasts, keys, panes, the radar's frame) · `sound`, `sound_fog` ·
-`dressing` (signs, loudness, furniture), `traffic`, `smooth` · `rulings_guarded`, `rulings_page` · `controls`, `claim`, `i18n_used`, `version_ports` · `world_save`, `restart` (a restart) · `city_asleep` (sleep, the calendar) · `give_up` (letting go, races) · `restock` (a compound's goods) · `debrief` (what a sortie completed) · `ai_rhythm` · `slots` (ids, agent
+`dressing` (signs, loudness, furniture), `traffic`, `smooth` · `rulings_guarded`, `rulings_page` · `controls`, `claim`, `i18n_used`, `version_ports` · `world_save`, `restart` (a restart) · `city_asleep` (sleep, the calendar) · `give_up` (letting go, races) · `restock` (a compound's goods) · `goods` (one load, one job) · `rescue_loop` (what an AI does about a man in custody and about a burn) · `debrief` (what a sortie completed) · `ai_rhythm` · `slots` (ids, agent
 slots) · `code_key` · `who_is_who`, `whose_firm`, `career` · `weapons`, `hand`, `standoff` (S04, S08) ·
 `street_guard` (setting, protection, grace, fights) · `event_routing` (who is told
 what) · `admit`, `socket`, `session`, `population` (seats, tabs, the band) ·

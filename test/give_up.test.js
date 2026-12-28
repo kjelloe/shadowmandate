@@ -237,6 +237,7 @@ test("Q118, D39: a burn is counted against the one who was burned, and the winne
     noteBurn(state, burned);
     assert.deepEqual([0, 1].map((n) => jobOf(jobIn(state, id), n).burnsTaken), burned ? [0, 1] : [1, 0]);
     jobOf(jobIn(state, id), 1).stage = STAGE_RETURN;
+    Object.assign(state.agents[1], { carryKind: 1, carryRef: id });
     putAt(state, 1, jobIn(state, id).siteIdB);
     const [earned] = ticks(state, 1).of("recognitionEarned");
     assert.deepEqual([earned.firmId, earned.burns], [1, burned]);

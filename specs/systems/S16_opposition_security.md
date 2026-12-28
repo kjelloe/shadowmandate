@@ -924,7 +924,7 @@ the patrol window the correct play) holds an alarm in sustained escalation.
 **A/B on era 12 (2026-12-26, local, S14)**: an AI that leaves the alarm's radius when burned and
 waits outside takes the share of worlds that never reach tier 3 from 19.7% to 14.0% (−5.7 ± 3.8), as much as
 taking the alarm's district heat away. So the alarm is on the causal path. The burned operative near
-the site mostly walks; he seldom lingers.
+the site mostly walks; he seldom lingers. **In the game since era 13** (S07), with several runs behind it (S14).
 
 **The lesson, and it is the sharper one.** "Measure what a behaviour returns"
 usually catches a feature that fires and costs something. Here a fix fired

@@ -94,8 +94,10 @@ Firm-level state added: `heatIntel` (expiring), `knownRivalHqs`, `upgrades`.
 which no rule reads and no ledger saves. D75 (Q64) rules that they must work, and D80 (Q109) what
 each does; slice UP-1, **not built**. Until then the vendor takes money for nothing (acceptance criterion 11).
 
-**The informant sells one address.** He names the first other HQ in the list, and names it again, for the
-money again, to somebody who knows it (**Q144**).
+**The informant sells the nearest rival he does not know** (era `sm-era-13`, D86/Q144), measured from where the
+buyer stands. Known is what he has paid for and what he or his HQ has in sight at that moment, so nothing that is
+on his radar is sold. With all of them known the informant refuses (`all_known`) and takes nothing; with nobody in the city it is
+`nothing_to_reveal`, with another line. An address is good until that rival goes home.
 
 ## To pin
 

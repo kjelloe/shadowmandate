@@ -1,6 +1,6 @@
 {
- "version": "sm-era-12",
- "note": "Era 12 (2026-12-26, D82 Q122): four faults repaired before the baseline of HS-1. Raids on an HQ roll security.raids.chancePct with the world's own stream at every heartbeat, and draw target and raider among all that qualify: one was ordered at every heartbeat, on the lowest number. A compound has its goods again as soon as an extraction job for them is on a board, and an AI operative who finds nothing gives the job up. Extraction takes every operative of the Firm home; one who lies in the street goes into custody. Whoever digs in at a Defend site is attacked: the assaults are stepped after the contracts, whose event they answer, by a drawn AI Firm, never on a shielded one, and end with the defence. No tuned number changed and no new state.",
+ "version": "sm-era-13",
+ "note": "Era 13 (2026-12-28, slice RL-1; D83 Q132-Q134, D86 Q144 and Q146, D87 Q151): the loop of rescues. An AI Firm weighs a rescue like any other job (ai_firms.recoveryPriority 2 to 1), plays the operative who has the job, and once burned waits where he can cool down: away from every site, unseen, not in a locked-down district; burned again on the same job he goes through with it (ai_firms.burned). A job is completed with its goods in hand, and one load does one job; without them it goes back to its first step (engine/goods.js). Of several rivals at a tent the one standing on it loots, and the time is his own (new hashed state hq.looterId). The informant sells the nearest rival the buyer does not know, and refuses without charge when all are known. A burn from an order of his own counts against his job. People pay bail from the bank only.",
  "files": [
   "terrain.json",
   "agents.json",

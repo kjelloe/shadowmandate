@@ -239,3 +239,34 @@ test("the AI obeys the same line and the same cadence, without a single refusal"
   const away = stepAiFirms(idle.w, idle.rules, apply);
   assert.equal(away.state.agents[idle.agentId].drawn, 0);
 });
+
+// ── Q146: his own noise counts ─────────────────────────────────────────────
+
+// Both of them on a job, and what each has against him after the orders.
+function burnsAfter(s, orders) {
+  const jobs = [0, 1].map((firmId) => {
+    const id = 7000 + firmId;
+    s.contractPool.push({ id, kind: 0, tier: 1, districtId: 0, siteId: 0, siteIdB: 1, reward: 1, expiresTick: 0, reservedBy: firmId, acceptedBy: firmId,
+      contested: 0, runs: [], contestedBy: [], stage: 1, stageTicks: 0, graceTicks: 0, burnsTaken: 0, legsDone: 0 });
+    s.agents[firmId].contractIds = [id];
+    return id;
+  });
+  const after = orders(s);
+  return jobs.map((id) => after.contractPool.find((c) => c.id === id).burnsTaken);
+}
+
+test("Q146, D39: a loud shot on a job counts as a burn, once, and only against whoever fired", () => {
+  const { s, to } = duel();
+  assert.deepEqual(burnsAfter(s, (at) => use(at, ITEM_SIDEARM, to)), [1, 0]);
+  const again = duel();
+  assert.deepEqual(burnsAfter(again.s, (at) => runTicks(use(at, ITEM_SIDEARM, again.to), apply, 3)), [1, 0], "the tick after it counts it again");
+});
+
+test("Q146: so does a takedown that was seen coming; burned already, he has nothing more to lose", () => {
+  const seen = duel({ distance: 1 });
+  seen.s.standoffs.push({ id: 1, agentA: 0, agentB: 1, ticksLeft: 50, choiceA: 0, choiceB: 0 });
+  assert.deepEqual(burnsAfter(seen.s, (at) => use(at, ITEM_SUPPRESSOR, seen.to)), [1, 0]);
+  const burned = duel();
+  burned.s.agents[0].detection = 2;
+  assert.deepEqual(burnsAfter(burned.s, (at) => use(at, ITEM_SIDEARM, burned.to)), [0, 0]);
+});

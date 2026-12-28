@@ -1033,23 +1033,24 @@ private `dev-log.md`; here only the subjects are named). Sizes are S, M, L relat
 | LS-1a | Paler walls by day, light that goes with its sign; the look approved (D83) | `674cb2d` | 2026-12-26 | — |
 | **CF-6b, CF-5, CF-8** | Signage; sound; the interface tidy-up with zoom steps, keys and four phone screens (D84) | `2c6c068` | 2026-12-27 | — |
 | — | No view louder than about 3%, tubes that keep a width, the fade of the sound (D85) | `ea9c93d` | 2026-12-27 | — |
+| **HS-1, RL-1** | The loop of rescues measured and broken, goods for a job, the looter, the informant, burns by an order, bail from the bank (D83, D86, D87) | — | 2026-12-28 | `sm-era-13` |
 
 With that CF-0 to CF-8 are built, but for what CF-9 collects. The stop of 8.3 was held on pictures (the look is approved,
 D83); **nobody but its makers has walked in the city since, and nobody has listened to the sound.**
 
 ### 12.2 What is left, in the recommended order
 
-"Now" means: touches no engine rule, so the queued battery is not disturbed. **No engine era may be pushed until
-`0006-pacing` has a response**: the worker runs what it pulls.
+"Now" means: touches no engine rule. `0006-pacing` was withdrawn on 2026-12-28 (D90), so nothing is queued. **While a battery
+is queued no engine era is pushed**: the worker runs what it pulls.
 
 | # | Slice | What | Needs | Size | Risk | Gate | Era | Start |
 |---|---|---|---|---|---|---|---|---|
 | 1 | **SV-3** Before strangers | The server gone through once more: the shop's accounts, what the drop-zone picker is sent, which events tell what (D20), connections that die or stall, one server for each ledger, a wrong clock, a daily copy of the ledger, checked settings, a save that cannot be read | — | M | Touches who is told what | Each fault as a red test first, over a real socket; `who_is_who` and `sound_fog` green; a hostile client changes nothing for the others | no | **built 2026-12-27** |
-| 2 | **HS-1** The 36% | The baseline (`0006-pacing`, queued at `94ca9b1`); then the A/Bs of S14, several runs each (D83, Q132) | Batch PC | M | One run is one draw | Arrival at tier 3 and completions, n=300, not event counts | no | **queued** |
+| 2 | **HS-1** The 36% | The baseline and the A/Bs of S14, three runs and more each (D83, Q132): 17.8% of worlds never reach tier 3 on era 12, 2.8% on era 13 | — | M | One run is one draw | Arrival at tier 3 and completions, n=300, not event counts | no | **measured here 2026-12-28**; `0006-pacing` still without a response |
 | 3 | **CF-9** What the client leaves out | A lost connection said on the page; walking and aiming by key (Q145); the page's language for screen readers, pinch zoom; two alarm toasts that never appear, a looted cache that is called a perimeter alarm; a pact and a ring that lie behind something; places in cells; what CF-8 names as not built (3.6, 5.6); the test in `restart.test.js` that waits a fixed time | Q145 for the keys | M | HUD room on phones | `ui`, `mobile`; one sortie played without a pointer | no | **built 2026-12-27** |
 | 3b | **CF-10** Client polish | A smaller mark with a camera that keeps him in the picture, keys printed where there is room, distances as walking times, a door that is seen from behind, the arrow clear of the panels | CF-9 | S | — | `ui`, `mobile` | no | **built 2026-12-28** |
 | 4 | **A playtest with ears** | Two minutes of walking, one sortie with sound, a phone in the hand, Safari or Firefox once | Owner | S | More work on something he does not want | Yes or no to each; Q137 decided | — | **now** |
-| 5 | **RL-1** The loop of rescues | What holds up of 2, with one load for each job (Q133), the looter at a tent (Q134), the informant (Q144) and Recognition for a loud shot (Q146), in ONE era (D83) | 2 | M | Several causes in one era; the A/Bs separate them | The A/B's numbers again on the finished era; AI rejections 0 | bump, battery | after 2 |
+| 5 | **RL-1** The loop of rescues | What holds up of 2, with one load for each job (Q133), the looter at a tent (Q134), the informant (Q144) Recognition for a loud shot (Q146) and bail from the bank (Q151), in ONE era (D83) | 2 | M | Several causes in one era; the A/Bs separate them | The A/B's numbers again on the finished era; AI rejections 0 | `sm-era-13` | **built 2026-12-28**, not pushed before the word on 2 |
 | 6 | **UP-1** Upgrades and hands | The three upgrades work and last the season (Q64, Q109); rescue 30 and capture 25 ticks (Q77, Q116). Until then the shop sells three things that do nothing | 5 | M | Values are guesses | Each upgrade changes a measured value; both acts broken by a hit or a step | bump | after 5 |
 | 7 | **WH-3a** Fights repaired | Aim by target id (Q86, Q134); ENGAGE draws and the shots decide (Q85, closes Q90); a shot at a pact partner (Q107) | 5 | M | Changes AI against AI | Same seed, same fight; whoever is marked is whoever is hit; protection stops ENGAGE; AI rejections 0 | bump | after 5; 6 and 7 can share an era |
 | 8 | **OP-1** The deploy (7e) | OP-1a **built 2026-12-28**: daily copies and restore, HTTP limits, `tools/deploy/`, `npm run preflight`. Left: Runbook, proxy, copies of the ledger, the archive of a season on the disk (S10), two people on two machines and two phones | 1, 7 or `STREET_ATTACKS=off`, the word on 2 | M | The first strangers | The list in 12.3 | no | after 1 |
@@ -1062,7 +1063,7 @@ D83); **nobody but its makers has walked in the city since, and nobody has liste
 | 15 | **WH-4** Three more weapons | As in 8.2 | 13 played | M | — | As in 8.2 | bump, battery | — |
 
 - **In parallel now:** 1 (`server/`) and 3 (`client/`) share no file but `test/restart.test.js`. One owner per file, agreed before the start (`CLAUDE.md`).
-- **Waits for the baseline:** 5, and through it every engine slice, 6 to 15.
+- **6 and 7 are next, in one era**, with Q157 to Q159 (D90).
 - **One cause per battery** still holds: 5, 9, 11, 12, 14 and 15 are six eras with a battery of their own. 6 and 7 need none, but
   they void the one before. So CE-1 gets a fresh baseline, `pacing 300 60000`, queued when both have landed.
 - **CE-2 before CE-3.** The street plan first would tune the crowd once instead of twice, but it has to wait for a
@@ -1082,7 +1083,7 @@ D83); **nobody but its makers has walked in the city since, and nobody has liste
 - [x] A Firm is released after 7 days away when no other is free (Q143, D86).
 - [ ] **UP-1** done, or the three upgrades taken out of the shop until it is.
 - [ ] **WH-3a** done, or `STREET_ATTACKS=off` on the official world until it is.
-- [ ] The 36% decided: explained, or ruled acceptable (D73, Q110). Locally 20% on era 12 (S14).
+- [x] The 36% ruled acceptable at 2.8% on era 13 (D73, Q110, D90); what is left has a name (S14, Q159).
 - [x] CF-9's first item: the page says when the connection is gone.
 - [x] Ledger and world copied every day, old copies deleted, a restore that is tested (OP-1a).
 - [ ] **Owner:** the copies fetched daily by another machine, 28 days kept; `ledger.json.key` once in a password manager (Q155, D88).

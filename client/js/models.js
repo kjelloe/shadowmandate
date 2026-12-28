@@ -70,7 +70,7 @@ export function activeRows(view) {
     kindKey: CONTRACT_KEYS[c.kind] ?? "contract.courier",
     tier: c.tier, reward: c.reward,
     contested: !!c.contested, rivals: c.rivals | 0,
-    stageKey: STAGE_KEYS[c.stage] ?? "stage.travel",
+    stageKey: c.handsFull ? "stage.handsFull" : STAGE_KEYS[c.stage] ?? "stage.travel",
     atRisk: (c.graceTicks ?? 0) > 0,
     // Work-stage progress, 0..1. Every contract type now has time-on-site, so
     // without this the player stands still for up to 90 seconds with nothing
@@ -99,10 +99,16 @@ export function siteRoles(view) {
   return roles;
 }
 
+// The job at hand: the first he can go on with. With his hands full it is the one whose
+// goods he has (Q133). Banner, beacon and arrow all speak of this one.
+export function jobAtHand(view) {
+  const jobs = view?.active ?? [];
+  return jobs.find((c) => !c.handsFull) ?? jobs[0] ?? null;
+}
+
 // The single cell the player should be heading for, if any.
 export function objectiveCell(view) {
-  const first = (view?.active ?? [])[0];
-  return objectiveFor(view, first);
+  return objectiveFor(view, jobAtHand(view));
 }
 
 // Direction and distance to an off-screen objective, so the player is never
@@ -334,6 +340,8 @@ const TOASTS = {
   tierUnlocked: { key: "toast.tierUnlocked", args: (e) => [e.tier] },
   cacheLooted: { key: "toast.cacheLooted", alarm: true, args: (e) => [e.amount ?? 0] },
   carryDropped: { key: "toast.carryDropped", alarm: true },
+  goodsLost: { key: "toast.goodsLost", alarm: true },
+  recoveryOver: { key: "toast.recoveryOver" },
   surveillancePass: { key: "toast.surveillancePass", args: (e) => [e.pass ?? 1, e.of ?? 1] },
   coverBought: { key: "shop.newFace" },
   // S16 (M8). Every security event a player can be affected by must SAY so:
@@ -542,13 +550,12 @@ export function hqInBuilding(view, hq) {
 export function missionBanner(view) {
   const rows = activeRows(view);
   if (!rows.length) return null;
-  const r = rows[0];
+  const c = jobAtHand(view), r = rows.find((row) => row.id === c.id);
   // OB-1: the indoor game must be DISCOVERABLE. For an area contract at its
   // work stage, the banner says the next verb outright — "get to the site
   // and BEGIN" while outside, and once BEGIN is available it says press it.
   // Without this a new player stands on the site waiting for a timer that
   // no longer exists.
-  const c = (view?.active ?? [])[0];
   let hintKey = null;
   if (c && (c.kind === 1 || c.kind === 2) && c.stage === 2 && !c.recovery
     && Array.isArray(view?.agents)) {
@@ -764,6 +771,8 @@ export function journalLine(e, firmId) {
     case "protectionEnded": return { key: "journal.protectionEnded", args: [] };
     case "agentRescued": return { key: "journal.agentRescued", args: [] };
     case "contractAbandoned": return { key: "journal.contractAbandoned", args: [] };
+    case "goodsLost": return { key: "journal.goodsLost", args: [] };
+    case "recoveryOver": return { key: "journal.recoveryOver", args: [] };
     case "agentReleased": return { key: "journal.released", args: [] };
     case "coverBought": return { key: "journal.coverBought", args: [e.cost ?? 0] };
     case "itemBought": return { key: "journal.itemBought", args: [e.itemKey ?? "", e.cost ?? 0] };

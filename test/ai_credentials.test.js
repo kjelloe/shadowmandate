@@ -30,7 +30,7 @@ function securedWorld({ cache = 200, tier = 1 } = {}) {
   s.firms[0].isAi = 1;
   s.hqs.push({ id: 0, firmId: 0, cellX: 2, cellY: 2, buildingId: -1, condition: 100,
     cacheResources: cache, evacActive: 0, evacTicks: 0, evacPaused: 0,
-    alarmTicks: 0, lootTicks: 0, lootedBy: -1 });
+    alarmTicks: 0, lootTicks: 0, looterId: -1, lootedBy: -1 });
   s.firms[0].hqId = 0;
   const contract = {
     id: 9200, kind: KIND_EXTRACTION, tier: 1, districtId: site.districtId,

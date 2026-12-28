@@ -244,3 +244,9 @@ When the lead lies there, the beacon stands down, as before.
 **The debrief counts contracts (no era).** `World.tick` looked for `contractCompleted` among
 the events of the queue, and the world tick sends it. So every debrief said 0, and HISTORY and the career
 with it (S10). What was completed before 2026-12-26 is not in any career and cannot be put back.
+
+## Two rivals at one tent (2026-12-28, era `sm-era-13`; D83/Q134)
+
+Only the rival in the highest agent slot was looked at: with a second one in the perimeter, the one who stood on the
+tent could not loot. Now **whoever stands on it loots, and the time is his own** (`hq.looterId`, new hashed state). A second one
+neither takes it over nor inherits it: he waits until the first has gone, and then the full `lootTicks`.

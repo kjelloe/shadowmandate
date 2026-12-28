@@ -11,6 +11,7 @@ import { LedgerStore } from "../server/ledger.js";
 import { SaveFile } from "../server/save.js";
 import { admitCommand } from "../server/admit.js";
 import { hashState } from "../engine/snapshot.js";
+import { createHq } from "../engine/hq.js";
 import { AGENT_HELD, AGENT_INSIDE } from "../engine/state.js";
 import {
   CMD_ACTIVATE_EVAC, CMD_BUY_ITEM, CMD_DIALOGUE_CHOICE, CMD_DROP_IN, CMD_EXTRACT, CMD_PAY_BAIL, CMD_REDROP,
@@ -21,6 +22,7 @@ import { RULES, SEATS } from "./helpers.js";
 const VENDOR = RULES.payloads.shops.find((s) => s.id === "vendor").catalog;
 const INFORMANT = RULES.payloads.dialogues.find((d) => d.id === "informant").options;
 const HEAT = INFORMANT.findIndex((o) => o.effect.type === "heatIntel");
+const RIVAL = INFORMANT.findIndex((o) => o.effect.type === "revealRivalHq");
 const BANK = 200;
 const PRICED = ["itemBought", "dialogueChosen", "coverBought", "bailPaid"];
 const spent = (events) => events.filter((e) => PRICED.includes(e.type)).reduce((sum, e) => sum + e.cost, 0);
@@ -90,6 +92,33 @@ test("a new face and goods at once, and bail asked for twice", (t) => {
   const events = world.tick(), paid = events.filter((e) => e.type === "bailPaid");
   assert.equal(paid.length, 1);
   assert.equal(bank(), left - paid[0].cost);
+});
+
+test("Q144: the informant is paid for every rival he names and for no refusal", (t) => {
+  const { world, firmId, send, bank } = inTheCity(t), agentId = goInside(world.state, firmId, 0);
+  const others = [1, 2].map((n) => (firmId + n) % world.state.firms.length), mine = world.state.hqs.find((h) => h.firmId === firmId);
+  world.state.hqs = [mine, ...others.map((id, i) => createHq(900 + i, id, mine.cellX > 32 ? 2 : 60, 2 + i * 30, -1))];
+  for (let i = 0; i < 4; i++) send({ type: CMD_DIALOGUE_CHOICE, agentId, optionIdx: RIVAL });
+  const events = world.drain();
+  assert.equal(new Set(events.filter((e) => e.type === "rivalHqRevealed").map((e) => e.hqId)).size, 2);
+  assert.deepEqual(refusals(events), ["all_known", "all_known"]);
+  assert.equal(bank(), BANK - 2 * INFORMANT[RIVAL].cost);
+});
+
+test("Q151: with nothing in the bank he stays in custody, whatever the cache holds; an AI's Firm is bailed out of its cache", (t) => {
+  const { world, ledger, firmId, send, agent, bank } = inTheCity(t), held = agent(), hq = world.state.hqs.find((h) => h.firmId === firmId);
+  ledger.spendBank("w", firmId, BANK);
+  hq.cacheResources = 400;
+  Object.assign(held, { state: AGENT_HELD, holdingSiteId: world.state.holdingSites[0].id });
+  send({ type: CMD_PAY_BAIL, agentId: held.id });
+  assert.deepEqual(refusals(world.drain()), ["cannot_afford"]);
+  const now = () => [agent().state, world.state.hqs.find((h) => h.firmId === firmId).cacheResources, bank()];
+  assert.deepEqual(now(), [AGENT_HELD, 400, 0]);
+  world.state.firms[firmId].isAi = 1;
+  world.submit({ type: CMD_PAY_BAIL, firmId, agentId: held.id });
+  world.drain();
+  assert.equal(now()[0], 1);
+  assert.ok(now()[1] < 400);
 });
 
 test("what cannot be paid for is not had: the city is as it was before the order", (t) => {

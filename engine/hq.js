@@ -40,6 +40,7 @@ export function createHq(id, firmId, cellX, cellY, buildingId = -1) {
     evacPaused: 0,
     alarmTicks: 0,
     lootTicks: 0,
+    looterId: -1,          // whose time on the tent lootTicks is
     lootedBy: -1,
   };
 }
@@ -345,7 +346,7 @@ export function stepHqs(state, cfg) {
 }
 
 function stepPerimeter(state, hq, cfg) {
-  let intruder = null;
+  let intruder = null, onTent = null;
   let ownerPresent = false;
   for (const agent of state.agents) {
     if (agent.state !== AGENT_ACTIVE && agent.state !== AGENT_DOWNED) continue;
@@ -355,6 +356,8 @@ function stepPerimeter(state, hq, cfg) {
     if (agent.firmId === hq.firmId) ownerPresent = true;
     else if (agent.state === AGENT_ACTIVE) {
       intruder = agent;
+      // Whoever stands there already goes on; a second one waits his turn (Q134).
+      if (cell.x === hq.cellX && cell.y === hq.cellY && onTent?.id !== hq.looterId) onTent = agent;
       // For as long as he stands there: the alarm event is only for his arrival.
       noteFight(state, [hq.firmId, agent.firmId]);
     }
@@ -371,33 +374,35 @@ function stepPerimeter(state, hq, cfg) {
     }
     hq.alarmTicks = (hq.alarmTicks + 1) | 0;
 
-    const cell = agentCell(intruder);
-    const atTent = cell.x === hq.cellX && cell.y === hq.cellY;
-    if (atTent) {
+    if (onTent) {
+      if (onTent.id !== hq.looterId) hq.lootTicks = 0;
+      hq.looterId = onTent.id;
       hq.lootTicks = (hq.lootTicks + 1) | 0;
       if (hq.lootTicks >= cfg.lootTicks && hq.cacheResources > 0) {
         const taken = hq.cacheResources;
         hq.cacheResources = 0;
-        hq.lootedBy = intruder.firmId;
+        hq.lootedBy = onTent.firmId;
         // Reset the dwell. Without this the timer stays past its threshold and
         // the tent is emptied on EVERY subsequent tick the owner has anything
         // in it — invisible while raids were rare accidents, pathological once
         // 8i started parking a raider on the tent for a scheduled window.
         hq.lootTicks = 0;
-        const raider = state.firms[intruder.firmId];
-        const raiderHq = hqOf(state, intruder.firmId);
+        const raider = state.firms[onTent.firmId];
+        const raiderHq = hqOf(state, onTent.firmId);
         if (raiderHq) raiderHq.cacheResources += taken;
         else if (raider) raider.cacheResources += taken;
         state.events.push({
-          type: "cacheLooted", firmId: hq.firmId, byFirmId: intruder.firmId, amount: taken,
+          type: "cacheLooted", firmId: hq.firmId, byFirmId: onTent.firmId, amount: taken,
         });
       }
     } else {
       hq.lootTicks = 0;
+      hq.looterId = -1;
     }
   } else {
     hq.alarmTicks = 0;
     hq.lootTicks = 0;
+    hq.looterId = -1;
   }
 }
 

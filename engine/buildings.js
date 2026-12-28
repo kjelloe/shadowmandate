@@ -85,10 +85,14 @@ export function payloadFor(building, payloads, districtHeat) {
 export function applyEffect(state, agent, firm, effect, ctx) {
   switch (effect.type) {
     case EFFECT_REVEAL_RIVAL_HQ: {
-      const rival = state.hqs.find((h) => h.firmId !== firm.id);
-      if (!rival) return "nothing_to_reveal";
-      firm.knownRivalHqs = firm.knownRivalHqs ?? [];
-      if (!firm.knownRivalHqs.includes(rival.id)) firm.knownRivalHqs.push(rival.id);
+      const rivals = state.hqs.filter((h) => h.firmId !== firm.id);
+      if (!rivals.length) return "nothing_to_reveal";
+      // Q144: the nearest one he has neither paid for nor in sight.
+      const { x, y } = agentCell(agent), distance = (h) => Math.abs(h.cellX - x) + Math.abs(h.cellY - y);
+      const [rival] = rivals.filter((h) => !firm.knownRivalHqs.includes(h.id) && !ctx.inSight(h.cellX, h.cellY))
+        .sort((a, b) => distance(a) - distance(b) || a.id - b.id);
+      if (!rival) return "all_known";
+      firm.knownRivalHqs.push(rival.id);
       state.events.push({
         type: "rivalHqRevealed", firmId: firm.id, hqId: rival.id,
         cellX: rival.cellX, cellY: rival.cellY,

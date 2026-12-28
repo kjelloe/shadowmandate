@@ -130,9 +130,38 @@ job for that site lies on a board and nobody has taken it** (`restock`, at the e
 
 - While the only job for them is under way they are not: they are with whoever took them, or
   lost in the street. In a contested one the second Firm finds nothing.
-- So somebody who already has a second job for the same site when the goods go finds nothing
-  either. He gives it up, it is offered again, and then they are there (**Q130**).
+- They come back earlier in two cases, both since era 13 (below): for his own second job at the
+  site once the first is delivered, and when he has lost them and begins again.
 - An AI operative on the spot with empty hands gives the job up and leaves (S07).
+
+## Done with the goods, one load for one job (2026-12-28, era `sm-era-13`; D83/Q133)
+
+A job used to be paid at its end whether he still had anything to bring or not: bail put him at the HQ
+at once and the job was done, and one load did two jobs at one compound. `engine/goods.js` says whose a load is;
+contracts, compounds, the view and the AI ask it.
+
+| The job | Its goods | Complete |
+|---|---|---|
+| Courier, acquisition | what he picked up for this job | at the second site, in his hands |
+| Extraction | the goods of that compound; for the job that is on its way home with them | at the HQ, in his hands |
+| Recovery | the man himself, who walks | at the HQ, when the man is not in custody |
+| Surveillance, sabotage, defend | none | as before |
+
+- **On the way back without them the job goes to its first step** (event `goodsLost`), as soon as he is on
+  his feet: after a rescue, and after bail within D40's window. A compound has its goods again then. Burns stay counted.
+- **Hands hold one load.** With the goods of a job in them he picks up nothing else: a parcel stays, a vault
+  and a holding cell do not begin, a compound's goods stay in place. `handsFull` in the view's active row, `hands_full` as
+  a refusal of the site button. A load that none of his jobs asks for he puts down (**Q157**).
+- **The page speaks of the job whose goods he has** (`jobAtHand`), and the AI goes on with that one first.
+- **A recovery whose man is out already is over**, taken or only offered (`recoveryOver`): it could be
+  finished, for money, after bail. Caught again before they are home, the man is owed again, at the
+  holding site where he is then.
+
+## A burn of his own making (era `sm-era-13`; D86/Q146)
+
+D39 takes Recognition for burns during a job, and counted those of the world tick only. A burn by an order
+counts too now: a loud shot, a takedown that was seen coming. Once, against whoever did it, and not when he was
+burned already.
 
 ## To pin
 

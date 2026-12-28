@@ -17,6 +17,7 @@ import { landingTicksLeft, protectionTicksLeft } from "./protection.js";
 import { hasHeatIntel } from "./buildings.js";
 import { stageTargetTicks } from "./contracts.js";
 import { asSeenBy, isOn } from "./jobs.js";
+import { waitsForHands } from "./goods.js";
 import { alarmStageOf } from "./security.js";
 import { cameraFacingAt, isDisabled } from "./cameras.js";
 import { beamLiveAt } from "./sensors.js";
@@ -402,6 +403,8 @@ export function buildView(state, firmId, detCfg) {
         // S17: recovery extractions stay a street/persuasion job — the client
         // must not offer BEGIN for them.
         recovery: (c.recoverAgentId ?? -1) >= 0 ? 1 : 0,
+        // Q133: he has the goods of another job, and cannot take these.
+        handsFull: own.some((a) => waitsForHands(state, a, c)) ? 1 : 0,
         // 8g: a job leaves the board when it is taken, and the race starts then.
         ...raceOf(c, firmId),
       }));

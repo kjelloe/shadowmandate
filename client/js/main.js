@@ -9,7 +9,7 @@ import { createScene } from "./scene.js";
 import { createMinimap } from "./minimap.js";
 import {
   STANCES, DETECTION_KEYS, DETECTION_CLASS, HEAT_KEYS, HEAT_CLASS,
-  ownAgent, heatDisplay, districtUnder, boardRows, activeRows, objectiveFor,
+  ownAgent, heatDisplay, districtUnder, boardRows, activeRows, jobAtHand, objectiveFor,
   objectiveBearing, evacDisplay, toastsFor, debriefRows, reputationBar,
   payloadForBuilding, overlayRows, disguiseFor, districtChoices, standingRows, missionBanner,
   journalLine, gameClock, evacAvailable, SPOKEN_LINES,
@@ -696,6 +696,7 @@ let boardSignature = "";
 // in-character voice. Anything unmapped gets the generic brush-off.
 const DIALOG_RESPONSES = {
   nothing_to_reveal: "dialog.respond.nothingToReveal",
+  all_known: "dialog.respond.allKnown",
   cannot_afford: "dialog.respond.cannotAfford",
   already_owned: "dialog.respond.alreadyOwned",
 };
@@ -1128,7 +1129,7 @@ function renderActive(view) {
 
   // Point at the current objective, so an accepted contract is not a mystery.
   const el = $("#objective");
-  const first = (view.active ?? [])[0];
+  const first = jobAtHand(view);
   const target = objectiveFor(view, first);
   if (!first || !target) { el.hidden = true; return; }
   el.hidden = false;
@@ -1438,7 +1439,7 @@ function renderCaptured(view) {
   };
 
   const held = (view.agents ?? []).find((a) => a.state === 3);
-  option("captured.bail", "captured.bailNote", sit.canBail, sit.bailCost, () => {
+  option("captured.bail", view.bank > 0 ? "captured.bailNote" : "captured.bailBroke", sit.canBail, sit.bailCost, () => {
     if (held) session.send({ type: 33, agentId: held.id, firmId: session.firmId });
   });
   // Q48: bring in a replacement without leaving the field. Listed second

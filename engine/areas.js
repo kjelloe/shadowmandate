@@ -19,6 +19,7 @@
 import { mix32, seedSfc32, sfc32Next } from "../shared/prng.js";
 import { findPath } from "./pathfind.js";
 import { hasLineOfSight, burnAgent, decayDetection } from "./detection.js";
+import { CARRY_AREA_ASSET, handsFull, putDown } from "./goods.js";
 import { sightPctAt } from "./season.js";
 import { hasCredential } from "./access.js";
 import {
@@ -31,7 +32,7 @@ import {
 export const AT_COURT = 0, AT_CORRIDOR = 1, AT_WALL = 4, AT_DOOR = 5, AT_COVER = 8;
 
 // Carrying the extraction asset out is the work (S17 AR-a).
-export const CARRY_AREA_ASSET = 7;
+export { CARRY_AREA_ASSET };
 
 // sfc32Next is PURE ({value, nextState}) — the box advances the state the
 // same way citygen's nextU32 does.
@@ -566,7 +567,8 @@ function stepOccupants(state, area, map, occupants, cfg, grid) {
     const need = site?.securityTier | 0;
     const obj = grid.objective;
     if (!area.assetTaken && a.areaCol === obj.x && a.areaRow === obj.y
-      && (need <= 0 || hasCredential(state, a.id, need))) {
+      && (need <= 0 || hasCredential(state, a.id, need)) && !handsFull(state, a)) {
+      putDown(state, a);
       area.assetTaken = 1;
       a.carryKind = CARRY_AREA_ASSET;
       a.carryRef = area.siteId;

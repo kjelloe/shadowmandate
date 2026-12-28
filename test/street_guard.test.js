@@ -187,13 +187,13 @@ const HOSTILE = {
   },
   "walking into a rival's HQ perimeter": (s, to) => {
     s.hqs.push({ id: 9, firmId: 1, cellX: to.x, cellY: to.y, buildingId: -1, condition: 100,
-      cacheResources: 0, evacActive: 0, evacTicks: 0, evacPaused: 0, alarmTicks: 0, lootTicks: 0, lootedBy: -1 });
+      cacheResources: 0, evacActive: 0, evacTicks: 0, evacPaused: 0, alarmTicks: 0, lootTicks: 0, looterId: -1, lootedBy: -1 });
     return apply(s, { type: CMD_ADVANCE_TICK });
   },
   "emptying a rival's cache, the alarm already ringing": (s, to) => {
     s.hqs.push({ id: 9, firmId: 1, cellX: to.x - 1, cellY: to.y, buildingId: -1, condition: 100,
       cacheResources: 40, evacActive: 0, evacTicks: 0, evacPaused: 0, alarmTicks: 5,
-      lootTicks: RULES.hq.lootTicks, lootedBy: -1 });
+      lootTicks: RULES.hq.lootTicks, looterId: 0, lootedBy: -1 });
     return apply(s, { type: CMD_ADVANCE_TICK });
   },
   "a takedown on a rival in a compound": (s) => {
@@ -290,7 +290,7 @@ const openStandoff = (s) => {
 const choose = (s, agentId, choice) =>
   apply(s, { type: CMD_STANDOFF_CHOICE, agentId, standoffId: s.standoffs[0].id, choice });
 const rivalHq = (at) => ({ id: 9, firmId: 1, cellX: at.x, cellY: at.y, buildingId: -1, condition: 100,
-  cacheResources: 0, evacActive: 0, evacTicks: 0, evacPaused: 0, alarmTicks: 0, lootTicks: 0, lootedBy: -1 });
+  cacheResources: 0, evacActive: 0, evacTicks: 0, evacPaused: 0, alarmTicks: 0, lootTicks: 0, looterId: -1, lootedBy: -1 });
 
 test("a disconnect gives the whole grace to a Firm at peace, and coming back ends it", () => {
   const { s } = pair();

@@ -207,7 +207,7 @@ the Firm and to whoever played it. `seasonsPlayed` counts seasons in which he la
 | What | Paid from | How |
 |---|---|---|
 | Goods, a new face, an informant, a hiding place | the bank | as above |
-| Bail | the bank (**Q151**) | as above |
+| Bail | the bank and nothing else (D87/Q151, era 13); an AI's Firm pays from its cache | as above |
 | A replacement operative (Q48) | standing | taken in the ledger too, so it is gone for the season |
 | An extraction | pays in | once for each `firmExtracted`, before the next order: a landing in the same tick has it |
 | A landing | — | carries the ledger as it is when it is played |

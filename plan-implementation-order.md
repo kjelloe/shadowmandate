@@ -3,7 +3,7 @@
 **STATUS 2026-12-27: this file is the record of how M0–M8 were built. It is not the plan any more.** M0–M6 and M8 are
 done, M7 but for the deploy (7e) and native GPU perf (7f). What was built since September, what is left, in which order,
 and the list before a public deploy: **`specs/10_reference_city_feel_plan.md`, section 12.** V2 (M9–M14) is
-`plan-version2.md`. Suite 1092, era `sm-era-12`. Where a paragraph below says "queued", "in progress" or "next", it says it of its own date.
+`plan-version2.md`. Suite 1280, era `sm-era-13`. Where a paragraph below says "queued", "in progress" or "next", it says it of its own date.
 
 **STATUS 2026-08-26: suite 482/482.** M8 8a–8k built. Post-playtest-12 the
 plan grew a second floor, all landed on `dev_night`: **DN-1** day-night

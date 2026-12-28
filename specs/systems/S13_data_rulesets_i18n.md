@@ -51,9 +51,21 @@ M0: layout exists with firepower-derived seed values where reused; ruleset
 manifest hash test; i18n parity test; D8 grep test. Every later slice adds
 its keys here first.
 
-## Era 12 (2026-12-26) — the current ruleset
+## Era 13 (2026-12-28) — the current ruleset
 
-`data/ruleset.json` is **`sm-era-12`** (D82/Q122): four faults repaired before the baseline of HS-1.
+`data/ruleset.json` is **`sm-era-13`** (slice RL-1: D83/Q132–Q134, D86/Q144, Q146, D87/Q151): the loop of rescues and what
+was ruled to go with it. Rules in S04, S05, S06, S07 and S09.
+
+| File | Key | Change |
+|---|---|---|
+| `ai_firms.json` | `recoveryPriority` | 2 → 1 |
+| `ai_firms.json` | `burned.hides`, `burned.givesUp` | new, 1 and 3 burns on one job |
+
+New hashed state: `hq.looterId`. New events `goodsLost`, `recoveryOver`; new refusals `hands_full`, `all_known`.
+
+## Era 12 (2026-12-26)
+
+`data/ruleset.json` was **`sm-era-12`** (D82/Q122): four faults repaired before the baseline of HS-1.
 Rules in S05, S06, S07 and S16. No tuned number changed, `security.raids.chancePct` is obeyed for the
 first time, and there is no new state.
 
