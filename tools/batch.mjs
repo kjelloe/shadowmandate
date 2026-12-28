@@ -151,7 +151,7 @@ function status() {
   console.log(`era here: ${currentEra()}   commit: ${git("describe", "--always", "--dirty")}\n`);
   for (const t of tasks) {
     const r = responseFor(t.id);
-    const state = !r ? "PENDING" : (r.status === "ok" ? "done" : "FAILED");
+    const state = !r ? "PENDING" : (r.status === "ok" ? "done" : r.status === "withdrawn" ? "taken back" : "FAILED");
     const detail = !r ? ""
       : r.status === "ok"
         ? `${r.rows} rows on ${r.ranOnEra} @ ${r.commit}${r.eraMatch ? "" : "  <-- ERA MISMATCH"}`
@@ -160,7 +160,7 @@ function status() {
       .filter(Boolean).join(" ");
     const drift = r && r.status === "ok" && r.ticks && t.ticks && r.ticks !== t.ticks
       ? `  <-- RAN AT ${r.ticks} TICKS, QUEUED FOR ${t.ticks}` : "";
-    console.log(`  ${state.padEnd(8)} ${t.id.padEnd(18)} n=${t.count ?? "?"} ${shape.padEnd(18)} ${detail}${drift}`);
+    console.log(`  ${state.padEnd(10)} ${t.id.padEnd(18)} n=${t.count ?? "?"} ${shape.padEnd(18)} ${detail}${drift}`);
   }
   const pending = tasks.filter((t) => !responseFor(t.id)).length;
   console.log(`\n${pending} pending, ${tasks.length - pending} answered`);

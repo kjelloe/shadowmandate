@@ -1,0 +1,7 @@
+{
+  "id": "0006-pacing",
+  "kind": "pacing",
+  "queuedForEra": "sm-era-12",
+  "status": "withdrawn",
+  "error": "withdrawn 2026-12-28 (D90): measured on the development machine at c002216 instead, five runs of 300; systems/S14, HS-1"
+}

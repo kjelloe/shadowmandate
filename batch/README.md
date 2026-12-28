@@ -14,7 +14,8 @@ batch/responses/0007-pacing.json  status, commit, era, row count
 batch/responses/0007-pacing.csv   the data
 ```
 
-A task with no response is pending. That is the whole protocol.
+A task with no response is pending. That is the whole protocol. A task nobody needs any more gets a response with
+`"status": "withdrawn"` and the reason in `error`: the worker passes it by and the board says `taken back`.
 
 ## Dev machine
 
