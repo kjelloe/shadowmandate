@@ -1,6 +1,6 @@
 # S11 — Server & Protocol
 
-*Feeds: M3–M7 · Depends on: S05, S10 · Status: **AS BUILT** to `sm-era-12` and SV-3; what a public server still needs is in `specs/10`, 12.3*
+*Feeds: M3–M7 · Depends on: S05, S10 · Status: **AS BUILT** to `sm-era-12`, SV-3 and OP-1a; what a public server still needs is in `specs/10`, 12.3*
 
 ## Purpose
 
@@ -38,7 +38,7 @@ districtMap, content, ruleset}`, `view {view, events}` (the whole fog-filtered v
 
 ## Ops (M7, D14)
 
-Single VM, systemd unit, caddy TLS, rsync-allowlist deploy (runtime files
+Single VM, systemd unit, caddy TLS, deploy by `tools/deploy/deploy.mjs` (below; runtime files
 only); official public sample world at a known URL; the world is saved (S10). `/version`
 names the ruleset, the world and the commit (`server/version.js`): `COMMIT` when the deploy
 sets it, which it must because it copies no `.git`; else what git says, with `-dirty` for
@@ -255,12 +255,37 @@ and you must decide whether it belongs; you cannot inherit the decision.
 nor an agent. The view's `alarmStage` says it instead, for a site in sight; the toasts for the first two can never
 appear (slice CF-9).
 
-**NOT implemented**: a limit on HTTP requests, compression and cache
-headers (a first visit is 2.1 MB; a proxy can do all three); a daily copy of the ledger. And the ops deploy, and more than one world in a process.
+**HTTP requests (OP-1a, 2026-12-28), `server/requests.js`.** By the address of `ADDRESS_HEADER`, like the limits above.
+
+| | Default | Over it |
+|---|---|---|
+| Requests per address (`REQUESTS_PER_SECOND`, `REQUEST_BURST`) | 20 a second, 1200 at once | 429, `{type: "error", reason: "too_many_requests"}`, `retry-after` |
+| Opening a socket | counts as one of them | 429 instead of the upgrade |
+| `/health`, `/healthz`, `/version` | not counted | a monitor must not hear that a busy server is down |
+| Header (`headerBytes`, `HEADER_SECONDS`) | 8 kB, 10 s | 431, 408 |
+| The whole request (`REQUEST_SECONDS`) | 20 s | 408 |
+| Standing still (`IDLE_SECONDS`), between requests or because he does not read | 20 s | closed. A player's socket is not meant: he has the pings |
+| A body, or anything but GET and HEAD | — | 413, 405, and closed: it is not read |
+
+- **Why 1200**: one page load is 55 requests (measured in a browser; `requests.test.js` counts them in the client's files). The eight tabs an address may play in
+  are 440, so 2.7 times that. After it a page every three seconds for good. It is a limit on floods, not on players.
+- No more than `requestAddresses` (10 000) are remembered. One is forgotten when its burst is whole again (60 s), or the one quiet longest when there is no room.
+- Behind a proxy without `ADDRESS_HEADER` all players share it, and the log says so at the first request.
+
+**Deploy (OP-1a), `tools/deploy/deploy.mjs`**, steps and flags in `RUNNING.md`. What it guarantees:
+
+- Nothing is changed without `--go`, nor when `server/preflight.js` says STOP.
+- **It never kills in silence.** SIGTERM once. An old server that does not go keeps its place; `--kill` is said and prints that it was done.
+- A sortie survives it, unless the era is another; then it does not go on without a word while somebody is in the city.
+- The new version is well when it names its commit and era and its tick moves (or its city sleeps). Otherwise the one before comes
+  back **with the ledger and the world of before**: a new version may have changed the one and put the other aside.
+- Nothing of the deployer's environment reaches the server but its path, home and session. What belongs to a machine is in an untracked file.
+
+**NOT implemented**: compression and cache headers (a first visit is 2.1 MB; a proxy can do both), more than one world in a process.
 
 ## To pin
 
-Deploy runbook (M7 doc). (Reconnect grace ruled: D31, 120s.)
+The proxy and the machine of the official world (the owner's). (Reconnect grace ruled: D31, 120s.)
 
 ## Playtest 5 additions (2026-08-22)
 

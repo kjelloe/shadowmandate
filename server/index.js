@@ -15,6 +15,9 @@ import { addressOf, Allowance, ClaimWait, NewIdentities, serverLimits } from "./
 import { seatSecret } from "./seating.js";
 import { SaveFile } from "./save.js";
 import { serverSettings } from "./settings.js";
+import { serverPaths } from "./paths.js";
+import { DailyCopy } from "./copies.js";
+import { hasBody, httpOptions, PROBES, RequestLimit, TOO_MANY } from "./requests.js";
 import { takeLock } from "./lock.js";
 import { Calendar, steady } from "./clock.js";
 import { Line, Lines } from "./line.js";
@@ -26,7 +29,6 @@ import { hashState } from "../engine/snapshot.js";
 const ROOT = new URL("..", import.meta.url).pathname;
 const CLIENT = join(ROOT, "client");
 const VENDOR = join(ROOT, "node_modules");
-const WORLD_ID = process.env.WORLD ?? "sample";
 
 const MIME = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
@@ -51,16 +53,14 @@ const SEAT_SECRET = orStop(() => seatSecret(process.env));
 // LEDGER_PATH exists for the browser gates: the ui gate BUYS things through
 // the real socket (playtest 6), and against the shared ledger every run
 // would debit the same persisted firm until the gate went red from poverty.
-const LEDGER = process.env.LEDGER_PATH || join(ROOT, "reports", "ledger.json");
+const PATHS = serverPaths(process.env), { ledger: LEDGER, worldId: WORLD_ID } = PATHS;
 const giveBack = orStop(() => takeLock(LEDGER));
 process.on("exit", giveBack);
-const ledger = orStop(() => new LedgerStore(LEDGER, { startingBank: rules.hq.startingBank ?? 0, codeKeyPath: process.env.CODE_KEY_PATH || undefined }));
+const ledger = orStop(() => new LedgerStore(LEDGER, { startingBank: rules.hq.startingBank ?? 0, codeKeyPath: PATHS.key }));
 for (const name of ledger.exposedCopies()) {
   console.warn(`${name}, beside the ledger, is an older one that anybody who reads it can play from. `
     + "Delete it, or keep it where you keep passwords (RUNNING.md)");
 }
-// Beside the ledger and named after it, so whoever has a ledger of his own has a world of his own.
-const savePath = (id) => process.env.SAVE_PATH || `${LEDGER.replace(/\.json$/, "")}.world-${encodeURIComponent(id)}.json`;
 const calendar = new Calendar({ seen: ledger.lastSeen(), jumpMs: LIMITS.clockJumpMinutes * 60_000, confirmMs: LIMITS.clockConfirmSeconds * 1000 });
 // A city that sleeps asks for no date, and a jump has to be seen to be waited out.
 setInterval(() => calendar.now(), 1000).unref();
@@ -69,7 +69,7 @@ const worlds = new Map();
 function getWorld(id) {
   if (!worlds.has(id)) {
     const world = new World({ id, seed: SEED, size: SIZE, rules, ledger, streetAttacks: STREET_ATTACKS, seatSecret: SEAT_SECRET,
-      saves: new SaveFile(savePath(id)), saveSeconds: LIMITS.saveSeconds, keptDays: LIMITS.firmKeptDays, tickMs: TICK_MS,
+      saves: new SaveFile(PATHS.world), saveSeconds: LIMITS.saveSeconds, keptDays: LIMITS.firmKeptDays, tickMs: TICK_MS,
       calendar, now: () => calendar.now(), steady });
     worlds.set(id, world);
     if (world.sleepingSince === null) world.start();      // somebody's agent is in the city
@@ -77,10 +77,25 @@ function getWorld(id) {
   return worlds.get(id);
 }
 
+// The world is saved first, so that the copy is of one moment and what is in it belongs together.
+const daily = new DailyCopy({ paths: PATHS, kept: LIMITS.copiesKept,
+  saveAll: () => [...worlds.values()].every((w) => w.save()) && !ledger.isFailing });
+setInterval(() => daily.look(calendar.now()), LIMITS.copyLookSeconds * 1000).unref();
+
 const isHost = (host) => host === undefined || /^[\w.:[\]-]*$/.test(host);
 
 // ── Static files ──────────────────────────────────────────────────────────
-const http = createServer((req, res) => {
+const requests = new RequestLimit(LIMITS);
+const http = createServer(httpOptions(LIMITS), (req, res) => {
+  if (req.headers["x-forwarded-for"] && !LIMITS.addressHeader) warnOfProxy();
+  if (!PROBES.has(req.url) && !requests.take(addressOf(req, LIMITS.addressHeader))) {
+    res.writeHead(TOO_MANY.code, TOO_MANY.headers); res.end(TOO_MANY.body); return;
+  }
+  // Nothing here is sent anything. What comes all the same is not read to its end.
+  const refusal = req.method !== "GET" && req.method !== "HEAD" ? [405, "only GET"] : hasBody(req) ? [413, "no body"] : null;
+  if (refusal) {
+    res.writeHead(refusal[0], { connection: "close" }); res.end(refusal[1]); return;
+  }
   let url;
   try {
     // The path is all that is used, so what the request says about its host is not read.
@@ -158,7 +173,10 @@ const http = createServer((req, res) => {
 // ── The socket ────────────────────────────────────────────────────────────
 // Far beyond the limit the connection ends (ws closes it with 1009); a little beyond
 // it the frame is refused by name.
-const wss = new WebSocketServer({ server: http, path: "/ws", maxPayload: LIMITS.frameBytes * 16 });
+http.timeout = LIMITS.idleSeconds * 1000;
+const wss = new WebSocketServer({ server: http, path: "/ws", maxPayload: LIMITS.frameBytes * 16,
+  verifyClient: ({ req }, done) => (requests.take(addressOf(req, LIMITS.addressHeader))
+    ? done(true) : done(false, TOO_MANY.code, TOO_MANY.reason, { "retry-after": TOO_MANY.headers["retry-after"] })) });
 const newIdentities = new NewIdentities(LIMITS), claims = new ClaimWait(LIMITS);
 const connections = new Map();             // address -> how many are open
 const lines = new Lines(LIMITS);

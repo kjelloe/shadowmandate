@@ -23,6 +23,17 @@ function isRunning({ pid, began }) {
 const read = (path) => { try { return readFileSync(path, "utf8"); } catch { return null; } };
 const parsed = (text) => { try { return JSON.parse(text) ?? {}; } catch { return {}; } };
 
+// Whether that process, and not a later one with its number, still runs.
+export const stillRuns = (holder) => isRunning(holder);
+
+// The server that has this ledger, { pid, host, began }, or null: nobody, or one that is
+// gone and left its lock behind. One on another machine is taken at its word.
+export function holderOf(path) {
+  const holder = parsed(read(`${path}.lock`));
+  if (holder.pid === undefined) return null;
+  return holder.host !== hostname() || isRunning(holder) ? holder : null;
+}
+
 // Returns what gives it back.
 export function takeLock(path) {
   const lock = `${path}.lock`, own = `${lock}.${process.pid}`;

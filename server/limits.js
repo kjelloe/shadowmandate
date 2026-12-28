@@ -10,13 +10,17 @@ const FROM_ENV = {
   identitiesPerAddress: "IDENTITIES_PER_ADDRESS", connectionsPerAddress: "CONNECTIONS_PER_ADDRESS",
   framesPerSecond: "FRAMES_PER_SECOND", frameBytes: "FRAME_BYTES", saveSeconds: "SAVE_SECONDS",
   behindSeconds: "BEHIND_SECONDS", pingSeconds: "PING_SECONDS", firmKeptDays: "FIRM_KEPT_DAYS", clockConfirmSeconds: "CLOCK_CONFIRM_SECONDS",
+  requestsPerSecond: "REQUESTS_PER_SECOND", requestBurst: "REQUEST_BURST", headerSeconds: "HEADER_SECONDS", requestSeconds: "REQUEST_SECONDS",
+  idleSeconds: "IDLE_SECONDS", copiesKept: "COPIES_KEPT", copyLookSeconds: "COPY_LOOK_SECONDS",
 };
+// Here 0 would not mean "no limit".
+const NOT_ZERO = ["saveSeconds", "behindSeconds", "requestBurst", "headerSeconds", "requestSeconds", "idleSeconds", "copyLookSeconds"];
 
 // A misspelt override stops the server instead of picking a limit.
 export function serverLimits(rules, env) {
   const limits = { ...rules.server, addressHeader: env.ADDRESS_HEADER?.toLowerCase() || null };
   for (const [key, name] of Object.entries(FROM_ENV)) {
-    limits[key] = wholeNumber(env, name, limits[key], { least: ["saveSeconds", "behindSeconds"].includes(key) ? 1 : 0, most: 1_000_000 });
+    limits[key] = wholeNumber(env, name, limits[key], { least: NOT_ZERO.includes(key) ? 1 : 0, most: 1_000_000 });
   }
   return limits;
 }

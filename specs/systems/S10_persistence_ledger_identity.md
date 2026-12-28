@@ -156,6 +156,22 @@ and machine: after a crash or a kill the next server sees that its owner is gone
 another process by now, and takes it. A lock from another machine cannot be judged, so it stops the
 server and the message says which file to delete.
 
+### A copy a day, and the way back (OP-1a, 2026-12-28, `server/copies.js`)
+
+- **What**: ledger, world and past standings of one moment, in a folder named by the day of the `Calendar` (UTC), with a `copy.json`: when,
+  world, era, the fingerprint of the key, a checksum for each file. **The world is in it** because bank and city belong together: an older
+  ledger beside a later city gives money back whose goods are still there. It costs 0.1 to 0.2 MB a day.
+- **When**: the server looks every `copyLookSeconds` (60) whether the day has one, the first time that long after a start: by then a clock that jumped is
+  believed or not. The world is saved first; if that fails nothing is copied, for the disk would not have what the memory has.
+- **How long**: `copiesKept` (14, `COPIES_KEPT`), and the last 5 from before a deploy. A copy dated ahead of today comes from a wrong clock and goes first.
+  Only folders with such a name are ever deleted.
+- **Whole or not there**: written beside, `fsync`, renamed. Reading is one step, writing holds nobody up: 3 to 5 ms of a tick's 100 with a
+  thousand people in the ledger, 11 with five thousand.
+- **The key is not copied.** It would undo what it is for (D80, D81): a copy travels. `RUNNING.md` says that it needs a place of its own.
+- **Back**: `npm run restore -- <day>` takes the lock of the ledger, so not beside a server. Checksums, `WORLD`, the key and the user are looked at
+  before anything is changed. What is there is copied to `ledger.replaced-<time>/`; then the world goes, the ledger comes, and the world last: stopped half way
+  there is a ledger without a city, never with one of another day. The save before (`.prev`) goes too.
+
 **Connections are in the log too (WH-1c, 2026-12-25).** `disconnect` (61) and
 `reconnect` (62), `{type, firmId}`, issued by the server only. The server used to
 write `graceTicks` into the state directly, so a replay did not know who could not

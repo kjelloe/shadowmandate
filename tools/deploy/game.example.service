@@ -1,0 +1,22 @@
+# A systemd unit that goes with tools/deploy/deploy.mjs. Everything in <> is yours to fill in.
+[Unit]
+Description=Shadow Mandate
+Wants=network-online.target time-sync.target
+After=network-online.target time-sync.target
+
+[Service]
+User=<user>
+WorkingDirectory=<DEPLOY_DIR>/current
+EnvironmentFile=<SERVER_ENV>
+EnvironmentFile=<DEPLOY_DIR>/current/release.env
+ExecStart=<path to node> server/index.js
+Restart=on-failure
+RestartSec=5
+# SIGTERM saves the world. SIGKILL would lose what came after the last save, so systemd
+# never sends it: the deploy waits, and says so if the server does not go.
+KillSignal=SIGTERM
+SendSIGKILL=no
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

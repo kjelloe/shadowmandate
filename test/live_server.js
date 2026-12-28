@@ -56,6 +56,9 @@ export function tempDir(t) {
   return dir;
 }
 
+// What has to end before the folder goes.
+export const endsBefore = (dir, stop) => stops.get(dir).push(stop);
+
 export async function hostedServer(t, more = {}, dir = tempDir(t)) {
   const port = await freePort();
   const server = spawn(process.execPath, ["server/index.js"], {
@@ -67,7 +70,7 @@ export async function hostedServer(t, more = {}, dir = tempDir(t)) {
   server.stdout.on("data", (d) => { printed += d; });
   const gone = new Promise((resolve) => server.on("exit", (code) => resolve(code)));
   const stop = (signal = "SIGTERM") => { server.kill(signal); return gone; };
-  stops.get(dir).push(stop);
+  endsBefore(dir, stop);
   const get = (path) => fetch(`http://127.0.0.1:${port}${path}`).then((r) => r.json(), () => null);
   await until("the server", () => get("/health"));
   return { port, get, said: () => said, printed: () => printed, server, stop };

@@ -473,6 +473,11 @@ whether the server still holds one is asked of the kernel, `/proc/net/tcp`, beca
 `kept_a_week` (D86, by a clock of the test's own) · `clock` (the calendar) · `one_server` (lock, files that cannot be read, settings, standings) · `hostile` (paths, more
 connections than descriptors). The socket files run on Linux only for that reason. `until` in `test/live_server.js` waits 40 seconds: only a test that fails waits it out.
 
+**Before the deploy (OP-1a, 2026-12-28).** `copies` (a copy a day, the way back, with a real server) · `requests` (rate, table, slow and
+silent connections, counted against the client's own files) · `preflight` (every finding, each way) · `deploy` (two versions in a scratch checkout, real servers, a player in the
+street: upgrade, a version that is not well, one that does not start, an old one that does not stop or does not save, a new era that waits). `endsBefore` in `test/live_server.js`
+ends whatever a test started before its folder goes: a server that outlives it writes the folder anew.
+
 **Browser gates**: on the CPU by default, `SM_GPU=1` for a real GPU, a port of their
 own each (`RUNNING.md`); a gate whose port is taken stops and says by whom
 (`tools/port.mjs`). `npm run gate` is gone, its script never existed here; the headless

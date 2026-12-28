@@ -11,6 +11,9 @@
   "scripts": {
     "start": "node server/index.js",
     "test": "node --test --test-concurrency=4 test/*.test.js",
+    "preflight": "node server/preflight.js",
+    "restore": "node server/restore.js",
+    "deploy": "node tools/deploy/deploy.mjs",
     "sweep": "node tools/sm_worldday.mjs",
     "smoke": "node tools/client_smoke.mjs",
     "ui": "node tools/ui_acceptance.mjs",

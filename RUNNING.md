@@ -2,7 +2,7 @@
 
 ```bash
 npm install          # ws and three; playwright for the browser gates only
-npm test             # about 1165 tests
+npm test             # about 1230 tests
 npm start            # http://localhost:8080
 ```
 
@@ -26,12 +26,20 @@ npm start            # http://localhost:8080
 | `PING_SECONDS` | 5 | Three unanswered and a connection is given up; 0 never |
 | `BEHIND_SECONDS` | 15 | A connection that has not read for so long is cut; at least 1 |
 | `CLOCK_CONFIRM_SECONDS` | 60 | How long a clock that jumps ahead by more than an hour has to stay there to be believed |
+| `COPIES_KEPT` | 14 | Days of which a copy of the ledger is kept (below); 0 makes none |
+| `COPIES_PATH` | `<ledger>.copies/` | The folder of the copies |
+| `COPY_LOOK_SECONDS` | 60 | How often the server looks whether the day has a copy; at least 1 |
+| `REQUESTS_PER_SECOND` | 20 | HTTP requests of one address, a new socket counted as one. One page load is 55 |
+| `REQUEST_BURST` | 1200 | So many at once before the rate counts: 21 page loads |
+| `HEADER_SECONDS`, `REQUEST_SECONDS` | 10, 20 | How long a request's header, and all of it, may take |
+| `IDLE_SECONDS` | 20 | How long an HTTP connection may stand still. Not a player's socket |
 | `COMMIT` | what git says | The commit `/version` names. A deploy without `.git` must set it |
 | `ADDRESS_HEADER` | not set | Behind a proxy: the header it writes the player's address in |
 
-The limits come from `data/server.json`; 0 switches one of the first four off. **A setting that is no
+The limits come from `data/server.json`; 0 switches off one of the first four, and `REQUESTS_PER_SECOND`. **A setting that is no
 number, or none that can be, stops the server at start** and is named. Several players behind one address share
-them, so raise the first two for a classroom or a LAN party.
+them, so raise the first two for a classroom or a LAN party. Beyond `REQUESTS_PER_SECOND` the answer is
+429; `/health`, `/healthz` and `/version` are never refused.
 
 **Behind a proxy, set `ADDRESS_HEADER`** (for example `x-forwarded-for`). Without it
 every player has the proxy's address, and the fifth new one of the day is turned
@@ -87,6 +95,8 @@ first one to come finds it empty for a minute or more.
 | `ledger.json.key` | Without it the server does not start, and **nobody gets back to his Firm**, in no browser and with no code. **Back it up, but apart from the ledger**: it protects tokens and codes only as long as the two are not found together |
 | `ledger.world-sample.json`, `.prev` | The world, and the save before it. Nothing is lost for good without them but the sorties |
 | `ledger.world-sample.seasons.jsonl` | How each season ended, a line for each. It says which Firms were an AI's |
+| `ledger.copies/` | A copy for each day, and one from before each deploy (below) |
+| `ledger.replaced-<time>/` | What was there before a copy was put back. Yours to delete |
 | `ledger.json.lock` | There while a server runs. After a crash the next one sees that nobody has it |
 | `*.refused` | A save that could not be used, put aside. The log says why |
 | `ledger.json.v2`, or any older copy | Whoever reads it can play as the people in it. The server names such files beside the ledger at every start: delete them when all is well, or keep them where you keep passwords |
@@ -96,22 +106,70 @@ changed when it is first opened, and everybody goes on as before.
 One ledger has one server: a second one says so and stops. So stop the old one before you start the new one in a deploy.
 Only a lock from another machine has to be deleted by hand, and the message says which file.
 
+### The daily copy, and the way back
+
+The server makes a copy of the day by its calendar (UTC), a minute after midnight or after its start:
+`ledger.copies/2026-12-28/`, with the ledger, **the world of the same moment** and the standings of past seasons. The last 14 stay,
+and the last 5 from before a deploy. One that fails is said in the log, tried again every minute, and stops nothing.
+
+- **The world goes with it** because the two belong together. An older bank beside today's city would give money back whose goods
+  are still in the street.
+- **The key is not in it, on purpose.** With `ledger.json.key` beside it a copy is all somebody needs to try recovery codes and tokens.
+  Without the key a copy opens for nobody, **you included**. So copy the key once, by hand, to another place than the copies.
+- **The copies are on the disk of the ledger.** They help against a mistake, not against a lost disk: fetch the folder to another
+  machine every day, or set `COPIES_PATH` to another disk.
+
+```bash
+npm run restore                  # which there are, and whether they are whole
+npm run restore -- 2026-12-28    # that one: ledger, world and standings
+```
+
+Give it the environment of the server (`LEDGER_PATH`, `WORLD`) and run it as the server's user, with the server stopped: it
+refuses while one has the ledger, when the copy is damaged, of another world or of another key, and
+changes nothing then. What it replaces it keeps in `ledger.replaced-<time>/`. Whoever came for the first time after the copy
+was made is unknown afterwards, his recovery code too. With a server of another era the city begins again, and the banks are the copy's.
+
 **The clock counts.** The season's day is the calendar's. The world's date never goes back, and a clock that is suddenly more
 than an hour ahead is believed after a minute (S10); the log says both. So after a long time off the
 splash shows the old day for a minute. A clock that is wrong and stays wrong still ends a season, and that cannot be taken back:
 start the server after the time is synchronised.
 
+## Deploying a new version
+
+`tools/deploy/deploy.mjs` runs on the machine of the server, in a checkout of its own, as the user the server runs as.
+**Without `--go` it only says what it would do.**
+
+```bash
+cp tools/deploy/deploy.example.env tools/deploy/deploy.env    # once; fill it in, git leaves it alone
+npm run deploy                                                # a dry run with the commit checked out here
+npm run deploy -- --go
+```
+
+1. It says what runs, what would replace it and what it could go back to, and runs `npm run preflight`. A STOP there ends it.
+2. **A new era ends every sortie in the field.** If somebody is in the city it does not go on without `--wait-for-sleep` or `--end-sorties`.
+3. It installs the commit in `releases/<commit>`: what the server needs and nothing else of the repository.
+4. SIGTERM, and it waits until the world is saved and the ledger given back. An old server that is still there after `STOP_SECONDS` is
+   not killed and not replaced, unless you say `--kill`. One that went without saving is started again.
+5. A copy of ledger and world; `current` points to the new release; start, with `COMMIT` set.
+6. `/version` must name the commit and the era, and the tick must move, unless the city sleeps. If not within `CHECK_SECONDS`, **the
+   old version comes back, with ledger and world from the copy**. What was played on the new one meanwhile is in `ledger.replaced-<time>/`.
+
+It ends with 0 done, 1 refused and the old one still there, 2 gone back, 3 **nobody runs**. `tools/deploy/game.example.service` is a systemd
+unit that goes with it: it never sends SIGKILL. Old releases are named at the end and stay until you delete them.
+
 ## Before you let strangers in
 
-What is open is listed in `specs/10`, section 12.3. For the machine:
+What is open is listed in `specs/10`, section 12.3. For the machine, **`npm run preflight`** with the environment of the server checks what
+can be checked: settings, `COMMIT`, `ADDRESS_HEADER`, `STREET_ATTACKS`, that ledger, save, key and copies can be written and are not in the
+checkout, who can read the key, old ledgers, free space, clock and node. It writes nothing, and ends with 1 at a STOP. And:
 
 - Set `COMMIT` and `ADDRESS_HEADER`; leave out `SEAT_SECRET`, `TICK_MS`, `SAVE_PATH` and `CODE_KEY_PATH`.
 - Put a proxy in front for TLS and compression: the server sends everything as it is, 2.1 MB for a first visit.
 - `LEDGER_PATH` in a folder only the server's user can read. The key file is made readable for him alone, the
   ledger and the saves are not.
 - Install with `npm install --omit=dev`: everything in `node_modules` can be fetched under `/vendor/`.
-- Back up `ledger.json` every day and `ledger.json.key` once, elsewhere. A ledger that cannot be read stops the server; nothing
-  keeps an older one for you.
+- Fetch `ledger.copies/` to another machine every day, and `ledger.json.key` once, to a third place. A ledger that cannot be read
+  stops the server; `npm run restore` puts a copy in its place.
 - Check the owner of the files after copying them: one the server may not read stops it, and it says which.
 - Watch `/health`: the tick has to move unless `sleeping` is true.
 

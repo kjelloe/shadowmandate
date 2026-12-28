@@ -61,6 +61,18 @@ function filled(blank, record = {}) {
   return out;
 }
 
+// Older ledgers beside this one, by name, from which somebody could still play as others
+// or try recovery codes: tokens as they are, or hashes without the key.
+export function exposedCopies(path) {
+  const own = basename(path), stem = own.replace(/\.json$/, "");
+  return readdirSync(dirname(path)).filter((name) => name !== own && name.includes(stem)).filter((name) => {
+    let old;
+    try { old = JSON.parse(readFileSync(join(dirname(path), name), "utf8")); } catch { return false; }
+    const tokens = Object.keys(old?.tokens ?? {}), people = Object.keys(old?.people ?? {});
+    return !tokens.every(isHash) || (!old?.codeKey && tokens.length + people.length > 0);
+  }).sort();
+}
+
 export class LedgerStore {
   constructor(path, opts = {}) {
     this.path = path;
@@ -175,17 +187,7 @@ export class LedgerStore {
     this.save();
   }
 
-  // Older ledgers beside this one, by name, from which somebody could still play as others
-  // or try recovery codes: tokens as they are, or hashes without the key.
-  exposedCopies() {
-    const own = basename(this.path), stem = own.replace(/\.json$/, "");
-    return readdirSync(dirname(this.path)).filter((name) => name !== own && name.includes(stem)).filter((name) => {
-      let old;
-      try { old = JSON.parse(readFileSync(join(dirname(this.path), name), "utf8")); } catch { return false; }
-      const tokens = Object.keys(old?.tokens ?? {}), people = Object.keys(old?.people ?? {});
-      return !tokens.every(isHash) || (!old?.codeKey && tokens.length + people.length > 0);
-    }).sort();
-  }
+  exposedCopies() { return exposedCopies(this.path); }
 
   // While a world is running a disk that fails stops nothing: what is in memory counts, and
   // the next save that works writes all of it. Said once, until then.
