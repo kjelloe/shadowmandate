@@ -9,7 +9,7 @@ self-hostable Node server, deterministic engine. Sibling of **Fireline
 Command**, built on the same forked stack (pure reducer, fog-filtered views,
 painted low-poly art).
 
-**Status: playable in a browser; no public server yet.** Rulings D1–D94. **M0–M6
+**Status: playable in a browser; no public server yet.** Rulings D1–D95. **M0–M6
 and M8 are complete, M7 is done but for the deploy:** seeded city generation,
 agents with stances, detection and heat, day and night, disable-only combat with
 weapons you draw and holster, the Field HQ session loop with a world ledger, six

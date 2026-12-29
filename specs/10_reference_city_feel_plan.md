@@ -2,7 +2,7 @@
 
 *Change plan, 2026-12-25, **ruled and partly built**. The rulings are D75–D94; where one of them and this
 text differ, the ruling holds. **Built:** CF-0 to CF-12, CE-1, WH-0, WH-1, the street guard WH-1b to WH-1f and WH-3a.
-**Not built:** CE-2, CE-3, SL-1, WH-2, WH-3, WH-4. **The current plan is section 14.** Sections 1 to 7 are the plan as written, with the
+**Not built:** CE-2, CE-3, SL-1, WH-2, WH-3, WH-4. **The current plan is section 14.** CF-13, CF-14 and era 17 are built and not yet in. Sections 1 to 7 are the plan as written, with the
 numbers of the day before the first slice; **section 8.4 says what was built instead, and section 12 has the
 rest: what was built since, the order of what is left, and the list before a public deploy.** Follows
 `09_reference_squad_city_lessons.md`, which compared the whole game; this one covers the feel of the
@@ -688,7 +688,7 @@ zoom. **The present sidearm reaches 4: it can down somebody who is off the scree
 | Spread, units per cell | — | 22 | — | 40, five pellets | 22 | 6 |
 | Fire while walking | — | no | no | no | half speed, spread x 2 | no |
 | Noise radius | 0 | 6 | 1 | 6 | 5 | 8 |
-| Charge, shots / refill | — | 12 / 30 s | 3 / 60 s | 6 / 30 s | 45 / 30 s | 4 / 60 s |
+| Charge, shots / refill | — | 12 / 30 s | **3 / 120 s** (D95; was 60) | 6 / 30 s | 45 / 30 s | 4 / 60 s |
 
 - **Hits by geometry, in whole numbers.** The shot goes to the target's place plus a sideways error of
   up to ± spread x distance. It hits the first body within 22 units (0.09 cell) of the line. For the
@@ -1218,7 +1218,7 @@ Nineteen numbers in `data/` without a reader and a dozen unused exports: each go
 Large pictures in the repository: only on the owner's word, because taking them out of the history rewrites it. Q54, a
 band for the time to tier 3: after CE-1, when the pace is final.
 
-## 14. The plan from here (2026-12-29, after era 16)
+## 14. The plan from here (2026-12-30, while era 17 is measured)
 
 Goal: **the owner walks in the city and says what it lacks, a few friends play on a real server, and the street fills with
 people.** Until he has walked, only work that does not hang on his answer is started.
@@ -1227,12 +1227,14 @@ people.** Until he has walked, only work that does not hang on his answer is sta
 
 | Step | Slice | Who | Era | Starts | Done when |
 |---|---|---|---|---|---|
-| 1a | **AI-2** AI Firms buy upgrades (Q161, D91); a stunned patrol does not keep a charge from being planted (Q175) | engine | `sm-era-17` | **running** | Bought by the command people use; S14's reading against era 16; arrival at tier 3 not worse beyond chance |
-| 1b | **CF-13** The warning beside PAY BAIL (Q176), three leftovers of small screens and zoom, a patrol's direction easier to see on pale paving | page | no | **running** | `ui` and `mobile`, each new check seen red first |
-| 1c | **A fourth audit**, of era 16 and CF-12, by somebody who built neither | audit | — | **running** | Every finding reproduced. A fault in the engine is repaired inside era 17, before it is pushed, so that it costs no era of its own |
+| 1a | **AI-2** AI Firms buy upgrades (Q161, D91); a stunned patrol does not keep a charge from being planted, and the disruptor has three charges in 120 seconds (Q175, Q181, Q183, D95); in sight and out of it are counted apart, as S03 says; an AI Firm with the goods of an earlier job no longer goes in and out of a compound for ever | engine | `sm-era-17` | **built, last reading running** | Eight runs of 300 against era 16, fixed beforehand: arrival at tier 3 not worse beyond chance. If it is worse, the owner sees the numbers before anything is pushed |
+| 1b | **CF-13** The warning beside PAY BAIL (Q176), the disruptor's charges on the page, the radar's marks for patrols, leftovers of small screens; gates that cannot be green over nothing | page | no | **built**, goes in with 1a, whose view it needs | Suite, four gates and look set on both together |
+| 1c | **A fourth audit**, of era 16 and CF-12, by somebody who built neither | audit | — | **done 2026-12-29** | Every finding reproduced. A fault in the engine is repaired inside era 17, before it is pushed, so that it costs no era of its own |
 | 2 | **The playtest** | owner | — | **now** | 14.3 |
-| 3 | **CF-14** People that cost little to draw: the client's half of CE-2 | page | no | after 1b | 14.4 |
-| 4 | **SL-1** Honest lines (Q75, Q78) | engine | bump | after 1a is read | 14.5 |
+| 3 | **CF-14** People that cost little to draw: the client's half of CE-2 | page | no | **built**, goes in after 1a | 14.4; forty people cost at most 100 calls on a tall phone (462 before) |
+| 3b | **CF-15** Figures for a crowd: sleeves in the colour of the coat (Q184), and a figure of about 150 triangles if a measurement on a graphics card or a phone asks for it (440 now) | page | no | after 3 and Q184 | Twelve looks told apart in the pictures; the look set pinned again on the owner's word |
+| 4 | **SL-1** Honest lines (Q75, Q78); with it the looter's name on the wire, if Q180 is ruled so | engine | bump | after 1a is pushed | 14.5 |
+| 4b | **AI-3** AI Firms use the disruptor (Q182, D95), and the other habits by which one can be told from a person (D68; the list is in the private log) | engine | bump | after 4 is read | They stun by the command and limits people have; for each habit a test that a rival cannot tell; S14's reading |
 | 5 | What the playtest asks for: pace (Q173), rounds (Q174), prices, sound | both | bump only if a number of the engine moves | after 2 | 14.3 |
 | 6 | **OP-1** The deploy | owner, with help | no | after 2 and 5 | 12.3 all ticked |
 | 7 | **CE-2** The crowd, the engine's half | engine | bump | after 2, 3 | 8.2 |
@@ -1243,14 +1245,15 @@ says. CE-2 is cut in two, because drawing forty people is its biggest risk and n
 before CE-3 as before.
 
 **Eras and the deploy.** From step 6 on every era ends the sorties of real people (S10). So SL-1 and what the playtest moves
-come before it, and afterwards eras are collected instead of pushed one by one. Proposed, not ruled: at most one a week.
+come before it, and afterwards eras are collected instead of pushed one by one. Proposed: at most one a week (Q185).
 
 ### 14.2 What waits for the owner, and what does not
 
 - **Waits for the playtest:** the pace and the rounds, CE-2's engine half, the deploy.
 - **Waits for the owner's hands:** the machine, `deploy.env`, the daily copies fetched by another machine, the key in a
   password manager (12.3).
-- **Waits for nothing:** steps 1, 3 and 4.
+- **Waits for an answer:** Q180 (who looted), Q184 (sleeves), Q185 (how often an era after the deploy), Q186 (the first public city). None of them stops a step.
+- **Waits for nothing:** steps 1, 3, 4 and 4b.
 - **Stops the line and is asked:** a red gate that is no fault of the gate; arrival at tier 3 worse beyond chance; anything
   that goes further than a ruling.
 
@@ -1299,10 +1302,14 @@ wanted on an ordinary screen (3.4) that does not hold.
 
 | What | Where |
 |---|---|
-| Defend is the one kind of job that got harder in era 16 (5.4 → 4.6 done a world); why was not followed | Read once with era 17's runs; a repair only if a person feels it |
+| Defend is the one kind of job that got harder: 5.4 done a world on era 15, 4.6 on 16, about 4.4 on 17. The cause is not found | Follow single posts to their end, together with SL-1's reading, before anything is tuned |
 | At 24 of 317 sites with a charge to plant a round never leaves | Q175 helps whoever has a disruptor; the rest is Q174 |
-| Whoever is looted is not told by whom | A question to the owner: it touches what a rival may know |
-| City 4711, the default, is the one where a new player's nearest job lies behind four patrols (Q172) | After the playtest, with Q174. Until then a friendlier `SEED` for the first public city costs nothing |
+| "Nobody stands still" (FX-1, CE-1) counted going in and out of one compound as moving. On era 16 a man did only that in 10 of 64 cities | Mended in era 17; the check counts entries too (S14) |
+| People on one pavement walk through each other, and where ten stand their shade adds up to black | CE-2 decides where they walk |
+| With rivals and patrols in every state in one picture 960x540 needs 131 draw calls; the limit is 120 | With CF-15 |
+| The page does not say that a district too hot is a reason to wait with bail, though AI Firms wait for it | The next slice of the page |
+| Whoever is looted is not told by whom, but the server sends the name | Q180 |
+| City 4711, the default, is the one where a new player's nearest job lies behind four patrols (Q172) | Q186: another `SEED` for the first public city |
 | 19 numbers in `data/` without a reader | With the slice that touches the file, as in 13.7 |
 | Q54, a band for the time to tier 3 | After step 5, when the pace is final |
 | Pictures in the history of the repository | Only on the owner's word: it rewrites history |

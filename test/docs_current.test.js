@@ -26,3 +26,12 @@ test("the era that ships is the status and the last row of the era table in CLAU
   assert.ok(guide.slice(0, guide.indexOf("## The eras")).includes(`\`${version}\``), "status");
   assert.equal([...guide.matchAll(/^\| `(sm-era-\d+)`/gm)].at(-1)[1], version);
 });
+
+test("the three documents that count the suite and name the era agree with each other", () => {
+  const { version } = JSON.parse(read("data/ruleset.json"));
+  const counts = [["CLAUDE.md", /`npm test` = (\d+) green/], ["specs/00_document_index.md", /, (\d+) tests \(updated/], ["plan-implementation-order.md", /Suite (\d+), era/]]
+    .map(([path, count]) => Number(read(path).match(count)?.[1]));
+  assert.deepEqual(counts, counts.map(() => counts[0]));
+  assert.match(read("specs/00_document_index.md").slice(0, 900), new RegExp(`\`${version}\``));
+  assert.match(read("plan-implementation-order.md").slice(0, 1200), new RegExp(`era \`${version}\``));
+});

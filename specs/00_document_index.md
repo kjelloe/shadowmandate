@@ -3,7 +3,7 @@
 **Project codename:** multisyndicate
 **Game title:** Shadow Mandate
 **Status:** In production — design of record established 2026-07-31; M0–M6 and M8 built, M7 built
-but for the deploy, the street plan (`10`) mostly built on the client's side; era `sm-era-16`, 1490 tests (updated 2026-12-29)
+but for the deploy, the street plan (`10`) mostly built on the client's side; era `sm-era-16`, 1491 tests (updated 2026-12-29)
 
 ## Reading order
 
@@ -220,8 +220,9 @@ but for the deploy, the street plan (`10`) mostly built on the client's side; er
 | D92 | Four rulings from the third audit (Q163–Q166) | Custody after two minutes on the ground; a post in deadlock over after three; protection covers a man who is down; the beacon pauses indoors. **Built**, era 15 |
 | D93 | After FX-1, CF-11 and OP-1b (Q167–Q172) | AI Firms give themselves up too; a rival at a dead post is told; `LISTEN` on a public server; SORTIE COMPLETE and LAND I BYEN. **Built**. The first job past patrols waits for the playtest |
 | D94 | After CE-1 and CF-12 (Q175–Q177) | A stunned patrol is out, a called one goes by the streets: **built**. It does not keep a charge from being planted: next era. A warning beside PAY BAIL: before the deploy. CONTINUE after a sortie: **built** |
+| D95 | After the fourth audit (Q181–Q183) | Three charges in 120 seconds for the disruptor, with Q175: era 17. AI Firms use it too: a later era |
 
-**Open owner questions:** Q173 (the pace) and Q174 (four patrols on one round), both for the playtest; Q54 (a band for time to tier 3) after it. **No battery has been run since era 3**; the one
+**Open owner questions:** Q173 (the pace) and Q174 (four patrols on one round), both for the playtest; Q180, Q184 to Q186 (looter, sleeves, eras after the deploy, first public city); Q54 (a band for time to tier 3) after the playtest. **No battery has been run since era 3**; the one
 for era 12 was withdrawn (D90), and local runs of the same instrument stand in for it (`systems/S14`).
 
 ## Sibling project references
