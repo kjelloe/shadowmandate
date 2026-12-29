@@ -13,7 +13,7 @@ import * as THREE from "three";
 import { hash2 } from "./terrain3d.js";
 import { GLOW_MODES } from "./glow.js";
 
-export const ATLAS = 512, TILE = 64;
+const ATLAS = 512, TILE = 64;
 export const GLYPHS = 32;                 // rows 0 to 3, eight to a row
 export const PICTURES = ["ring", "bowl", "moon", "leaf", "gear", "bolt", "hook", "waves", "shield", "columns", "flask", "cells"];
 const SOLID = 32 + PICTURES.length;       // a plain lit tile

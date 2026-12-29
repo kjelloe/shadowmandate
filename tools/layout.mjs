@@ -61,6 +61,51 @@ export const roundTheArrow = (page, steps = 48) => page.evaluate((steps) => {
   return { shown, steps, out: [...out] };
 }, steps);
 
+// The page without its picture: the scene is built, moved and measured as ever, and what would
+// be painted is not, and no more often than it takes to see a thing move. On the CPU a picture
+// costs more than everything that is asked of the layout (CF-12). `smoke` draws, so do the probes.
+// `paintNow` and `paintNoMore` stand round a photograph.
+export const withoutPictures = (context) => context.addInitScript(() => {
+  const gl = WebGL2RenderingContext.prototype;
+  for (const paint of ["drawElements", "drawArrays", "drawElementsInstanced", "drawArraysInstanced", "drawRangeElements", "clear", "clearBufferfv", "blitFramebuffer", "generateMipmap"]) {
+    const really = gl[paint];
+    gl[paint] = function (...args) { if (window.__smPaint) { window.__smPaint++; return really.apply(this, args); } };
+  }
+  const next = window.requestAnimationFrame.bind(window), stop = window.cancelAnimationFrame.bind(window), waiting = new Map();
+  let last = 0;
+  window.requestAnimationFrame = (then) => {
+    const id = ++last;
+    waiting.set(id, { timer: setTimeout(() => { waiting.set(id, { frame: next((at) => { waiting.delete(id); then(at); }) }); }, 40) });
+    return id;
+  };
+  window.cancelAnimationFrame = (id) => { const w = waiting.get(id); clearTimeout(w?.timer); if (w?.frame) stop(w.frame); waiting.delete(id); };
+});
+
+export const paintNow = (page) => page.evaluate(async () => {
+  window.__smPaint = 1;
+  // A picture that has only just been begun is painted a while later, on a busy machine a long while.
+  const from = performance.now();
+  for (let i = 0; i < 4; i += window.__smPaint > 1 || performance.now() - from > 5000 ? 1 : 0) await new Promise((done) => requestAnimationFrame(done));
+  window.__smFreeze?.(true);                             // the frame that is there stays
+});
+export const paintNoMore = (page) => page.evaluate(() => { window.__smFreeze?.(false); window.__smPaint = 0; });
+
+// Until nothing on the page has moved for a while and nothing is fading in: what is measured then
+// stays as it is. Bars that run down do so all the time and do not count. The page places its messages, its advice and its arrow anew every 0.3 s.
+export const standsStill = (page, { forMs = 380, limitMs = 2500 } = {}) => page.evaluate(async ([forMs, limitMs]) => {
+  const round = (r) => [r.left, r.top, r.right, r.bottom].map(Math.round).join();
+  const now = () => [...document.querySelectorAll("#app *:not(#over-view *, #standoff-timer *, .busy, .prog *)")].filter((el) => el.checkVisibility()).map((el) => round(el.getBoundingClientRect())).join(";")
+    + round(window.__smFigure?.() ?? { left: 0, top: 0, right: 0, bottom: 0 });
+  const fading = () => document.getAnimations().some((a) => a.playState === "running" && Number.isFinite(a.effect?.getComputedTiming().endTime));
+  const from = performance.now();
+  let was = now(), since = from;
+  while (performance.now() - since < forMs && performance.now() - from < limitMs) {
+    await new Promise((done) => setTimeout(done, 60));
+    const is = now();
+    if (is !== was || fading()) { was = is; since = performance.now(); }
+  }
+}, [forMs, limitMs]);
+
 // What a phone with a notch leaves free.
 export async function setNotch(cdp, { width, height }, on = true) {
   const insets = !on ? { left: 0, right: 0, top: 0, bottom: 0 }
@@ -93,7 +138,7 @@ export const LEAST_TEXT = 11;
 export const readLayout = (page, { show = [], tap = 44 } = {}) => page.evaluate(({ show, tap, least }) => {
   const forced = show.map((id) => document.getElementById(id)).filter((el) => el?.hidden);
   for (const el of forced) el.hidden = false;
-  if (forced.length) window.__smPointAt?.();              // the arrow gives way to what has come
+  if (forced.length) { window.__smPlaceToasts?.(); window.__smPointAt?.(); }      // the messages and the arrow give way to what has come
   const CONTROL = "button, input, [role=button], [role=tab], #zone-districts li, #zone-map";
   const PANE = ".overlay, #standoff, #evac, #offline, #down, #step";
   const SIGN = "#objective-tip, #objective-distance, .pill, #mission-banner, #minimap, .toast, #recovery, #sound-note, #refused, #splash-terminal, #debrief-terminal, #zone-hint, #zone-near, #claim-error, .screen > h1, .screen > h2, .screen > p";
@@ -158,16 +203,24 @@ export const readLayout = (page, { show = [], tap = 44 } = {}) => page.evaluate(
   return out;
 }, { show, tap, least: LEAST_TEXT });
 
+const LONG = 90000;                                      // of a machine that is full; nothing waits longer than it must
+
 // Every state a player gets to, one after the other, in the shipped page on a real server.
 // `visit(name, options)` looks at each; options go on to readLayout. `tap`: with a finger,
 // which also proves that nothing lies over what is tapped. `wire`: from wireOf, for the
 // states without a connection.
-export async function walkThrough(page, proc, url, visit, { tap = false, wire = null } = {}) {
+export async function walkThrough(page, proc, url, look, { tap = false, wire = null } = {}) {
   const press = (selector) => (tap ? page.tap(selector) : page.evaluate((s) => document.querySelector(s).click(), selector));
-  const seen = (selector) => page.waitForSelector(selector, { state: "visible", timeout: 30000 });
-  const gone = (selector) => page.waitForSelector(selector, { state: "hidden", timeout: 30000 });
-  const quiet = () => page.waitForFunction(() => !document.querySelector(".toast"), null, { timeout: 30000 });
-  const settled = () => sleep(700);
+  const seen = (selector) => page.waitForSelector(selector, { state: "visible", timeout: LONG });
+  const gone = (selector) => page.waitForSelector(selector, { state: "hidden", timeout: LONG });
+  // The messages are read. One that comes now is waited for.
+  const quiet = async () => {
+    await page.evaluate(() => window.__smHush?.());
+    await page.waitForFunction(() => !document.querySelector(".toast"), null, { timeout: LONG });
+  };
+  const settled = (forMs) => standsStill(page, { forMs });
+  // Never while something still comes in: it does so from six pixels below its place.
+  const visit = async (name, options) => { await settled(60); await look(name, options); };
 
   await page.goto(url, { waitUntil: "networkidle" });
   await seen("#recovery");
@@ -188,7 +241,7 @@ export async function walkThrough(page, proc, url, visit, { tap = false, wire = 
   await press("#zone-districts li");
   await seen("#world");
   // The advice of a first landing, as it comes; from then on only the pieces that are asked for.
-  const adviceUp = (id) => page.waitForFunction((id) => window.__smDebug.step === id, id, { timeout: 30000 });
+  const adviceUp = (id) => page.waitForFunction((id) => window.__smDebug.step === id, id, { timeout: LONG });
   await adviceUp("walk");
   await settled();
   await visit("step-walk");
@@ -207,7 +260,8 @@ export async function walkThrough(page, proc, url, visit, { tap = false, wire = 
     if (await page.isVisible("#step-ok")) await press("#step-ok");
     await page.evaluate(() => window.__smAdvise(null));
   };
-  await sleep(5000);                                     // the ship has gone
+  await page.waitForFunction(() => window.__smDebug.dropship === null, null, { timeout: LONG });       // the ship has gone
+  await settled();
   const firm = await page.evaluate(() => window.__smDebug.firmId);
   await visit("hud");
 
@@ -233,7 +287,7 @@ export async function walkThrough(page, proc, url, visit, { tap = false, wire = 
   const tabs = await page.evaluate(() => [...document.querySelectorAll("#city-tabs button")].map((b) => b.textContent.trim()));
   for (let i = 0; i < tabs.length; i++) {
     await page.evaluate((n) => document.querySelectorAll("#city-tabs button")[n].click(), i);
-    await sleep(350);
+    await settled(120);
     await visit(`city-${i}`, { tab: tabs[i] });
   }
   await page.evaluate(() => document.querySelector("#city-tabs button").click());
@@ -264,8 +318,8 @@ export async function walkThrough(page, proc, url, visit, { tap = false, wire = 
   await quiet();
 
   await askFor(proc, "news", firm);
-  await seen("#raid");
-  await sleep(1500);
+  for (const line of ["#raid", "#pact", "#alarm", ".toast"]) await seen(line);
+  await settled();
   await visit("news");
   await advised("compound");
   // Everything the street can offer at one time and place.
@@ -277,6 +331,7 @@ export async function walkThrough(page, proc, url, visit, { tap = false, wire = 
   await visit("wounded");
   await press("#rescue-btn");
   await page.waitForFunction(() => document.getElementById("mission-banner").className === "good");
+  await settled();
   await visit("hands");
   await gone("#rescue-btn");
   await quiet();
@@ -289,8 +344,8 @@ export async function walkThrough(page, proc, url, visit, { tap = false, wire = 
   await advised("down");
   await askFor(proc, "news", firm);
   await askFor(proc, "down", firm);
-  await seen("#down");
-  await sleep(1500);
+  for (const line of ["#down", "#raid"]) await seen(line);
+  await settled();
   await visit("down-news");
   await press("#surrender-btn");
   await settled();
@@ -321,11 +376,18 @@ export async function walkThrough(page, proc, url, visit, { tap = false, wire = 
   await press("#cityinfo .close");
   await quiet();
 
-  // The first press may only warn; then it is in his hand.
   const drawn = () => page.evaluate(() => window.__smView.agents.find((a) => a.state === 1)?.drawn > 0);
-  for (let i = 0; i < 6 && !await drawn(); i++) { await press('#hand [data-item="2"]'); await sleep(900); }
+  const draw = async () => {
+    // The first press may only warn; the one after that draws, and one too many would holster.
+    for (let i = 0; i < 6 && !await drawn(); i++) {
+      const asked = await page.evaluate(() => !!document.querySelector("#hand .asking"));
+      await press('#hand [data-item="2"]');
+      await page.waitForFunction((asked) => window.__smView.agents.find((a) => a.state === 1)?.drawn > 0 || (!asked && document.querySelector("#hand .asking")), asked, { timeout: 5000 }).catch(() => {});
+    }
+  };
+  await draw();
   await quiet();
-  await sleep(1200);                                     // the picture has eased out
+  await settled();                                       // the picture has eased out
   await visit("drawn");
   await advised("weapon");
   await press('#hand [data-item="2"]');
@@ -338,9 +400,11 @@ export async function walkThrough(page, proc, url, visit, { tap = false, wire = 
   await askFor(proc, "alone", firm);
   await askFor(proc, "standoff", firm);
   await seen("#standoff");
+  await settled();
   await visit("standoff-offline", { show: ["offline"] });
-  for (let i = 0; i < 6 && !await drawn(); i++) { await press('#hand [data-item="2"]'); await sleep(700); }
+  await draw();
   await seen("#standoff-answer");
+  await settled();                                       // a message has come, and the arrow makes way
   await visit("standoff-answered");
   await askFor(proc, "alone", firm);
   await askFor(proc, "custody", firm);

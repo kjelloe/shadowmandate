@@ -105,6 +105,8 @@ export function coveredCellNearPatrol(state, patrolIdx = 0, minD = 4, maxD = 7) 
       const t = state.map.cells[y * state.size + x];
       if (t !== 2 && t !== 8) continue;               // alley or yard = cover 2
       const d = Math.abs(p.x - x) + Math.abs(p.y - y);
+      // Not beside a round: at one cell cover hides nobody from a man who walks past.
+      if (state.patrols.some((o) => o.route.some((c) => Math.abs(c.x - x) + Math.abs(c.y - y) <= 1))) continue;
       if (d >= minD && d <= maxD) return { x, y, d };
     }
   }

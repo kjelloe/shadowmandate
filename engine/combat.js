@@ -11,7 +11,7 @@ import {
 } from "./state.js";
 import { agentCell, burnAgent, districtAt, hasLineOfSight, raiseHeat } from "./detection.js";
 import { isPassable } from "./terrain.js";
-import { clearCredentials } from "./access.js";
+import { clearCredentials, isDisrupted } from "./access.js";
 import { protectionTicksLeft, streetAttackRefusal } from "./protection.js";
 import { putDown } from "./goods.js";
 import { actOf, freeHands, layHandsOn, letGo } from "./hands.js";
@@ -430,7 +430,7 @@ export function stepArrests(state, detCfg, combatCfg, agentsCfg) {
       : (agent.detection === DET_BURNED && heat >= detCfg.arrest.burnedAtHeat);
     if (!arrestable) continue;
     for (const p of state.patrols) {
-      if (Math.abs(p.x - cell.x) + Math.abs(p.y - cell.y) > 1) continue;
+      if (isDisrupted(p, state.tick) || Math.abs(p.x - cell.x) + Math.abs(p.y - cell.y) > 1) continue;
       if (agent.state === AGENT_ACTIVE) downAgent(state, agent, detCfg);
       captureAgent(state, agent, -1, detCfg, agentsCfg, "patrol");   // -1 = Authority
       state.events.push({ type: "agentArrested", agentId: agent.id, patrolId: p.id });

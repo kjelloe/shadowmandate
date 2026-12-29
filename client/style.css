@@ -75,7 +75,7 @@ h1, h2, h3 { color: var(--type-menu-ink);
   text-shadow: 0 0 12px color-mix(in srgb, var(--type-menu-glow) 55%, transparent); }
 button.primary { color: var(--type-menu-ink); border-color: var(--type-menu-glow);
   text-shadow: 0 0 10px color-mix(in srgb, var(--type-menu-glow) 60%, transparent); }
-button:disabled { color: var(--type-menu-dim); text-shadow: none; }
+button:disabled { color: var(--dim); text-shadow: none; }
 
 /* THE READABLE HALF. Anything the player reads for meaning keeps the body face,
    normal case, no tracking, no glow, plain ink — this is the half of finding 8
@@ -134,7 +134,7 @@ button.primary { background: linear-gradient(180deg, #66727F, #47505D); border-c
 button.primary:hover { box-shadow: var(--rim), 0 0 14px color-mix(in srgb, var(--type-menu-glow) 28%, transparent); }
 button[aria-pressed="true"], button[aria-selected="true"] { background: linear-gradient(180deg, #48A3A1, #34807E); border-color: var(--teal); color: #10131A;
   box-shadow: inset 0 -3px 0 #10131A; }      /* the bar says it without the colour */
-button:disabled { filter: none; cursor: default; opacity: .55; }
+button:disabled { filter: none; cursor: default; opacity: .85; }
 /* The other things a button can say (main.js). Busy: sent, no answer yet. Asking: press
    again if you mean it. Refused: the line that has come up says why. */
 button[aria-busy="true"] { border-bottom-color: var(--amber); filter: brightness(.88); }
@@ -372,10 +372,18 @@ button.refused { border-color: var(--burn); box-shadow: 0 0 0 1px var(--burn); a
   font-size: 1.05rem; line-height: 1; }
 .row { display: flex; gap: .5rem; flex-wrap: wrap; }
 #board-empty { margin: 0; font-size: .82rem; color: var(--dim); }
-#board-list { list-style: none; margin: 0 0 .8rem; padding: 0; }
-#board-list li { display: flex; justify-content: space-between; gap: .6rem;
+/* What it is, what it pays or costs, what to press: each in one column for the whole list. */
+:is(#board-list, #building-options, #captured-options) { list-style: none; margin: 0; padding: 0; display: grid; align-content: start;
+  grid-template-columns: minmax(0, 1fr) auto auto; column-gap: .6rem; }
+:is(#board-list, #building-options, #captured-options) > li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid;
   align-items: center; padding: .5rem 0; border-bottom: 1px solid var(--line); }
-#board-list li.locked { opacity: .45; }
+:is(#board-list, #building-options, #captured-options) > li > :only-child { grid-column: 1 / -1; }
+:is(#board-list, #building-options, #captured-options) > li > :is(button, .tag) { grid-column: 3; margin: 0; }
+:is(#board-list, #building-options, #captured-options) > li > .tag { justify-self: center; }
+.pay, .cost { grid-column: 2; text-align: right; font-variant-numeric: tabular-nums; }
+#board-list { margin: 0 0 .8rem; }
+/* What he cannot have is quieter, and still to be read. */
+#board-list li.locked, li.unaffordable { color: var(--dim); }
 /* The minimap: the old full-screen 2D view, doing the job it was always
    better at. Bottom-left so it never fights the HUD's right column. */
 #minimap { position: absolute; left: var(--at-l); bottom: var(--at-b); width: 180px; height: 180px;
@@ -428,6 +436,8 @@ button.refused { border-color: var(--burn); box-shadow: 0 0 0 1px var(--burn); a
   .toast { font-size: .7rem; padding: .25rem .5rem; }
   /* Two cells away, over the edge of a pavement, somebody stands beside this, not under it. */
   #dock { width: 16rem; }
+  /* With a notch the right-hand column would reach in under the dock. */
+  [data-toasts="right"] #toasts { width: min(var(--side), calc(50% - 8rem - var(--at-r) - .3rem)); }
   #standoff { padding: .35rem .45rem; } #standoff-who { margin: 0; font-size: .74rem; } #standoff-timer { height: 4px; margin: .3rem 0; }
   #standoff .row button { font-size: .69rem; padding: 0 .2rem; }
   #standoff .row:has(+ #standoff-answer:not([hidden])) { display: none; }
@@ -544,11 +554,7 @@ button.refused { border-color: var(--burn); box-shadow: 0 0 0 1px var(--burn); a
 #building > h2 { margin: 0 0 .15rem; padding-left: 76px; }
 #building-greet { flex: none; min-height: 46px; color: var(--dim); font-style: italic; margin: 0 0 .4rem; padding: 0 52px 0 76px; font-size: .85rem; line-height: 1.25; }
 #building:has(#portrait[hidden]) > :is(h2, p) { padding-left: 0; }
-#building-options { list-style: none; margin: 0; padding: 0; }
-#building-options li { display: flex; justify-content: space-between; gap: .6rem;
-  align-items: center; padding: .45rem 0; border-bottom: 1px solid var(--line); }
 #building-options .cost { color: var(--amber); font-size: .82rem; }
-#building-options li.unaffordable { opacity: .45; }
 #building-options .owned { color: var(--teal); }
 
 /* The capture overlay (playtest 13, finding 2). Alarm-edged, because this is
@@ -556,13 +562,9 @@ button.refused { border-color: var(--burn); box-shadow: 0 0 0 1px var(--burn); a
 #captured { border-color: var(--alarm); }
 #captured h2 { color: var(--alarm); }
 #captured-where { color: var(--dim); margin: .2rem 0 .8rem; }
-#captured-options { list-style: none; margin: 0; padding: 0; }
-#captured-options li { display: flex; justify-content: space-between; gap: .6rem;
-  align-items: center; padding: .55rem 0; border-bottom: 1px solid var(--line); }
 #captured-options .opt-label { letter-spacing: .06em; }
 #captured-options .opt-note, #building-options .opt-note { color: var(--dim); font-size: .78rem; margin-top: .15rem; }
 #captured-options .cost { color: var(--amber); font-size: .82rem; }
-#captured-options li.unaffordable { opacity: .45; }
 #captured-options button { min-height: 44px; }
 #captured-where { flex: none; font-size: .85rem; line-height: 1.3; }
 @media (max-width: 1099px), (max-height: 480px) {

@@ -56,7 +56,7 @@ async function main() {
     const errors = [];
     page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
     page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
-    page.setDefaultTimeout(8000);
+    page.setDefaultTimeout(60000);
     await page.goto(`http://127.0.0.1:${PORT}`, { waitUntil: "networkidle" });
 
     await page.click("#drop-in");

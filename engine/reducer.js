@@ -554,7 +554,7 @@ function applyAdvanceTick(next) {
     }
   }
   syncVehicles(next);
-  for (const patrol of next.patrols) stepPatrol(next, r.detection, patrol);
+  for (const patrol of next.patrols) stepPatrol(next, r.pace, patrol);
   // S17 ambient life. The alarm half of "trouble" is computed HERE — the
   // reducer already knows the security layer, and civilians.js importing it
   // would close a cycle back into state.js. Pure decoration in gameplay
@@ -564,7 +564,7 @@ function applyAdvanceTick(next) {
     for (const s of next.sites) {
       if (alarmStageOf(next, s.id) > 0) alarmed.push({ x: s.cellX, y: s.cellY });
     }
-    stepCivilians(next, r.civilians, alarmed);
+    stepCivilians(next, r.civilians, r.pace.civilian, alarmed);
   }
   // S17: the indoor layer steps after street movement and before street
   // perception — occupants move, guards see, alarms breathe; the street

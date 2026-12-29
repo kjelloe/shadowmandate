@@ -229,6 +229,8 @@ random street spots in all four views, at least 60% of his pixels show on **95%*
 
 ### 3.2 Pace
 
+**Built 2026-12-29 (CE-1, era 16), with these starting values: S02.** A route's gaps were 17% of its steps, up to 19 cells. The hover cars were done in CF-4.
+
 **Do not change the agent's speed.** It is already right (2.3), and MOVE carries every balance reading
 since M6. Change everybody else. Pace is Q62; the numbers below refine it.
 
@@ -833,7 +835,7 @@ Every slice below records its numbers with it.
 | Slice | What changes | Gate | Record | Needs | Era |
 |---|---|---|---|---|---|
 | **WH-0** Honest weapons ✅, but for rescue and capture | Line of fire, cooldown, safe retreat from a standoff, ticks for rescue and capture | The two defects of 6.1 as failing tests first | AI rejections stay 0 | — | bump, re-pin if the scripts meet it |
-| **CE-1** Street pace | 3.2: cadences to data, 256ths, route gaps closed | No jump over 20 seeds; battery n=300 on completions, burns, tier-3 arrival | Outcomes against era 4 | Q62, Q66 | **bump, re-pin, battery** |
+| **CE-1** Street pace ✅ | 3.2: cadences to data, 256ths, route gaps closed | No jump over 20 seeds; battery n=300 on completions, burns, tier-3 arrival | Outcomes against era 4 | Q62, Q66 | **bump, re-pin, battery** |
 | **CE-2** The crowd | 3.4: walker table, loops, disturbed list, instanced figures, 12 looks, static data once | 5–7 on a busy screen, 2–4 on an ordinary one; both copies equal on 10,000 samples; **outcomes identical** | View bytes, tick, draw calls | CE-1, Q68 | **bump, re-pin** |
 | **CE-3** Street plan | 3.3: every second street wider, half the junctions three-way, no straight over 20 cells, avenue on both axes, fences | Ground at least 50%; `worldprobes` green on the corpus; every site by two routes; battery | Shares, distances, outcomes | CE-1 read, Q69 | **bump, re-pin, battery** |
 | **WH-1** In the hand ✅ | `drawn`, slot button, aim line, sidearm and disruptor at new ranges, feedback | `npm run ui`: draw, fire, holster. A seat cannot fire faster or further. AI uses the same commands | Time to down | WH-0, Q63, Q72 | bump |
@@ -1037,6 +1039,7 @@ here only the subjects are named). Sizes are S, M, L relative to the slices alre
 | **UP-1, WH-3a** | Three upgrades that work, hands that take time, aim by name, ENGAGE that draws, a pact that a shot ends, a charge that wants its man, rescues beside the board (D90) | `116aac1` | 2026-12-28 | `sm-era-14` |
 | **CF-11** | A man who lies in the street and what he can do; where every job is; advice in steps for whoever has never played, instead of a wall of text; words that were wrong or missing; one Norwegian word for each thing | `0cb01ab` | 2026-12-29 | — (needs `sm-era-15`) |
 | **FX-1** | Nobody stands still for good: the twelve rules of 13.2 (D92, D91 on Q160). 64 cities of 100 minutes with no Firm still for 20 and nobody bailed more than twice on one job; the reading of 300 cities in S14 | `b39482a` | 2026-12-29 | `sm-era-15` |
+| **CE-1** | The street at a person's pace, rounds without gaps, a patrol that has a back and shows which way it looks (3.2, Q62, Q80). Era 16; AI Firms are caught a fifth less often and do otherwise as before |
 
 With that CF-0 to CF-8 are built, but for what CF-9 collects. The stop of 8.3 was held on pictures (the look is approved,
 D83); **nobody but its makers has walked in the city since, and nobody has listened to the sound.**
@@ -1057,8 +1060,8 @@ is queued no engine era is pushed**: the worker runs what it pulls.
 | 4 | **A playtest with ears** | Two minutes of walking, one sortie with sound, a standoff with ENGAGE, a rescue, a shop, a phone in the hand, Safari or Firefox once | Owner | S | More work on something he does not want | Yes or no to each; Q137 decided | — | **now** |
 | 5 | **FX-1** Nobody stands still for good | An operative who lies in the street gets out of it (Q163); a post whose clock is stopped for good (Q164); the door of the right compound where two sites lie side by side; an AI that buys one man out again and again on one job; a prisoner and a looted tent end a pact (Q160, D91); a takedown goes through the same door as every other way to go down; what a shield covers (Q165) and the beacon indoors (Q166); bail for a Firm that is at home, as S04 has it; a second intruder's shield; refusals that say no more than the view | Q163–Q166 | M | Several causes in one era; arrival at tier 3 and captures move | Each red first, through a `World`; 64 cities of 100 minutes with nobody still for 20; AI rejections 0; S14's reading again | `sm-era-15` | **built 2026-12-29** |
 | 6 | **OP-1** The deploy (7e) | Proxy, copies fetched, the unit started, two people on two machines and two phones | 1, 3, 5, the owner's word after 4 | M | The first strangers | The list in 12.3 | no | after 5 |
-| 7 | **CE-1** Street pace | As in 8.2, with the patrols' facing and shorter reach behind (Q80) | 5 and a baseline of its era | L | Patrols get easier twice in one era | As in 8.2, against a baseline of the era just before it | bump, battery | after 5 |
-| 8 | **AI-2** AI Firms buy upgrades | By the rules people have (Q161, D91) | 7 read | S | Changes what every later battery measures | An AI that owns one, bought by the player's command | bump | — |
+| 7 | **CE-1** Street pace | As in 8.2, with the patrols' facing and shorter reach behind (Q80) | 5 and a baseline of its era | L | Patrols get easier twice in one era | As in 8.2, against a baseline of the era just before it | `sm-era-16` | **built 2026-12-29** |
+| 8 | **AI-2** AI Firms buy upgrades | By the rules people have (Q161, D91); with it a stunned patrol no longer keeps a charge from being planted (Q175, D94) | 7 read | S | Changes what every later battery measures | An AI that owns one, bought by the player's command | bump | — |
 | 9 | **CE-2** The crowd | As in 8.2 | 7 | L | Drawing 40 figures: people already cost 8 to 15 draw calls each, and a tall phone goes over 120 in 10 of 384 views | As in 8.2 | bump | — |
 | 10 | **WH-2** The street reacts | As in 8.2; AI Firms that do not fight run home (Q83); the beacon that rivals see (Q147) | 9 | M | The street stays empty | As in 8.2 | bump, battery | — |
 | 11 | **SL-1** Honest lines | Sight and shots cross water, a line is clear both ways or not at all (Q75, Q78) | 7 read | S | Burns in port districts | No one-way pair of cells over 20 seeds | bump, battery | — |
@@ -1120,7 +1123,7 @@ then strangers can be let in.
 | 1c | **OP-1b** The deploy as a stranger does it | server agent | no | **written and rehearsed 2026-12-29**; the owner proves it | 13.4 |
 | 2 | **The playtest** | owner | — | **now** | 13.5 |
 | 3 | **OP-1** The deploy | owner, with help | no | after 1 and 2 | 12.3 all ticked |
-| 4 | **CE-1** Street pace | engine agent | bump, baseline before it | after 1a and the word from 2 | 13.6 |
+| 4 | **CE-1** Street pace | engine agent | `sm-era-16` | **built 2026-12-29**, before the playtest: the pace is one block of data and moves after it | 13.6 |
 | 5 | AI-2, CE-2, WH-2, SL-1, WH-3, CE-3, WH-4 | — | as in 12.2 | after 4 | as in 12.2 |
 
 1a owns `engine/`, `data/`, the fixtures and their tests; 1b owns `client/`, the browser gates and S12; 1c owns
@@ -1200,6 +1203,9 @@ What changes with the answers: **1 decides how far CE-1 slows the street**; 2 to
 7 into the levels in the tokens.
 
 ### 13.6 CE-1 afterwards
+
+**Built on 2026-12-29 as era 16, ahead of the playtest.** What came of it: S02 (pace), S03 (a patrol's back, and the boots apart), S14 (the reading). If the owner finds the pace wrong, the
+numbers in `data/pace.json` move and nothing else (Q173). What follows was the plan.
 
 A baseline of era 15 first (S14's reading serves if nothing lands in between), with no AI Firm owning upgrades (Q161). Then
 8.2's CE-1 with the patrols' facing (Q80), read apart for a Firm with the soft-soled boots, since those and a patrol that

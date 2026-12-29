@@ -34,7 +34,7 @@ import { createEffects } from "./effects.js";
 import { buildArea, setAreaTokens } from "./area3d.js";
 import { siteRoles, objectiveCell, buildingRole, siteVisual, burnedGuidance, coverShops, pinnedCells, hqInBuilding, moveTarget, walkOffset, pavementOffset, doorFront, ARRIVE_CLAMP, areaView, evacDisplay } from "./models.js";
 import { buildProcedural, applyTint, buildOutline, setHeld, FIGURE_HIP, FIGURE_HEIGHT } from "./asset_factory.js";
-import { slewAlpha, smoothTo, startGait, advanceGait, gaitPose } from "./motion.js";
+import { slewAlpha, smoothTo, startGait, advanceGait, gaitPose, onPavement } from "./motion.js";
 import { createPlayback, createFollow, springTo, startTrack, noteTrack, playTrack, startStrider, stride } from "./smooth.js";
 import { createPixelPass } from "./pixelpass.js";
 import { lightFrom } from "./lighting.js";
@@ -148,7 +148,7 @@ export function figureRings(figureScale, zoomCells) {
 // The least the picture must show while a weapon is drawn (Q93), in cells across.
 // Two numbers, because a wide screen runs out of street at the top and the bottom,
 // a phone at its sides. Never closer than the player's own zoom.
-export function drawnZoom(own, { across, down }, aspect) {
+function drawnZoom(own, { across, down }, aspect) {
   return Math.max(own, across, down * aspect);
 }
 // A ring round a place lets go of whoever stands in it (specs/10, 5.6): on the landing
@@ -278,6 +278,17 @@ export function createScene(canvas) {
   // scaled; far out, where it is small, its edge is thicker.
   const squareOf = (inner) => new THREE.RingGeometry(inner * Math.SQRT1_2, Math.SQRT1_2, 4, 1, Math.PI / 4), squareGeo = squareOf(0.8), squareFarGeo = squareOf(0.68);
   const ringSlimGeo = new THREE.TorusGeometry(0.62, 0.03, 6, 18);
+  // The ring of a patrol has a point: which way he looks (Q80). A figure this small does not say
+  // it. One mesh, so that a full street costs no more to draw.
+  const ringBeakGeo = ringGeo.clone();
+  {
+    const { position, normal, uv } = ringGeo.attributes, n = position.count, [side, foot, tip] = [0.57, 1.17, 2.16].map((k) => k * RING_RADIUS);
+    const add = (old, more, width) => new THREE.BufferAttribute(new Float32Array([...old.array, ...more]), width);
+    ringBeakGeo.setAttribute("position", add(position, [0, tip, 0, -side, foot, 0, side, foot, 0], 3));
+    ringBeakGeo.setAttribute("normal", add(normal, [0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
+    ringBeakGeo.setAttribute("uv", add(uv, [0, 0, 0, 0, 0, 0], 2));
+    ringBeakGeo.setIndex([...ringGeo.index.array, n, n + 1, n + 2]);
+  }
   let beacon = null, halo = null;
   // The destination pin (playtest 6): where your move order is actually
   // going — which, since taps snap to the nearest routable cell, is not
@@ -336,7 +347,6 @@ export function createScene(canvas) {
   // facing is information (an indoor guard's back is where you take him down).
   const figureScale = tokens.scale?.figure ?? 1;
   const gaits = new Map();
-  const DEG = Math.PI / 180;
   let frameDt = 0, frameAt = 0;
   // Where everybody was drawn this frame, by the same keys as the easing.
   const placed = new Map();
@@ -444,14 +454,14 @@ export function createScene(canvas) {
   }
 
   function takeRing(colour, scalar = 1, slim = false) {
-    const role = slim ? "__ringSlim" : "__ring";
+    const role = slim === "beak" ? "__ringBeak" : slim ? "__ringSlim" : "__ring";
     let m = pool.find((x) => !x.inUse && x.role === role);
     if (!m) {
       // Rings are HUD affordances, not things in the world — and the 40-degree
       // camera lets a tower stand between you and your own operative. A HUD
       // marker a building can hide is not a HUD marker, so rings ignore depth
       // and draw after the world.
-      const mesh = new THREE.Mesh(slim ? ringSlimGeo : ringGeo, new THREE.MeshLambertMaterial({
+      const mesh = new THREE.Mesh(slim === "beak" ? ringBeakGeo : slim ? ringSlimGeo : ringGeo, new THREE.MeshLambertMaterial({
         color: colour, depthTest: false,
       }));
       mesh.renderOrder = 5;
@@ -528,7 +538,7 @@ export function createScene(canvas) {
     const want = { x: 0, z: 0 };
     if (keyMark) {
       const mark = onPicture(keyMark.x + 0.5, keyMark.y + 0.5), him = himAt ? onPicture(himAt.x, himAt.z) : mark, from = onPicture(base.x, base.y), half = openHalf(pictureCells, picture());
-      const right = middleFor(from.right, him.right, mark.right, half.right) - from.right, down = (middleFor(from.down, him.down, mark.down, half.down) - from.down) / Math.sin(PITCH);
+      const right = middleFor(from.right, him.right, mark.right, half.right) - from.right, down = (middleFor(from.down + half.low, him.down, mark.down, half.down) - half.low - from.down) / Math.sin(PITCH);
       const c = Math.cos(drawnAzimuth), s = Math.sin(drawnAzimuth);
       want.x = right * c + down * s; want.z = down * c - right * s;
     }
@@ -834,7 +844,12 @@ export function createScene(canvas) {
     noteTrack(t, playback.count, x, z, SNAP_CELLS);
     return playTrack(t, playback.at);
   }
-  // Reported in whole cells: patrols, passers-by, everybody in a compound.
+  // Patrols and passers-by: finely too, and on the pavement.
+  function walkerPos(key, who) {
+    const { x, z } = onPavement(who, (cx, cy) => pavementOffset(terrainTiles, mapSize, cx, cy, who.id));
+    return smoothPos(key, x, z);
+  }
+  // Reported in whole cells: everybody in a compound.
   const pacing = { count: 0, pace: 0, dt: 0, snap: SNAP_CELLS };
   function stridePos(key, x, z) {
     pacing.count = playback.count; pacing.pace = playback.pace; pacing.dt = frameDt;
@@ -1017,9 +1032,10 @@ export function createScene(canvas) {
       // the radar speaks, so the two surfaces agree.
       // One that has been put out lies down, like the guards in a compound.
       const role = p.disabled ? "guardDown" : p.alerted ? "patrolAlert" : "patrol";
-      const kerb = pavementOffset(terrainTiles, mapSize, p.x, p.y, p.id);
-      const sp = drawPerson(`patrol:${p.id}`, role, p.x + 0.5 + kerb.dx, p.y + 0.5 + kerb.dz,
-        { posture: p.alerted ? "hurry" : null, ground: onStreet, down: !!p.disabled, cells: true });
+      const seen = walkerPos(`patrol:${p.id}`, p);
+      // He sees less far behind him (Q80): body and head say which way that is.
+      const sp = drawPerson(`patrol:${p.id}`, role, seen.x, seen.z,
+        { posture: p.alerted ? "hurry" : null, facing: octantToRadians(p.facing), looks: false, ground: onStreet, down: !!p.disabled });
       // An alerted patrol PULSES and wears a bigger ring (playtest 13, finding
       // 4: "patrols when spotted should be red-marked in game"). The tint alone
       // was doing the work, and at 1/8 figure scale a recoloured figure the
@@ -1027,7 +1043,7 @@ export function createScene(canvas) {
       const ring = p.alerted
         ? npcRing * 1.55 * (1 + 0.14 * Math.sin(tick / 2))
         : npcRing;
-      at(takeRing(tokens.marks[role], ring), sp.x, sp.z, sp.y);
+      at(takeRing(tokens.marks[role], ring, p.disabled ? false : "beak"), sp.x, sp.z, sp.y).rotation.z = p.disabled ? 0 : Math.PI + sp.heading;
     }
     // Sensor beams (S16 8c). Drawn low and thin, spanning both endpoints, so
     // the line you must not be standing in is unambiguous.
@@ -1066,10 +1082,10 @@ export function createScene(canvas) {
     // S17 ambient life: the crowd. No rings — rings are for things that
     // matter, and a bystander's whole message is that they do not.
     for (const c of view.civilians ?? []) {
-      const kerb = pavementOffset(terrainTiles, mapSize, c.x, c.y, c.id), key = `civ:${c.id}`;
+      const key = `civ:${c.id}`, seen = walkerPos(key, c);
       const h = hash2(0x5ee7, c.id, 1), wear = tokens.body.streetwear;
-      drawPerson(key, "civilian", c.x + 0.5 + kerb.dx, c.y + 0.5 + kerb.dz,
-        { posture: c.fleeing ? "hurry" : null, heading: octantToRadians(c.facing), ground: onStreet, cells: true,
+      drawPerson(key, "civilian", seen.x, seen.z,
+        { posture: c.fleeing ? "hurry" : null, heading: octantToRadians(c.facing), ground: onStreet,
           look: PASSERSBY[c.id % PASSERSBY.length], tone: wear[Math.floor(h * wear.length) % wear.length], seed: c.id + 1 });
       // Whoever has an umbrella opens it, unless he is running for his life.
       const at_ = placed.get(key);

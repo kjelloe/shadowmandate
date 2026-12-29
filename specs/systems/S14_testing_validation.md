@@ -453,6 +453,49 @@ again and came out as above, cell for cell.
 | Replacements | 7.4 | 7.7 | +0.3 ± 0.1 |
 | Banked | 5731 | 5846 | +115 ± 72 |
 
+**Era 16, the same instrument** (CE-1, 2026-12-29: the pace of the street and a patrol's back; the four runs of era 15 above against four with the same dice. One of the four was made again
+on the commit before CE-1 and came out cell for cell). No number was tuned after it.
+
+| Mean of a world | Era 15 | Era 16 | Difference |
+|---|---|---|---|
+| **never tier 3**, runs of 300 | 9, 4, 4, 6: **1.9%** ± 1.2 | 3, 1, 2, 1: **0.6%** ± 0.4 | −1.3 ± 0.8 points |
+| Tier 2, tier 3 first reached, minutes | 16.9 (one run), 45.5 | 16.0, 45.9 | −0.7 ± 0.7, 0.0 ± 0.7 |
+| Jobs completed | 24.7 | 25.2 | +0.5 ± 0.3 |
+| … without rescues | 22.6 | 23.5 | +0.9 ± 0.3 |
+| … courier, surveillance | 3.2, 7.6 | 3.9, 8.3 | +0.7 ± 0.1, +0.6 ± 0.2 |
+| … extraction, sabotage, acquisition | 6.2, 1.3, 0.9 | 6.0, 1.5, 1.0 | −0.2 ± 0.2, +0.2 ± 0.1, +0.1 ± 0.1 |
+| … defend | 5.4 | 4.6 | **−0.8 ± 0.2** |
+| Jobs failed | 16.0 | 12.6 | −3.5 ± 0.5 |
+| Burns | 46.3 | 43.8 | −2.5 ± 0.7 (−5%) |
+| **Caught** | 19.5 | 15.7 | **−3.8 ± 0.5 (−20%)** |
+| Bail paid | 1.7 | 1.5 | −0.2 ± 0.2 |
+| Landings | 15.8 | 14.1 | −1.7 ± 0.2 |
+| Districts in lockdown at one time | 0.59 | 0.56 | −0.02 ± 0.01 |
+| Banked | 5846 | 6057 | +211 ± 91 |
+
+- **The city got a little easier and no more than that.** Burns fall by a twentieth, where `specs/10`, section 9 set the line at a quarter. He is seen as often and taken less often, because
+  whoever has been called out no longer covers five cells in a second.
+- **It is the pace.** One run each, against the same run of era 15: the back alone, caught −0.5 ± 0.7, burns −0.4 ± 1.0; the gaps closed alone, −1.2 ± 1.0 and −0.2 ± 1.3; the pace on rounds without gaps and
+  without the back, −3.6 ± 1.0 and −0.8 ± 1.4, with Defend −1.1 ± 0.3. One run of 300 is one draw: that run of era 15 had 9 that never arrive, so the 5, 4 and 2 of the three say nothing apart.
+- **Defend is the one job that got harder** (failed 3.6 → 4.1 a world, one run): probably because the patrols it calls stay about, where they used to be gone in a second; no single post was followed. Every other
+  kind fails less often (courier 2.9 → 1.8, surveillance 4.1 → 3.1, extraction 3.4 → 2.0, sabotage 1.8 → 1.3, acquisition 0.7 → 0.4), nearly all of it because he is not taken on the way.
+- **The AI does not know that a patrol has a back** (S07), so what that is worth to a person is not in here.
+- 64 cities of 100 minutes, one by one: no Firm stood still for 20 minutes, nobody was bailed more than twice on one job. AI rejections 0 at 12000 and 60000 ticks on
+  four seeds. `sm_worldday 12`: all twelve rows move, burns 112 → 90, caught 38 → 27, completed 53 → 54.
+
+**A first evening** (Q172, the number that asks how it is for a person). `debugging/dbg_first_evening.mjs` does only what the page says; its policy, ported to node without the page (a new Firm, no
+rivals, 12 minutes), ran in 300 cities:
+
+| Share of 300 cities | Era 15 | Era 16 | `round` 9 | `round` 12 | `round` 4 | no back (100) | nothing seen behind (0) |
+|---|---|---|---|---|---|---|---|
+| Home with its pay | 39% | **48%** | 43 | 41 | 46 | 45 | 48 |
+| Burned before the first pay | 76% | 71% | 72 | 74 | 72 | 72 | 70 |
+| … in the street | 49% | 42% | | | | | |
+| In custody at least once | 39% | **26%** | 29 | 32 | 26 | 23 | 27 |
+
+Each ± 5 to 6 points, so 15 against 16 is beyond chance for home and custody, and the variants are not to be told from era 16. The gaps closed alone, or the back alone, on era 15's pace: 38 and 39% home.
+The script itself, in a browser: 24 cities each, home 5 → 8, in custody at least once 14 → 6. **One trap got deeper**: taken three times or more fell from 90 to 35 of the 300, eight times or more rose from 1 to 5, because he is bailed out beside the patrol that took him (Q176). City 4711, the gates' city, is still never home: its nearest job lies behind the round of all four patrols of the district.
+
 **What it cannot see:** between AI Firms almost nobody is put down but by a patrol, which takes him at once. So the two minutes, giving oneself up and
 the shield over a man on the ground (S04) do not move these numbers, and neither do pacts, of which there are none. Tests hold them; a playtest has to say how they feel.
 
@@ -561,7 +604,7 @@ above and no battery.
 **Who has not moved for twenty minutes?** (2026-12-29) Asked of 64 single cities, 1000 to 1063, 60000 ticks each: in 9 on era 14
 and 11 on era 13 somebody had stood on one spot for the last 20 minutes and more (in 2 of the 11 only a second man
 nobody plays). The causes are in S07. The averages above do not show it, so ask it of every era.
-**On era 15, the same 64 cities: no Firm stood still for 20 minutes at any time, and nobody was bailed more than twice on one job.** Era 14, asked the same way: 9 cities
+**On era 16 none, and on era 15, the same 64 cities: no Firm stood still for 20 minutes at any time, and nobody was bailed more than twice on one job.** Era 14, asked the same way: 9 cities
 with such a Firm, 11 with such a man, up to 17 times. The question is asked of a Firm: a second man nobody plays still stands where he was let out (S07).
 
 **Promises that had no guarding test**, found by mutation: Q56, Q57, Q81, Q91, Q94, Q102.

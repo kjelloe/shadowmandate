@@ -35,9 +35,7 @@ export function easeAngle(prev, next, alpha) {
 }
 
 // Cells covered by one step at this speed (cells a second), from the token
-// table. Past the last entry the cadence holds and the stride grows: patrols
-// and passers-by still move several times faster than a person (specs/10, 3.2),
-// and a fixed stride would put twenty-five steps in a second.
+// table. Past the last entry the cadence holds and the stride grows, as a run does.
 export function stepLength(speed, steps) {
   let [prevSpeed, prevLength] = steps[0];
   if (speed <= prevSpeed) return prevLength;
@@ -48,6 +46,18 @@ export function stepLength(speed, steps) {
     [prevSpeed, prevLength] = [s, length];
   }
   return prevLength * (speed / prevSpeed);
+}
+
+// Where on the pavement somebody is drawn whom the engine has between the middles of two cells:
+// `kerb(x, y)` is the pavement of a cell, and he goes over from the one to the other as he walks,
+// so nothing jumps where the cell changes or the street turns.
+export function onPavement(who, kerb) {
+  const share = (Math.abs(who.offX) + Math.abs(who.offY)) / 256;
+  const here = kerb(who.x, who.y), other = share ? kerb(who.x + Math.sign(who.offX), who.y + Math.sign(who.offY)) : here;
+  return {
+    x: who.x + 0.5 + who.offX / 256 + here.dx + (other.dx - here.dx) * share,
+    z: who.y + 0.5 + who.offY / 256 + here.dz + (other.dz - here.dz) * share,
+  };
 }
 
 export function startGait(x, z, heading = 0) {
@@ -86,9 +96,12 @@ export function advanceGait(gait, x, z, dt, walk, { snap = Infinity, facing = nu
 // what a jog is.
 export function gaitPose(gait, walk, legCells) {
   const reach = Math.min(1, stepLength(gait.speed, walk.steps) / (2 * legCells));
-  const swing = Math.min(walk.maxSwing, Math.asin(reach));
+  const span = Math.min(Math.sin(walk.maxSwing), reach);
+  // Even, not a sine: the body goes forward at one speed, so the foot that is down has to go back
+  // at the same one, or it slides.
+  const share = (2 / Math.PI) * Math.asin(Math.sin(Math.PI * gait.phase));
   return {
-    leg: swing * Math.sin(Math.PI * gait.phase) * gait.going,
+    leg: Math.asin(span * share) * gait.going,
     lift: walk.bob * Math.abs(Math.cos(Math.PI * gait.phase)) * gait.going,
   };
 }

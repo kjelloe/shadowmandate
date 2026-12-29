@@ -43,7 +43,7 @@ import { apply } from "../engine/reducer.js";
 import { CMD_ADVANCE_TICK } from "../engine/commands.js";
 import { createInitialState } from "../engine/state.js";
 import { generateCity } from "../engine/citygen.js";
-import { refillPool, rebuildOffers, KIND_NAMES } from "../engine/contracts.js";
+import { refillPool, rebuildOffers } from "../engine/contracts.js";
 import { loadRuleset } from "../server/ruleset.js";
 import { spawnAiFirms, stepAiFirms } from "../engine/ai_firms.js";
 

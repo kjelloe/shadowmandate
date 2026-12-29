@@ -100,7 +100,7 @@ test("the view sends the crowd as position + flight, nothing else", async () => 
   const view = buildView(s, 0, RULES.detection);
   assert.ok(view.civilians.length > 0, "a civilian in plain sight is missing from the view");
   assert.deepEqual(Object.keys(view.civilians[0]).sort(),
-    ["facing", "fleeing", "id", "x", "y"],
+    ["facing", "fleeing", "id", "offX", "offY", "x", "y"],
     "the civilian view leaked fields — targets and timers are nobody's business");
   // Out of sight, out of view: a firm with no eyes sees no crowd.
   const blind = buildView(s, 1, RULES.detection);

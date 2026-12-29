@@ -14,7 +14,7 @@ import * as THREE from "three";
 import { lightFrom } from "./lighting.js";
 import { hexRgb } from "./terrain3d.js";
 import { buildProcedural, applyTint, setHeld, countTriangles, setStyleTokens } from "./asset_factory.js";
-import { manifestEntry, resolveVisual, tintFor, detectionMark } from "./asset_resolver.js";
+import { resolveVisual, tintFor, detectionMark } from "./asset_resolver.js";
 import {
   portraitLayers, layerDiff, disguiseCount, drawPortrait, setPortraitTokens,
 } from "./portraits.js";

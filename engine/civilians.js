@@ -11,9 +11,10 @@
 //
 // Doctrine holds: deterministic (their randomness derives from worldSeed +
 // their own id + a wander counter — no draw on the shared rng stream, so
-// adding them shifted no other system's rolls), integer cells, pure.
+// adding them shifted no other system's rolls), 256ths of a cell, pure.
 
 import { speedMultiplier } from "./terrain.js";
+import { walk, EAST, NORTH, WEST, SOUTH } from "./walk.js";
 import { mix32, seedSfc32, sfc32Next } from "../shared/prng.js";
 
 const rngFor = (worldSeed, a, b) =>
@@ -54,7 +55,7 @@ export function spawnCivilians(state, cfg) {
       if (!spot) continue;
       out.push({
         id: out.length, districtId: d.id,
-        x: spot.x, y: spot.y,
+        x: spot.x, y: spot.y, offX: 0, offY: 0,
         targetX: spot.x, targetY: spot.y,
         wander: 0, fleeTicks: 0, facing: 6,
       });
@@ -78,11 +79,12 @@ export function troubleSpots(state, alarmedSiteCells) {
   return spots;
 }
 
-export function stepCivilians(state, cfg, alarmedSiteCells = []) {
+export function stepCivilians(state, cfg, pace, alarmedSiteCells = []) {
   if (!state.civilians?.length) return;
   const spots = troubleSpots(state, alarmedSiteCells);
   const radius = cfg.fleeRadius | 0;
   for (const c of state.civilians) {
+    if (c.fleeTicks > 0) c.fleeTicks -= 1;
     // Flee check first: trouble overrides whatever stroll was happening.
     for (const t of spots) {
       if (Math.max(Math.abs(t.x - c.x), Math.abs(t.y - c.y)) <= radius) {
@@ -96,30 +98,35 @@ export function stepCivilians(state, cfg, alarmedSiteCells = []) {
         break;
       }
     }
-    // Cadence: a stroll steps rarely, a flight often. Phased by id so the
-    // whole crowd never steps on the same tick.
-    const every = c.fleeTicks > 0 ? (cfg.fleeEveryTicks | 0) : (cfg.walkEveryTicks | 0);
-    if ((state.tick + c.id) % Math.max(1, every) !== 0) continue;
-    if (c.fleeTicks > 0) c.fleeTicks -= 1;
+    walk(c, ownPace(c.fleeTicks > 0 ? pace.running : pace.stroll, c.id), () => whither(state, cfg, c));
+  }
+}
 
-    const dx = Math.sign(c.targetX - c.x), dy = Math.sign(c.targetY - c.y);
-    if (dx !== 0 && walkable(state, c.x + dx, c.y)) {
-      c.x += dx; c.facing = dx > 0 ? 0 : 4;
-    } else if (dy !== 0 && walkable(state, c.x, c.y + dy)) {
-      c.y += dy; c.facing = dy > 0 ? 6 : 2;
-    } else if (dx !== 0 || dy !== 0) {
-      // Boxed in: give up on this destination and stroll somewhere else.
-      c.targetX = c.x; c.targetY = c.y;
-    }
-    if (c.x === c.targetX && c.y === c.targetY && c.fleeTicks === 0) {
-      // Arrived: pick the next stroll from the civilian's OWN stream.
-      c.wander = (c.wander + 1) | 0;
-      const rng = rngFor(state.worldSeed, 0x0c1f + c.id, c.wander);
-      for (let tries = 0; tries < 8; tries++) {
-        const nx = c.x + roll(rng, -(cfg.wanderRadius | 0), cfg.wanderRadius | 0);
-        const ny = c.y + roll(rng, -(cfg.wanderRadius | 0), cfg.wanderRadius | 0);
-        if (walkable(state, nx, ny)) { c.targetX = nx; c.targetY = ny; break; }
-      }
-    }
+// Between the two numbers, and always the same for one person: his own, whatever happens to him.
+const ownPace = ([from, to], id) => from + (mix32(id) >>> 0) % (to - from + 1);
+
+function whither(state, cfg, c) {
+  const heading = towards(state, c);
+  if (heading >= 0 || c.fleeTicks > 0) return heading;
+  strollElsewhere(state, cfg, c);
+  return towards(state, c);
+}
+
+// One axis at a time. Boxed in, he gives up on this destination.
+function towards(state, c) {
+  const dx = Math.sign(c.targetX - c.x), dy = Math.sign(c.targetY - c.y);
+  if (dx !== 0 && walkable(state, c.x + dx, c.y)) return dx > 0 ? EAST : WEST;
+  if (dy !== 0 && walkable(state, c.x, c.y + dy)) return dy > 0 ? SOUTH : NORTH;
+  c.targetX = c.x; c.targetY = c.y;
+  return -1;
+}
+
+// The next stroll, from the civilian's OWN stream.
+function strollElsewhere(state, cfg, c) {
+  c.wander = (c.wander + 1) | 0;
+  const rng = rngFor(state.worldSeed, 0x0c1f + c.id, c.wander), r = cfg.wanderRadius | 0;
+  for (let tries = 0; tries < 8; tries++) {
+    const nx = c.x + roll(rng, -r, r), ny = c.y + roll(rng, -r, r);
+    if (walkable(state, nx, ny)) { c.targetX = nx; c.targetY = ny; return; }
   }
 }

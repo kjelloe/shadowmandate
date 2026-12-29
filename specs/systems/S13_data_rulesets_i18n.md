@@ -26,7 +26,8 @@ the firepower data tree correctly.
 | `data/season.json` | season length, slots, day and night, street attacks, grace and fight windows, population band | S10, S11, S04 |
 | `data/security.json` | alarms, cameras, beams, junctions, credentials, raids | S16 |
 | `data/areas.json` | compounds: size, guards, terminals | S17 |
-| `data/civilians.json` | ambient crowd: density, pace, fleeing | S17 |
+| `data/civilians.json` | ambient crowd: density, where it strolls, fleeing | S17 |
+| `data/pace.json` | **how fast everybody on the street walks who is not an operative**: one block, change it and nothing else | S02 |
 | `data/upgrades.json` | what the vendor's three upgrades change | S09 |
 
 - Ruleset is **versioned**: `data/ruleset.json` manifests the set with a
@@ -52,9 +53,24 @@ M0: layout exists with firepower-derived seed values where reused; ruleset
 manifest hash test; i18n parity test; D8 grep test. Every later slice adds
 its keys here first.
 
-## Era 15 (2026-12-29) — the current ruleset
+## Era 16 (2026-12-29) — the current ruleset
 
-`data/ruleset.json` is **`sm-era-15`** (slice FX-1: D92/Q163 to Q166, D91/Q160). Rules in S04 to S07. A reading of 300 cities in S14.
+`data/ruleset.json` is **`sm-era-16`** (slice CE-1: D75/Q62, D77/Q80). Rules in S02 and S03, a reading of 300 cities in S14.
+
+| File | Key | Change |
+|---|---|---|
+| `pace.json` | `patrol.round` 6, `alerted` 14 | new file; they were literals in `agents.js`: a cell every 3 ticks (85 a tick) and every 2 (128) |
+| `pace.json` | `civilian.stroll` 4–5, `running` 11–12 | instead of `civilians.walkEveryTicks` 4 and `fleeEveryTicks` 2 (64 and 128 a tick), which are gone |
+| `civilians.json` | `fleeHoldTicks` 50 → 100 | the same ten seconds: it was counted in steps of two ticks, now in ticks |
+| `detection.json` | `patrolBehindPct` 50 | new, starting value (Q80) |
+
+New hashed state, `offX` positional: `offX`, `offY`, `facing` on a patrol; `offX`, `offY` on a passer-by. A save of era 15 is put aside as S10 says; bank, tier and paid upgrades stay.
+
+**To change the pace after a playtest:** the numbers in `pace.json`, a new `version` in `ruleset.json`, `npm test`. Nothing else holds a copy.
+
+## Era 15 (2026-12-29)
+
+`data/ruleset.json` was `sm-era-15` (slice FX-1: D92/Q163 to Q166, D91/Q160). Rules in S04 to S07. A reading of 300 cities in S14.
 
 | File | Key | Change |
 |---|---|---|

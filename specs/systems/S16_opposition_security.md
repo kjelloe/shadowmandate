@@ -432,8 +432,9 @@ unlock — the same reasoning D50 applies to upgrades one level up.
 **S04 had no notion of a disabled guard.** The disruptor set `alertTicks = 0`,
 which is exactly what an untroubled patrol looks like, so nothing downstream
 could tell "I put this guard out" from "this guard was never bothered". It now
-stamps `stunnedUntil`, and `isDisrupted` is the single named predicate both
-systems read. (Since WH-1 the disruptor must be in the hand and reaches 2 cells, S04.)
+stamps `stunnedUntil`, and `isDisrupted` is the single named predicate every
+system reads. **Since era 16 such a guard stands still, sees nobody, takes nobody and hears no call** (S02);
+until then he walked on and could arrest whoever had put him out. (Since WH-1 the disruptor must be in the hand and reaches 2 cells, S04.)
 
 ### 8f — secured facilities
 

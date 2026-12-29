@@ -317,7 +317,7 @@ test("SCENE: everybody on foot stands on a patch of shade", async () => {
   };
   assert.equal(shades(streetView(SIZE)), 0);
   assert.equal(shades(streetView(SIZE, {
-    agents: [operative(4, 4)], civilians: [{ id: 1, x: 6, y: 6, facing: 0, fleeing: 0 }],
+    agents: [operative(4, 4)], civilians: [{ id: 1, x: 6, y: 6, offX: 0, offY: 0, facing: 0, fleeing: 0 }],
   })), 2);
 });
 

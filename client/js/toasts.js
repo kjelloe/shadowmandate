@@ -24,6 +24,7 @@ export function createToasts() {
       if (waiting.length > MOST_WAITING) waiting.splice(Math.max(0, waiting.findIndex((x) => !x.alarm)), 1);
       turnOver(room, now);
     },
+    clear() { up = []; waiting = []; },
     at(room, now) {
       turnOver(room, now);
       const time = waiting.length ? HURRY_MS : SHOW_MS;
@@ -34,7 +35,7 @@ export function createToasts() {
 
 // Where they stand: the first place in which they lie over nobody he is dealing with and
 // over no button; if there is none, the one where they are least in the way. `boxes`: what
-// they would cover in each place; `keepClear`: whoever and whatever has to be seen.
+// they, and whatever they push along, would cover in each place; `keepClear`: whoever and whatever has to be seen.
 export const PLACES = ["low", "right", "high"];
 // The first of `places` in which nothing lies over anything, or null. `pairs(place)`: what
 // stands there with what it may not touch.
@@ -45,6 +46,6 @@ export function freePlace(places, pairs) {
 }
 export function placeFor(boxes, keepClear) {
   const over = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
-  const costs = boxes.map((box) => keepClear.reduce((sum, b) => sum + over(box, b), 0));
+  const costs = boxes.map((place) => [place].flat().reduce((sum, box) => keepClear.reduce((sum, b) => sum + over(box, b), sum), 0));
   return PLACES[costs.indexOf(Math.min(...costs))];
 }

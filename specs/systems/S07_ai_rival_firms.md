@@ -1,6 +1,6 @@
 # S07 — AI Rival Firms
 
-*Feeds: M5 · Depends on: S03–S06 · Status: **AS BUILT** to `sm-era-15`; what an AI Firm still does badly is at the end*
+*Feeds: M5 · Depends on: S03–S06 · Status: **AS BUILT** to `sm-era-16`; what an AI Firm still does badly is at the end*
 
 ## Purpose
 
@@ -224,3 +224,14 @@ Found by following 64 single cities for 100 minutes each; none of it showed in a
 
 **What it still does badly.** A second man it has got out of custody stands where he was let out until the Firm goes home: one is played at a time
 (S05). A raid on a partner's tent costs it the pact and its standing, and it does not weigh that.
+
+## The slow street (CE-1, 2026-12-29, `sm-era-16`)
+
+No rule of an AI Firm changed. What it meets did: a patrol takes 43 ticks for a cell of its round and 18 when it has been called out (S02), and has half its sight behind it (S03).
+
+- **It waits longer for a gap.** Two of its rules wait until no patrol is near: a charge is planted with none within 7 cells of the site, and a man is bought out with none within 8 of his HQ.
+  With nobody called out, 20 cities: at the third of the places where a patrol comes by at all the longest wait is 68 seconds in the middle (5 before) and ten minutes at one in ten (86 seconds).
+  At 24 of 317 sites and 47 of 680 doors a round never leaves that distance (19 and 41 before), so there nobody waits to any purpose unless a call takes the patrols away. No Firm stood still for
+  20 minutes by it in 64 cities (S14).
+- **It does not know that a patrol has a back**, and plans no way round one. A person does, so these cities say how a Firm fares that walks as if nothing had
+  changed: what the back is worth to somebody who uses it is not in the numbers.

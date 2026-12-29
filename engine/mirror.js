@@ -31,8 +31,8 @@ export function mirrorWorldX(worldX, width) {
 // assert that nothing was forgotten.
 export const POSITIONAL_FIELDS = Object.freeze({
   agents: ["x", "targetX"],
-  patrols: ["x", "targetX"],
-  civilians: ["x", "targetX"],
+  patrols: ["x", "offX", "targetX"],
+  civilians: ["x", "offX", "targetX"],
   vehicles: ["x"],
   sites: ["cellX"],
   cameras: ["cellX"],
@@ -85,6 +85,8 @@ export function mirrorState(state) {
     patrols: state.patrols.map((p) => ({
       ...p,
       x: mirrorCellX(p.x, width),
+      offX: (-p.offX) | 0,
+      facing: mirrorFacing(p.facing),
       targetX: p.targetX < 0 ? p.targetX : mirrorCellX(p.targetX, width),
       route: p.route.map((s) => ({ x: mirrorCellX(s.x, width), y: s.y })),
     })),
@@ -96,6 +98,7 @@ export function mirrorState(state) {
     civilians: (state.civilians ?? []).map((c) => ({
       ...c,
       x: mirrorCellX(c.x, width),
+      offX: (-c.offX) | 0,
       targetX: mirrorCellX(c.targetX, width),
       facing: mirrorFacing(c.facing),
     })),

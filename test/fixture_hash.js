@@ -108,12 +108,14 @@ export function hashStateLocal(state) {
     w.writeI32LE(p.routeIdx); w.writeI32LE(p.alertTicks); w.writeI32LE(p.targetX);
     w.writeI32LE(p.stunnedUntil ?? 0);
     w.writeI32LE(p.targetY);
+    w.writeI32LE(p.offX); w.writeI32LE(p.offY); w.writeI32LE(p.facing);
   }
   for (const c of (state.civilians ?? [])) {
     w.writeI32LE(c.id); w.writeI32LE(c.districtId);
     w.writeI32LE(c.x); w.writeI32LE(c.y);
     w.writeI32LE(c.targetX); w.writeI32LE(c.targetY);
     w.writeI32LE(c.wander); w.writeI32LE(c.fleeTicks); w.writeI32LE(c.facing);
+    w.writeI32LE(c.offX); w.writeI32LE(c.offY);
   }
   for (const h of state.holdingSites) {
     w.writeI32LE(h.id); w.writeI32LE(h.districtId);

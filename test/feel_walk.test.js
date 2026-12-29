@@ -76,7 +76,7 @@ test("the plan's step lengths and cadences hold, and faster movers keep the top 
     near(stepLength(speed, walk.steps), length, 1e-9, `step at ${speed}`);
     near(speed / stepLength(speed, walk.steps), cadence, 0.1, `cadence at ${speed}`);
   }
-  near(3.3 / stepLength(3.3, walk.steps), 4.1, 0.1, "a patrol must not take twenty-five steps a second");
+  near(3.3 / stepLength(3.3, walk.steps), 4.1, 0.1, "nobody takes twenty-five steps a second, however fast he is");
 });
 
 test("a teleport is not a walk", () => {
@@ -234,14 +234,14 @@ test("SCENE: everybody turns and steps, and stands still when still", async () =
   let view = null;
   for (let k = 0; k < 40; k++) {
     const x = Math.round(east(k) * 256 + 128);
-    const cell = 3 + Math.floor(k / 8);
+    const cell = Math.floor(x / 256);
     view = streetView(SIZE, {
       tick: k,
       agents: [operative(3, 8, { x, targetX: at(13), facing: 0 })],
-      // Facing is wrong on purpose: what turns them is where they go.
+      // Facing is wrong on purpose: what turns them is where they go. A patrol's is what he sees with (Q80).
       rivals: [{ id: 5, x, y: at(8), facing: 2, state: 1, detection: 0 }],
-      patrols: [{ id: 1, x: cell, y: 8, alerted: 0 }],
-      civilians: [{ id: 1, x: cell, y: 8, facing: 2, fleeing: 0 }],
+      patrols: [{ id: 1, x: cell, y: 8, offX: x - at(cell), offY: 0, facing: 0, alerted: 0 }],
+      civilians: [{ id: 1, x: cell, y: 8, offX: x - at(cell), offY: 0, facing: 2, fleeing: 0 }],
     });
     for (let f = 0; f < 6; f++) {
       stage.draw(view);
@@ -267,7 +267,7 @@ test("SCENE: figures stand on the drawn ground, not in it", async () => {
   const surface = createSurface(tiles, SIZE, 4711);
   const view = streetView(SIZE, {
     agents: [operative(4, 8, { y: at(8) + 102, targetY: at(8) + 102 })],
-    patrols: [{ id: 1, x: 5, y: 8, alerted: 0 }], civilians: [{ id: 2, x: 6, y: 8, facing: 0, fleeing: 0 }],
+    patrols: [{ id: 1, x: 5, y: 8, offX: 0, offY: 0, facing: 0, alerted: 0 }], civilians: [{ id: 2, x: 6, y: 8, offX: 0, offY: 0, facing: 0, fleeing: 0 }],
   });
   for (let f = 0; f < 60; f++) stage.draw(view);
   for (const role of ["agent", "patrol", "civilian"]) {
@@ -325,7 +325,7 @@ test("SCENE: nobody is drawn, turned or outlined who is not in the view", async 
   const stage = await openScene({ tiles: crossing(), size: SIZE });
   const full = streetView(SIZE, {
     agents: [operative(4, 8)], rivals: [{ id: 5, x: at(6), y: at(8), facing: 0, state: 1, detection: 0 }],
-    patrols: [{ id: 1, x: 7, y: 8, alerted: 0 }], civilians: [{ id: 2, x: 5, y: 8, facing: 0, fleeing: 0 }],
+    patrols: [{ id: 1, x: 7, y: 8, offX: 0, offY: 0, facing: 0, alerted: 0 }], civilians: [{ id: 2, x: 5, y: 8, offX: 0, offY: 0, facing: 0, fleeing: 0 }],
   });
   const silhouettes = () => {
     let n = 0;
@@ -382,4 +382,30 @@ test("SCENE: premises stand back in their building, with the door to the street"
   // He waits in front of the counter, never inside it.
   const box = new THREE.Box3().setFromObject(north), me = stage.people("agent")[0].position;
   assert.ok(!box.containsPoint(me.clone().setY(0.1)), "the operative stands inside the kiosk");
+});
+
+// The point of a ring that has one: the corner that stands out from it.
+function tipOf(mesh) {
+  const at = mesh.geometry.attributes.position, far = (i) => Math.hypot(at.getX(i), at.getY(i));
+  let tip = 0, second = 0;
+  for (let i = 1; i < at.count; i++) if (far(i) > far(tip)) tip = i;
+  for (let i = 0; i < at.count; i++) if (i !== tip) second = Math.max(second, far(i));
+  return mesh.geometry.type === "TorusGeometry" && far(tip) > 1.3 * second ? new THREE.Vector3(at.getX(tip), at.getY(tip), 0) : null;
+}
+test("SCENE: a patrol's body and the point on its ring say which way it looks, whichever way that is", async () => {
+  const stage = await openScene({ tiles: crossing(), size: SIZE });
+  for (const [facing, dx, dz] of [[0, 1, 0], [2, 0, -1], [4, -1, 0], [6, 0, 1]]) {
+    const patrol = { id: 1, x: 5, y: 8, offX: 0, offY: 0, facing, alerted: 0, disabled: 0 };
+    for (let k = 0; k < 40; k++) stage.draw(streetView(SIZE, { tick: k, agents: [operative(4, 8)], patrols: [patrol] }));
+    const body = stage.people("patrol")[0];
+    nearAngle(body.rotation.y, Math.atan2(dx, dz), 0.05, `body, facing ${facing}`);
+    const beaked = () => { const out = []; stage.scene.traverseVisible((o) => { if (o.userData.role === "hud" && tipOf(o)) out.push(o); }); return out; };
+    const [ring, ...more] = beaked();
+    assert.equal(more.length, 0);
+    ring.updateMatrixWorld(true);
+    const out = tipOf(ring).applyMatrix4(ring.matrixWorld).sub(body.position), far = Math.hypot(out.x, out.z);
+    near(out.x / far, dx, 0.05, "the point, x"); near(out.z / far, dz, 0.05, "the point, z");
+    stage.draw(streetView(SIZE, { tick: 99, agents: [operative(4, 8)], patrols: [{ ...patrol, disabled: 1 }] }));
+    assert.equal(beaked().length, 0, "a man who lies there looks nowhere");
+  }
 });

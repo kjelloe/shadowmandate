@@ -250,14 +250,16 @@ export function buildView(state, firmId, detCfg) {
     civilians: (state.civilians ?? [])
       .filter((c) => visible(c.x, c.y))
       .map((c) => ({
-        id: c.id, x: c.x, y: c.y, facing: c.facing,
+        id: c.id, x: c.x, y: c.y, offX: c.offX, offY: c.offY, facing: c.facing,
         fleeing: c.fleeTicks > 0 ? 1 : 0,
       })),
 
     patrols: state.patrols
       .filter((p) => visible(p.x, p.y))
       .map((p) => ({
-        id: p.id, x: p.x, y: p.y, alerted: p.alertTicks > 0 ? 1 : 0,
+        id: p.id, x: p.x, y: p.y, offX: p.offX, offY: p.offY,
+        facing: p.facing,          // Q80: he sees less far behind him, so a player must see his back
+        alerted: p.alertTicks > 0 ? 1 : 0,
         // S16 8k. Without this the client cannot tell a guard you put down from
         // one merely standing still, so the badge is unreachable for a player
         // even though the command exists.

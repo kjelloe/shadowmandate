@@ -1,6 +1,6 @@
 # S02 — Agent & Movement
 
-*Feeds: M2 (agent), M6 (vehicles) · Depends on: S01 · Status: **AS BUILT** for agents*
+*Feeds: M2 (agent), M6 (vehicles) · Depends on: S01 · Status: **AS BUILT** for agents; patrols and passers-by since `sm-era-16`*
 
 ## Purpose
 
@@ -59,8 +59,8 @@ equivariance of movement arithmetic (truncating division doctrine).
 ## AS BUILT (M2, 2026-08-04) — `engine/agents.js`, `engine/pathfind.js`
 
 Implemented: stance movement (Sneak/Move/Hurry), 4-neighbour A* with
-index-tie-breaking and a node budget with best-partial fallback, patrol
-stepping with alert convergence, carry slowdown.
+index-tie-breaking and a node budget with best-partial fallback, carry slowdown.
+How patrols and passers-by walk: below, era 16.
 
 - Diagonal movement was deliberately excluded: diagonal steps between two
   building corners read as clipping through a wall.
@@ -70,6 +70,37 @@ stepping with alert convergence, carry slowdown.
   nothing ever puts a vehicle into a world and the client has no control for it.
 - Since WH-1 (S04): HURRY is refused with a weapon drawn, drawing sets MOVE, and a
   shot stops him for `standTicks`; then the route goes on.
+
+## AS BUILT — the pace of the street (CE-1, 2026-12-29, era `sm-era-16`; D75/Q62)
+
+Until era 15 a patrol went a cell every three ticks (3.3 cells a second, seven times MOVE), and one step in six of its
+round was a jump. Now everybody who is not an operative walks in 256ths of a cell, at a speed from **`data/pace.json`, the
+one place for it**. The operative's own speeds did not change.
+
+| Who | Units a tick | Cells a second | Before |
+|---|---|---|---|
+| Passer-by, strolling | 4 or 5, his own for good | 0.16–0.20 | 2.5 |
+| Passer-by, running | 11 or 12 | 0.43–0.47 | 5.0 |
+| Patrol on its round | 6 | 0.23 | 3.3 |
+| Patrol called out | 14 on a street | 0.55 | 5.0 |
+| For comparison, the operative on a street | 5, 12, 19 | 0.20, 0.47, 0.74 | same |
+
+- **Whoever is after you beats MOVE and loses to HURRY, on every ground.** So the 14 is for a street, and slower ground slows him as it
+  slows the operative (an alley: 10 against 9 and 14). A round is 6 wherever it leads.
+- **`engine/walk.js`, a leaf, is the step of all of them.** `x, y` stays the CELL, so every distance in the engine reads as it did; `offX, offY` is how far he is
+  from its middle, -128 to 128. He is in the next cell once he is past the edge, from either side, so a mirrored city walks as the mirror image. He turns
+  only in the middle of a cell: `facing` alone says what he is doing between two. What is left of a tick's walk after a corner is walked after it, so the pace is even.
+- **A round has no gaps.** The tour of 10 to 18 road cells is as it was; the way between two of them that are not neighbours, and home from the last, is
+  filled in on foot when the city is made. Mean round 14 → 26 cells, once round in 111 seconds (it was 4).
+- **Called to a place he goes there by the streets**, waits until the call is over, and walks back to where he left his round. He used to go straight at
+  it, stop at the first wall, and jump back. The way is looked for anew at each cell and is no state.
+- **A patrol that is put out (disruptor) stands still** for its 30 seconds, sees nobody, takes nobody and hears no call. It walked on and arrested before,
+  though S04 has it disabled.
+- State: `offX`, `offY`, `facing` on patrols, `offX`, `offY` on passers-by, in the four places; the view sends them for whoever is in sight.
+- **Coverage, 20 cities.** 9.1% of the street cells lie on a round (7.4% with the gaps), 27.9% within six cells of one (26.3%). That is few because **the
+  four patrols of a district walk nearly the same round**, near its middle; it was so before. What changed is time: a place on a round used to be passed several times a second, and now
+  there are gaps of half a minute in which to cross.
+- Tests: `test/street_pace.test.js`.
 
 ## To pin
 

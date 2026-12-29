@@ -63,21 +63,24 @@ export function targetAfter(targets, at, back = false) {
 export const MARK_SIDE = 0.28, LEAST_PIXELS = 16;
 export const markSide = (pixel) => Math.max(MARK_SIDE, LEAST_PIXELS * pixel);
 
-// The part of the picture that nothing stands over, as shares of it; and what a figure or the
-// mark needs round its middle there, in cells and in pixels.
-const OPEN = { across: 0.55, down: 0.68 }, ROUND = 0.24, ROUND_PIXELS = 12;
+// The part of the picture that nothing stands over: a share of its width between the two stacks,
+// and its height but for the row along the top and a rim at the bottom, in pixels, which weigh
+// most in a low window (CF-12). And what a figure or the mark needs round its middle there, in
+// cells and in pixels.
+const ACROSS = 0.55, TOP = 56, BOTTOM = 12, ROUND = 0.24, ROUND_PIXELS = 12;
 const openShare = (open, moved, size) => Math.max(0.12, open - (2 * (Math.abs(moved) + ROUND_PIXELS)) / size);
+const openDown = (height, moved) => openShare(1 - (TOP + BOTTOM) / height, moved, height);
 
 // `picture`: { width, height, shiftX, shiftY }, in pixels; the shift is a pane's. Distances
-// are in cells on the screen.
+// are in cells on the screen. `low`: how far under the middle of the picture that part has its own.
 export function openHalf(cells, { width, height, shiftX = 0, shiftY = 0 }) {
-  return { right: Math.max(0, (cells * openShare(OPEN.across, shiftX, width)) / 2 - ROUND),
-    down: Math.max(0, (((cells * height) / width) * openShare(OPEN.down, shiftY, height)) / 2 - ROUND) };
+  return { right: Math.max(0, (cells * openShare(ACROSS, shiftX, width)) / 2 - ROUND),
+    down: Math.max(0, (((cells * height) / width) * openDown(height, shiftY)) / 2 - ROUND), low: ((TOP - BOTTOM) / 2) * (cells / width) };
 }
 // How many cells across the picture has to be, for two that are so far apart.
 export function cellsForBoth({ right, down }, { width, height, shiftX = 0, shiftY = 0 }) {
-  return Math.max((Math.abs(right) + 2 * ROUND) / openShare(OPEN.across, shiftX, width),
-    (((Math.abs(down) + 2 * ROUND) / openShare(OPEN.down, shiftY, height)) * width) / height);
+  return Math.max((Math.abs(right) + 2 * ROUND) / openShare(ACROSS, shiftX, width),
+    (((Math.abs(down) + 2 * ROUND) / openDown(height, shiftY)) * width) / height);
 }
 // Along one side of the picture: the nearest place to `base` for its middle that has both
 // within `half` of it, or the mark alone if there is none.

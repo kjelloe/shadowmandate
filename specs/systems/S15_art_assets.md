@@ -288,8 +288,8 @@ model (cache/vault/lab/relay/transit/warehouse, mirroring the engine's
 SITE_* order, guard-tested) while contract state still picks the tint mark,
 so a vault reads as a vault before you read any label. The Holding Site is a
 prison block: perimeter walls, wire, barred gate, corner watchtowers, the
-state band over the gate. The radar keeps its state-role language
-(MARKER_SHAPES unchanged); the typed models are the diorama's half.
+state band over the gate. The radar keeps its state-role language;
+the typed models are the diorama's half.
 
 Deferred deliberately: pure landmark buildings with no gameplay anchor (fire
 station et al) — the owner ruled anchors first; landmarks are a later slice.
@@ -449,6 +449,7 @@ shot. A patrol that has been put out, and a rival who is down, lie on the ground
 | `atmosphere.js`, `effects.js`, `figure.js` | Hour, rain, steam, litter; sparks, arcs, dropship, way out; how bodies move |
 | `quality.js` | How much is drawn |
 
+- **A patrol shows where it looks (era 16)**: its ring has a point, part of the ring's own mesh (a mesh more broke the limit of 120 draw calls).
 - **Movement.** Everybody is drawn 1.25 ticks behind the newest view, on the line between two places the
   server sent, never ahead of it. The camera follows the operative as DRAWN. It looks 0.4 cell ahead of him.
 - **Traffic is scenery** and a function of tiles, seed and tick. Lanes form closed rounds that share no lane; every

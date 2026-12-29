@@ -10,7 +10,7 @@ export const STANCES = [
 ];
 
 export const DETECTION_KEYS = ["hud.detection.unseen", "hud.detection.noticed", "hud.detection.burned"];
-export const DETECTION_CLASS = ["unseen", "noticed", "burned"];
+const DETECTION_CLASS = ["unseen", "noticed", "burned"];
 // What the pill says of him: on his feet it is who has seen him, else that he is not.
 export function statePill(agent) {
   if (agent.state === 2) return { key: "hud.detection.down", cls: "burned" };
@@ -70,7 +70,7 @@ export function boardRows(view) {
   return rows;
 }
 
-export const STAGE_KEYS = [
+const STAGE_KEYS = [
   "stage.offered", "stage.travel", "stage.work", "stage.return", "stage.done", "stage.failed",
 ];
 
@@ -328,11 +328,13 @@ export function payloadForBuilding(content, building, heatBand) {
 // No "leave" rows: leaving is the overlay's own Leave button (playtest 5 —
 // two Leave controls that did different things, and the dialogue one won).
 // `owned`: the upgrades his Firm has. They are bought once, so there is nothing to press.
-export function overlayRows(payload, night = false, owned = []) {
+// `short`: how much his bank lacks for it, 0 when he can pay.
+export function overlayRows(payload, night = false, owned = [], bank = Infinity) {
   if (!payload) return [];
+  const short = (cost) => Math.max(0, (cost ?? 0) - bank);
   if (payload.kind === "shop") {
     return payload.catalog.map((item, idx) => ({
-      idx, key: item.key, cost: item.cost, kind: "buy",
+      idx, key: item.key, cost: item.cost, kind: "buy", short: short(item.cost),
       noteKey: item.effect.type === "upgrade" ? `${item.key}.what` : null,
       owned: item.effect.type === "upgrade" && owned.includes(item.effect.slot),
     }));
@@ -341,7 +343,7 @@ export function overlayRows(payload, night = false, owned = []) {
   // here; the ENGINE gate in applyEffect is the rule's single home, and a
   // client that shows the row anyway just earns the rejection toast.
   return payload.options
-    .map((o, idx) => ({ idx, key: o.key, cost: o.cost ?? 0, kind: "talk", dayOnly: !!o.dayOnly }))
+    .map((o, idx) => ({ idx, key: o.key, cost: o.cost ?? 0, kind: "talk", short: short(o.cost), dayOnly: !!o.dayOnly }))
     .filter((r) => !(night && r.dayOnly));
 }
 
@@ -442,37 +444,6 @@ export function toastsFor(events, firmId, own = null) {
     const told = TOASTS[e.type];
     return told && { ...told, args: told.args?.(e) ?? [], event: e };
   }).filter(Boolean);
-}
-
-
-// Marker silhouettes. S15 asks for silhouette readability, and until now every
-// marker except the Field HQ was the same sphere, separated only by colour —
-// which fails at a glance, fails in a busy street, and fails entirely for a
-// colourblind player. Shape carries the meaning; colour reinforces it.
-//
-// Pure and exported so it can be tested without a WebGL context: the renderer
-// is untestable headlessly, but the DECISION about what shape a thing gets is
-// not, and that is where the mistakes live.
-export const MARKER_SHAPES = {
-  siteScenery: "oct",       // a place something could happen
-  siteOffered: "oct",
-  siteActive: "oct",
-  informant: "cyl",         // people you talk to stand upright
-  market: "box",            // premises
-  coverShop: "cone",
-  holding: "box",
-  patrol: "cone",           // pointed: something that is looking
-  patrolAlert: "cone",
-  rival: "sphere",
-  ownHq: "box",
-  rivalHq: "box",
-  agent: "sphere",
-};
-
-// Every marker role must resolve to a shape. A missing role silently falling
-// back to a sphere is exactly the bug this table exists to prevent.
-export function markerShape(role) {
-  return MARKER_SHAPES[role] ?? null;
 }
 
 export function buildingRole(kind) {
@@ -816,6 +787,8 @@ export function journalLine(e, firmId) {
     case "evacCancelled": return { key: "journal.evacCancelled", args: [] };
     case "firmExtracted": return { key: "journal.extracted", args: [e.banked ?? 0] };
     case "perimeterAlarm": return { key: "journal.perimeterAlarm", args: [] };
+    case "raidIncoming": return { key: e.targetKind === RAID_ON_POST ? "toast.raidOnPost" : "toast.raidIncoming", args: [] };
+    case "defenceNoticed": return { key: "toast.defenceNoticed", args: [] };
     case "raidEnded": return { ...raidOver(e), args: [] };
     case "raidSucceeded": return { key: "raid.succeeded", args: [] };
     case "cacheLooted": return e.byFirmId === firmId ? { key: "journal.youLooted", args: [e.amount ?? 0] } : { key: "journal.cacheLooted", args: [e.amount ?? 0] };
@@ -1173,7 +1146,7 @@ const LEGEND_SHAPES = {
   ring: ["ownHq", "objective", "pinned", "coverShop", "protected", "patrolAlert"],
   line: ["beamLive", "beamDark", "aimClear"], dashes: ["aimBlocked"], frame: ["viewFrame"],
 };
-export const legendShape = (mark) => Object.keys(LEGEND_SHAPES).find((s) => LEGEND_SHAPES[s].includes(mark)) ?? "dot";
+const legendShape = (mark) => Object.keys(LEGEND_SHAPES).find((s) => LEGEND_SHAPES[s].includes(mark)) ?? "dot";
 
 // [{ groupKey, entries: [{ mark, colour, shape, labelKey }] }]
 export function legendRows(marks) {
@@ -1203,7 +1176,7 @@ export const LEGEND_STANCES = STANCES.map((s) => ({
 // Items are NOT listed, deliberately: the engine has no inventory model (items
 // are used by slot, never owned), and a panel inventing one would be describing
 // a game that does not exist.
-export const CARRY_KEYS = {
+const CARRY_KEYS = {
   0: "kit.carry.nothing",
   7: "kit.carry.areaAsset",
 };

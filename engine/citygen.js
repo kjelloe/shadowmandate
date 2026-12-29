@@ -13,6 +13,8 @@ import {
   T_TRANSIT, T_YARD, T_ROUGH, T_WATER,
 } from "./terrain.js";
 import { setTile, tileAt } from "./state.js";
+import { findPath } from "./pathfind.js";
+import { headingTo } from "./walk.js";
 import { placeCameras } from "./cameras.js";
 import { placeBeams } from "./sensors.js";
 import { placeJunctions } from "./security.js";
@@ -365,6 +367,15 @@ function buildPatrolRoute(map, rng, size, district, owner, reachable) {
   return route;
 }
 
+// The tour goes from corner to corner; this is the way between them on foot, and home from the
+// last (specs/10 3.2). Without it one step in six was a jump of two to nineteen cells.
+function onFoot(map, tour) {
+  return tour.flatMap((from, i) => {
+    const to = tour[(i + 1) % tour.length];
+    return [from, ...findPath(map, from.x, from.y, to.x, to.y).slice(0, -1)];
+  });
+}
+
 // ── The generator ────────────────────────────────────────────────────────
 export function generateCity(seed, size, cfg) {
   const layoutRng = derive(seed, SALT_LAYOUT);
@@ -465,13 +476,18 @@ export function generateCity(seed, size, cfg) {
   for (const d of districts) {
     const count = cfg.patrols.perDistrictBase ?? 2;
     for (let n = 0; n < count; n++) {
-      const route = buildPatrolRoute(map, patrolRng, size, d, owner, reachable);
-      if (route.length < (cfg.patrols.routeLengthMin ?? 8)) continue;
-      const startIdx = roll(patrolRng, 0, route.length - 1);
+      const tour = buildPatrolRoute(map, patrolRng, size, d, owner, reachable);
+      if (tour.length < (cfg.patrols.routeLengthMin ?? 8)) continue;
+      const start = tour[roll(patrolRng, 0, tour.length - 1)];
+      const route = onFoot(map, tour);
+      const startIdx = route.findIndex((c) => c.x === start.x && c.y === start.y);
+      const next = route[(startIdx + 1) % route.length];
       patrols.push({
         id: patrols.length,
         districtId: d.id,
-        x: route[startIdx].x, y: route[startIdx].y,
+        x: start.x, y: start.y,
+        offX: 0, offY: 0,         // where in the cell, in 256ths (engine/walk.js)
+        facing: headingTo(start.x, start.y, next.x, next.y),
         routeIdx: startIdx,
         alertTicks: 0,
         stunnedUntil: 0,          // S16 8e: disrupted by an item (S04)

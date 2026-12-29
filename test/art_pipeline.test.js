@@ -18,7 +18,7 @@ import {
   setStyleTokens, buildProcedural, proceduralKeys, applyTint, countTriangles,
 } from "../client/js/asset_factory.js";
 import {
-  manifestEntry, resolveVisual, tintFor, firmToken, detectionMark,
+  manifestEntry, resolveVisual, tintFor, detectionMark,
 } from "../client/js/asset_resolver.js";
 import {
   portraitLayers, layerDiff, disguiseCount, drawableLayers,
@@ -164,8 +164,6 @@ test("Firm identity carries colour AND a symbol", () => {
     symbols.add(f.symbol);
   }
   assert.equal(symbols.size, tokens.firms.length, "two Firms share a symbol");
-  assert.equal(firmToken(tokens, 1).name, "insurgent");
-  assert.ok(firmToken(tokens, 999), "an unknown firm id must still resolve to something drawable");
 });
 
 // Guards must read CODE, not prose: strip comments first. This project has been

@@ -93,7 +93,7 @@ const tileAt = (tiles, size, x, y) =>
 
 // Height of a LATTICE point: the mean relief of its four touching cells, so
 // borders blend instead of stepping.
-export function heightAt(tiles, size, seed, x, y) {
+function heightAt(tiles, size, seed, x, y) {
   let rel = 0, amp = 0;
   for (const [dx, dy] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) {
     const t = tileAt(tiles, size, x + dx, y + dy);
@@ -116,7 +116,7 @@ function blendedColour(tiles, size, x, y) {
 }
 
 // What a piece of ground is paved with, for citylook.js: a number per vertex.
-export const BARE = -1;                  // asphalt and open ground
+const BARE = -1;                  // asphalt and open ground
 const PAVING_KINDS = ["slabs", "brick", "plates", "concrete", "wide", "grid"];
 
 // The ground: one indexed mesh over the whole map.
@@ -181,7 +181,7 @@ export const DARK_UV = 0.5 / WIN_TEX;
 // emits nothing; citylook.js darkens the wall there), 0 is wall. A lit pane is a
 // room and not a yellow square: brightest under the ceiling, a frame across it,
 // here a blind half down, there somebody standing at it.
-export const UNLIT = 128;
+const UNLIT = 128;
 export function buildWindowData(seed, windows, scale = 1) {
   const data = new Uint8Array(WIN_TEX * WIN_TEX * 4);
   const warm = hexRgb(windows.lit).map((c) => c * 255);
@@ -1249,7 +1249,7 @@ export function lampReach(l) {
 // and the walls. The frontage has a tone of its own, because nobody can walk on
 // it: its cell is a building.
 const SLAB = 0.25, PAVING_SLABS = 8, SLAB_TEX = 16;
-export function buildPavingData(seed) {
+function buildPavingData(seed) {
   const n = PAVING_SLABS * SLAB_TEX, data = new Uint8Array(n * n * 4);
   for (let y = 0; y < n; y++) {
     for (let x = 0; x < n; x++) {
@@ -1489,10 +1489,4 @@ export function surfaceHeightAt(surface, px, pz) {
     }
   }
   return top;
-}
-
-export function countBlocks(tiles) {
-  let n = 0;
-  for (const t of tiles) if (t === BLOCK_TILE) n++;
-  return n;
 }

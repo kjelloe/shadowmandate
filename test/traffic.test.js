@@ -149,7 +149,7 @@ test("SCENE: FOG — the traffic is the same whatever the view holds", async () 
   const plain = await at_({});
   assert.ok(plain.length > 0);
   assert.deepEqual(await at_({ rivals: [{ id: 5, x: at(3), y: at(3), facing: 0, state: 1, detection: 2 }],
-    patrols: [{ id: 1, x: 5, y: 5, alerted: 1 }], districts: [{ id: 0, trait: 0, heatBand: 2 }] }), plain);
+    patrols: [{ id: 1, x: 5, y: 5, offX: 0, offY: 0, facing: 0, alerted: 1 }], districts: [{ id: 0, trait: 0, heatBand: 2 }] }), plain);
 });
 
 test("SCENE: on a tall phone every car inside the picture is drawn", async () => {

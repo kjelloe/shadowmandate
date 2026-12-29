@@ -1,6 +1,8 @@
 {
   "note": "S03. Radii in cells, timers in ticks (10 ticks = 1 second). Initial values seeded from Fireline alarm radii; every one is tune-by-battery.",
   "patrolSightRadius": 6,
+  "patrolBehindPct": 50,
+  "note_behind": "Q80, era 16: how much of his sight a street patrol has behind his back (level with his shoulders is not behind), before stance, cover and heat. He hears all round. 100 = as before era 16. Starting value.",
   "patrolHearRadius": 4,
   "coverSightPenalty": 2,
   "noticedDecayTicks": 40,

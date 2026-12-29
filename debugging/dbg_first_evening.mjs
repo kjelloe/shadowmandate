@@ -49,14 +49,18 @@ try {
   // Where the arrow leads, or the ring he is told to stand in: as somebody who looks at the picture
   // would tap there. In a compound the ring is on the floor.
   const goThere = (home = false) => page.evaluate((home) => {
-    const v = window.__smView, a = v.agents.find((x) => x.id === v.leadId), area = v.areas.find((x) => x.id === a.insideAreaId), job = v.active.find((j) => !j.handsFull) ?? v.active[0];
+    const v = window.__smView, a = v.agents.find((x) => x.id === v.leadId);
+    if (!a) return;                      // taken while he made up his mind
+    const area = v.areas.find((x) => x.id === a.insideAreaId), job = v.active.find((j) => !j.handsFull) ?? v.active[0];
     const to = area ? (a.carryKind || !job || job.stage !== 2 ? area.doors[0] : area.objective) : home || !job ? { x: v.hq.cellX, y: v.hq.cellY } : { x: job.goalX, y: job.goalY };
     window.__smSend({ type: 20, agentId: a.id, cellX: to.x, cellY: to.y });
   }, home);
   // What the advice says about being seen, done as somebody with eyes would: away from the patrol
   // that is near, or through the nearest door of that kind (a cover shop blinks on the radar).
   const walk = (to) => page.evaluate((to) => {
-    const v = window.__smView, a = v.agents.find((x) => x.id === v.leadId), x = a.x >> 8, y = a.y >> 8, far = (p) => Math.abs(p.x - x) + Math.abs(p.y - y);
+    const v = window.__smView, a = v.agents.find((x) => x.id === v.leadId);
+    if (!a) return;
+    const x = a.x >> 8, y = a.y >> 8, far = (p) => Math.abs(p.x - x) + Math.abs(p.y - y);
     if (to === "away") {
       const p = v.patrols.map((q) => ({ x: q.x, y: q.y })).sort((q, r) => far(q) - far(r))[0];
       if (!p) return;

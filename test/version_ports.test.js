@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, existsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -55,11 +55,23 @@ test("a free port is free, and a taken one says by whom and what to do", async (
   assert.match(await portTaken(mutePort, "UI_PORT", 100), /UI_PORT/);
 });
 
+test("a gate with several servers asks for the port of each", async (t) => {
+  const other = createServer((req, res) => res.end(""));
+  t.after(() => stop(other));
+  const port = await listen(other);
+  const ask = (from, many) => new Promise((done) => execFile(process.execPath, ["--input-type=module", "-e",
+    `import { claimPort } from ${JSON.stringify(join(ROOT, "tools/port.mjs"))}; await claimPort(${from}, "UI_PORT", ${many}); console.log("free");`], (e, out, err) => done(`${e?.code ?? 0} ${out}${err}`)));
+  assert.match(await ask(port - 1, 1), /^0 free/);
+  assert.match(await ask(port - 1, 2), new RegExp(`^1 port ${port} is taken`));
+});
+
 test("every browser gate asks before it starts its server", () => {
   const { scripts } = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
   for (const [gate, variable] of Object.entries({ smoke: "SMOKE_PORT", ui: "UI_PORT", mobile: "MOBILE_PORT", gallery: "GALLERY_PORT" })) {
     const code = readFileSync(join(ROOT, scripts[gate].replace("node ", "")), "utf8");
-    const asks = code.indexOf(`await claimPort(PORT, "${variable}")`), starts = code.indexOf("= startServer(");
+    // A gate that walks several at once asks for the port of every one of them.
+    const crew = code.includes("await crew(walks)");
+    const asks = code.indexOf(`await claimPort(PORT, "${variable}"${crew ? ", walks.length" : ""})`), starts = code.indexOf(crew ? "await crew(walks)" : "= startServer(");
     assert.ok(asks > 0 && asks < starts, gate);
   }
 });

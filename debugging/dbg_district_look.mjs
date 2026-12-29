@@ -13,7 +13,7 @@
 // 13 finding 7 added smoking works and residential parks, and a probe that can
 // only photograph one district cannot review district character — which is the
 // entire subject of both findings.
-process.chdir("/home/kjelloe/GIT/shadowmandate");
+process.chdir(new URL("..", import.meta.url).pathname);
 const { spawn } = await import("node:child_process");
 const { setTimeout: sleep } = await import("node:timers/promises");
 const { mkdtempSync } = await import("node:fs");
@@ -23,7 +23,7 @@ const WANT = process.argv[2] ?? "Commercial";
 const AIM = (process.argv[3] ?? "").split(",").map(Number);
 const ZOOMS = Number(process.argv[4] ?? 3);
 const SHOT = `debugging/district-${WANT.toLowerCase()}.png`;
-const PORT = 8996;
+const PORT = Number(process.env.PROBE_PORT ?? 8996);
 const proc = spawn(process.execPath, ["server/index.js"], {
   env: { ...process.env, PORT: String(PORT), SEED: "4711", SIZE: "64",
     LEDGER_PATH: join(mkdtempSync(join(tmpdir(), "sm-dc2-")), "ledger.json"), TICK_MS: "120" },
@@ -92,9 +92,6 @@ try {
       det: a.detection, districts: window.__smView.districts?.length ?? 0 };
   });
   console.log("camera on:", JSON.stringify(where));
-  const dropInfo = await page.evaluate(() => ({
-    zones: (window.__smZones ?? []).length,
-  }));
   await page.evaluate(() => window.__smFreeze?.(true));
   await sleep(400);
   await page.screenshot({ path: SHOT, timeout: 30000, animations: "disabled" });

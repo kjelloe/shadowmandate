@@ -9,7 +9,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-const PORT = 8997;
+const PORT = Number(process.env.PROBE_PORT ?? 8997);
 const proc = spawn(process.execPath, ["server/index.js"],
   { env: { ...process.env, PORT: String(PORT), TICK_MS: "250",
     LEDGER_PATH: join(mkdtempSync(join(tmpdir(), "sm-dropship-")), "ledger.json") }, stdio: "ignore" });

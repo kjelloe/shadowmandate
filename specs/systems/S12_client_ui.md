@@ -1,6 +1,6 @@
 # S12 — Client & UI
 
-*Feeds: M3–M7 · Depends on: all systems · Status: **AS BUILT** to CF-11 (2026-12-29); the oldest sections are history, "The layout" and what follows it hold*
+*Feeds: M3–M7 · Depends on: all systems · Status: **AS BUILT** to CF-12 (2026-12-29); the oldest sections are history, "The layout" and what follows it hold*
 
 ## Purpose
 
@@ -66,7 +66,8 @@ DO things — elementFromPoint hit-testing, manual event dispatch under
 SwiftShader) per milestone; parse/import check on every client file.
 
 **STATUS: both shipped 2026-08-05 (slice 7h).** `npm run smoke` / `npm run ui`,
-Playwright, ~25s each, each starting its own server. `HEADED=1` to watch.
+Playwright, each starting its own server. `HEADED=1` to watch. How `ui` and `mobile` are
+walked today: "The gates, walked side by side" (CF-12) at the end.
 
 They run the world at `TICK_MS=250` rather than 10Hz. Headless software
 rendering cannot draw the diorama and service automation simultaneously, so at
@@ -616,7 +617,8 @@ fails when the page listens for a key that is not in it). `J` gives up the first
   picture has the focus.
 - **It is the size of a figure and not of a cell** (CF-10): a side is 0.28 of a cell, half as much again as he is high, and never
   under 16 pixels. The frame round the target that Tab has chosen is as large.
-- **The camera keeps him and the mark in the picture** (CF-10), both in its open part: 55% of it across and 68% down, less where a
+- **The camera keeps him and the mark in the picture** (CF-10), both in its open part: 55% of it across, and down all but the 56 pixels of the top row and 12
+  at the lower edge (CF-12; it was 68%, which in a window of 640x360 took the picture out to 7.2 cells for four presses upwards, now 5.9), less where a
   pane is open. It moves no more than that takes, past the edge of the map if need be, then goes further out, and glides back when
   the mark is gone. **Where both cannot be had the mark wins**, because Enter sends him there, and he is on the radar. That is so
   when the player has zoomed himself with the mark out (his zoom wins, Q93, until the next mark), and past 70 cells across.
@@ -662,7 +664,8 @@ are printed, at 844x390 and 640x360 nearly none are, in both languages (`npm run
   "on your map" and was on none.
 - **The arrow to the objective** points where it is on the screen (it went by the grid, 45 degrees off and more
   after a turn), lies on nobody he could shoot at, and neither it nor what is written at it lies over
-  anything of the page or over him (CF-10): panes, the standoff, messages, buttons, the radar. It moves in, or goes. `roundTheArrow` in
+  anything of the page or over him (CF-10): panes, the standoff, messages, buttons, the radar. It moves in, or goes; **then the line at the top says time and direction** ("1½ min walk south", CF-12)
+  instead of district and time, and for three seconds more, so that the two do not swap for ever. `roundTheArrow` in
   `tools/layout.mjs` turns it all the way round in the gates.
 - **Rings of places** (HQ, cover shop, pins) thin out for whoever stands in them, and go while a pane would cut them in half.
 - **Distances are times to walk** (CF-10): "45 s walk", "1½ min walk", as he walks now, so SNEAK makes them longer. The rules
@@ -754,6 +757,36 @@ standoff, weapon in the hand, down, custody.
 - The line at the top has two rows on a phone held upright, whatever the job and the language: job and place, then what to do.
 - **Reduced motion**: the doorway he uses stands framed for the same moment, still; he is in or out at once.
 - BEGIN is there for the compound the engine names (`compoundHere`), where two sites lie side by side.
+
+## What can be read, and what is said (CF-12, 2026-12-29)
+
+- **Lists have columns.** On the board, in a shop and in custody the pay or price and the button stand in one column each for the whole
+  list (a grid of the list, `subgrid` in its rows), figures of equal width. ACCEPTED, LOCKED and OWNED are labels in the column of the button.
+- **What he cannot have is quieter, not faded.** A row that was too dear or locked had 45% of its strength. It has the dim ink of every
+  remark now, the price keeps its colour, and the row says how much is missing ("40 more needed"). A test keeps `opacity` out of rows.
+- **English was read once for a new player.** The line at the top says what to do ("go to the site and press BEGIN", "stay here and work"), a
+  *credential* is a badge everywhere, a guard is knocked out, not "taken down". The legend explains in plain words.
+- **The log keeps** that a raid was coming and that the police came to his post; both were messages of four seconds.
+- **Which way a patrol looks is shown and said (era 16)**: the triangle on the radar turns with it, and the advice is to pass behind its back.
+- **A message lies over nobody, weapon in hand or not.** The page used to look for a free place only while his weapon was out. The longest warning
+  in a standoff, on 640x360 with a notch, lay over him and over CITY INFO. The line about the connection counts with it, because messages push it up;
+  the right-hand place keeps clear of the dock. `mobile` puts that warning up every time (`__smSay`).
+- `debugging/dbg_told.mjs` plays the emptied tent and a raid with both ends on two pages against the real engine; that a Firm is another one
+  after a week is in `mobile` ("a splash that says that his Firm is another one now").
+
+## The gates, walked side by side (CF-12)
+
+- **A walk** needs nothing from another one: it has a server, a port, a ledger and a browser of its own (`tools/crew.mjs`). `ui` has eight,
+  `mobile` eight (six screens and languages, a later visit, somebody who is turned away). The ports are the gate's own and those after it.
+- **At most four at once**, fewer on a busy machine, never under two where there are the cores; `WORKERS=1` for one after the other. `ONLY=keys npm run ui`
+  and `SCREEN=<name> npm run mobile` for work on one.
+- **What fails names its walk and hides nothing**: a walk that breaks keeps what it found and the others go on; one that hangs is given up after 15
+  minutes; one that made no check has failed.
+- **No picture is painted where only the layout is asked** (`withoutPictures`): the scene is built, moved and measured, WebGL's drawing calls do nothing,
+  25 frames a second at most. `DRAW=1` paints all the same. `smoke`, `gallery`, the look set and the probes always paint.
+- `node debugging/dbg_reference.mjs reports/reference-<era>` photographs every state the gates walk through at three sizes, with districts, compounds and
+  action, seven folders and a sheet of each. Painted for the photograph alone (`paintNow`).
+- **Nothing waits a fixed time** that could wait for its reason; `standsStill` measures when nothing moves and nothing fades in any more.
 
 ## One Norwegian word for each thing (CF-11, 2026-12-29)
 

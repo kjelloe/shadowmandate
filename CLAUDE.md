@@ -4,17 +4,18 @@ Drop-in/drop-out covert-ops game. Sibling of Fireline Command
 (`~/GIT/firepower` — the fork source, never modified from here).
 
 **Status (2026-12-29): M0–M6 and M8 complete, M7 done but for the deploy (7e) and native GPU perf (7f),
-which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1453 green, era
-`sm-era-15`**, plus four browser gates (`smoke`, `ui`, `mobile`, `gallery`). **What is next, in which order,
+which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1487 green, era
+`sm-era-16`**, plus four browser gates (`smoke`, `ui`, `mobile`, `gallery`). **What is next, in which order,
 and what a public server still needs: `specs/10`, sections 12 and 13.** What was built when, and why: `dev-log.md`;
-which ruling is which: `specs/01` (D1–D93).
+which ruling is which: `specs/01` (D1–D94).
 
 **All battery baselines before era 12 are void.** The last battery ran on era 3; `0006-pacing` was withdrawn
-(D90), and the same instrument ran here for eras 12 to 15, several runs of 300 (HS-1, S14). The 36% that never
-reached tier 3 is 1.9% ± 1.2 on era 15 and **ruled acceptable** (D90): it holds nothing up.
-**Ruled and not built**, each with its slice in `specs/10`, 12.2: Q80 (a patrol's facing), CE-1; Q75/Q78
+(D90), and the same instrument ran here for eras 12 to 16, several runs of 300 (HS-1, S14). The 36% that never
+reached tier 3 is 0.6% ± 0.4 on era 16 (1.9% on 15) and **ruled acceptable** (D90): it holds nothing up.
+**Ruled and not built**, each with its slice in `specs/10`, 12.2: Q75/Q78
 (lines over water, both ways), SL-1; Q161
-(AI Firms buy upgrades), after CE-1's baseline. Q54 (the band for D19's time unit) is open;
+(AI Firms buy upgrades), AI-2, now that CE-1 is read; Q175 (a stunned patrol does not keep a charge from being planted), with
+AI-2's era; Q176 (a warning beside PAY BAIL while a patrol is at the door), before the deploy. Q54 (the band for D19's time unit) is open;
 `unlockCompletions` stays untouched until then, and D42 stands: no reward is cut for being popular.
 
 ## The eras
@@ -36,10 +37,13 @@ players, not only to baselines.
 | `sm-era-13` | D83, D86, D87 | An AI weighs a rescue like other work, plays who has the job, waits out a burn out of sight; goods for a job; the looter at a tent; the informant; burns by an order; bail from the bank (S04–S07, S09) |
 | `sm-era-14` | D75, D76, D80, D81, D90 | Upgrades work; rescue and capture take time; aim by name; ENGAGE draws, the shots decide; a shot at a partner ends the pact; a charge wants its man; rescues beside the five jobs; AI Firms pay bail (S04–S09) |
 | `sm-era-15` | FX-1: D91 (Q160), D92 | Nobody stands still for good: custody after 2 minutes on the ground or by `surrender` 49; a post in deadlock ends after 3; his own job's door; an AI lets a job go; protection covers a man who is down; the beacon pauses indoors; every hostile act ends a pact; refusals say no more than the view (S04–S07, S11) |
+| `sm-era-16` | CE-1: D75 (Q62), D77 (Q80) | The street at a person's pace: patrols and passers-by walk in 256ths, all speeds in `data/pace.json`; rounds without gaps; a patrol has half its sight behind its back; called out it goes by the streets; put out it stands (S02, S03) |
 
 ## Where a rule lives (one home each; ask there, restate it nowhere)
 
 **Engine**
+- **How fast anybody walks who is not an operative: `data/pace.json`.** How he steps: `engine/walk.js` (`x, y` is his cell, `offX, offY` where in it; he turns
+  only in its middle). What lies behind a patrol: `isBehind` there, asked by `perceivedBy` alone.
 - How far each Firm is with a job: `engine/jobs.js` (`jobOf`, `isOn`, `asSeenBy`), never the contract itself.
 - Whose a load is: `engine/goods.js`. A job is done with its goods in hand, one load does one job, a recovery's
   goods are the man (S06). A new job with goods goes there too.
@@ -90,6 +94,7 @@ players, not only to baselines.
 - **Advice for new players lives in `steps.js`**: a new piece needs its moment, both texts, a place in `STEP_ORDER` and a visit in
   `layout.mjs`. In a gate `window.__smAdvise(id)` shows one. A new Norwegian term goes into S12's table first (`test/norwegian.test.js`).
 - Where an offer is comes from the engine's `goalX`/`goalY`. What is measured while it appears may only fade, not move.
+- Who walks between two cells is drawn by `onPavement` (`motion.js`), never at `x + 0.5`. **A patrol's `facing` is what it sees with: drawn from the engine's, never guessed.**
 - Every per-frame movement is by time (`slewAlpha`, `smoothTo`), and SNAPS past 4 cells.
 
 **Who is a person is never disclosed** (D68): not by a field, an event, a refusal or a count. Rival intel is earned or bought only.
@@ -148,6 +153,10 @@ node debugging/dbg_first_evening.mjs        # splash to a banked sortie, doing o
 node debugging/dbg_down_live.mjs            # shot down by a second player, custody, bail, a post in deadlock
 SM_GPU=1 npm run ui                         # draw on a real GPU (opt-in, see Gotchas)
 UI_PORT=9101 npm run ui                     # a port of your own (SMOKE_, MOBILE_, GALLERY_, PROBE_PORT)
+ONLY=keys npm run ui                        # some walks only; `mobile` has SCREEN=sideways-640x360; both WORKERS=1
+DRAW=1 npm run ui                           # `ui` and `mobile` do not paint without it; smoke, gallery, look set do
+node debugging/dbg_told.mjs                 # an emptied tent, an ended raid: is each player told?
+node debugging/dbg_reference.mjs reports/x  # a set of reference pictures with overview sheets
 node tools/batch.mjs queue pacing 300 60000  # queue a battery (commit + push it)
 node tools/batch.mjs status                 # the battery board, either machine
 node tools/batch.mjs run                    # WORKER: run everything pending
@@ -159,9 +168,9 @@ node tools/repin_fixture.mjs "<reason>"     # deliberate fixture re-pin
 | Path | Contents |
 |---|---|
 | `shared/` | prng, canonical byte writer + FNV-1a 64, fixedmath — **verbatim from firepower**, do not edit |
-| `engine/` | pure reducer and subsystems: state, commands, reducer, snapshot, terrain, citygen, worldprobes, pathfind, agents, detection, combat, protection, hq, contracts, jobs, goods, hands, upgrades, buildings, access, areas, civilians, raids, standoff, ai_firms, security, cameras, sensors, season, dormancy, view, mirror |
+| `engine/` | pure reducer and subsystems: state, commands, reducer, snapshot, terrain, citygen, worldprobes, pathfind, agents, walk, detection, combat, protection, hq, contracts, jobs, goods, hands, upgrades, buildings, access, areas, civilians, raids, standoff, ai_firms, security, cameras, sensors, season, dormancy, view, mirror |
 | `server/` | all I/O: `ruleset.js` (loads `data/`), `ledger.js`, `identity.js`, `code_key.js`, `save.js` (the world on disk), `files.js`, `seating.js`, `limits.js`, `world.js` (pump, seats, event routing), `admit.js` (what a seat may send), `population.js`, `version.js`, `clock.js`, `ground.js` (what is told before landing), `homeward.js`, `line.js` (dead and slow connections), `lock.js`, `settings.js`, `paths.js`, `copies.js` + `restore.js`, `requests.js`, `preflight.js`, `index.js` (HTTP and socket) |
-| `data/` | every tuned number, 17 files + `buildings/` + the `ruleset.json` manifest with an era version |
+| `data/` | every tuned number, 18 files + `buildings/` + the `ruleset.json` manifest with an era version |
 | `client/js/` | the browser client: `main.js`, `scene.js` (diorama), `minimap.js`, `terrain3d.js`, `models.js` (view-model decisions, unit-tested), `hand.js` + `handlayer.js` (weapons), `controls.js` (which button is there), `motion.js` + `smooth.js`, `cutaway.js`, `lighting.js`, `session.js` (the socket). The city: `cityscape.js`, `dressing.js`, `signs.js` + `signage.js` + `loudness.js`, `glow.js`, `citylook.js`, `bake.js`, `atmosphere.js`, `effects.js`, `traffic.js` + `trafficview.js`, `quality.js`. Interface: `zoom.js`, `toasts.js`, `keys.js`, `panes.js`, `keymark.js`, `keyhints.js`, `places.js`. Sound: `sound*.js` (S15) |
 | `client/assets/metadata/` | **all art direction**: `style_tokens.json` (materials, marks, body, Firm identity, tile palette, triangle budgets, lighting) + `asset_manifest.json` (role → builder) |
 | `client/i18n/` | `en.json` / `no.json`, key-parity enforced |
@@ -435,7 +444,7 @@ what) · `admit`, `socket`, `session`, `population` (seats, tabs, the band) ·
 `feel_probe` (the probe's own arithmetic) · `money`, `before_he_lands`, `silent_line`, `line`, `kept_a_week`,
 `clock`, `one_server`, `hostile` (SV-3) · `copies`, `requests`, `preflight`, `deploy` (OP-1a) · `keyboard` (CF-9, CF-10) · `upgrades`,
 `hands`, `aim_by_name`, `engage`, `debts`, `page_era14` (era 14) · `kept_upgrades` (SV-4) · `hands_who_is_who` (D68 with a man on the ground),
-`rulings_era14` · `nobody_stands_still`, `ai_lets_go`, `refusals_say_no_more` (era 15).
+`rulings_era14` · `nobody_stands_still`, `ai_lets_go`, `refusals_say_no_more` (era 15) · `street_pace` (era 16: pace, rounds, a patrol's back, how it is drawn).
 
 ## Workflow
 
@@ -443,7 +452,7 @@ what) · `admit`, `socket`, `session`, `population` (seats, tabs, the band) ·
   green, the layer gate for the change, then a `dev-log.md` entry recording
   gate numbers and any dead end with its measurement.
 - **Questions**: anything needing the owner's decision goes to
-  `./dev-questions.md` (Q172 is the last; go on after the highest) with context, a proposal, and a
+  `./dev-questions.md` (Q176 is the last; go on after the highest) with context, a proposal, and a
   blank `Answer:`. Implement the proposal so nothing blocks; answers become
   rulings in `specs/01_design_of_record.md` and are marked `ANSWERED (→ Dnn)`
   **in place**. They do NOT move to the `specs/06` archive: `dev-questions.md`
@@ -457,7 +466,10 @@ what) · `admit`, `socket`, `session`, `population` (seats, tabs, the band) ·
   before the start, specs included. Commit by path, never `git add -A`: the other's
   half-done work is in the tree. A red suite may be his; run your gates on a copy of
   the last commit plus your own files (`git archive` into `~/.cache/shadowmandate/`,
-  link `node_modules`). Give every gate its own port.
+  link `node_modules`). Give every gate its own port; `ui` and `mobile` take it and the 7 after it.
+- **A gate is a set of independent walks (`tools/crew.mjs`)**: a walk needs nothing from another one. A new
+  layout state goes into `walkThrough` and waits with `standsStill`, never a fixed time. A probe names no
+  absolute path and honours `PROBE_PORT` (`test/gates.test.js`).
 - **Batch lane** (D25): shared with firepower, repo-tagged; setup in
   `batch/README.md`. **Git is the transport** (2026-08-30): the dev machine
   commits `batch/tasks/NNNN-kind.json` and pushes; the worker pulls, runs

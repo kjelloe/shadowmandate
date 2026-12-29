@@ -190,6 +190,7 @@ test("messages stand low, move out of somebody's way, and take the least bad pla
   assert.equal(placeFor(places, [low, right]), "high");
   assert.equal(placeFor(places, [low, right, high, box(100, 0), box(100, 300)]), "right");
   assert.equal(placeFor(places, [box(140, 300)]), "low", "beside it is not over it");
+  assert.equal(placeFor([[box(0, 300), box(0, 100)], [box(130, 330, 5), box(0, 300)], high], [box(0, 100)]), "right", "what they push along counts too");
 });
 
 // ── The keyboard ───────────────────────────────────────────────────────────

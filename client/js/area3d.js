@@ -32,7 +32,7 @@ const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 
 // The four plans (warehouse, office, works, transit) as floor and wall.
-export const AREA_DRESS = [
+const AREA_DRESS = [
   { floor: "concrete", wall: "ribs" }, { floor: "grid", wall: "panels" }, { floor: "plates", wall: "ribs" }, { floor: "slabs", wall: "panels" },
 ];
 

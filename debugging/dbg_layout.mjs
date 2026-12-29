@@ -15,7 +15,7 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { launchBrowser } from "../tools/browser.mjs";
 import { claimPort } from "../tools/port.mjs";
-import { readLayout, walkThrough, wireOf, setNotch, SCREENS, FAULTS } from "../tools/layout.mjs";
+import { readLayout, walkThrough, wireOf, withoutPictures, paintNow, paintNoMore, setNotch, SCREENS, FAULTS } from "../tools/layout.mjs";
 import { QUIET } from "../tools/stage.mjs";
 
 const PORT = Number(process.env.PROBE_PORT ?? 8996), LABEL = process.env.LABEL ?? "layout";
@@ -42,8 +42,9 @@ try {
   for (const screen of screens) {
     const context = await browser.newContext({ viewport: { width: screen.width, height: screen.height }, locale: process.env.LOCALE ?? "en-GB",
       hasTouch: !screen.window, isMobile: !screen.window });
+    await withoutPictures(context);                      // painted for the photograph alone
     const page = await context.newPage();
-    page.setDefaultTimeout(30000);
+    page.setDefaultTimeout(90000);
     page.on("pageerror", (e) => { console.error("the page reported:", e.message); process.exitCode = 1; });
     if (process.env.NOTCH) await setNotch(await context.newCDPSession(page), screen);
     const wire = await wireOf(page), rows = table[screen.name] = {};
@@ -53,9 +54,9 @@ try {
         ...FAULTS.filter((k) => got[k].length).map((k) => `\n    ${k}: ${got[k].join("; ")}`), got.sideways ? "\n    scrolls sideways" : "");
       if (process.env.PHOTOS === "0") return;
       const style = show && await page.addStyleTag({ content: show.map((id) => `#${id}[hidden]{display:inline-block !important}`).join("") });
-      await page.evaluate(() => window.__smFreeze?.(true));
+      await paintNow(page);
       await page.screenshot({ path: join(OUT, `${LABEL}-${screen.name}-${name}.png`), timeout: 90000 });
-      await page.evaluate(() => window.__smFreeze?.(false));
+      await paintNoMore(page);
       if (style) await style.evaluate((el) => el.remove());
     }, { wire }).catch((e) => { console.error(`${screen.name} stopped: ${e.message.split("\n")[0]}`); process.exitCode = 1; });
     await context.close();

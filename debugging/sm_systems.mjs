@@ -8,7 +8,7 @@
 
 import { apply } from "../engine/reducer.js";
 import { CMD_ADVANCE_TICK, CMD_MOVE } from "../engine/commands.js";
-import { makeWorld, placeAgent, quietCell, reachableDestination } from "../test/helpers.js";
+import { makeWorld, placeAgent, quietCell } from "../test/helpers.js";
 
 const SEED = Number(process.env.SEED ?? 4711);
 const TICKS = Number(process.argv[2] ?? 3000);

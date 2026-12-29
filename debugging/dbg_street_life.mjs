@@ -1,15 +1,15 @@
 // debugging/dbg_street_life.mjs — S17 ambient life: look at the CROWD live.
-// A real server + browser: drop in, walk toward a district core, wait for a
-// hover car to glide into frame, screenshot. The fog is honest, so expect
+// A real server + browser: drop in, walk toward a district core, screenshot. (Cars drive in every
+// street since LS-1, so nothing waits for one any more.) The fog is honest, so expect
 // zero civilians in view until the walk nears a core - the crowd lives where
 // districts centre, not at the drop zones.
-process.chdir("/home/kjelloe/GIT/shadowmandate");
+process.chdir(new URL("..", import.meta.url).pathname);
 const { spawn } = await import("node:child_process");
 const { setTimeout: sleep } = await import("node:timers/promises");
 const { mkdtempSync } = await import("node:fs");
 const { tmpdir } = await import("node:os");
 const { join } = await import("node:path");
-const PORT = 8993;
+const PORT = Number(process.env.PROBE_PORT ?? 8993);
 const proc = spawn(process.execPath, ["server/index.js"], {
   env: { ...process.env, PORT: String(PORT), SEED: "4711", SIZE: "64",
     LEDGER_PATH: join(mkdtempSync(join(tmpdir(), "sm-life-")), "ledger.json"), TICK_MS: "40" },
@@ -41,22 +41,6 @@ try {
     if (Math.abs(st.x - 37) + Math.abs(st.y - 30) <= 4) break;
   }
   for (let i = 0; i < 4; i++) await page.evaluate(() => document.getElementById("zoom-out").click());
-  // Wait for a hover car to glide into frame before shooting.
-  for (let i = 0; i < 120; i++) {
-    const near = await page.evaluate(async () => {
-      const m = await import("./js/models.js");
-      const v = window.__smView;
-      const tiles = window.__smTiles;
-      if (!tiles) return false;
-      const lanes = m.transitLanes(tiles, v.size);
-      const a = v.agents[0];
-      const ax = Math.floor(a.x / 256), ay = Math.floor(a.y / 256);
-      return m.hoverCarsAt(v.tick, lanes, 6).some((c) =>
-        Math.abs(c.x - ax) < 7 && Math.abs(c.y - ay) < 5);
-    });
-    if (near) break;
-    await sleep(300);
-  }
   await sleep(200);
   await page.evaluate(() => window.__smFreeze?.(true));   // quiet thread for the shot
   await sleep(300);

@@ -15,7 +15,7 @@ import { join as joinPath } from "node:path";
 import { spawn } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 
-const PORT = 8994;
+const PORT = Number(process.env.PROBE_PORT ?? 8994);
 const server = spawn("node", ["server/index.js"], {
   env: { ...process.env, PORT: String(PORT), SEED: "4711", SIZE: "64", TICK_MS: "250",
     LEDGER_PATH: joinPath(mkdtempSync(joinPath(tmpdir(), "sm-poi-")), "ledger.json") },

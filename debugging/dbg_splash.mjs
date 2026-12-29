@@ -7,7 +7,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-const PORT = 8994;
+const PORT = Number(process.env.PROBE_PORT ?? 8994);
 const proc = spawn(process.execPath, ["server/index.js"], {
   env: { ...process.env, PORT: String(PORT), SEED: "4711", SIZE: "64",
     LEDGER_PATH: join(mkdtempSync(join(tmpdir(), "sm-splash-")), "ledger.json"), TICK_MS: "250" },

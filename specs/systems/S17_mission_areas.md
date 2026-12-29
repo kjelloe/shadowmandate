@@ -110,7 +110,8 @@ never watchers. Needs its own slice and a Q ruling on density/perf.
   cell with an active alarm stage or a burn event within `fleeRadius: 6`;
   they are visible to everyone, never watchers, and never targets (D6 has
   nothing to say to them). Perf: one instanced figure class, same movement
-  stepper as patrols; step every 2nd tick to halve cost.
+  stepper as patrols. Since era 16 they stroll at 4 to 5 256ths of a cell a tick and run at 11 to 12
+  (`data/pace.json`, S02): the pace of an operative who sneaks. They hide nobody; that is CE-2 at the earliest.
 - **Hover cars**: 2 per district, transit avenues only, pure spline-riders
   at kerb-flying height with a headlight cone; despawn/respawn at map edges.
   Client-side theatre is ACCEPTABLE here (unlike civilians they never react

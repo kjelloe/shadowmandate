@@ -1,0 +1,13 @@
+{
+ "note": "THE PACE OF THE STREET, all of it, in one place (CE-1, specs/10 3.2, Q62; era 16). In 256ths of a cell a tick: x10/256 = cells a second. For comparison, an operative on a street: SNEAK 5, MOVE 12, HURRY 19 (data/agents.json; those do not change). To move it, change the numbers here and nothing else: legs, sound and drawing follow by themselves. test/street_pace.test.js holds the two promises: whoever is after you beats MOVE and loses to HURRY on every ground, and a patrol on its round is slower than MOVE.",
+ "patrol": {
+  "round": 6,
+  "alerted": 14
+ },
+ "note_patrol": "round: 0.23 cells a second wherever the round leads. alerted: 0.55 on a street; slower ground slows him as it slows everybody, so the promise holds in a yard too.",
+ "civilian": {
+  "stroll": [4, 5],
+  "running": [11, 12]
+ },
+ "note_civilian": "From and to: every passer-by has a pace of his own between the two and keeps it. They decide nothing in the game."
+}

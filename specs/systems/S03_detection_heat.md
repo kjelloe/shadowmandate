@@ -1,6 +1,6 @@
 # S03 — Detection & Heat
 
-*Feeds: M2 · Depends on: S01, S02 · Status: **AS BUILT**; patrols' pace and facing change with CE-1*
+*Feeds: M2 · Depends on: S01, S02 · Status: **AS BUILT** to `sm-era-16` (a patrol's back)*
 
 ## Purpose
 
@@ -91,10 +91,31 @@ cooldown again, and one by somebody already burned still costs heat (S04).
 **Two upgrades change what is noticed** (era `sm-era-14`, S09): with soft-soled boots a step at MOVE is heard at one cell,
 with jammer II a camera has 80% of its reach, after the night's 70%. Both are asked per operative in `perceivedBy`.
 
-**Ruled, not built:** street patrols slow to human pace and get a facing with a
-shorter reach behind them, in one era (D75/Q62, D77/Q80; slice CE-1). Today they
-notice you all round, though they are drawn facing where they walk. Sight will
-cross water and count only when clear both ways (D75/Q75, Q78; slice SL-1).
+**A patrol has a back since `sm-era-16`** (D77/Q80; its pace: S02), below.
+**Ruled, not built:** sight will cross water and count only when clear both ways (D75/Q75, Q78; slice SL-1).
+
+## AS BUILT — a patrol has a back (CE-1, 2026-12-29, era `sm-era-16`; D77/Q80)
+
+- A street patrol faces the way it walks (`patrol.facing`, the four straight octants), from the first tick on. Standing, at a place it was called to or put
+  out, it keeps the way it looked last. Called out or not, the rule is the same: what is drawn is what it sees.
+- **Behind its back it has half its sight** (`detection.patrolBehindPct` 50, a starting value; 100 is era 15), before stance, cover, night and heat. Behind is whatever lies
+  behind the line of its shoulders; level with them is not behind. `isBehind` in `engine/walk.js`, asked by `perceivedBy` alone.
+- **It hears all round, and what a loud act does depends on no facing.** The ruling speaks of noticing; ears have no front, and a shot, a failed suppressor and a burn call out every
+  patrol within `convergeRadius` whichever way it looks. So walking up behind one at MOVE in an alley is still heard at two cells.
+- Cameras and the guards of a compound have a facing of their own and are as they were.
+- The view sends `facing` for a patrol in sight. The page turns body and head, draws a point on its ring, and turns its triangle on the radar.
+
+**From how many cells he is noticed, walking: in front / beside / behind.** Before, all three were the first number.
+
+| | MOVE | MOVE, soft-soled boots | SNEAK | SNEAK, boots |
+|---|---|---|---|---|
+| Street, day | 6 / 6 / **3** | 6 / 6 / 3 | 5 / 5 / **2** | 5 / 5 / 2 |
+| Street, night | 4 / 4 / **2** | 4 / 4 / 2 | 3 / 3 / **1** | 3 / 3 / 1 |
+| Alley, day | 2 / 2 / 2 | 2 / 2 / **1** | 1 / 1 / **0** | 1 / 1 / 0 |
+| Alley, night | 2 / 2 / 2 | 1 / 1 / 1 | 0 / 0 / 0 | 0 / 0 / 0 |
+
+**The boots and the back together do not make a patrol harmless.** On a street the boots change nothing, before or after: it sees further than it hears. They count in an alley, where they
+take MOVE behind it from two cells to one. Only SNEAK in an alley is unseen at any distance: at night from all sides, as before, and now by day from behind.
 
 ## To pin
 

@@ -3,13 +3,13 @@
 // this probe shows live frequency, which is economics, not correctness —
 // a seed with a poor firm buys nothing, honestly.
 //   node debugging/dbg_ai_credentials.mjs <seed> <ticks>
-process.chdir("/home/kjelloe/GIT/shadowmandate");
-const { apply } = await import("/home/kjelloe/GIT/shadowmandate/engine/reducer.js");
-const { createInitialState } = await import("/home/kjelloe/GIT/shadowmandate/engine/state.js");
-const { generateCity } = await import("/home/kjelloe/GIT/shadowmandate/engine/citygen.js");
-const { refillPool, rebuildOffers } = await import("/home/kjelloe/GIT/shadowmandate/engine/contracts.js");
-const { spawnAiFirms, stepAiFirms } = await import("/home/kjelloe/GIT/shadowmandate/engine/ai_firms.js");
-const { RULES } = await import("/home/kjelloe/GIT/shadowmandate/test/helpers.js");
+process.chdir(new URL("..", import.meta.url).pathname);
+const { apply } = await import("../engine/reducer.js");
+const { createInitialState } = await import("../engine/state.js");
+const { generateCity } = await import("../engine/citygen.js");
+const { refillPool, rebuildOffers } = await import("../engine/contracts.js");
+const { spawnAiFirms, stepAiFirms } = await import("../engine/ai_firms.js");
+const { RULES } = await import("../test/helpers.js");
 const seed = Number(process.argv[2] ?? 1411), ticks = Number(process.argv[3] ?? 24000);
 const city = generateCity(seed, 64, RULES.citygen);
 let s = createInitialState({ seed, size: 64, rules: RULES, city });
@@ -33,7 +33,6 @@ for (let t = 0; t < ticks; t++) {
     }
     if (e.type === "enteredBuilding" && (census.get("enteredBuilding") ?? 0) <= 3) {
       const a = s.agents[e.agentId];
-      const b = s.agents[e.agentId] ? null : null;
       console.log(t, "entered", JSON.stringify(e).slice(0, 120), "insideId", a?.insideBuildingId);
     }
   }

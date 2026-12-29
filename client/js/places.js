@@ -56,6 +56,10 @@ export function offerPlaces(view, offers, map, walk, t) {
   }));
 }
 
+// Which way and how long, and no more: for the line at the top when the arrow has no place, which
+// in a low window has no room for the district as well (CF-12).
+export const wayText = ({ seconds, windKey }, t) => t("place.way", timeText(seconds, t), t(windKey));
+
 // `toward`: with the direction, for a place that nothing else on the screen points at.
 export function placeText(where, t, toward = false) {
   const { traitKey, seconds, windKey } = where, name = traitKey ? t(traitKey) : t("place.city");

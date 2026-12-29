@@ -461,7 +461,7 @@ test("police drawn to a post are told to whoever holds it, and to nobody else", 
   const { world, tick, told, step } = post();
   step(8);
   tick(RULES.contracts.types.defend.patrolDrawTicks - 1);
-  world.state.patrols = [{ ...makeWorld().patrols[0], route: [{ x: X + 8, y: Y }], routeIdx: 0 }];
+  world.state.patrols = [{ ...makeWorld().patrols[0], x: X + 8, y: Y, route: [{ x: X + 8, y: Y }], routeIdx: 0 }];
   tick(1);
   assert.deepEqual(of(told[5], "defenceNoticed").map((e) => e.firmId), [5]);
   assert.equal(of(told[9], "defenceNoticed").length, 0);

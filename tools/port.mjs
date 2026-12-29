@@ -19,9 +19,12 @@ export async function portTaken(port, variable, waitMs = 2000) {
   return `port ${port} is taken by ${who}. Stop it, or choose another port: ${variable}=${port + 100}`;
 }
 
-export async function claimPort(port, variable) {
-  const taken = await portTaken(port, variable);
-  if (!taken) return;
-  console.error(taken);
-  process.exit(1);
+// `many`: that many in a row, one for each server of the gate.
+export async function claimPort(port, variable, many = 1) {
+  for (let i = 0; i < many; i++) {
+    const taken = await portTaken(port + i, variable);
+    if (!taken) continue;
+    console.error(taken);
+    process.exit(1);
+  }
 }

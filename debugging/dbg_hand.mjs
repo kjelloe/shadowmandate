@@ -72,6 +72,10 @@ function answerer(ws) {
   const send = (msg) => ws.send(JSON.stringify(msg));
   const view = () => ({ ...buildView(state, 0, RULES.detection), bank: 200, night: true });
   const push = (events) => send({ type: "view", view: view(), events });
+  // The page gives up a line on which nothing comes for some seconds (CF-9), and a street that is
+  // stopped for a picture is quiet for longer.
+  const alive = setInterval(() => { if (state) push([]); }, 1000);
+  ws.onClose(() => clearInterval(alive));
   return {
     set(next) {
       state = next;
@@ -136,7 +140,13 @@ try {
     await page.waitForFunction(() => window.__smDebug?.screen === "world");
     await sleep(6500);                                   // the ship has gone
   };
-  const text = (sel) => page.evaluate((s) => [...document.querySelectorAll(s)].filter((e) => !e.hidden).map((e) => e.textContent), sel);
+  // A busy machine draws the words a while after the tick that brought them.
+  const text = async (sel) => {
+    const read = () => page.evaluate((s) => [...document.querySelectorAll(s)].filter((e) => !e.hidden).map((e) => e.textContent), sel);
+    let got = await read();
+    for (let i = 0; i < 20 && !got.length; i++) { await sleep(100); got = await read(); }
+    return got;
+  };
   const press = (item) => page.evaluate((i) => document.querySelector(`#hand [data-item="${i}"]`).click(), item);
   const tapTarget = () => page.evaluate(() => {
     const [t] = window.__smAims(), view = document.getElementById("view");
@@ -211,3 +221,4 @@ try {
   await browser?.close();
   server.kill();
 }
+process.exit(process.exitCode ?? 0);

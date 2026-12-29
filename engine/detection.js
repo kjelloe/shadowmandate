@@ -12,6 +12,8 @@ import { worldToCellFloor } from "../shared/fixedmath.js";
 import { cameraCoversCell } from "./cameras.js";
 import { sightPctAt } from "./season.js";
 import { cameraReachPct, stepNoise } from "./upgrades.js";
+import { isDisrupted } from "./access.js";
+import { isBehind } from "./walk.js";
 
 export const HEAT_MAX = 5;
 
@@ -80,13 +82,16 @@ function manhattan(ax, ay, bx, by) {
 export function perceivedBy(state, cfg, agentsCfg, agent, heat) {
   const cell = agentCell(agent);
   const pct = sightPctAt(state.tick, state.rules?.season?.dayNight);
-  const sight = effectiveSightRadius(cfg, state.map, agent, heat, pct);
+  const ahead = effectiveSightRadius(cfg, state.map, agent, heat, pct);
+  const behind = effectiveSightRadius(cfg, state.map, agent, heat, Math.trunc((pct * cfg.patrolBehindPct) / 100));
   const vehicleSpec = (agent.vehicleId >= 0 && state.rules)
     ? vehicleSpecFor(state, agent) : null;
   const noise = noiseRadiusFor(state, agentsCfg, agent, vehicleSpec);
   for (const p of state.patrols) {
+    if (isDisrupted(p, state.tick)) continue;
     const d = manhattan(p.x, p.y, cell.x, cell.y);
-    if (d <= sight && hasLineOfSight(state.map, p.x, p.y, cell.x, cell.y)) return p;
+    // Q80: he sees less far behind his back. He hears all round.
+    if (d <= (isBehind(p, cell.x, cell.y) ? behind : ahead) && hasLineOfSight(state.map, p.x, p.y, cell.x, cell.y)) return p;
     if (noise > 0 && d <= Math.min(cfg.patrolHearRadius, noise)) return p;
   }
   // S16 8b: a camera feeds the SAME detection currency as a patrol rather than
@@ -198,7 +203,7 @@ export function burnAgent(state, agent, cfg, districtId) {
 export function convergePatrols(state, cellX, cellY, cfg) {
   let drawn = 0;
   for (const p of state.patrols) {
-    if (manhattan(p.x, p.y, cellX, cellY) > cfg.convergeRadius) continue;
+    if (isDisrupted(p, state.tick) || manhattan(p.x, p.y, cellX, cellY) > cfg.convergeRadius) continue;
     p.targetX = cellX; p.targetY = cellY;
     p.alertTicks = cfg.burnCooldownTicks;
     drawn++;

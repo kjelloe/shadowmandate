@@ -344,7 +344,7 @@ test("SCENE: only a protected rival wears the mark, and nobody else is told apar
 test("SCENE: whoever has been put out lies down", async () => {
   const stage = await openScene({ tiles: plaza(), size: SIZE });
   stage.draw(streetView(SIZE, {
-    agents: [operative(6, 6)], rivals: [rival({ state: 2 })], patrols: [{ id: 1, x: 9, y: 9, alerted: 0, disabled: 1 }],
+    agents: [operative(6, 6)], rivals: [rival({ state: 2 })], patrols: [{ id: 1, x: 9, y: 9, offX: 0, offY: 0, facing: 0, alerted: 0, disabled: 1 }],
   }));
   for (const role of ["rival", "guardDown"]) assert.ok(stage.people(role)[0].rotation.x < -1.5, `${role} is still standing`);
 });

@@ -14,8 +14,8 @@ import { hash2 } from "./terrain3d.js";
 
 // Four kinds of noise that tile, in one texture: coarse, middle, fine, and thin
 // cracks. Built from the same hash as the city, so every machine has the same one.
-export const NOISE_SIZE = 256;
-export function buildNoiseData(n = NOISE_SIZE) {
+const NOISE_SIZE = 256;
+function buildNoiseData(n = NOISE_SIZE) {
   const smooth = (v) => v * v * (3 - 2 * v);
   const layer = (x, y, cells, salt) => {
     const u = (x / n) * cells, v = (y / n) * cells, i = Math.floor(u), j = Math.floor(v);

@@ -37,11 +37,6 @@ export function tintFor(tokens, entry, stateMark = null) {
   return tokens?.marks?.[entry.tint] ?? null;
 }
 
-export function firmToken(tokens, firmId) {
-  const firms = tokens?.firms ?? [];
-  return firms.find((f) => f.id === firmId) ?? firms[0] ?? null;
-}
-
 // Detection state (0 unseen, 1 noticed, 2 burned) → mark name. Kept here rather
 // than in the renderer so every surface that draws an agent agrees.
 export function detectionMark(detection) {

@@ -3,7 +3,7 @@
 
 import { loadLocale, t, known, applyStatic } from "./i18n.js";
 import { loadArt, terrain, mark, art } from "./assets.js";
-import { drawPortrait, portraitLayers } from "./portraits.js";
+import { drawPortrait } from "./portraits.js";
 import { createRemoteSession } from "./session.js";
 import { createScene } from "./scene.js";
 import { createMinimap } from "./minimap.js";
@@ -12,11 +12,11 @@ import {
   ownAgent, heatDisplay, districtUnder, boardRows, activeRows, jobAtHand, objectiveFor,
   objectiveBearing, evacDisplay, toastsFor, debriefRows, reputationBar,
   payloadForBuilding, overlayRows, disguiseFor, districtChoices, standingRows, missionBanner,
-  journalLine, gameClock, evacAvailable, SPOKEN_LINES,
+  journalLine, gameClock, evacAvailable,
   CITY_TABS, firmPanel, sortiePanel, cityPanel, firmsPanel,
   kitPanel, placesPanel, districtsPanel, historyPanel,
   legendRows, LEGEND_STANCES,
-  cuttableJunction, liftableGuard, dropshipFlight, DROPSHIP_MS, MAX_PINS,
+  cuttableJunction, liftableGuard, dropshipFlight, MAX_PINS,
   beginMission, areaView, areaActions, handsLine, captureSituation, pixelLookOn,
   HEAT_CLASS as HEAT_CLASSES,
 } from "./models.js";
@@ -35,10 +35,10 @@ import { createWheel } from "./zoom.js";
 import { createToasts, placeFor, freePlace, PLACES } from "./toasts.js";
 import { SHORTCUTS, PRINTED, shortcutFor, isTaken, tabAfter, rowAfter } from "./keys.js";
 import { createKeyMark, openIn, targetAfter } from "./keymark.js";
-import { whereIs, placeText, offerPlaces, secondsFor, timeText } from "./places.js";
+import { whereIs, placeText, wayText, offerPlaces, secondsFor, timeText } from "./places.js";
 import { STEPS, STEP_ORDER, createSteps } from "./steps.js";
 import { createKeyHints } from "./keyhints.js";
-import { pictureShift, arrowPlace } from "./panes.js";
+import { pictureShift, arrowPlace, createWayInWords } from "./panes.js";
 import { isLate } from "./smooth.js";
 
 const $ = (sel) => document.querySelector(sel), root = document.documentElement;
@@ -1131,12 +1131,14 @@ function renderOffers(view) {
     const label = document.createElement("span");
     label.textContent = `${t("board.tier")} ${row.tier}  ${t(row.kindKey)}`;
     const right = document.createElement("span");
+    right.className = "pay";
     right.textContent = `+${row.reward}`;
     if (!row.locked) placeLine(label, row.id, boardPlaces);
     label.append(...contestedTag(row));
     li.append(label, right);
     if (row.accepted) {
       const mark = document.createElement("span");
+      mark.className = "tag";
       mark.textContent = t("board.accepted");
       li.appendChild(mark);
     } else if (!row.locked) {
@@ -1201,6 +1203,7 @@ function renderActive(view) {
       const label = document.createElement("span");
       label.textContent = `${t(row.kindKey)} — ${t(row.stageKey)}`;
       const right = document.createElement("span");
+      right.className = "pay";
       right.textContent = `+${row.reward}`;
       placeLine(label, row.id, activePlaces);
       label.append(...contestedTag(row));
@@ -1261,7 +1264,7 @@ function renderActive(view) {
   // While he has his hands on somebody, and once he lies there, the way to a job is not what counts.
   if (!first || !target || handsLine(view) || !onHisFeet(view) || areaView(view)) { el.hidden = true; return; }
   el.hidden = false;
-  const place = placeText(placeOf(view, target.cellX, target.cellY), t);
+  const where = placeOf(view, target.cellX, target.cellY), place = arrowTo && wayInWords ? wayText(where, t) : placeText(where, t);
   if (el.textContent !== place) el.textContent = place;
 }
 
@@ -1313,7 +1316,8 @@ const onHisFeet = (view) => [1, 4].includes(ownAgent(view)?.state);
 const placeOf = (view, cellX, cellY) => whereIs(view, session.districtMap, cellX, cellY, art().tokens.walk);
 
 // What it points at: decided with each view, drawn with each frame, because the camera turns.
-let arrowTo = null;
+let arrowTo = null, wayInWords = false;
+const sayTheWay = createWayInWords();
 function renderObjectiveArrow(view) {
   const agent = ownAgent(view), here = agent && { x: Math.floor(agent.x / 256), y: Math.floor(agent.y / 256) };
   const bearing = here && objectiveBearing(view, here.x, here.y);
@@ -1343,6 +1347,7 @@ function placeArrow(aims, angle = null) {
     clear: aims.map((a) => ({ x: a.sx - arrowMiddle.x, y: a.sy - arrowMiddle.y })),
   });
   el.hidden = !at;
+  wayInWords = !!own && sayTheWay(!!at, Date.now());
   if (!at) return;
   $("#objective-tip").style.transform = `translate(${at.tip.x}px, ${at.tip.y}px) rotate(${Math.atan2(at.tip.y, at.tip.x)}rad)`;
   label.style.left = `${at.text.x}px`;
@@ -1433,7 +1438,7 @@ function renderBuilding(view) {
   const district = view.districts.find((d) => d.id === view.inside.districtId);
   const payload = payloadForBuilding(session.content, view.inside, district?.heatBand ?? 0);
   const owned = view.firm?.upgrades ?? [];
-  const rows = overlayRows(payload, !!view.night, owned);
+  const rows = overlayRows(payload, !!view.night, owned, view.bank ?? 0);
   // The bank is part of the signature: affordability greys rows, so a balance
   // change must re-render the list (and only then — see boardSignature).
   const signature = `${view.inside.id}:${payload?.quiet ? 1 : 0}:${rows.length}:${agent?.disguiseId ?? 0}:${view.bank ?? 0}:${view.night ? 1 : 0}:${owned}`;
@@ -1510,9 +1515,13 @@ function renderBuilding(view) {
     go.textContent = t(row.kind === "buy" ? "shop.buy" : "common.confirm");
     // A row the bank cannot cover is visibly out of reach, not a button that
     // silently does nothing (playtest 5: every refusal read as a dead click).
-    if ((row.cost ?? 0) > (view.bank ?? 0)) {
+    if (row.short) {
       go.disabled = true;
       li.classList.add("unaffordable");
+      const lacks = document.createElement("div");
+      lacks.className = "opt-note";
+      lacks.textContent = t("shop.short", row.short);
+      label.appendChild(lacks);
     }
     go.addEventListener("click", () => {
       const a = ownAgent(session.view);
@@ -1651,19 +1660,23 @@ function addToast(text, alarm) {
   toasts.add(text, alarm, toastRoom(), Date.now());
   showToasts();
 }
-// With a weapon in his hand somebody he can hit may stand where they would be.
+// With a weapon in his hand somebody he can hit may stand where they would be; and in a low
+// window a pane in the dock pushes them up as far as himself.
 let placedAt = 0;
 const boxAround = ({ sx, sy }, tall) => ({ left: sx - tall * 0.4, right: sx + tall * 0.4, top: sy - tall * 0.7, bottom: sy + tall * 0.7 });
 function placeToasts(targets = null) {
   placedAt = Date.now();
-  const dock = $("#dock"), him = lastView && ownAgent(lastView)?.drawn ? window.__smFigure?.() : null;
+  const dock = $("#dock"), him = lastView && ownAgent(lastView) ? window.__smFigure?.() : null;
   if (!him || !toastEls.size) { dock.dataset.toasts = PLACES[0]; return; }
   const people = targets ?? renderer.overlay().aims.map((a) => boxAround(a, him.bottom - him.top));
   const fixed = [...document.querySelectorAll("#hud button, #evac, #standoff, #mission-banner, #down, #step:not(.nowhere), .overlay, #hud .pill, #minimap")].filter((el) => el.checkVisibility()).map((el) => el.getBoundingClientRect());
-  const boxes = PLACES.map((at) => { dock.dataset.toasts = at; return $("#toasts").getBoundingClientRect(); });
+  // The line about the connection stands on top of them, and goes where they push it.
+  const boxes = PLACES.map((at) => { dock.dataset.toasts = at; return ["#toasts", "#offline"].map((id) => $(id).getBoundingClientRect()); });
   dock.dataset.toasts = placeFor(boxes, [him, ...people, ...fixed]);
 }
 window.__smPlaceToasts = placeToasts;      // for the gate: with targets where it says
+window.__smSay = (text) => addToast(text, false);                // for the gate: a message when it is wanted
+window.__smHush = () => { toasts.clear(); showToasts(); };      // for the gate: what was said is read
 function showToasts() {
   const { shown, next } = toasts.at(toastRoom(), Date.now());
   for (const [id, el] of toastEls) if (!shown.some((x) => x.id === id)) { el.remove(); toastEls.delete(id); }

@@ -14,6 +14,9 @@ import { siteRoles, objectiveCell, siteRole, burnedGuidance, pinnedCells, coverS
 import { mark, terrain } from "./assets.js";
 import { detectionMark } from "./asset_resolver.js";
 
+// By the way he looks: longer than it is wide, or the point is not to be told from a corner.
+const TRIANGLE = { 0: [[3.6, 0], [-2, 2], [-2, -2]], 2: [[0, -3.6], [2, 2], [-2, 2]], 4: [[-3.6, 0], [2, 2], [2, -2]], 6: [[0, 3.6], [2, -2], [-2, -2]] };
+
 export function createMinimap(canvas) {
   const ctx = canvas.getContext("2d");
   let tiles = null, baked = null, bakedSize = 0;
@@ -128,12 +131,14 @@ export function createMinimap(canvas) {
       // a ring. At radar scale a 1.6px dot changing hue is simply not something
       // a player notices while doing anything else.
       for (const p of view.patrols) {
-        if (!p.alerted) { shape(p.x, p.y, mark("patrol"), [[0, -2.6], [2.4, 1.8], [-2.4, 1.8]]); continue; }
+        const x = p.x + p.offX / 256, y = p.y + p.offY / 256;
+        // The point of the triangle is where he looks (Q80).
+        if (!p.alerted) { shape(x, y, mark("patrol"), TRIANGLE[p.facing]); continue; }
         const pulse = 1 + 0.25 * Math.sin(view.tick / 2);
-        dot(p.x, p.y, mark("patrolAlert"), 2.6 * pulse);
+        dot(x, y, mark("patrolAlert"), 2.6 * pulse);
         ctx.strokeStyle = mark("patrolAlert"); ctx.lineWidth = 1.2;
         ctx.beginPath();
-        ctx.arc(p.x * s, p.y * s, 5.2 * pulse, 0, Math.PI * 2);
+        ctx.arc(x * s, y * s, 5.2 * pulse, 0, Math.PI * 2);
         ctx.stroke();
       }
       // Cameras on the radar too: knowing WHERE the watched ground is, is half

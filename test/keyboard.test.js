@@ -147,7 +147,8 @@ test("SCENE: the mark is of a figure's size and no cell's, and at no zoom under 
 const bothOpen = (stage, [width, height], him, mark, note) => {
   for (const [who, [x, y]] of Object.entries({ him, mark })) {
     const { sx, sy } = stage.client.groundOnScreen(x + 0.5, y + 0.5);
-    assert.ok(Math.abs(sx - width / 2) <= width * 0.275 && Math.abs(sy - height / 2) <= height * 0.34, `${note}: ${who} at ${sx.toFixed()},${sy.toFixed()} of ${width}x${height}`);
+    // Between the stacks, under the top row, off the lower edge (CF-12).
+    assert.ok(Math.abs(sx - width / 2) <= width * 0.275 && sy >= 56 && sy <= height - 12, `${note}: ${who} at ${sx.toFixed()},${sy.toFixed()} of ${width}x${height}`);
   }
 };
 
@@ -191,7 +192,7 @@ test("SCENE: and in a compound", async () => {
     settle(stage, v);
     for (const [x, y] of [[3, 3], [20, 5]]) {
       const { sx, sy } = stage.client.inAreaOnScreen(x + 0.5, y + 0.5);
-      assert.ok(Math.abs(sx - 320) <= 640 * 0.275 && Math.abs(sy - 180) <= 360 * 0.34, `view ${turn}: ${x},${y} at ${sx.toFixed()},${sy.toFixed()}`);
+      assert.ok(Math.abs(sx - 320) <= 640 * 0.275 && sy >= 56 && sy <= 348, `view ${turn}: ${x},${y} at ${sx.toFixed()},${sy.toFixed()}`);
     }
     stage.client.setMark(null);
     settle(stage, v);
@@ -216,6 +217,19 @@ test("SCENE: the player's own zoom wins over that, and then the mark is what sta
   stage.client.setMark({ x: 24, y: 12 });
   settle(stage, v);
   assert.ok(seen(24, 12) && seen(16, 16));
+});
+
+test("SCENE: a mark in the open part of the picture moves nothing at all", async () => {
+  const stage = await flat(), v = view();
+  settle(stage, v);
+  stage.client.zoomBy(8 / stage.client.inspect().shownCells);      // near enough at that zoom
+  settle(stage, v);
+  const before = stage.client.groundOnScreen(16.5, 16.5), cells = stage.client.inspect().shownCells;
+  stage.client.setMark({ x: 16, y: 15 });
+  settle(stage, v);
+  const after = stage.client.groundOnScreen(16.5, 16.5);
+  assert.equal(stage.client.inspect().shownCells, cells);
+  assert.ok(Math.hypot(after.sx - before.sx, after.sy - before.sy) < 1, JSON.stringify({ before, after }));
 });
 
 test("near him the picture does not move for the mark, and where both cannot be had the mark wins", () => {

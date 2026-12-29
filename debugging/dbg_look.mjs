@@ -8,7 +8,7 @@ import { join as joinPath } from "node:path";
 import { spawn } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
 
-const PORT = 8991;
+const PORT = Number(process.env.PROBE_PORT ?? 8991);
 // TICK_MS for the same reason the gates use it: SwiftShader cannot render a
 // 10Hz 1280x800 diorama and service automation at once, and the detail pass
 // made frames heavier. A still photograph does not care about pacing.

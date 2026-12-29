@@ -6,7 +6,7 @@
 
 import { hash2 } from "./terrain3d.js";
 
-export const NOISE_SECONDS = 3, SILENT = 0.0001;
+const NOISE_SECONDS = 3, SILENT = 0.0001;
 
 // Noise is kept per context: white, or tilted down by 6 dB (brown) or about half of that (pink).
 const kept = new WeakMap();

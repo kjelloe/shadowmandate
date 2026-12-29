@@ -7,7 +7,9 @@
 import {
   AGENT_ACTIVE, AGENT_DOWNED, STANCE_SNEAK, STANCE_MOVE, STANCE_HURRY,
 } from "./state.js";
-import { speedMultiplier, isPassable } from "./terrain.js";
+import { speedMultiplier, isPassable, T_STREET } from "./terrain.js";
+import { isDisrupted } from "./access.js";
+import { walk, headingTo } from "./walk.js";
 import { tileAt } from "./state.js";
 import { findPath } from "./pathfind.js";
 import { loadedSpeedMul } from "./upgrades.js";
@@ -158,30 +160,47 @@ export function stepAgent(state, cfg, agent) {
   if (f >= 0) agent.facing = f;
 }
 
-// Patrols walk their fixed circuit, unless they have been alerted to a
-// position — then they converge on it, and go back to the circuit after.
-export function stepPatrol(state, cfg, patrol) {
-  if (patrol.alertTicks > 0) {
-    patrol.alertTicks -= 1;
-    if (patrol.targetX >= 0) {
-      const dx = Math.sign(patrol.targetX - patrol.x);
-      const dy = Math.sign(patrol.targetY - patrol.y);
-      // Converge one axis per tick; patrols are deliberately not fast.
-      if (state.tick % 2 === 0) {
-        if (dx !== 0 && passableFor(state, patrol.x + dx, patrol.y)) patrol.x += dx;
-        else if (dy !== 0 && passableFor(state, patrol.x, patrol.y + dy)) patrol.y += dy;
-      }
-      if (patrol.x === patrol.targetX && patrol.y === patrol.targetY) {
-        patrol.targetX = -1; patrol.targetY = -1;
-      }
-    }
-    return;
+// A patrol walks its round. Called to a place it goes there by the streets, waits until the call
+// is over (`alertTicks`), and walks back to where it left its round.
+export function stepPatrol(state, pace, patrol) {
+  if (isDisrupted(patrol, state.tick)) return;
+  const called = patrol.alertTicks > 0;
+  if (called) patrol.alertTicks -= 1;
+  walk(patrol, called ? chaseSpeed(state, pace, patrol) : pace.patrol.round,
+    () => (called ? headingToCall(state, patrol) : headingOnRound(state, patrol)));
+}
+
+// The number in the data is for a street. Slower ground slows him as it slows the man he is after
+// (`stepSpeed`), or he would outrun HURRY in a yard.
+function chaseSpeed(state, pace, patrol) {
+  return Math.trunc((pace.patrol.alerted * speedMultiplier(tileAt(state.map, patrol.x, patrol.y)))
+    / speedMultiplier(T_STREET));
+}
+
+function headingToCall(state, patrol) {
+  if (patrol.targetX >= 0 && patrol.x === patrol.targetX && patrol.y === patrol.targetY) {
+    patrol.targetX = -1; patrol.targetY = -1;
   }
-  if (!patrol.route.length) return;
-  if (state.tick % 3 !== 0) return; // patrol cadence: one cell every 3 ticks
-  patrol.routeIdx = (patrol.routeIdx + 1) % patrol.route.length;
-  const step = patrol.route[patrol.routeIdx];
-  patrol.x = step.x; patrol.y = step.y;
+  return patrol.targetX < 0 ? -1 : headingByStreet(state, patrol, patrol.targetX, patrol.targetY);
+}
+
+function headingOnRound(state, patrol) {
+  const { route } = patrol;
+  if (!route.length) return -1;
+  let next = (patrol.routeIdx + 1) % route.length;
+  if (patrol.x === route[next].x && patrol.y === route[next].y) {
+    patrol.routeIdx = next;
+    next = (next + 1) % route.length;
+  }
+  const left = route[patrol.routeIdx];
+  if (patrol.x !== left.x || patrol.y !== left.y) return headingByStreet(state, patrol, left.x, left.y);
+  return headingTo(patrol.x, patrol.y, route[next].x, route[next].y);
+}
+
+// Asked once for every cell he walks, so the way is looked for anew instead of kept.
+function headingByStreet(state, patrol, x, y) {
+  const [step] = findPath(state.map, patrol.x, patrol.y, x, y);
+  return step ? headingTo(patrol.x, patrol.y, step.x, step.y) : -1;
 }
 
 // ── Vehicles (S02, D34) ───────────────────────────────────────────────────
@@ -244,9 +263,4 @@ export function vehicleSpeedFor(agent, state, vehiclesCfg) {
   const vehicle = state.vehicles.find((v) => v.id === agent.vehicleId);
   if (!vehicle) return null;
   return vehiclesCfg[VEHICLE_KINDS[vehicle.kind]] ?? null;
-}
-
-function passableFor(state, x, y) {
-  const t = tileAt(state.map, x, y);
-  return t >= 0 && speedMultiplier(t) > 0;
 }

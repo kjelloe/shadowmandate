@@ -5,6 +5,7 @@
 //   ONLY=commercial,port HOURS=night,rain …             # some of them
 //   QUARTER=2 ZOOM=6 W=390 H=844 PIXEL=1 …              # another view, zoom, screen, the pixel look
 //   CAST=1 …                                            # with people about: rivals, patrols, passers-by
+//   FACES=1 QUARTER=0..3 …                              # four patrols: east, north, west, south, the second called out
 //   MOMENTS=1 …                                         # a shot, a miss, the dropship, the way out, stunned
 //   AREA=1 …                                            # the four kinds of compound instead
 //   CLIENT_DIR=/old/client …                            # another client
@@ -44,8 +45,8 @@ function cast(tiles, a, cx, cy) {
   return {
     rivals: [{ id: 90, firmId: 1, ...at(1, 0.6, 0.6), facing: 5, state: 1, detection: 0, drawn: 3, protected: 0 },
       { id: 91, firmId: 1, ...at(2, 0.3, 0.7), facing: 2, state: 2, detection: 2, drawn: 0, protected: 0 }],
-    patrols: [{ id: 1, ...cell(0), alerted: 0, disabled: 0 }, { id: 2, ...cell(2), alerted: 1, disabled: 0 }, { id: 3, ...cell(3), alerted: 0, disabled: 1 }],
-    civilians: [0, 1, 1, 2, 3, 4].map((c, i) => ({ id: i + 1, ...cell(c), facing: (i * 3) % 8, fleeing: i === 5 ? 1 : 0 })),
+    patrols: [{ id: 1, ...cell(0), offX: 0, offY: 0, facing: 0, alerted: 0, disabled: 0 }, { id: 2, ...cell(2), offX: 0, offY: 0, facing: 2, alerted: 1, disabled: 0 }, { id: 3, ...cell(3), offX: 0, offY: 0, facing: 4, alerted: 0, disabled: 1 }],
+    civilians: [0, 1, 1, 2, 3, 4].map((c, i) => ({ id: i + 1, ...cell(c), offX: 0, offY: 0, facing: (i * 3) % 8, fleeing: i === 5 ? 1 : 0 })),
     agents: [{ id: 0, state: 1, x: a.x, y: a.y, targetX: a.x, targetY: a.y, facing: 6, stance: 1, detection: 0, insideAreaId: -1, insideBuildingId: -1, contractIds: [], drawn: 0, aim: [], protectedTicks: 0 }],
   };
 }
@@ -98,6 +99,12 @@ try {
       a.x = Math.round(spot.x * 256); a.y = Math.round(spot.y * 256); a.targetX = a.x; a.targetY = a.y;
       const view = { ...buildView(state, 0, state.rules.detection), tick: Number(env.TICK ?? 4000) };
       if (env.CAST === "1") Object.assign(view, cast(tiles, a, Math.floor(spot.x), Math.floor(spot.y)));
+      if (env.FACES === "1") {
+        const [cx, cy] = [Math.floor(spot.x), Math.floor(spot.y)], road = [];
+        for (let d = 1; d < 5; d++) for (const [dx, dy] of [[d, 0], [-d, 0], [0, d], [0, -d]]) if ([1, 6].includes(tiles[(cy + dy) * SIZE + cx + dx])) road.push([cx + dx, cy + dy]);
+        view.patrols = [0, 2, 4, 6].map((facing, i) => ({ id: i + 1, x: road[i][0], y: road[i][1], offX: 0, offY: 0, facing, alerted: i === 1 ? 1 : 0, disabled: 0 }));
+        view.civilians = []; view.rivals = [];
+      }
       if (env.MOMENTS === "1") {
         const cell = { x: Math.floor(spot.x), y: Math.floor(spot.y) }, c = cast(tiles, a, cell.x, cell.y), foe = { ...c.rivals[0], facing: 1 };
         const me = { ...c.agents[0], drawn: 3, aim: [] }, base = { ...view, agents: [me], rivals: [foe], patrols: [], civilians: [], hq: null, buildings: [] };
@@ -106,7 +113,7 @@ try {
         for (const [name, v, moment] of [
           ["shot", base, { shot: { ...shot, hit: 1 } }], ["after", base, { shot: { ...shot, hit: 1 }, after: 130 }], ["miss", base, { shot: { ...shot, hit: 0 }, after: 60 }],
           ["ship", { ...base, rivals: [] }, { ship: { offsetCells: 0, height: 0.875, phase: "hover" }, at: cell }], ["inbound", { ...base, rivals: [] }, { ship: { offsetCells: -0.8, height: 1.2, phase: "inbound" }, at: cell }],
-          ["evac", { ...base, rivals: [], hq }, null], ["stunned", { ...base, rivals: [], patrols: [{ id: 3, ...cell, alerted: 0, disabled: 1 }] }, null]]) {
+          ["evac", { ...base, rivals: [], hq }, null], ["stunned", { ...base, rivals: [], patrols: [{ id: 3, ...cell, offX: 0, offY: 0, facing: 4, alerted: 0, disabled: 1 }] }, null]]) {
           const r = await page.evaluate((o) => window.photo(o), { view: v, hour: { dark: 1, dusk: 0 }, zoom: env.ZOOM ? Number(env.ZOOM) : 2.6, w: W, h: H, moment });
           writeFileSync(join(ROOT, `${OUT}-moment-${name}.png`), Buffer.from(r.png.split(",")[1], "base64"));
         }

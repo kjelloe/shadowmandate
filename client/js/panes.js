@@ -16,6 +16,14 @@ export function pictureShift({ width, height, left = 0, pane = null }) {
   return { x: 0, y: Math.round(Math.min(0, pane.top - ABOVE - height / 2)) };
 }
 
+// Where the arrow has no place, the line at the top says which way it is (CF-12). It goes on
+// saying so for a while: the longer line may take the arrow's place, and the two would swap for ever.
+const KEEP_MS = 3000;
+export function createWayInWords() {
+  let until = -Infinity;
+  return (hasPlace, now) => { if (!hasPlace) until = now + KEEP_MS; return now < until; };
+}
+
 // Where the arrow to the objective stands: as far from the middle as it can be without lying
 // on somebody he could shoot at or over anything of the page (CF-10), or null. `clear`: who has
 // to be seen; `behind`: the boxes of what stands over the picture; `label`: the size of what is
