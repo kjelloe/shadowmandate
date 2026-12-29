@@ -17,7 +17,7 @@ import { existsSync, mkdirSync, openSync, readdirSync, readFileSync, readlinkSyn
 import { basename, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs, parseEnv } from "node:util";
-import { beforeDeploy, checkUser, deleteOld, dayOf, restoreCopy, writeCopy } from "../../server/copies.js";
+import { beforeDeploy, deleteOld, dayOf, restoreCopy, writeCopy } from "../../server/copies.js";
 import { holderOf, stillRuns, takeLock } from "../../server/lock.js";
 import { serverPaths } from "../../server/paths.js";
 import { inWords, preflight } from "../../server/preflight.js";
@@ -40,7 +40,7 @@ class Refused extends Error {}
 const refuse = (why) => { throw new Refused(why); };
 
 function configured(file) {
-  if (!existsSync(file)) refuse(`${file} is not there. Copy tools/deploy/deploy.example.env to it and fill it in`);
+  if (!existsSync(file)) refuse(`${file} is not there. RUNNING.md, "8. The first deploy", says how it is made`);
   const config = { ...DEFAULTS, ...parseEnv(readFileSync(file, "utf8")) };
   const missing = NEEDED.filter((name) => !config[name]);
   if (missing.length) refuse(`${file} does not say ${missing.join(", ")}`);
@@ -66,7 +66,8 @@ class Deploy {
     this.config = config;
     this.env = parseEnv(readFileSync(config.SERVER_ENV, "utf8"));
     this.paths = serverPaths(this.env, SOURCE);
-    this.url = `http://127.0.0.1:${this.env.PORT || 8080}`;
+    const { LISTEN, PORT } = this.env, host = !LISTEN || LISTEN === "0.0.0.0" || LISTEN === "::" ? "127.0.0.1" : LISTEN;
+    this.url = `http://${host.includes(":") ? `[${host}]` : host}:${PORT || 8080}`;
     this.releases = join(config.DEPLOY_DIR, "releases");
     this.current = join(config.DEPLOY_DIR, "current");
     this.log = join(config.DEPLOY_DIR, "start.log");
@@ -92,9 +93,7 @@ class Deploy {
     say(`running    ${this.running ? `${version?.commit ?? "a server that does not answer"}, ${version?.ruleset ?? "era unknown"}, process ${this.holder.pid}` : "nothing"}`);
     say(`to deploy  ${this.commit}, ${this.era}`);
     say(this.previous ? `to go back ${this.previous}` : "to go back NOTHING: there is no other release here, so a version that is not well stays down");
-    // The way back writes the ledger, and must not fail for that when it is needed.
-    try { checkUser(this.paths); } catch (err) { refuse(err.message); }
-    const found = preflight({ env: { ...this.env, COMMIT: this.commit }, root: this.release(this.commit) });
+    const found = preflight({ env: { ...this.env, COMMIT: this.commit }, root: this.release(this.commit), file: this.config.SERVER_ENV });
     say(inWords(found));
     if (found.some((f) => f.level === "stop")) refuse("the check of this machine says STOP");
   }
@@ -120,6 +119,7 @@ class Deploy {
     say(`NEW ERA    ${before} -> ${this.era}: every sortie in the field ends, with its cache. Banks, upgrades, tiers, Firms and the day of the season stay`);
     if (await this.isAsleep()) return say("           The city sleeps, so there is none");
     if (args["end-sorties"]) return say("           Somebody is there. --end-sorties: not waiting for him");
+    if (!this.running) refuse("somebody was in the city when its server stopped, and in a stopped one nobody goes home. --end-sorties goes on");
     if (!args["wait-for-sleep"]) refuse("somebody is in the city. --wait-for-sleep waits until nobody is, --end-sorties does not wait");
     if (args.go) await this.waitForSleep();
   }

@@ -10,6 +10,7 @@ import { serverPaths } from "./paths.js";
 const paths = serverPaths(process.env), [name] = process.argv.slice(2);
 
 function list() {
+  if (!process.env.LEDGER_PATH) console.log("LEDGER_PATH is not set, so this looks at the ledger of this checkout");
   const copies = listCopies(paths);
   console.log(`${paths.ledger}: ${copies.length} copies in ${paths.copies}`);
   for (const { name, isWhole, wrong, at, era, bytes } of copies) {

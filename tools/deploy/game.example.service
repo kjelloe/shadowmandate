@@ -1,4 +1,5 @@
-# A systemd unit that goes with tools/deploy/deploy.mjs. Everything in <> is yours to fill in.
+# The systemd unit that goes with tools/deploy/deploy.mjs. RUNNING.md, "5. The unit", fills in
+# what stands in <> and installs it.
 [Unit]
 Description=Shadow Mandate
 Wants=network-online.target time-sync.target
@@ -6,17 +7,42 @@ After=network-online.target time-sync.target
 
 [Service]
 User=<user>
-WorkingDirectory=<DEPLOY_DIR>/current
-EnvironmentFile=<SERVER_ENV>
-EnvironmentFile=<DEPLOY_DIR>/current/release.env
-ExecStart=<path to node> server/index.js
+WorkingDirectory=<base>/game/current
+EnvironmentFile=<base>/server.env
+# COMMIT, written by the deploy. The later file wins.
+EnvironmentFile=<base>/game/current/release.env
+ExecStart=<node> server/index.js
 Restart=on-failure
 RestartSec=5
 # SIGTERM saves the world. SIGKILL would lose what came after the last save, so systemd
 # never sends it: the deploy waits, and says so if the server does not go.
 KillSignal=SIGTERM
 SendSIGKILL=no
+
+# Only this machine, where the proxy is, reaches the port. A proxy elsewhere: add its address.
+IPAddressDeny=any
+IPAddressAllow=localhost
+
+# It writes in the folder of the ledger and nowhere else. COPIES_PATH in another place: add it.
+ProtectSystem=strict
+ReadWritePaths=<base>/data
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+UMask=0077
 NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+ProtectControlGroups=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+# Left out on purpose. ProtectProc, PrivatePIDs and ProtectHostname: the lock of the ledger
+# tells by process and host name whether its server still runs. MemoryDenyWriteExecute: node
+# compiles while it runs.
 
 [Install]
 WantedBy=multi-user.target

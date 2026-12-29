@@ -45,7 +45,7 @@ function orStop(begin) {
 }
 
 const rules = loadRuleset();
-const { port: PORT, seed: SEED, size: SIZE, tickMs: TICK_MS } = orStop(() => serverSettings(process.env));
+const { port: PORT, listen: LISTEN, seed: SEED, size: SIZE, tickMs: TICK_MS } = orStop(() => serverSettings(process.env));
 const COMMIT = orStop(() => commitName(process.env, ROOT));
 const LIMITS = orStop(() => serverLimits(rules, process.env));
 const STREET_ATTACKS = orStop(() => streetAttacksSetting(rules, process.env.STREET_ATTACKS));
@@ -302,7 +302,7 @@ process.on("uncaughtException", (err) => {
 });
 // ws passes on what goes wrong with the HTTP server.
 wss.on("error", (err) => {
-  console.error(`cannot serve on port ${PORT}: ${err.message}`);
+  console.error(`cannot serve on port ${PORT}${LISTEN ? ` of ${LISTEN}` : ""}: ${err.message}`);
   process.exit(1);
 });
 
@@ -325,9 +325,9 @@ for (const signal of ["SIGTERM", "SIGINT"]) {
 
 // The world comes after the port: a server that cannot have it must not touch the files
 // of the one that does.
-http.listen(PORT, () => {
+http.listen(PORT, LISTEN, () => {
   console.log(`Shadow Mandate — ruleset ${rules.version}, commit ${COMMIT ?? "unknown"}`);
-  console.log(`  http://localhost:${PORT}   (world "${WORLD_ID}", seed ${SEED}, ${SIZE}x${SIZE})`);
+  console.log(`  http://${LISTEN && !LISTEN.includes(":") ? LISTEN : "localhost"}:${PORT}   (world "${WORLD_ID}", seed ${SEED}, ${SIZE}x${SIZE})`);
   try {
     const world = getWorld(WORLD_ID);
     console.log(`  season ${world.seasonNumber}, tick ${world.base.tick}, hash ${hashState(world.base)}`);

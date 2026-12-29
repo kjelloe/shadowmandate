@@ -5,9 +5,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, symlinkSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { parseEnv } from "node:util";
 import { CMD_DROP_IN } from "../engine/commands.js";
 import { holderOf, stillRuns } from "../server/lock.js";
+import { preflight } from "../server/preflight.js";
 import { connect, endsBefore, freePort, tempDir, until } from "./live_server.js";
 
 const ROOT = new URL("..", import.meta.url).pathname;
@@ -98,7 +100,7 @@ test("without --go it says what it would do and does nothing; the first one, and
 });
 
 test("a new version that is not well: back to the old one, with ledger and city as they were", async (t) => {
-  const { dir, port, commit, deploy, ask, current } = await place(t), one = commit();
+  const { dir, port, commit, deploy, ask, current, holder } = await place(t, { WAIT_MINUTES: 0.1 }), one = commit();
   assert.equal((await deploy("--go")).code, 0);
   const he = await connect(port);
   await land(he);
@@ -118,6 +120,13 @@ test("a new version that is not well: back to the old one, with ledger and city 
   const again = await connect(port, he.welcome.token);
   assert.ok(again.welcome.view.agents.length, "the save the new one put aside was not put back");
   assert.ok(readdirSync(join(dir, "data")).some((f) => f.startsWith("ledger.replaced-")), "what the new one wrote is kept");
+
+  // In a city that stands still nobody ever falls asleep.
+  process.kill(holder().pid, "SIGTERM");
+  await until("its end", () => !holder());
+  const { code: refused, said: why } = await deploy("--go", "--wait-for-sleep");
+  assert.equal(refused, 1, why);
+  assert.match(why, /stopped.*--end-sorties goes on/);
 });
 
 test("a new version that does not even start", async (t) => {
@@ -177,11 +186,12 @@ test("a server that goes without having saved: the old version goes on, and he i
 test("what is missing in the configuration, or stops the check, is said before anything happens", async (t) => {
   const { dir, commit, deploy } = await place(t);
   commit();
-  writeFileSync(join(dir, "server.env"), "PORT=abc\n");
+  writeFileSync(join(dir, "server.env"), "PORT=abc # mine\n");
   const { code, said } = await deploy("--go");
   assert.equal(code, 1);
   assert.match(said, /STOP +LEDGER_PATH/);
   assert.match(said, /PORT must be/);
+  assert.match(said, /STOP +environment/);
   assert.ok(!existsSync(join(dir, "game")));
   writeFileSync(join(dir, "deploy.env"), "DEPLOY_DIR=/x\n");
   const less = await deploy();
@@ -195,6 +205,33 @@ test("the example is a whole configuration, and holds nobody's", () => {
   const [, needed] = code.match(/const NEEDED = \[([^\]]*)\]/), [, defaults] = code.match(/const DEFAULTS = \{([\s\S]*?)\n\};/);
   const known = [...needed.matchAll(/"(\w+)"/g), ...defaults.matchAll(/^\s*(\w+):/gm)].map((m) => m[1]);
   assert.deepEqual([...example.matchAll(/^(\w+)=/gm)].map((m) => m[1]).sort(), [...known, "STOP_COMMAND"].sort());
-  for (const [, value] of example.matchAll(/^(?:DEPLOY_DIR|SERVER_ENV)=(.*)$/gm)) assert.match(value, /^\/path\/to\//);
+  for (const [, value] of example.matchAll(/^(?:DEPLOY_DIR|SERVER_ENV)=(.*)$/gm)) assert.match(value, /^<base>\//);
   assert.match(readFileSync(join(ROOT, ".gitignore"), "utf8"), /^tools\/deploy\/deploy\.env$/m);
+});
+
+const example = (name) => readFileSync(join(ROOT, "tools/deploy", name), "utf8");
+const namesIn = (text) => [...text.matchAll(/`([A-Z][A-Z_]+)`/g)].map((m) => m[1]);
+
+test("the server's example has every setting there is, and none set that must not be", async (t) => {
+  const text = example("server.example.env"), running = readFileSync(join(ROOT, "RUNNING.md"), "utf8");
+  const [table] = running.match(/^\| Environment[\s\S]*?\n\n/m), rows = table.split("\n").flatMap((row) => namesIn(row.split("|")[1] ?? ""));
+  const lines = [...text.matchAll(/^#?([A-Z_]+)=/gm)].map((m) => m[1]);
+  assert.ok(rows.length > 20);
+  assert.deepEqual([...lines].sort(), [...rows].sort());
+  const set = parseEnv(text.replaceAll("<base>", tempDir(t)));
+  for (const name of ["SEAT_SECRET", "TICK_MS", "SAVE_PATH", "CODE_KEY_PATH", "COMMIT"]) assert.ok(!(name in set), name);
+  const file = join(tempDir(t), "server.env");
+  writeFileSync(file, text);
+  assert.deepEqual(preflight({ env: { ...set, COMMIT: "0123456789ab" }, file, isTaken: () => false }).filter((f) => f.level === "stop"), []);
+});
+
+test("unit, deploy and server mean the same places, and the unit keeps what the lock looks at", () => {
+  const settings = {}, server = parseEnv(example("server.example.env")), deploy = parseEnv(example("deploy.example.env"));
+  for (const [, name, value] of example("game.example.service").matchAll(/^(\w+)=(.*)$/gm)) (settings[name] ??= []).push(value);
+  const current = `${deploy.DEPLOY_DIR}/current`;
+  assert.deepEqual(settings.WorkingDirectory, [current]);
+  assert.deepEqual(settings.EnvironmentFile, [deploy.SERVER_ENV, `${current}/release.env`]);
+  assert.deepEqual(settings.ReadWritePaths, [dirname(server.LEDGER_PATH)]);
+  assert.deepEqual([settings.KillSignal, settings.SendSIGKILL], [["SIGTERM"], ["no"]]);
+  for (const name of ["ProtectProc", "PrivatePIDs", "ProtectHostname", "MemoryDenyWriteExecute"]) assert.ok(!(name in settings), name);
 });

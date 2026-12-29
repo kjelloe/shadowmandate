@@ -141,16 +141,23 @@ test("a key that is missing is named, and no other one is made in its place", (t
 
 test("a setting that is no number, or none that can be, stops the server and is named", async (t) => {
   const good = { PORT: 8080, SEED: 4711, SIZE: 64, TICK_MS: 100 };
-  assert.deepEqual(serverSettings({}), { port: 8080, seed: 4711, size: 64, tickMs: 100 });
-  assert.deepEqual(serverSettings({ PORT: "9000", SEED: "0", SIZE: "128", TICK_MS: "20" }), { port: 9000, seed: 0, size: 128, tickMs: 20 });
+  assert.deepEqual(serverSettings({}), { port: 8080, listen: undefined, seed: 4711, size: 64, tickMs: 100 });
+  assert.deepEqual(serverSettings({ PORT: "9000", SEED: "0", SIZE: "128", TICK_MS: "20" }), { port: 9000, listen: undefined, seed: 0, size: 128, tickMs: 20 });
   assert.deepEqual(serverSettings({ PORT: "", SEED: "" }).port, good.PORT, "set to nothing is not set");
   const wrong = { PORT: ["abc", "0", "70000", "80.5", "-1"], SEED: ["abc", "-1", "1e3", "4294967296"], SIZE: ["7", "abc", "0", "65", "1000"],
-    TICK_MS: ["abc", "0", "-5", "0.5", " ", "99999999"] };
+    TICK_MS: ["abc", "0", "-5", "0.5", " ", "99999999"], LISTEN: ["localhost", "127.0.0", "eth0", "*"] };
   for (const [name, values] of Object.entries(wrong)) for (const value of values) {
     assert.throws(() => serverSettings({ [name]: value }), new RegExp(`${name} .*"${value}"`), `${name}=${value}`);
   }
   for (const [name, [value]] of Object.entries(wrong)) isClear(await start(t, tempDir(t), { [name]: value }), new RegExp(name));
   isClear(await start(t, tempDir(t), { SAVE_SECONDS: "often" }), /SAVE_SECONDS/);
+});
+
+test("Q170: told to listen on one address, nobody reaches the server on another", async (t) => {
+  const asked = async (port, address) => { try { return (await fetch(`http://${address}:${port}/health`)).ok; } catch { return false; } };
+  const open = await hostedServer(t), closed = await hostedServer(t, { LISTEN: "127.0.0.1" });
+  assert.deepEqual([await asked(open.port, "127.0.0.1"), await asked(open.port, "127.0.0.2")], [true, true], "unset, it is as before: a phone in the house can play");
+  assert.deepEqual([await asked(closed.port, "127.0.0.1"), await asked(closed.port, "127.0.0.2")], [true, false]);
 });
 
 // ── What is left of a season ───────────────────────────────────────────────
