@@ -4,9 +4,9 @@ Drop-in/drop-out covert-ops game. Sibling of Fireline Command
 (`~/GIT/firepower` — the fork source, never modified from here).
 
 **Status (2026-12-29): M0–M6 and M8 complete, M7 done but for the deploy (7e) and native GPU perf (7f),
-which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1487 green, era
+which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1490 green, era
 `sm-era-16`**, plus four browser gates (`smoke`, `ui`, `mobile`, `gallery`). **What is next, in which order,
-and what a public server still needs: `specs/10`, sections 12 and 13.** What was built when, and why: `dev-log.md`;
+and what a public server still needs: `specs/10`, section 14 (the plan) and 12.3 (the deploy).** What was built when, and why: `dev-log.md`;
 which ruling is which: `specs/01` (D1–D94).
 
 **All battery baselines before era 12 are void.** The last battery ran on era 3; `0006-pacing` was withdrawn
@@ -104,7 +104,7 @@ once, and bought the same man out 26 times into the same patrol.
 
 ## Read first
 
-1. `specs/00_document_index.md` — document map, rulings D1–D92
+1. `specs/00_document_index.md` — document map, rulings D1–D94
 2. `plan-version1.md` — the operational plan (milestones M0–M7, gates)
 3. `plan-implementation-order.md` — slice-by-slice execution order, per-milestone
    STATUS markers (battery lane: `batch/README.md`)
@@ -444,7 +444,7 @@ what) · `admit`, `socket`, `session`, `population` (seats, tabs, the band) ·
 `feel_probe` (the probe's own arithmetic) · `money`, `before_he_lands`, `silent_line`, `line`, `kept_a_week`,
 `clock`, `one_server`, `hostile` (SV-3) · `copies`, `requests`, `preflight`, `deploy` (OP-1a) · `keyboard` (CF-9, CF-10) · `upgrades`,
 `hands`, `aim_by_name`, `engage`, `debts`, `page_era14` (era 14) · `kept_upgrades` (SV-4) · `hands_who_is_who` (D68 with a man on the ground),
-`rulings_era14` · `nobody_stands_still`, `ai_lets_go`, `refusals_say_no_more` (era 15) · `street_pace` (era 16: pace, rounds, a patrol's back, how it is drawn).
+`rulings_era14` · `nobody_stands_still`, `ai_lets_go`, `refusals_say_no_more` (era 15) · `street_pace` (era 16: pace, rounds, a patrol's back, how it is drawn) · `page_cf11`, `page_cf12`, `gates` (the harness of `ui` and `mobile`) · `docs_current` (ruling ranges and eras in the documents).
 
 ## Workflow
 

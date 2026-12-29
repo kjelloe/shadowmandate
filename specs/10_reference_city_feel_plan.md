@@ -1,8 +1,8 @@
 # 10 — Plan: a street worth walking down
 
-*Change plan, 2026-12-25, **ruled and partly built**. The rulings are D75–D85; where one of them and this
-text differ, the ruling holds. **Built:** CF-0 to CF-8, WH-0, WH-1 and the street guard WH-1b to WH-1f.
-**Not built:** CE-1 to CE-3, WH-2 to WH-4. Sections 1 to 7 are the plan as written, with the
+*Change plan, 2026-12-25, **ruled and partly built**. The rulings are D75–D94; where one of them and this
+text differ, the ruling holds. **Built:** CF-0 to CF-12, CE-1, WH-0, WH-1, the street guard WH-1b to WH-1f and WH-3a.
+**Not built:** CE-2, CE-3, SL-1, WH-2, WH-3, WH-4. **The current plan is section 14.** Sections 1 to 7 are the plan as written, with the
 numbers of the day before the first slice; **section 8.4 says what was built instead, and section 12 has the
 rest: what was built since, the order of what is left, and the list before a public deploy.** Follows
 `09_reference_squad_city_lessons.md`, which compared the whole game; this one covers the feel of the
@@ -1018,7 +1018,7 @@ audit after it Q106–Q110, which are open. The text of all of them is in `dev-q
 
 ## 12. What is built, what is left, and the list before a public deploy
 
-As of 2026-12-29, era `sm-era-14`, after a third audit at `3c85ffa` (the lists of all three are in the private `dev-log.md`;
+As of 2026-12-29, era `sm-era-16`, after a third audit at `3c85ffa` (the lists of all three are in the private `dev-log.md`;
 here only the subjects are named). Sizes are S, M, L relative to the slices already built.
 
 ### 12.1 What is built since section 8.4
@@ -1039,14 +1039,15 @@ here only the subjects are named). Sizes are S, M, L relative to the slices alre
 | **UP-1, WH-3a** | Three upgrades that work, hands that take time, aim by name, ENGAGE that draws, a pact that a shot ends, a charge that wants its man, rescues beside the board (D90) | `116aac1` | 2026-12-28 | `sm-era-14` |
 | **CF-11** | A man who lies in the street and what he can do; where every job is; advice in steps for whoever has never played, instead of a wall of text; words that were wrong or missing; one Norwegian word for each thing | `0cb01ab` | 2026-12-29 | — (needs `sm-era-15`) |
 | **FX-1** | Nobody stands still for good: the twelve rules of 13.2 (D92, D91 on Q160). 64 cities of 100 minutes with no Firm still for 20 and nobody bailed more than twice on one job; the reading of 300 cities in S14 | `b39482a` | 2026-12-29 | `sm-era-15` |
-| **CE-1** | The street at a person's pace, rounds without gaps, a patrol that has a back and shows which way it looks (3.2, Q62, Q80). Era 16; AI Firms are caught a fifth less often and do otherwise as before |
+| **CE-1** | The street at a person's pace, rounds without gaps, a patrol that has a back and shows which way it looks (3.2, Q62, Q80). Era 16; AI Firms are caught a fifth less often and do otherwise as before | `ca8b402` | 2026-12-29 | `sm-era-16` |
+| **CF-12** | Messages that keep clear of the operative in a low window, prices and pay in columns, what is missing for a purchase, plainer texts in both languages; `ui` in 66 s and `mobile` in 138 s with the same checks as before (it took 23 minutes) | `ca8b402` | 2026-12-29 | — |
 
-With that CF-0 to CF-8 are built, but for what CF-9 collects. The stop of 8.3 was held on pictures (the look is approved,
+With that CF-0 to CF-12 are built. The stop of 8.3 was held on pictures (the look is approved,
 D83); **nobody but its makers has walked in the city since, and nobody has listened to the sound.**
 
 ### 12.2 What is left, in the recommended order
 
-The slices before street pace are worked out in section 13.
+The slices before street pace are worked out in section 13. **The order from here is section 14**; where the two differ, 14 holds.
 
 "Now" means: touches no engine rule. `0006-pacing` was withdrawn on 2026-12-28 (D90), so nothing is queued. **While a battery
 is queued no engine era is pushed**: the worker runs what it pulls.
@@ -1069,7 +1070,7 @@ is queued no engine era is pushed**: the worker runs what it pulls.
 | 13 | **CE-3** Street plan | As in 8.2 | 7 read | L | Two batteries in one era | As in 8.2 | bump, battery | — |
 | 14 | **WH-4** Three more weapons | As in 8.2 | 12 played | M | — | As in 8.2 | bump, battery | — |
 
-- **Before the playtest can start:** 1, 2 and 3; they share no file but the two text catalogues (one owner at a time). **5 is built**. From 7 on everything waits for the playtest: it decides whether the street is the thing to work on.
+- **Before the playtest can start:** 1, 2 and 3; they share no file but the two text catalogues (one owner at a time). **5 is built**. 7 was built ahead of the playtest, because its pace is data and can still move. What waits for the playtest now: 14.2.
 - **Why 5 comes before the deploy:** an era bump afterwards costs every player his sortie (S10), and what it repairs should not meet strangers.
 - **Why 5 comes before the baseline:** in 9 of 64 cities of era 14 somebody stood still to the end, in 9 of the same 64 on era 13. Repaired later, it voids what CE-1 is measured against.
 - **What CE-1 needs:** FX-1, then a baseline of that era just before it, `pacing 300 60000`, from the batch worker or, as for eras 12 to 14, from local runs (S14); its own reading of the soft-soled boots, because a slower patrol that
@@ -1108,7 +1109,7 @@ is queued no engine era is pushed**: the worker runs what it pulls.
 - [x] Pictures by others no longer tracked (Q148, D86); the history still has them.
 - [ ] Suite, `smoke`, `ui`, `mobile` and `gallery` green on the commit that is deployed.
 
-## 13. The plan from here (2026-12-29)
+## 13. The plan up to street pace (2026-12-29, carried out but for the playtest and the deploy)
 
 What section 12.2 lists, worked out for the slices that come before street pace. Where this and a ruling differ, the
 ruling holds. Goal of the round: **a person can play an evening without getting stuck or wondering what happened**, and
@@ -1199,7 +1200,7 @@ About half an hour, better with a second person. Yes, no, or a word to each:
 7. The sound after ten minutes: does anything tire?
 8. A phone, upright and sideways. Safari or Firefox once.
 
-What changes with the answers: **1 decides how far CE-1 slows the street**; 2 to 4 go into a CF-12; 6 into the prices;
+What changes with the answers: **1 decides how far CE-1 slows the street**; 2 to 4 go into the next slice of the page; 6 into the prices;
 7 into the levels in the tokens.
 
 ### 13.6 CE-1 afterwards
@@ -1216,3 +1217,92 @@ hears less behind it add up. If the owner finds the street right as it is, CE-1 
 Nineteen numbers in `data/` without a reader and a dozen unused exports: each goes with the slice that touches its file.
 Large pictures in the repository: only on the owner's word, because taking them out of the history rewrites it. Q54, a
 band for the time to tier 3: after CE-1, when the pace is final.
+
+## 14. The plan from here (2026-12-29, after era 16)
+
+Goal: **the owner walks in the city and says what it lacks, a few friends play on a real server, and the street fills with
+people.** Until he has walked, only work that does not hang on his answer is started.
+
+### 14.1 Order
+
+| Step | Slice | Who | Era | Starts | Done when |
+|---|---|---|---|---|---|
+| 1a | **AI-2** AI Firms buy upgrades (Q161, D91); a stunned patrol does not keep a charge from being planted (Q175) | engine | `sm-era-17` | **running** | Bought by the command people use; S14's reading against era 16; arrival at tier 3 not worse beyond chance |
+| 1b | **CF-13** The warning beside PAY BAIL (Q176), three leftovers of small screens and zoom, a patrol's direction easier to see on pale paving | page | no | **running** | `ui` and `mobile`, each new check seen red first |
+| 1c | **A fourth audit**, of era 16 and CF-12, by somebody who built neither | audit | — | **running** | Every finding reproduced. A fault in the engine is repaired inside era 17, before it is pushed, so that it costs no era of its own |
+| 2 | **The playtest** | owner | — | **now** | 14.3 |
+| 3 | **CF-14** People that cost little to draw: the client's half of CE-2 | page | no | after 1b | 14.4 |
+| 4 | **SL-1** Honest lines (Q75, Q78) | engine | bump | after 1a is read | 14.5 |
+| 5 | What the playtest asks for: pace (Q173), rounds (Q174), prices, sound | both | bump only if a number of the engine moves | after 2 | 14.3 |
+| 6 | **OP-1** The deploy | owner, with help | no | after 2 and 5 | 12.3 all ticked |
+| 7 | **CE-2** The crowd, the engine's half | engine | bump | after 2, 3 | 8.2 |
+| 8 | WH-2, WH-3, CE-3, WH-4 | — | as in 12.2 | in that order | as in 12.2 |
+
+**What changed against 12.2, and why.** SL-1 goes before the crowd: it is small, ruled, and right whatever the playtest
+says. CE-2 is cut in two, because drawing forty people is its biggest risk and needs no rule of the engine. WH-3 stands
+before CE-3 as before.
+
+**Eras and the deploy.** From step 6 on every era ends the sorties of real people (S10). So SL-1 and what the playtest moves
+come before it, and afterwards eras are collected instead of pushed one by one. Proposed, not ruled: at most one a week.
+
+### 14.2 What waits for the owner, and what does not
+
+- **Waits for the playtest:** the pace and the rounds, CE-2's engine half, the deploy.
+- **Waits for the owner's hands:** the machine, `deploy.env`, the daily copies fetched by another machine, the key in a
+  password manager (12.3).
+- **Waits for nothing:** steps 1, 3 and 4.
+- **Stops the line and is asked:** a red gate that is no fault of the gate; arrival at tier 3 worse beyond chance; anything
+  that goes further than a ruling.
+
+### 14.3 The playtest
+
+Half an hour, better with a second person. First two minutes of walking in era 15 and two in era 16, with sound, then:
+
+1. **The pace of the street (Q173).** Pleasant, too slow, too empty? Beside the number as built (6) stand 4, 9 and 12.
+2. **The quiet edges (Q174).** Four patrols walk nearly one round, so three quarters of the streets never see one. Right, or dead?
+3. **Waiting for a gap.** At a site that patrols pass, the longest wait is a minute at the median and almost ten in one of ten. Tense, or dull?
+4. One job from the board to the bank. Was it always clear where to go?
+5. A fight with ENGAGE; going down once; a rescue or a bail. Clear what happened and what could be done?
+6. The shop: is any upgrade worth its price?
+7. The sound after ten minutes: does anything tire?
+8. A phone, upright and sideways. Safari or Firefox once.
+
+| Answer | What follows |
+|---|---|
+| 1: faster or slower | `data/pace.json`, one era, one reading |
+| 1: too empty | CE-2 goes before the deploy |
+| 2: dead | Two patrols in the middle and two round the edge; one era, a reading of its own, because the first way of a new player changes |
+| 3: dull | The same change, or the distance at which a patrol keeps a charge from being planted |
+| 4, 5 | The next slice of the page |
+| 6, 7 | Prices in `data/`, levels in the tokens |
+
+### 14.4 CF-14, people that cost little
+
+Today a figure costs 8 to 15 draw calls and a tall phone passes the limit of 120 in 10 of 384 views. With 3 to 6 people
+wanted on an ordinary screen (3.4) that does not hold.
+
+1. Passers-by are drawn as instances: one call for each part or for each look, whatever their number. Operatives and patrols
+   stay as they are, because rings, weapons and hands hang on them.
+2. The walk keeps CE-1's promise: feet hold the ground, each at his own pace and phase.
+3. Twelve looks (3.4) from the parts that exist, chosen by id, the same in every browser.
+4. Proof before there is a crowd: a stage scene with forty people. At most 120 calls in every view of the look set's places
+   at 390x844, the time of a frame not worse than today's with the few there are, and the look set unmoved where nobody walks.
+
+### 14.5 SL-1, honest lines
+
+1. Sight and shots cross water (Q78 and Q75 as ruled); a line between two cells is clear both ways or not at all.
+2. One function for both, read by the engine and the page, so that an aim line never promises a shot that is refused.
+3. Proof: no one-way pair of cells over 20 seeds; then S14's reading against era 17 with the same dice, with burns and
+   captures in port districts apart. If those rise beyond chance, tune sight there, not the rule.
+
+### 14.6 Noticed, and where it goes
+
+| What | Where |
+|---|---|
+| Defend is the one kind of job that got harder in era 16 (5.4 → 4.6 done a world); why was not followed | Read once with era 17's runs; a repair only if a person feels it |
+| At 24 of 317 sites with a charge to plant a round never leaves | Q175 helps whoever has a disruptor; the rest is Q174 |
+| Whoever is looted is not told by whom | A question to the owner: it touches what a rival may know |
+| City 4711, the default, is the one where a new player's nearest job lies behind four patrols (Q172) | After the playtest, with Q174. Until then a friendlier `SEED` for the first public city costs nothing |
+| 19 numbers in `data/` without a reader | With the slice that touches the file, as in 13.7 |
+| Q54, a band for the time to tier 3 | After step 5, when the pace is final |
+| Pictures in the history of the repository | Only on the owner's word: it rewrites history |

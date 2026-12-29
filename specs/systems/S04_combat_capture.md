@@ -165,7 +165,7 @@ which. `agent.drawn` is 0 (holstered) or the item's slot + 1.
 | Item | Range | Busy ticks | Effect | Hand |
 |---|---|---|---|---|
 | Suppressor (0) | 1 | 15 | Downs, unless the user is burned or the victim is in a standoff with him (**Q82**) | must be empty |
-| Disruptor (1) | 2 (was 3) | 20 | Stuns patrols | must hold it |
+| Disruptor (1) | 2 (was 3) | 20 | Stuns patrols: since era 16 one that is stunned does not walk, see, arrest or answer a call (D94) | must hold it |
 | Sidearm (2) | 2 (was 4) | 8 (was 10) | 25 condition (was 45), always burns | must hold it |
 
 - **`draw(agentId, slot)`**: visible at once, usable after `hand.drawTicks` (2).

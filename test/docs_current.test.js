@@ -1,0 +1,28 @@
+// The documents say which ruling and which era are the latest in several places, and three audits
+// found one of them forgotten.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const rulings = [...read("specs/01_design_of_record.md").matchAll(/^\| \*\*D(\d+)\*\*/gm)].map((m) => Number(m[1]));
+const last = Math.max(...rulings);
+
+test("every range of rulings in the entry documents ends with the last ruling", () => {
+  for (const path of ["README.md", "CLAUDE.md"]) {
+    const ends = [...read(path).matchAll(/\bD1–D(\d+)/g)].map((m) => Number(m[1]));
+    assert.ok(ends.length > 0, `${path} names no range`);
+    assert.deepEqual(ends, ends.map(() => last), path);
+  }
+});
+
+test("the index has a row for the last ruling", () => {
+  assert.match(read("specs/00_document_index.md"), new RegExp(`^\\| D${last} \\|`, "m"));
+});
+
+test("the era that ships is the status and the last row of the era table in CLAUDE.md", () => {
+  const { version } = JSON.parse(read("data/ruleset.json")), guide = read("CLAUDE.md");
+  assert.match(version, /^sm-era-\d+$/);
+  assert.ok(guide.slice(0, guide.indexOf("## The eras")).includes(`\`${version}\``), "status");
+  assert.equal([...guide.matchAll(/^\| `(sm-era-\d+)`/gm)].at(-1)[1], version);
+});
