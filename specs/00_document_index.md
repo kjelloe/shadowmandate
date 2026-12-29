@@ -3,7 +3,7 @@
 **Project codename:** multisyndicate
 **Game title:** Shadow Mandate
 **Status:** In production — design of record established 2026-07-31; M0–M6 and M8 built, M7 built
-but for the deploy, the street plan (`10`) mostly built on the client's side; era `sm-era-14`, 1377 tests (updated 2026-12-29)
+but for the deploy, the street plan (`10`) mostly built on the client's side; era `sm-era-15`, 1453 tests (updated 2026-12-29)
 
 ## Reading order
 
@@ -216,8 +216,9 @@ but for the deploy, the street plan (`10`) mostly built on the client's side; er
 | D88 | The deploy (Q154, Q155) | A rollback restores ledger and world together; daily copies fetched by another machine, the key apart (the owner's to set up) |
 | D89 | Distances (Q156) | A distance on the page is a walking time at the present stance. Built |
 | D90 | The 36% closed (Q157–Q159) | 2.8% is acceptable, the battery withdrawn; the burned AI as built; a charge wants its man; rescues beside the five jobs. Built, era 14 |
-| D91 | Era 14 accepted (Q160–Q162) | Every hostile act ends a pact: weapons and takedown **built**, a prisoner and a looted tent in FX-1; AI Firms buy upgrades after CE-1's baseline; paid upgrades kept in the ledger (SV-4) |
-| D92 | Four rulings from the third audit (Q163–Q166) | Custody after two minutes on the ground; a post in deadlock over after three; protection covers a man who is down; the beacon pauses indoors. To build in FX-1 |
+| D91 | Era 14 accepted (Q160–Q162) | Every hostile act ends a pact, **built** (a prisoner and a looted tent in era 15); AI Firms buy upgrades after CE-1's baseline; paid upgrades kept in the ledger (SV-4) |
+| D92 | Four rulings from the third audit (Q163–Q166) | Custody after two minutes on the ground; a post in deadlock over after three; protection covers a man who is down; the beacon pauses indoors. **Built**, era 15 |
+| D93 | After FX-1, CF-11 and OP-1b (Q167–Q172) | AI Firms give themselves up too; a rival at a dead post is told; `LISTEN` on a public server; SORTIE COMPLETE and LAND I BYEN. **Built**. The first job past patrols waits for the playtest |
 
 **Open owner questions:** Q54 (a band for time to tier 3). **No battery has been run since era 3**; the one
 for era 12 was withdrawn (D90), and local runs of the same instrument stand in for it (`systems/S14`).

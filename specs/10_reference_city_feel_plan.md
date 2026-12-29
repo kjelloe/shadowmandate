@@ -1035,11 +1035,15 @@ here only the subjects are named). Sizes are S, M, L relative to the slices alre
 | — | No view louder than about 3%, tubes that keep a width, the fade of the sound (D85) | `ea9c93d` | 2026-12-27 | — |
 | **HS-1, RL-1** | The loop of rescues measured and broken, goods for a job, the looter, the informant, burns by an order, bail from the bank (D83, D86, D87) | `354e0c8` | 2026-12-28 | `sm-era-13` |
 | **UP-1, WH-3a** | Three upgrades that work, hands that take time, aim by name, ENGAGE that draws, a pact that a shot ends, a charge that wants its man, rescues beside the board (D90) | `116aac1` | 2026-12-28 | `sm-era-14` |
+| **CF-11** | A man who lies in the street and what he can do; where every job is; advice in steps for whoever has never played, instead of a wall of text; words that were wrong or missing; one Norwegian word for each thing | `0cb01ab` | 2026-12-29 | — (needs `sm-era-15`) |
+| **FX-1** | Nobody stands still for good: the twelve rules of 13.2 (D92, D91 on Q160). 64 cities of 100 minutes with no Firm still for 20 and nobody bailed more than twice on one job; the reading of 300 cities in S14 | `b39482a` | 2026-12-29 | `sm-era-15` |
 
 With that CF-0 to CF-8 are built, but for what CF-9 collects. The stop of 8.3 was held on pictures (the look is approved,
 D83); **nobody but its makers has walked in the city since, and nobody has listened to the sound.**
 
 ### 12.2 What is left, in the recommended order
+
+The slices before street pace are worked out in section 13.
 
 "Now" means: touches no engine rule. `0006-pacing` was withdrawn on 2026-12-28 (D90), so nothing is queued. **While a battery
 is queued no engine era is pushed**: the worker runs what it pulls.
@@ -1048,10 +1052,10 @@ is queued no engine era is pushed**: the worker runs what it pulls.
 |---|---|---|---|---|---|---|---|---|
 | — | SV-3, CF-9, CF-10, OP-1a, HS-1, RL-1, UP-1, WH-3a | 12.1 | — | — | — | — | — | **built** |
 | 1 | **SV-4** Paid upgrades kept | Q162 (D91); ledger version 6 | — | S | A new version of the ledger's file | An era bump over a real server keeps them | no | **built 2026-12-29** |
-| 2 | **CF-11** What the page leaves out | A panel for an operative who lies in the street: what it means, who may come, what he can do; where a job is and how far, on the board; two jobs of one kind told apart; standoff, weapons, custody and a looted cache in the first-deployment text; a cache is looted, not "lost if the HQ falls"; the police drawn to a defended post are not announced; how a raid ends; one Norwegian word for each thing | — (Q163 is ruled, D92) of the panel | S–M | HUD room on phones | `ui`, `mobile`, in both languages; a stage scene for each | no | **now** |
-| 3 | **OP-1b** The deploy as a stranger does it | What `RUNNING.md` does not say: who may run `systemctl` for the deploy, installing the unit, an example of the server's environment file and how to load it for `preflight` and `restore`; a line of the preflight that points to a rule that is gone | after SV-4 (same files) | S | — | Followed to the letter on the real machine | no | after 1 |
+| 2 | **CF-11** What the page leaves out | 12.1, S12 | 5 (its engine) | — | — | — | no | **built 2026-12-29** |
+| 3 | **OP-1b** The deploy as a stranger does it | What `RUNNING.md` does not say: who may run `systemctl` for the deploy, installing the unit, an example of the server's environment file and how to load it for `preflight` and `restore`; a line of the preflight that points to a rule that is gone | after SV-4 (same files) | S | — | Followed to the letter on the real machine | no | **written and rehearsed 2026-12-29**; the owner follows it |
 | 4 | **A playtest with ears** | Two minutes of walking, one sortie with sound, a standoff with ENGAGE, a rescue, a shop, a phone in the hand, Safari or Firefox once | Owner | S | More work on something he does not want | Yes or no to each; Q137 decided | — | **now** |
-| 5 | **FX-1** Nobody stands still for good | An operative who lies in the street gets out of it (Q163); a post whose clock is stopped for good (Q164); the door of the right compound where two sites lie side by side; an AI that buys one man out again and again on one job; a prisoner and a looted tent end a pact (Q160, D91); a takedown goes through the same door as every other way to go down; what a shield covers (Q165) and the beacon indoors (Q166); bail for a Firm that is at home, as S04 has it; a second intruder's shield; refusals that say no more than the view | Q163–Q166 | M | Several causes in one era; arrival at tier 3 and captures move | Each red first, through a `World`; 64 cities of 100 minutes with nobody still for 20; AI rejections 0; S14's reading again | `sm-era-15` | after the answers; **before the deploy and before CE-1's baseline** |
+| 5 | **FX-1** Nobody stands still for good | An operative who lies in the street gets out of it (Q163); a post whose clock is stopped for good (Q164); the door of the right compound where two sites lie side by side; an AI that buys one man out again and again on one job; a prisoner and a looted tent end a pact (Q160, D91); a takedown goes through the same door as every other way to go down; what a shield covers (Q165) and the beacon indoors (Q166); bail for a Firm that is at home, as S04 has it; a second intruder's shield; refusals that say no more than the view | Q163–Q166 | M | Several causes in one era; arrival at tier 3 and captures move | Each red first, through a `World`; 64 cities of 100 minutes with nobody still for 20; AI rejections 0; S14's reading again | `sm-era-15` | **built 2026-12-29** |
 | 6 | **OP-1** The deploy (7e) | Proxy, copies fetched, the unit started, two people on two machines and two phones | 1, 3, 5, the owner's word after 4 | M | The first strangers | The list in 12.3 | no | after 5 |
 | 7 | **CE-1** Street pace | As in 8.2, with the patrols' facing and shorter reach behind (Q80) | 5 and a baseline of its era | L | Patrols get easier twice in one era | As in 8.2, against a baseline of the era just before it | bump, battery | after 5 |
 | 8 | **AI-2** AI Firms buy upgrades | By the rules people have (Q161, D91) | 7 read | S | Changes what every later battery measures | An AI that owns one, bought by the player's command | bump | — |
@@ -1062,8 +1066,7 @@ is queued no engine era is pushed**: the worker runs what it pulls.
 | 13 | **CE-3** Street plan | As in 8.2 | 7 read | L | Two batteries in one era | As in 8.2 | bump, battery | — |
 | 14 | **WH-4** Three more weapons | As in 8.2 | 12 played | M | — | As in 8.2 | bump, battery | — |
 
-- **Before the playtest can start:** 1, 2 and 3; they share no file but the two text catalogues (one owner at a time). **5 waits for four
-  answers, not for the playtest**, and an answer can come out of it. From 7 on everything waits for the playtest: it decides whether the street is the thing to work on.
+- **Before the playtest can start:** 1, 2 and 3; they share no file but the two text catalogues (one owner at a time). **5 is built**. From 7 on everything waits for the playtest: it decides whether the street is the thing to work on.
 - **Why 5 comes before the deploy:** an era bump afterwards costs every player his sortie (S10), and what it repairs should not meet strangers.
 - **Why 5 comes before the baseline:** in 9 of 64 cities of era 14 somebody stood still to the end, in 9 of the same 64 on era 13. Repaired later, it voids what CE-1 is measured against.
 - **What CE-1 needs:** FX-1, then a baseline of that era just before it, `pacing 300 60000`, from the batch worker or, as for eras 12 to 14, from local runs (S14); its own reading of the soft-soled boots, because a slower patrol that
@@ -1088,9 +1091,10 @@ is queued no engine era is pushed**: the worker runs what it pulls.
 - [x] **WH-3a** done (2026-12-28, era 14).
 - [x] **SV-4** done (2026-12-29): paid upgrades kept in the ledger for the season, so that an era bump does not take them (Q162, D91). No era.
 - [x] The 36% ruled acceptable at 2.8% on era 13 (D73, Q110, D90); what is left has a name (S14, Q159).
-- [ ] **FX-1** done (Q163 to Q166).
-- [ ] **CF-11**'s panel for an operative who lies in the street.
-- [ ] **OP-1b**: `RUNNING.md` followed to the letter on the real machine, by the user the server runs as.
+- [x] **FX-1** done (2026-12-29, era 15; Q163 to Q166).
+- [x] **CF-11**'s panel for an operative who lies in the street, against FX-1's engine (2026-12-29).
+- [ ] **OP-1b**: `RUNNING.md` followed to the letter on the real machine, by the user the server runs as. Written, and rehearsed in a scratch folder with a stand-in for
+      `systemctl` (2026-12-29); `systemd-analyze verify` has nothing to say, and nobody has started the unit, the rule or the proxy.
 - [x] CF-9's first item: the page says when the connection is gone.
 - [x] Ledger and world copied every day, old copies deleted, a restore that is tested (OP-1a).
 - [ ] **Owner:** the copies fetched daily by another machine, 28 days kept; `ledger.json.key` once in a password manager (Q155, D88).
@@ -1100,3 +1104,109 @@ is queued no engine era is pushed**: the worker runs what it pulls.
 - [ ] Two people on two machines play one evening on the real host, phones included. No real phone has run the game.
 - [x] Pictures by others no longer tracked (Q148, D86); the history still has them.
 - [ ] Suite, `smoke`, `ui`, `mobile` and `gallery` green on the commit that is deployed.
+
+## 13. The plan from here (2026-12-29)
+
+What section 12.2 lists, worked out for the slices that come before street pace. Where this and a ruling differ, the
+ruling holds. Goal of the round: **a person can play an evening without getting stuck or wondering what happened**, and
+then strangers can be let in.
+
+### 13.1 Order
+
+| Step | Slice | Who | Era | Can start | Done when |
+|---|---|---|---|---|---|
+| 1a | **FX-1** Nobody stands still for good | engine agent | `sm-era-15` | **built 2026-12-29** | 13.2 |
+| 1b | **CF-11** What the page leaves out | client agent | no | **built 2026-12-29** | 13.3 |
+| 1c | **OP-1b** The deploy as a stranger does it | server agent | no | **written and rehearsed 2026-12-29**; the owner proves it | 13.4 |
+| 2 | **The playtest** | owner | — | **now** | 13.5 |
+| 3 | **OP-1** The deploy | owner, with help | no | after 1 and 2 | 12.3 all ticked |
+| 4 | **CE-1** Street pace | engine agent | bump, baseline before it | after 1a and the word from 2 | 13.6 |
+| 5 | AI-2, CE-2, WH-2, SL-1, WH-3, CE-3, WH-4 | — | as in 12.2 | after 4 | as in 12.2 |
+
+1a owns `engine/`, `data/`, the fixtures and their tests; 1b owns `client/`, the browser gates and S12; 1c owns
+`tools/deploy/`, `server/preflight.js` and `RUNNING.md`. The contract between 1a and 1b is the table at the end of 13.2.
+Each piece is committed on its own; the gates run once more on all of them together.
+
+### 13.2 FX-1, era 15
+
+One rule each, a red test first through a real `World`.
+
+| # | Rule | Decided by | Notes |
+|---|---|---|---|
+| 1 | **A man who lies in the street is taken in after 2 minutes** (`arrest.downedTicks` 1200), by the Authority, in the way a patrol does it now. A patrol beside him takes him at once, as today. Hands on him, friend or captor, stop the count; it goes on where it was when they are broken off | Q163 | Counted for everybody, AI Firms too. A man put down inside a compound is laid at its door, and the count begins there |
+| 2 | **He can give himself up**: an order open only to a man who lies there; custody the same tick | Q163 | After it bail, a replacement or a recovery job, as always |
+| 3 | **A post in deadlock ends**: 1800 unbroken ticks of `defenceBreached`, and the job is over for that Firm without pay and without a mark against it. Leaving for a moment starts the count again | Q164 | The AI takes no other job at that site for a while, or it stands there again |
+| 4 | **He goes in at the door of his own job** when two sites lie side by side: the site of the job he is on first, then the nearest, then the lowest id | engine fault | For people and AI alike. Seeding keeps its spacing: moving sites would change every map |
+| 5 | **An AI Firm does not buy the same man out on the same job for ever.** Taken twice on one job, it gives the job up with the second bail | engine fault; the 2 is a starting value | Its burns count on the way back too |
+| 6 | **Protection covers a man on the ground**: no capture while it lasts, on landing and after a restart. The Authority is not a Firm and may take him | Q165 | The refusal is the one a shot gets |
+| 7 | **The beacon pauses while its man is indoors** and goes on when he steps out | Q166 | Paused is already a state the page shows |
+| 8 | Taking a partner prisoner, or emptying his tent, ends the pact and costs standing | Q160, D91 | |
+| 9 | Every way of going down is one way: what he carried falls, what he had drawn is gone | engine fault | |
+| 10 | Bail while the Firm is at home: he waits, free, and comes with the next landing | S04 | |
+| 11 | A Firm's protection ends with its first hostile act at a tent, whoever got there first | D77 | |
+| 12 | A refusal tells no more than the view does | D68 | Checked to the letter, as in `who_is_who` |
+
+**Measured before it is called done.** 64 cities of 100 minutes: no Firm stands still for 20 minutes, no man is bailed
+more than twice on one job. AI rejections 0. S14's reading, 300 cities and three runs or more against era 14: never
+reaching tier 3 stays near 2.1%, completed jobs do not fall beyond chance. `sm_worldday 12` with each moved row named.
+**If arrival gets worse beyond chance**, the first suspect is rule 1, because custody costs an AI Firm bail; tune
+`downedTicks` for that, never the ruling's two minutes without asking.
+
+**What the page gets from it:** for a man of his own who lies there, the ticks left and whether the order to give up is
+open; `beaconPaused` with its reason; for a post, the ticks of deadlock left; events for custody that say why; and that a
+job ended in deadlock.
+
+### 13.3 CF-11, the page
+
+1. **A panel for a man who is down.** What it means, how long until the Authority comes, who may help, GIVE UP. It takes
+   the place of the stance and hand buttons, which do nothing then. The state pills say DOWN, not UNSEEN.
+2. **The board says where.** District, walking time and direction from him for every offer, as PLACES does; two of a kind
+   are told apart by that. Not on the splash, where he has not landed.
+3. **First deployment in short steps, when they matter,** not a wall of text: walking and the board at the landing; a
+   standoff, the first weapon in the hand, being down, custody, the shop and the tent each at their first time, once in a
+   browser, to be closed with one press. The list stays readable under CITY INFO.
+4. **Words that are wrong or missing:** the cache is looted, not "lost if the HQ falls"; upgrades end with the season;
+   how a raid ended; police drawn to a post he holds; whoever empties a tent is told what he got. The last two may need
+   the server to address an event: list them for 1a if so.
+5. **One Norwegian word for each thing,** in a short table in S12: operative, HQ, dropship, standing, cover shop, job,
+   sortie. A test holds the catalogue to it.
+6. The banner says "helping him up" instead of "travel to site" while he does. With reduced motion a door shows a still
+   frame for a moment.
+
+Proof: `ui` and `mobile` in both languages with a stage scene for each new state, `tools/layout.mjs` knows every new part,
+no text under 11 px, and a run from the splash to a banked sortie that reads only what is on the page.
+
+### 13.4 OP-1b, the deploy
+
+`RUNNING.md` followed by somebody who has never seen it: which user the server runs as and what it may do with
+`systemctl` (one narrow rule, written out with placeholders), installing the unit, an example of the server's environment
+file, loading it for `preflight` and `restore`, the first start with an old ledger. The preflight line on street attacks
+is brought up to date. The owner follows it once on the real machine; nothing here is proved until then.
+
+### 13.5 The playtest
+
+About half an hour, better with a second person. Yes, no, or a word to each:
+
+1. Two minutes of walking with sound. Pleasant? Too fast, too empty?
+2. One job from the board to the bank. Was it always clear where to go?
+3. A fight with ENGAGE. Clear what happened, and why?
+4. Going down once. Clear what that means and what can be done?
+5. A rescue, or a bail. Worth it?
+6. The shop: is any upgrade worth its price?
+7. The sound after ten minutes: does anything tire?
+8. A phone, upright and sideways. Safari or Firefox once.
+
+What changes with the answers: **1 decides how far CE-1 slows the street**; 2 to 4 go into a CF-12; 6 into the prices;
+7 into the levels in the tokens.
+
+### 13.6 CE-1 afterwards
+
+A baseline of era 15 first (S14's reading serves if nothing lands in between), with no AI Firm owning upgrades (Q161). Then
+8.2's CE-1 with the patrols' facing (Q80), read apart for a Firm with the soft-soled boots, since those and a patrol that
+hears less behind it add up. If the owner finds the street right as it is, CE-1 shrinks to the facing.
+
+### 13.7 Left out on purpose
+
+Nineteen numbers in `data/` without a reader and a dozen unused exports: each goes with the slice that touches its file.
+Large pictures in the repository: only on the owner's word, because taking them out of the history rewrites it. Q54, a
+band for the time to tier 3: after CE-1, when the pace is final.

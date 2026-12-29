@@ -4,16 +4,16 @@ Drop-in/drop-out covert-ops game. Sibling of Fireline Command
 (`~/GIT/firepower` — the fork source, never modified from here).
 
 **Status (2026-12-29): M0–M6 and M8 complete, M7 done but for the deploy (7e) and native GPU perf (7f),
-which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1377 green, era
-`sm-era-14`**, plus four browser gates (`smoke`, `ui`, `mobile`, `gallery`). **What is next, in which order,
-and what a public server still needs: `specs/10`, section 12.** What was built when, and why: `dev-log.md`;
-which ruling is which: `specs/01` (D1–D91).
+which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1453 green, era
+`sm-era-15`**, plus four browser gates (`smoke`, `ui`, `mobile`, `gallery`). **What is next, in which order,
+and what a public server still needs: `specs/10`, sections 12 and 13.** What was built when, and why: `dev-log.md`;
+which ruling is which: `specs/01` (D1–D93).
 
 **All battery baselines before era 12 are void.** The last battery ran on era 3; `0006-pacing` was withdrawn
-(D90), and the same instrument ran here for eras 12 to 14, several runs of 300 (HS-1, S14). The 36% that never
-reached tier 3 is 2.1% ± 1.2 on era 14 and **ruled acceptable** (D90): it holds nothing up.
+(D90), and the same instrument ran here for eras 12 to 15, several runs of 300 (HS-1, S14). The 36% that never
+reached tier 3 is 1.9% ± 1.2 on era 15 and **ruled acceptable** (D90): it holds nothing up.
 **Ruled and not built**, each with its slice in `specs/10`, 12.2: Q80 (a patrol's facing), CE-1; Q75/Q78
-(lines over water, both ways), SL-1; Q160's second half (a prisoner and a looted tent end a pact), FX-1; Q161
+(lines over water, both ways), SL-1; Q161
 (AI Firms buy upgrades), after CE-1's baseline. Q54 (the band for D19's time unit) is open;
 `unlockCompletions` stays untouched until then, and D42 stands: no reward is cut for being popular.
 
@@ -35,6 +35,7 @@ players, not only to baselines.
 | `sm-era-12` | D82 | Raids roll their dice and draw target and raider; a compound's goods come back with the next job; extraction takes both operatives; a Defend post is attacked (S05, S06, S07, S16) |
 | `sm-era-13` | D83, D86, D87 | An AI weighs a rescue like other work, plays who has the job, waits out a burn out of sight; goods for a job; the looter at a tent; the informant; burns by an order; bail from the bank (S04–S07, S09) |
 | `sm-era-14` | D75, D76, D80, D81, D90 | Upgrades work; rescue and capture take time; aim by name; ENGAGE draws, the shots decide; a shot at a partner ends the pact; a charge wants its man; rescues beside the five jobs; AI Firms pay bail (S04–S09) |
+| `sm-era-15` | FX-1: D91 (Q160), D92 | Nobody stands still for good: custody after 2 minutes on the ground or by `surrender` 49; a post in deadlock ends after 3; his own job's door; an AI lets a job go; protection covers a man who is down; the beacon pauses indoors; every hostile act ends a pact; refusals say no more than the view (S04–S07, S11) |
 
 ## Where a rule lives (one home each; ask there, restate it nowhere)
 
@@ -45,7 +46,9 @@ players, not only to baselines.
 - What an upgrade changes: `engine/upgrades.js`, values in `data/upgrades.json`.
 - Who is played: `leadAgent` in `engine/hq.js` (`firm.leadId`, `view.leadId`): AI, page, beacon and door ask it.
   Where a job wants him: `goalCellOf` in `contracts.js`; the page never works that out.
-- Hands that take time: `engine/hands.js`; broken off there and nowhere else.
+- Hands that take time: `engine/hands.js`; broken off there and nowhere else. **Every way down is `downAgent`** (`combat.js`), and
+  `captureAgent` says why.
+- Whose compound a door leads into: `compoundAt` in `areas.js`. Why a beacon waits: `whyNotHolding` in `hq.js`. What an AI keeps away from: `jobs.js`.
 - **An attack names its target** (`targetAgentId`, `patrolId`, `guardId`). Nothing picks a victim from a list, and a
   named target he cannot see gets `no_target`, whatever the truth is.
 - Range, line, protection: the ENGINE's `aim[].blocked`; the client never works one out. Detection decay: `decayDetection`.
@@ -66,6 +69,8 @@ players, not only to baselines.
   people is published nowhere, so tests that need it ask the operating system.
 - File locations come only from `server/paths.js`. **Ledger and world are copied and restored together**; the key is in no copy.
 - Host values live in the gitignored `tools/deploy/deploy.env`; the remote is public.
+- A new setting goes into the table of `RUNNING.md` AND `tools/deploy/server.example.env`; a new preflight check needs a step in `STEPS`.
+  Nothing in the unit may hide processes or the host name: the ledger's lock needs both. On a public server `LISTEN` is set (Q170).
 
 **Client**
 - **Every key goes in `client/js/keys.js`**, printed on a button only where the measured layout has room. No text under
@@ -82,6 +87,9 @@ players, not only to baselines.
   district 1–1.5% on average** (Q142, `loudness.js`): after a change to signs `INSIDE=8 ONLY=colour` and `LOUDEST=20
   node debugging/dbg_feel.mjs`, thin lines `dbg_tubes.mjs`. A place on a district border shows two districts.
 - The LEGEND is derived from `tokens.marks`; an exclusion states its reason. City Info's panes are shown and hidden, NEVER rebuilt.
+- **Advice for new players lives in `steps.js`**: a new piece needs its moment, both texts, a place in `STEP_ORDER` and a visit in
+  `layout.mjs`. In a gate `window.__smAdvise(id)` shows one. A new Norwegian term goes into S12's table first (`test/norwegian.test.js`).
+- Where an offer is comes from the engine's `goalX`/`goalY`. What is measured while it appears may only fade, not move.
 - Every per-frame movement is by time (`slewAlpha`, `smoothTo`), and SNAPS past 4 cells.
 
 **Who is a person is never disclosed** (D68): not by a field, an event, a refusal or a count. Rival intel is earned or bought only.
@@ -91,7 +99,7 @@ once, and bought the same man out 26 times into the same patrol.
 
 ## Read first
 
-1. `specs/00_document_index.md` — document map, rulings D1–D91
+1. `specs/00_document_index.md` — document map, rulings D1–D92
 2. `plan-version1.md` — the operational plan (milestones M0–M7, gates)
 3. `plan-implementation-order.md` — slice-by-slice execution order, per-milestone
    STATUS markers (battery lane: `batch/README.md`)
@@ -136,6 +144,8 @@ node debugging/dbg_look_set.mjs             # has the pinned look (debugging/loo
 PIN=1 node debugging/dbg_look_set.mjs       # replace it: a decision, goes in the dev-log
 node debugging/dbg_hand.mjs                 # a drawn weapon, aim lines, a shot, photographed
 node debugging/dbg_controls.mjs             # PL-0b controls and notices, photographed, and what is out of reach
+node debugging/dbg_first_evening.mjs        # splash to a banked sortie, doing only what the page says
+node debugging/dbg_down_live.mjs            # shot down by a second player, custody, bail, a post in deadlock
 SM_GPU=1 npm run ui                         # draw on a real GPU (opt-in, see Gotchas)
 UI_PORT=9101 npm run ui                     # a port of your own (SMOKE_, MOBILE_, GALLERY_, PROBE_PORT)
 node tools/batch.mjs queue pacing 300 60000  # queue a battery (commit + push it)
@@ -425,7 +435,7 @@ what) · `admit`, `socket`, `session`, `population` (seats, tabs, the band) ·
 `feel_probe` (the probe's own arithmetic) · `money`, `before_he_lands`, `silent_line`, `line`, `kept_a_week`,
 `clock`, `one_server`, `hostile` (SV-3) · `copies`, `requests`, `preflight`, `deploy` (OP-1a) · `keyboard` (CF-9, CF-10) · `upgrades`,
 `hands`, `aim_by_name`, `engage`, `debts`, `page_era14` (era 14) · `kept_upgrades` (SV-4) · `hands_who_is_who` (D68 with a man on the ground),
-`rulings_era14`.
+`rulings_era14` · `nobody_stands_still`, `ai_lets_go`, `refusals_say_no_more` (era 15).
 
 ## Workflow
 
@@ -433,7 +443,7 @@ what) · `admit`, `socket`, `session`, `population` (seats, tabs, the band) ·
   green, the layer gate for the change, then a `dev-log.md` entry recording
   gate numbers and any dead end with its measurement.
 - **Questions**: anything needing the owner's decision goes to
-  `./dev-questions.md` (Q166 is the last; go on after the highest) with context, a proposal, and a
+  `./dev-questions.md` (Q172 is the last; go on after the highest) with context, a proposal, and a
   blank `Answer:`. Implement the proposal so nothing blocks; answers become
   rulings in `specs/01_design_of_record.md` and are marked `ANSWERED (→ Dnn)`
   **in place**. They do NOT move to the `specs/06` archive: `dev-questions.md`
