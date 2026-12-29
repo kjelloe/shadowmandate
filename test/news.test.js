@@ -35,6 +35,7 @@ test("a sortie that ended with its city is said on the splash, and nothing when 
   for (const l of ["en", "no"]) {
     const [text] = sortieLostLines({ sortieLost: true }, t(catalog(l)));
     assert.ok(text.length > 40);
+    assert.match(text, /upgrades|oppgraderinger/, "he keeps what he has paid for (Q162)");
     // The terminal does not wrap, and a phone 360 pixels wide shows 43 characters of it.
     assert.ok(text.split("\n").every((line) => line.length <= 40), l);
   }

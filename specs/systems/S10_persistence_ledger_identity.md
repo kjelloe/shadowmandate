@@ -72,9 +72,9 @@ city once more. It takes a damaged file on the server's own disk to get there; a
 | Kept | Lost |
 |---|---|
 | Season number and day; the time the server was away counts, as sleep does | Every sortie: agents, HQs, caches, prisoners, contracts, pacts |
-| The city itself: `seedOfSeason` goes from the first season's seed to this one's | Heat, patrols, alarms, bought knowledge, upgrades |
+| The city itself: `seedOfSeason` goes from the first season's seed to this one's | Heat, patrols, alarms, bought knowledge |
 | Names, AI seats and temperaments, kept Firms | What a person achieved in the sortie that was cut off: he has what he last extracted with |
-| Bank, tier, progress, reputation, careers | When the AI Firms land: drawn anew |
+| Bank, upgrades, tier, progress, reputation, careers | When the AI Firms land: drawn anew |
 | Tier, progress, reputation of the AI Firms, sortie included | |
 
 What must outlive the save is in the ledger, `worlds[id].carried`, written with every save:
@@ -185,7 +185,7 @@ Two records, `server/ledger.js`:
 
 | Record | Key | Holds | Until |
 |---|---|---|---|
-| `firms` | world and Firm | reputation, tier, `completedThisTier`, bank, `lastExtractTick` | the season ends (D33): the record is deleted |
+| `firms` | world and Firm | reputation, tier, `completedThisTier`, bank, `upgrades` (below), `lastExtractTick` | the season ends (D33): the record is deleted |
 | `people` | the person, for the whole server | recognition, contracts, sorties, `bankedTotal`, `completedByKind`, `seasonsPlayed` | never |
 
 `get(world, firm, person)` gives both as one object, which is what the engine gets at a
@@ -212,6 +212,35 @@ the Firm and to whoever played it. `seasonsPlayed` counts seasons in which he la
 | An extraction | pays in | once for each `firmExtracted`, before the next order: a landing in the same tick has it |
 | A landing | — | carries the ledger as it is when it is played |
 | An AI's purchases | its cache | in the engine; the ledger is not asked |
+
+### Paid upgrades (SV-4, 2026-12-29, D91/Q162, no era)
+
+**What somebody has paid for stays with his Firm's bank until the season ends.** An era bump, which puts the saved world
+aside, does not take it. `firms[…].upgrades` in the ledger, in the order they were bought.
+
+- **The price and the goods are one write.** `World.play` gives `spendBank` what the Firm owns once the order is played, and both
+  go into the record before the one `save()`. An order the engine or the bank refuses writes neither.
+- **The ledger decides.** At every start `World.handOverUpgrades` puts what it says into the state, for every Firm that is not an AI's:
+
+| Before the server died | He has |
+|---|---|
+| the ledger was written, the world was not | paid, and the upgrade |
+| the world was written, the ledger could not be | not paid, and no upgrade |
+
+- **Into the state a replay starts from** (`World.base`), as standing and tier are for a new city: before the first
+  command of the log. The reducer reads nothing new and no command changed, so a log leads where it did.
+  Landing, extraction, a replacement, bail and sleep leave `firm.upgrades` alone in the engine, so there is nothing to hand over then.
+- For every Firm with a record, kept for somebody or not: one released after 7 days has its upgrades with its bank (Q150).
+  A career does not have them, and a new season deletes the record (D33, D50).
+- An AI Firm's stand in the world alone. None has any (Q161); when they buy, `carried.ai` has to carry them over an era.
+
+**A ledger from before version 6** has nothing about them, and its world does. At the first start each world is asked once
+(`takeOverUpgrades`): the save the city goes on from, or one that is put aside **for its era alone**. One of another city, season or
+ledger, or a damaged one, is not asked. Written before the save is put aside; if that write fails the server does not start, and both files are as they
+were. `worlds[id].hasUpgrades` says that it is done: from then on an upgrade that only the world has was not paid for.
+A server from before that opens a version 6 ledger writes its own version and drops the field, so the next start asks again, and
+what either of them knows counts once. A daily copy holds ledger and world of one moment, so an old one is taken over in the same way.
+
 - Surfaced to the engine as drop-in input (initial-state injection) — the
   reducer never reads storage.
 - Return-visit briefing composes ledger + world news (headline events since

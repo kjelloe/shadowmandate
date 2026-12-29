@@ -103,7 +103,8 @@ export class World {
     this.sleepingSince = this.now();      // empty at birth
     this.timer = null;
 
-    const save = saves?.load((found) => this.problemWith(found)) ?? null;
+    const save = saves?.load((found) => this.problemWith(found), (found, wrong) => this.takeOverUpgrades(found, wrong)) ?? null;
+    ledger?.takeOverUpgrades(id, {});
     if (save) this.goOn(save);
     else this.beginAgain();
   }
@@ -134,14 +135,34 @@ export class World {
   problemWith(save) {
     const mine = { format: SAVE_FORMAT, era: this.rules.version, worldId: this.id, season: this.seasonNumber,
       seed: this.firstSeed, size: this.size };
-    const other = Object.keys(mine).find((key) => save[key] !== mine[key]);
-    if (other) return { other: `of ${other} ${save[other]}, and this is ${mine[other]}` };
+    const others = Object.keys(mine).filter((key) => save[key] !== mine[key]), [other] = others;
+    if (other) {
+      return { other: `of ${other} ${save[other]}, and this is ${mine[other]}`,
+        isOnlyOlder: others.length === 1 && other === "era" && this.isOfThisLedger(save) };
+    }
     if (hashState({ ...save.state, rules: this.rules }) !== save.hash) return { damaged: "its state is not the one it names" };
-    if (!this.ledger) return null;
+    return this.isOfThisLedger(save) ? null : { other: "of another ledger: its Firms are not the ones kept there" };
+  }
+
+  isOfThisLedger(save) {
+    if (!this.ledger) return true;
     const { names = [], ai = [] } = this.ledger.seatingOf(this.id) ?? {}, { firms } = save.state;
-    const same = firms.every((f) => f.nameId === names[f.id] && !!f.isAi === ai.includes(f.id)
+    return firms.every((f) => f.nameId === names[f.id] && !!f.isAi === ai.includes(f.id)
       && (f.isAi || f.state === 0 || this.kept.has(f.id)));
-    return same ? null : { other: "of another ledger: its Firms are not the ones kept there" };
+  }
+
+  // From a save this world goes on with, or would but for its era.
+  takeOverUpgrades(save, wrong) {
+    if (wrong && !wrong.isOnlyOlder) return;
+    const owners = save.state.firms.filter((f) => !f.isAi && f.upgrades?.length);
+    this.ledger?.takeOverUpgrades(this.id, Object.fromEntries(owners.map((f) => [f.id, f.upgrades])));
+  }
+
+  // What the Firms have paid for, kept for somebody or not (D91/Q162). Into the state a replay
+  // starts from. A world that was saved a moment before or after the ledger is put right by it.
+  handOverUpgrades() {
+    if (!this.ledger) return;
+    for (const f of this.state.firms) if (!f.isAi) f.upgrades = [...this.ledger.firmRecord(this.id, f.id).upgrades];
   }
 
   goOn(save) {
@@ -151,6 +172,7 @@ export class World {
     this.completedFor = new Map(save.completedFor);
     this.completedKindFor = new Map(save.completedKindFor);
     this.state.streetAttacks = this.streetAttacks === "on" ? 1 : 0;
+    this.handOverUpgrades();
     this.base = this.state;
     this.commandLog = [];
     // Whoever was connected left when the server did.
@@ -183,6 +205,7 @@ export class World {
     // How far everybody has come. If only people had it, a tier would name them (D68).
     for (const [firmId, person] of this.kept) Object.assign(this.state.firms[firmId], standingOf(this.ledger.get(this.id, firmId, person)));
     for (const [firmId, standing] of Object.entries(carried?.ai ?? {})) Object.assign(this.state.firms[firmId], standing);
+    this.handOverUpgrades();
     refillPool(this.state, this.rules.contracts, this.rules.detection);
     rebuildOffers(this.state, this.rules.contracts, this.rules.detection);
     this.commandLog = [];
@@ -533,7 +556,7 @@ export class World {
     const order = this.asItStands(command), before = this.state;
     const events = this.run(order);
     const cost = this.costOf(order, events);
-    if (cost > 0 && !this.ledger.spendBank(this.id, this.firmBehind(order).id, cost)) {
+    if (cost > 0 && !this.ledger.spendBank(this.id, this.firmBehind(order).id, cost, this.firmBehind(order).upgrades)) {
       this.state = before;
       this.commandLog.pop();
       return [{ type: "rejected", command: COMMAND_NAMES[order.type], reason: "cannot_afford", firmId: this.firmBehind(order).id }];

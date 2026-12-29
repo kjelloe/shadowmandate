@@ -14,7 +14,7 @@ import { basename, dirname, join } from "node:path";
 import { CodeKey } from "./code_key.js";
 import { readIfThere, writeWhole } from "./files.js";
 
-const VERSION = 5;
+const VERSION = 6;
 const isTable = (value) => !!value && typeof value === "object" && !Array.isArray(value);
 const isHash = (text) => /^[0-9a-f]{64}$/.test(text);      // a token itself has 32
 
@@ -35,6 +35,9 @@ const emptyFirm = (startingBank) => ({
   // the cheapest informant option costs 30. Seeded from rules.hq.startingBank.
   bank: startingBank | 0,
   heldAgentIds: [],
+  // Paid for, so they stay with the bank for the season (D91/Q162). The world has them too, and
+  // where the two differ this is right.
+  upgrades: [],
   lastExtractTick: 0,
 });
 
@@ -118,6 +121,9 @@ export class LedgerStore {
       if (floored) { this.data.version = 2; this.save(); }
     }
     if (!this.data.people) this.splitCareers();
+    // Before version 6 upgrades were in the world alone, and a server from then that opens this
+    // file drops them from it: its world has to be asked again (`takeOverUpgrades`).
+    if ((this.data.version | 0) < 6) for (const world of Object.values(this.data.worlds)) delete world.hasUpgrades;
     // Every save from here on carries the version, so a fresh file can never
     // be mistaken for a pre-floor legacy one and re-floored after spending.
     this.data.version = VERSION;
@@ -193,13 +199,17 @@ export class LedgerStore {
   // the next save that works writes all of it. Said once, until then.
   save() {
     try {
-      writeWhole(this.path, JSON.stringify(this.data, null, 2));
-      this.isFailing = false;
+      this.write();
     } catch (err) {
       if (!this.isOpen) throw err;
       if (!this.isFailing) this.say(`the ledger is not saved: ${err.message}`);
       this.isFailing = true;
     }
+  }
+
+  write() {
+    writeWhole(this.path, JSON.stringify(this.data, null, 2));
+    this.isFailing = false;
   }
 
   key(worldId, firmId) { return `${worldId}:${firmId}`; }
@@ -247,13 +257,29 @@ export class LedgerStore {
     return this.get(worldId, debrief.firmId, person);
   }
 
-  spendBank(worldId, firmId, amount) {
+  // `upgrades`: all the Firm has once this is paid. In the one write, so neither the price nor
+  // the goods can be there alone.
+  spendBank(worldId, firmId, amount, upgrades) {
     const led = this.firmRecord(worldId, firmId);
     if (led.bank < amount) return false;
     led.bank -= amount;
+    led.upgrades = [...upgrades ?? led.upgrades];
     this.data.firms[this.key(worldId, firmId)] = led;
     this.save();
     return true;
+  }
+
+  // Once for each world of a ledger from before version 6: `bought`, firmId -> upgrades, is what
+  // its save says. Without this write what the world has would count as not paid for later on, so
+  // a disk that fails stops the start, as it does while the ledger is opened.
+  takeOverUpgrades(worldId, bought) {
+    if (this.data.worlds[worldId]?.hasUpgrades) return;
+    for (const [firmId, upgrades] of Object.entries(bought)) {
+      const led = this.firmRecord(worldId, firmId);
+      this.data.firms[this.key(worldId, firmId)] = { ...led, upgrades: [...new Set([...led.upgrades, ...upgrades])] };
+    }
+    this.data.worlds[worldId] = { ...this.data.worlds[worldId], hasUpgrades: true };
+    this.write();
   }
 
   // A price paid in standing. The debrief brings what the sortie earned, not what it cost.
@@ -275,7 +301,7 @@ export class LedgerStore {
     if (!this.data.worlds) this.data.worlds = {};
     // Every Firm may be given out again (D79/Q103), and nobody has one until he is given
     // one: who had which last season would tell who is a person in this (D80/Q106).
-    this.data.worlds[worldId] = { season: season | 0, kept: {}, firmOf: {}, givenAnew: true };
+    this.data.worlds[worldId] = { season: season | 0, kept: {}, firmOf: {}, givenAnew: true, hasUpgrades: true };
     this.save();
   }
 

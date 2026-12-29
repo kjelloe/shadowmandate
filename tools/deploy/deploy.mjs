@@ -117,7 +117,7 @@ class Deploy {
   async mindTheEra() {
     const before = this.eraBefore();
     if (before === this.era) return;
-    say(`NEW ERA    ${before} -> ${this.era}: every sortie in the field ends, with its cache. Banks, tiers, Firms and the day of the season stay`);
+    say(`NEW ERA    ${before} -> ${this.era}: every sortie in the field ends, with its cache. Banks, upgrades, tiers, Firms and the day of the season stay`);
     if (await this.isAsleep()) return say("           The city sleeps, so there is none");
     if (args["end-sorties"]) return say("           Somebody is there. --end-sorties: not waiting for him");
     if (!args["wait-for-sleep"]) refuse("somebody is in the city. --wait-for-sleep waits until nobody is, --end-sorties does not wait");

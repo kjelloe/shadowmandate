@@ -130,7 +130,7 @@
   "splash.rivalTiers": "RIVALNIVÅ",
   "season.rotated": "SESONG {0} ER OVER. BYEN ER TEGNET PÅ NYTT.",
   "season.newFirm": "Firmaene trekkes på nytt hver sesong.\nDitt er nå {0}.",
-  "splash.sortieLost": "BYEN MÅTTE BEGYNNE PÅ NYTT.\nOppdraget og lageret ditt er tapt.\nBank, nivå og sesong fortsetter.",
+  "splash.sortieLost": "BYEN MÅTTE BEGYNNE PÅ NYTT.\nOppdraget og lageret ditt er tapt.\nBank, oppgraderinger og nivå er som før.\nSesongen fortsetter.",
   "season.carried": "Anerkjennelse beholdes. Bank og nivå nullstilles.",
   "junction.cut": "KUTT STRØMMEN",
   "toast.junctionCut": "Strømmen er kuttet — lysene er av",

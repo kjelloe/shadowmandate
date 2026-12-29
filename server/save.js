@@ -48,8 +48,9 @@ export class SaveFile {
   // one gives way to the one before it. Behind one that is whole but of another era, city
   // or season there is only an older one of the same, or of something older still.
   // One that is there and cannot be read says nothing about itself: it stops the server, and
-  // both stay where they are.
-  load(problem) {
+  // both stay where they are. `look(save, wrong)` sees each one that could be read, while it
+  // still has its name.
+  load(problem, look = () => {}) {
     let found = false;
     for (const [path, text] of [this.path, this.previous].map((p) => [p, readIfThere(p)])) {
       if (text === null) continue;
@@ -57,6 +58,7 @@ export class SaveFile {
       let save = null, wrong;
       try { save = read(text); wrong = save ? problem(save) : { damaged: "its checksum is another" }; }
       catch (err) { wrong = { damaged: err.message }; }
+      if (save) look(save, wrong);
       if (!wrong) {
         if (path === this.previous) this.say(`${path} is loaded, the one before it`);
         return save;

@@ -2,7 +2,7 @@
 
 ```bash
 npm install          # ws and three; playwright for the browser gates only
-npm test             # about 1230 tests
+npm test             # about 1400 tests
 npm start            # http://localhost:8080
 ```
 
@@ -11,7 +11,7 @@ npm start            # http://localhost:8080
 | `PORT` | 8080 | A port that is taken stops the server with an error |
 | `SEED`, `SIZE` | 4711, 64 | The city: any whole number up to 4294967295, and 64 or 128. **Other values than the save was made with end every sortie**, as a new era does |
 | `WORLD` | sample | The name of the one world this server runs. Nobody can join another. Another name is another world, with a save, Firms and banks of its own |
-| `LEDGER_PATH` | `reports/ledger.json` | Banks, tiers, identities, and whose Firm is whose |
+| `LEDGER_PATH` | `reports/ledger.json` | Banks, paid upgrades, tiers, identities, and whose Firm is whose |
 | `SAVE_PATH` | `<ledger>.world-<WORLD>.json` | The saved world, beside the ledger |
 | `SAVE_SECONDS` | 60 | How often it is saved; at least 1 |
 | `CODE_KEY_PATH` | `<ledger file>.key` | The secret behind the recovery codes, made at the first start |
@@ -82,7 +82,7 @@ Started again it goes on where it was, and everybody in the city is protected fo
 The world is also saved every `SAVE_SECONDS`, so a crash costs at most that much.
 
 A new version goes on with the city too, **unless its era (`data/ruleset.json`) is another**.
-Then every sortie in the field ends, with its cache; banks, tiers, Firms, the city's streets and
+Then every sortie in the field ends, with its cache; banks, upgrades, tiers, Firms, the city's streets and
 the day of the season stay, and whoever was in the city is told on the splash. So deploy an era
 when few are playing.
 
@@ -102,7 +102,8 @@ first one to come finds it empty for a minute or more.
 | `ledger.json.v2`, or any older copy | Whoever reads it can play as the people in it. The server names such files beside the ledger at every start: delete them when all is well, or keep them where you keep passwords |
 
 The ledger holds hashes of the tokens browsers play with and of the recovery codes. An older one is
-changed when it is first opened, and everybody goes on as before.
+changed when it is first opened, and everybody goes on as before. **Open one from before 2026-12-29 with its world beside it**: upgrades
+stood in the world alone until then, and are taken over from it at that start.
 One ledger has one server: a second one says so and stops. So stop the old one before you start the new one in a deploy.
 Only a lock from another machine has to be deleted by hand, and the message says which file.
 
@@ -127,7 +128,7 @@ npm run restore -- 2026-12-28    # that one: ledger, world and standings
 Give it the environment of the server (`LEDGER_PATH`, `WORLD`) and run it as the server's user, with the server stopped: it
 refuses while one has the ledger, when the copy is damaged, of another world or of another key, and
 changes nothing then. What it replaces it keeps in `ledger.replaced-<time>/`. Whoever came for the first time after the copy
-was made is unknown afterwards, his recovery code too. With a server of another era the city begins again, and the banks are the copy's.
+was made is unknown afterwards, his recovery code too. With a server of another era the city begins again, and banks and upgrades are the copy's.
 
 **The clock counts.** The season's day is the calendar's. The world's date never goes back, and a clock that is suddenly more
 than an hour ahead is believed after a minute (S10); the log says both. So after a long time off the

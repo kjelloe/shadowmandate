@@ -66,7 +66,7 @@ Rules in S04 to S09. A reading of 300 cities in S14.
 | `ai_firms.json` | `hands.rescueCells` 10, `hands.captureCells` 2 | new |
 
 New hashed state, none of it positional: `agent.handsOn`, `handsTicks`, `caughtId`, `firm.leadId`; `firm.upgrades` is hashed by name, it was
-by number. `useItem` and `takedown` name their target. New events `handsStarted`, `handsStopped`, `pactBroken`; `standoffCombat` hurts nobody. New refusals
+by number (SV-4: a person's Firm has them from the ledger at every start, S10; no era). `useItem` and `takedown` name their target. New events `handsStarted`, `handsStopped`, `pactBroken`; `standoffCombat` hurts nobody. New refusals
 `which_target`, `target_down`, `hands_on_him`.
 
 ## Era 13 (2026-12-28)

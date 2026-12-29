@@ -59,10 +59,10 @@ export function tempDir(t) {
 // What has to end before the folder goes.
 export const endsBefore = (dir, stop) => stops.get(dir).push(stop);
 
-export async function hostedServer(t, more = {}, dir = tempDir(t)) {
+export async function hostedServer(t, more = {}, dir = tempDir(t), root = new URL("..", import.meta.url).pathname) {
   const port = await freePort();
   const server = spawn(process.execPath, ["server/index.js"], {
-    cwd: new URL("..", import.meta.url).pathname, stdio: ["ignore", "pipe", "pipe"],
+    cwd: root, stdio: ["ignore", "pipe", "pipe"],
     env: { ...process.env, PORT: String(port), LEDGER_PATH: join(dir, "ledger.json"), TICK_MS: "20", SEAT_SECRET: QUIET, ...more },
   });
   let said = "", printed = "";

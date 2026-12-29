@@ -279,6 +279,7 @@ appear (slice CF-9).
 - A sortie survives it, unless the era is another; then it does not go on without a word while somebody is in the city.
 - The new version is well when it names its commit and era and its tick moves (or its city sleeps). Otherwise the one before comes
   back **with the ledger and the world of before**: a new version may have changed the one and put the other aside.
+- A new era ends sorties, and takes neither bank, upgrades, tier nor Firm (S10).
 - Nothing of the deployer's environment reaches the server but its path, home and session. What belongs to a machine is in an untracked file.
 
 **NOT implemented**: compression and cache headers (a first visit is 2.1 MB; a proxy can do both), more than one world in a process.
