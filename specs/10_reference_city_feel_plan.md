@@ -1103,6 +1103,8 @@ is queued no engine era is pushed**: the worker runs what it pulls.
 - [x] Ledger and world copied every day, old copies deleted, a restore that is tested (OP-1a).
 - [ ] **Owner:** the copies fetched daily by another machine, 28 days kept; `ledger.json.key` once in a password manager (Q155, D88).
 - [ ] **Owner:** `tools/deploy/deploy.env`, the server's environment and the unit filled in; the example unit has never been started.
+- [ ] `SEED` of the first public city chosen on the era that is deployed, and walked by the owner (Q186, D96).
+- [ ] The splash can say that a new era comes tomorrow (Q185, D96).
 - [ ] `COMMIT` and `ADDRESS_HEADER` set, `SEAT_SECRET` and `TICK_MS` not; compression in the proxy; the clock synchronised
       before the server starts: `npm run preflight` says so for all but the proxy (`RUNNING.md`, "Before you let strangers in").
 - [ ] Two people on two machines play one evening on the real host, phones included. No real phone has run the game.
@@ -1232,8 +1234,9 @@ people.** Until he has walked, only work that does not hang on his answer is sta
 | 1c | **A fourth audit**, of era 16 and CF-12, by somebody who built neither | audit | — | **done 2026-12-29** | Every finding reproduced. A fault in the engine is repaired inside era 17, before it is pushed, so that it costs no era of its own |
 | 2 | **The playtest** | owner | — | **now** | 14.3 |
 | 3 | **CF-14** People that cost little to draw: the client's half of CE-2 | page | no | **built**, goes in after 1a | 14.4; forty people cost at most 100 calls on a tall phone (462 before) |
-| 3b | **CF-15** Figures for a crowd: sleeves in the colour of the coat (Q184), and a figure of about 150 triangles if a measurement on a graphics card or a phone asks for it (440 now) | page | no | after 3 and Q184 | Twelve looks told apart in the pictures; the look set pinned again on the owner's word |
-| 4 | **SL-1** Honest lines (Q75, Q78); with it the looter's name on the wire, if Q180 is ruled so | engine | bump | after 1a is pushed | 14.5 |
+| 3b | **CF-15** Figures for a crowd: sleeves in the colour of the coat (Q184, D96), and a figure of about 150 triangles if a measurement on a graphics card or a phone asks for it (440 now) | page | no | after 3 | Twelve looks told apart in the pictures; the look set pinned again on the owner's word |
+| 3c | **NV-0 to NV-7** The neon upgrade | page | no | the trial (NV-0) now, in a scratch copy; the rest after 3b and the owner's answers to Q187–Q190 | `11_neon_upgrade_plan.md`. It holds up neither the playtest nor the deploy |
+| 4 | **SL-1** Honest lines (Q75, Q78); with it the looter's name leaves the wire (Q180, D96) | engine | bump | after 1a is pushed | 14.5 |
 | 4b | **AI-3** AI Firms use the disruptor (Q182, D95), and the other habits by which one can be told from a person (D68; the list is in the private log) | engine | bump | after 4 is read | They stun by the command and limits people have; for each habit a test that a rival cannot tell; S14's reading |
 | 5 | What the playtest asks for: pace (Q173), rounds (Q174), prices, sound | both | bump only if a number of the engine moves | after 2 | 14.3 |
 | 6 | **OP-1** The deploy | owner, with help | no | after 2 and 5 | 12.3 all ticked |
@@ -1245,14 +1248,13 @@ says. CE-2 is cut in two, because drawing forty people is its biggest risk and n
 before CE-3 as before.
 
 **Eras and the deploy.** From step 6 on every era ends the sorties of real people (S10). So SL-1 and what the playtest moves
-come before it, and afterwards eras are collected instead of pushed one by one. Proposed: at most one a week (Q185).
+come before it, and afterwards eras are collected instead of pushed one by one. At most one a week, said on the splash the day before; a fault that can be exploited does not wait (Q185, D96).
 
 ### 14.2 What waits for the owner, and what does not
 
 - **Waits for the playtest:** the pace and the rounds, CE-2's engine half, the deploy.
 - **Waits for the owner's hands:** the machine, `deploy.env`, the daily copies fetched by another machine, the key in a
   password manager (12.3).
-- **Waits for an answer:** Q180 (who looted), Q184 (sleeves), Q185 (how often an era after the deploy), Q186 (the first public city). None of them stops a step.
 - **Waits for nothing:** steps 1, 3, 4 and 4b.
 - **Stops the line and is asked:** a red gate that is no fault of the gate; arrival at tier 3 worse beyond chance; anything
   that goes further than a ruling.
@@ -1308,8 +1310,8 @@ wanted on an ordinary screen (3.4) that does not hold.
 | People on one pavement walk through each other, and where ten stand their shade adds up to black | CE-2 decides where they walk |
 | With rivals and patrols in every state in one picture 960x540 needs 131 draw calls; the limit is 120 | With CF-15 |
 | The page does not say that a district too hot is a reason to wait with bail, though AI Firms wait for it | The next slice of the page |
-| Whoever is looted is not told by whom, but the server sends the name | Q180 |
-| City 4711, the default, is the one where a new player's nearest job lies behind four patrols (Q172) | Q186: another `SEED` for the first public city |
+| Whoever is looted is not told by whom, but the server sends the name | SL-1 (Q180, D96) |
+| City 4711, the default, is the one where a new player's nearest job lies behind four patrols (Q172) | Another `SEED` for the first public city (Q186, D96), chosen on the era that is deployed: those in which the script of a first evening gets home in most runs, then walked by the owner |
 | 19 numbers in `data/` without a reader | With the slice that touches the file, as in 13.7 |
 | Q54, a band for the time to tier 3 | After step 5, when the pace is final |
 | Pictures in the history of the repository | Only on the owner's word: it rewrites history |

@@ -7,7 +7,7 @@ Drop-in/drop-out covert-ops game. Sibling of Fireline Command
 which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1491 green, era
 `sm-era-16`**, plus four browser gates (`smoke`, `ui`, `mobile`, `gallery`). **What is next, in which order,
 and what a public server still needs: `specs/10`, section 14 (the plan) and 12.3 (the deploy).** What was built when, and why: `dev-log.md`;
-which ruling is which: `specs/01` (D1–D95).
+which ruling is which: `specs/01` (D1–D96).
 
 **All battery baselines before era 12 are void.** The last battery ran on era 3; `0006-pacing` was withdrawn
 (D90), and the same instrument ran here for eras 12 to 16, several runs of 300 (HS-1, S14). The 36% that never
@@ -104,7 +104,7 @@ once, and bought the same man out 26 times into the same patrol.
 
 ## Read first
 
-1. `specs/00_document_index.md` — document map, rulings D1–D95
+1. `specs/00_document_index.md` — document map, rulings D1–D96
 2. `plan-version1.md` — the operational plan (milestones M0–M7, gates)
 3. `plan-implementation-order.md` — slice-by-slice execution order, per-milestone
    STATUS markers (battery lane: `batch/README.md`)
