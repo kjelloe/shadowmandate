@@ -10,12 +10,13 @@ import { worldToCellFloor } from "../shared/fixedmath.js";
 
 export function homeward(state, firmId) {
   const hq = hqOf(state, firmId), agent = leadAgent(state, firmId);
-  if (!hq || hq.evacActive) return null;
-  if (!agent) return { type: CMD_ACTIVATE_EVAC, firmId };
+  if (!hq) return null;
+  const holds = hq.evacActive !== 0;
+  if (!agent) return holds ? null : { type: CMD_ACTIVATE_EVAC, firmId };
   if (agent.state === AGENT_INSIDE) return { type: CMD_EXIT_BUILDING, agentId: agent.id };
-  if (agent.state !== AGENT_ACTIVE) return null;          // he lies in the street: somebody finds him
+  if (agent.state !== AGENT_ACTIVE) return null;          // he lies in the street: in two minutes he is in custody
   if (agent.insideAreaId >= 0) return outOfTheCompound(state, agent);
-  if (withinPerimeter(hq, worldToCellFloor(agent.x), worldToCellFloor(agent.y), state.rules.hq)) return { type: CMD_ACTIVATE_EVAC, firmId };
+  if (withinPerimeter(hq, worldToCellFloor(agent.x), worldToCellFloor(agent.y), state.rules.hq)) return holds ? null : { type: CMD_ACTIVATE_EVAC, firmId };
   return { type: CMD_MOVE, agentId: agent.id, cellX: hq.cellX, cellY: hq.cellY };
 }
 

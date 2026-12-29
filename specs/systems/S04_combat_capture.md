@@ -1,6 +1,6 @@
 # S04 — Combat, Downed & Capture
 
-*Feeds: M2, M4 (exits) · Depends on: S02, S03 · Status: **AS BUILT** to WH-3a (`sm-era-14`). The first part is the design; where an AS BUILT section differs, that section holds*
+*Feeds: M2, M4 (exits) · Depends on: S02, S03 · Status: **AS BUILT** to FX-1 (`sm-era-15`). The first part is the design; where an AS BUILT section differs, that section holds*
 
 ## Purpose
 
@@ -36,8 +36,7 @@ capture; captured agents go to Holding Sites; exits via bail or re-drop (D17).
 
 ### Capture exits (D17)
 
-- State: `heldAgents[]` on HoldingSite; Firm notified through fog. *(Built: with the Firm at home bail lets him out at the Holding Site at
-  once, not at the next drop-in as below; FX-1.)*
+- State: `heldAgents[]` on HoldingSite; Firm notified through fog. *(Built since era 15 as below: with the Firm at home he comes with the next landing.)*
 - **Bail**: command `payBail(firmId, agentId)` — costs
   `bail.pctOfBank ⚙ × tierFactor`; agent released at HQ (if deployed) or next
   drop-in. Only from banked resources (not cache).
@@ -66,7 +65,7 @@ contract. All disable-only invariants: **no entity deletion event exists**
 ## AS BUILT (M2, 2026-08-04) — `engine/combat.js`
 
 Implemented: suppressor / disruptor / sidearm, condition damage, downed (**nobody crawls**: whoever goes down loses his
-route and may give no order, so `agents.crawlSpeed` moves nobody; how it ends is **Q163**),
+route and may give no order, so `agents.crawlSpeed` moves nobody; how it ends: era 15, below),
 rescue, capture to Holding Sites, D27 Authority arrests. The D6 no-deletion
 invariant is enforced by `test/guards.test.js`, not merely intended.
 
@@ -292,6 +291,7 @@ not positional; which of the two it is, the Firms say.
 | He draws or uses an item: one pair of hands | `let_go` |
 | He goes down himself | `down` |
 | The man is gone: on his feet, arrested, taken by somebody else | `gone` |
+| A shield came up over the man a rival is taking (era 15) | `protected` |
 
 - Begun again it starts from nothing. Pressing twice goes on. An order to the cell he stands on is no step.
 - **One of a kind at a time** (`hands_on_him`): a friend and a rival may race for the same man, two captors may not. When
@@ -318,8 +318,28 @@ not positional; which of the two it is, the Firms say.
 
 A shot, the suppressor (also when it fails) or a takedown on a pact partner goes, ends the pact on the spot and costs the attacker
 `standoff.pactBreakReputation` (8) standing: event `pactBroken`, told to both. A refused one breaks nothing, nor does a shot at somebody
-beside him. A person's standing is written down at once (`World.settle`). Taking a partner prisoner and emptying his tent
-leave the pact alone in era 14. **Ruled, not built (D91/Q160):** both end it too, slice FX-1 (`specs/10`, 12.2).
+beside him. A person's standing is written down at once (`World.settle`). Since era 15 **a partner taken
+prisoner and a partner's tent emptied end it as well** (D91/Q160), when it is done, not when it is begun; the Authority breaks no pact.
+
+## AS BUILT — nobody lies there for good (FX-1, 2026-12-29, era `sm-era-15`; D92: Q163, Q165; D91/Q160)
+
+- **Whoever lies in the street is taken in by the Authority after `arrest.downedTicks` (1200 ticks, two minutes)**, wherever he
+  is. A patrol beside him takes him at once, as before. The count is `agent.downTicks`, his own; it begins where he is laid down,
+  for a takedown at the door of the compound.
+- **Hands on him stop the count**, a friend's or a captor's, and it goes on where it was when they are broken off. Hands laid on him
+  on the last tick are finished: they are asked before the arrests (tick order), and nobody is found while they are on him.
+- **`surrender` (49)**: he gives himself up, in custody the same tick; only for a man who lies there (`not_downed`), only by his own
+  Firm, also with hands on him. Afterwards bail, a replacement or a recovery, as always.
+- `agentCaptured.why` says how: `captor`, `patrol`, `found`, `surrendered`, `left` (his Firm went home, S05). To his Firm and to a captor.
+- **Nobody lies there without a Firm in the city**: extraction and a city that falls asleep take him into custody (S05, S10). With a
+  second man of the Firm on his feet it is the same count; custody then leaves the other one in the field.
+- **One way down.** Shot, suppressor, takedown and arrest all go through `downAgent`: hands off, weapon gone, what he carried
+  falls. A compound's goods are then in their place again, whichever way he went down.
+- **Protection covers a man on the ground** (Q165): no capture begins while his Firm is shielded, on landing, after a lost connection or a restart,
+  and one that is under way breaks off. The refusal is `target_protected`, as for a shot. The Authority is no Firm and may take him.
+- **Bail with the Firm at home**: he is free, waits there, and is the one who lands next. What he was working on is given up.
+- **A refusal tells no more than the view does** (D68). Whom he cannot see he gets one answer about, `no_target`, for capture and
+  rescue as for a shot. The other orders: S11. Test `refusals_say_no_more`.
 
 ## To pin
 

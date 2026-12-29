@@ -304,9 +304,9 @@ export function resolveStandoff(state, standoff, cfg) {
 
 export function submitChoice(state, standoffId, agentId, choice, combatCfg) {
   const standoff = state.standoffs.find((s) => s.id === standoffId);
-  if (!standoff) return "no_such_standoff";
-  const side = standoff.agentA === agentId ? "choiceA" : standoff.agentB === agentId ? "choiceB" : null;
-  if (!side) return "not_in_this_standoff";
+  const side = standoff?.agentA === agentId ? "choiceA" : standoff?.agentB === agentId ? "choiceB" : null;
+  // That there is one between two others is not his to know (D68).
+  if (!side) return "no_such_standoff";
   if (standoff[side] !== CHOICE_NONE) return "already_chosen";
   // Q85: the button is the weapon, and one that cannot be drawn is no answer yet.
   if (choice === CHOICE_ENGAGE) {

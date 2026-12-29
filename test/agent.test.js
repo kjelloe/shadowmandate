@@ -182,9 +182,12 @@ test("whoever is down is rescued or taken from at most one cell away, on the sam
       Object.assign(a, { insideAreaId: area, areaCol: 5 + dCol, areaRow: 5 + dRow });
     };
     const within = [street(0, 0), street(1, 0), street(0, -1), compound(0, 0), compound(1, 0), compound(0, -1)];
-    const beyond = [street(2, 0), street(1, 1), street(0, 40), compound(2, 0), compound(1, 1), compound(0, 9), compound(0, 0, -1)];
+    const beyond = [street(2, 0), street(1, 1), compound(2, 0), compound(1, 1), compound(0, 9)];
     assert.deepEqual(within.map(attempt), within.map(() => "done"));
     assert.deepEqual(beyond.map(attempt), beyond.map(() => "not_adjacent"));
+    // D68: whom he does not see he is told nothing about; a man of his own he knows.
+    const unseen = [street(0, 40), compound(0, 0, -1)], said = firmId === 0 ? "not_adjacent" : "no_target";
+    assert.deepEqual(unseen.map(attempt), [said, said]);
   }
 });
 

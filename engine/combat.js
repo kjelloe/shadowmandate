@@ -6,13 +6,14 @@
 // event can be introduced.
 
 import {
-  AGENT_ACTIVE, AGENT_DOWNED, AGENT_HELD, DET_BURNED, DET_UNSEEN,
+  AGENT_ACTIVE, AGENT_DOWNED, AGENT_HELD, DET_BURNED, DET_UNSEEN, FIRM_UNDEPLOYED,
   STANCE_HURRY, STANCE_MOVE, resetHands, tileAt,
 } from "./state.js";
 import { agentCell, burnAgent, districtAt, hasLineOfSight, raiseHeat } from "./detection.js";
 import { isPassable } from "./terrain.js";
 import { clearCredentials } from "./access.js";
-import { streetAttackRefusal } from "./protection.js";
+import { protectionTicksLeft, streetAttackRefusal } from "./protection.js";
+import { putDown } from "./goods.js";
 import { actOf, freeHands, layHandsOn, letGo } from "./hands.js";
 import { worldToCellFloor, cellToWorld } from "../shared/fixedmath.js";
 
@@ -36,6 +37,7 @@ export function damageAgent(state, target, amount, cfg, detCfg) {
   else letGo(state, target, "hit");
 }
 
+// THE ONE WAY DOWN: by a shot, the suppressor, a takedown or an arrest.
 export function downAgent(state, target, detCfg) {
   if (target.state !== AGENT_ACTIVE) return;
   letGo(state, target, "down");
@@ -44,15 +46,7 @@ export function downAgent(state, target, detCfg) {
   target.route = [];
   target.routeIdx = 0;
   resetHands(target);
-  // A downed agent drops whatever it was carrying, where it falls.
-  if (target.carryKind !== 0) {
-    state.events.push({
-      type: "carryDropped", agentId: target.id, kind: target.carryKind,
-      cellX: worldToCellFloor(target.x), cellY: worldToCellFloor(target.y),
-    });
-    target.carryKind = 0;
-    target.carryRef = -1;
-  }
+  putDown(state, target);
   state.events.push({ type: "agentDowned", agentId: target.id, firmId: target.firmId });
 }
 
@@ -72,6 +66,7 @@ export function handsRefusal(state, actor, target, act) {
   if (actor.firmId !== target.firmId && act === "rescue") return "not_friendly";
   if (actor.firmId === target.firmId && act === "capture") return "not_a_rival";
   if (!beside(actor, target)) return "not_adjacent";
+  if (act === "capture" && protectionTicksLeft(state, target.firmId) > 0) return "target_protected";   // Q165
   return state.agents.some((a) => a !== actor && a.handsOn === target.id && actOf(a, target) === act)
     ? "hands_on_him" : null;
 }
@@ -87,11 +82,11 @@ export function beginHands(state, actor, target, act, combatCfg) {
 
 const onHisWay = (a) => (a.routeIdx ?? 0) < (a.route ?? []).length;
 
-function whyLetGo(actor, target) {
+function whyLetGo(state, actor, target) {
   if (actor.state === AGENT_DOWNED || actor.state === AGENT_HELD) return "down";
   if (target.state !== AGENT_DOWNED) return "gone";
   if (actor.state !== AGENT_ACTIVE || onHisWay(actor) || onHisWay(target) || !beside(actor, target)) return "step";
-  return null;
+  return actOf(actor, target) === "capture" && protectionTicksLeft(state, target.firmId) > 0 ? "protected" : null;
 }
 
 // One tick of everybody's hands, after everybody has moved and before anybody is arrested.
@@ -99,7 +94,7 @@ export function stepHands(state, combatCfg, detCfg, agentsCfg) {
   const done = [];
   for (const actor of state.agents) {
     if (actor.handsOn < 0) continue;
-    const target = state.agents[actor.handsOn], why = whyLetGo(actor, target);
+    const target = state.agents[actor.handsOn], why = whyLetGo(state, actor, target);
     if (why) { letGo(state, actor, why); continue; }
     actor.handsTicks += 1;
     if (actor.handsTicks >= ticksFor(combatCfg, actOf(actor, target))) done.push(actor);
@@ -111,7 +106,7 @@ export function stepHands(state, combatCfg, detCfg, agentsCfg) {
     const target = state.agents[actor.handsOn];
     if (target.state !== AGENT_DOWNED) { letGo(state, actor, "gone"); continue; }
     if (helps(actor)) helpUp(state, actor, target, agentsCfg);
-    else captureAgent(state, target, actor.firmId, detCfg, agentsCfg);
+    else captureAgent(state, target, actor.firmId, detCfg, agentsCfg, "captor");
     freeHands(actor);
   }
 }
@@ -124,8 +119,9 @@ function helpUp(state, rescuer, target, cfg) {
 }
 
 // Capture: any rival agent (or an Authority patrol, D27) can take a downed
-// agent to a Holding Site. Being held is a state, not an ending.
-export function captureAgent(state, target, byFirmId, detCfg, cfg) {
+// agent to a Holding Site. Being held is a state, not an ending. `why`, for whoever is told:
+// captor, patrol, found (his two minutes were up), surrendered, left (his Firm went home).
+export function captureAgent(state, target, byFirmId, detCfg, cfg, why = byFirmId < 0 ? "patrol" : "captor") {
   if (target.state !== AGENT_DOWNED) return "not_downed";
   const cell = agentCell(target);
   const districtId = districtAt(state, cell.x, cell.y);
@@ -144,9 +140,25 @@ export function captureAgent(state, target, byFirmId, detCfg, cfg) {
   clearCredentials(state, target.id);
   state.events.push({
     type: "agentCaptured", agentId: target.id, firmId: target.firmId,
-    byFirmId, holdingSiteId: site.id,
+    byFirmId, holdingSiteId: site.id, why,
   });
   return null;
+}
+
+// Q163: at once, instead of waiting for the end of his two minutes.
+export function surrender(state, agent, detCfg, agentsCfg) {
+  return captureAgent(state, agent, -1, detCfg, agentsCfg, "surrendered");
+}
+
+// Q163: how long he may lie there, and what stops the count: hands on him, a friend's or a captor's.
+const heldBySomebody = (state, agent) => state.agents.some((a) => a.handsOn === agent.id);
+export function lyingOf(state, agent) {
+  if (agent.state !== AGENT_DOWNED) return null;
+  const { downedTicks } = state.rules.detection.arrest;
+  return {
+    left: Math.max(0, downedTicks - agent.downTicks), of: downedTicks,
+    held: heldBySomebody(state, agent) ? 1 : 0, canSurrender: state.holdingSites.length > 0 ? 1 : 0,
+  };
 }
 
 // Free a held agent — the Extraction contract's payoff, and what bail buys.
@@ -158,7 +170,9 @@ export function releaseAgent(state, agent, cfg, atCellX, atCellY) {
   agent.state = AGENT_ACTIVE;
   agent.condition = Math.trunc(cfg.conditionMax / 2);
   if (atCellX >= 0) { agent.x = cellToWorld(atCellX); agent.y = cellToWorld(atCellY); }
-  state.events.push({ type: "agentReleased", agentId: agent.id, firmId: agent.firmId });
+  // Nobody of his is in the city: he waits at home for the next landing.
+  const home = state.firms[agent.firmId].state === FIRM_UNDEPLOYED ? 1 : 0;
+  state.events.push({ type: "agentReleased", agentId: agent.id, firmId: agent.firmId, home });
   return null;
 }
 
@@ -385,8 +399,8 @@ export function bailQuote(firm, cfg, bank) {
 }
 
 export function payBail(state, firm, agent, combatCfg, agentsCfg, bank, hq) {
-  if (agent.state !== AGENT_HELD) return { error: "agent_not_held" };
   if (agent.firmId !== firm.id) return { error: "not_your_agent" };
+  if (agent.state !== AGENT_HELD) return { error: "agent_not_held" };
   const { pct, cost, affordable } = bailQuote(firm, combatCfg, bank);
   if (!affordable) return { error: "cannot_afford" };
 
@@ -400,12 +414,14 @@ export function payBail(state, firm, agent, combatCfg, agentsCfg, bank, hq) {
 }
 
 // Authority arrests (D27): patrols take downed agents always, and burned
-// agents they reach once the district is at heat 3 or above.
+// agents they reach once the district is at heat 3 or above. Whoever has lain in the street for
+// `downedTicks` is found without one (Q163).
 export function stepArrests(state, detCfg, combatCfg, agentsCfg) {
   if (!detCfg.arrest) return;
   for (const agent of state.agents) {
     if (agent.state !== AGENT_ACTIVE && agent.state !== AGENT_DOWNED) continue;
     if (agent.insideBuildingId >= 0) continue;
+    if (agent.state === AGENT_DOWNED && !heldBySomebody(state, agent)) agent.downTicks += 1;
     const cell = agentCell(agent);
     const districtId = districtAt(state, cell.x, cell.y);
     const heat = state.districts[districtId]?.heat ?? 0;
@@ -416,9 +432,12 @@ export function stepArrests(state, detCfg, combatCfg, agentsCfg) {
     for (const p of state.patrols) {
       if (Math.abs(p.x - cell.x) + Math.abs(p.y - cell.y) > 1) continue;
       if (agent.state === AGENT_ACTIVE) downAgent(state, agent, detCfg);
-      captureAgent(state, agent, -1, detCfg, agentsCfg);   // -1 = Authority
+      captureAgent(state, agent, -1, detCfg, agentsCfg, "patrol");   // -1 = Authority
       state.events.push({ type: "agentArrested", agentId: agent.id, patrolId: p.id });
       break;
+    }
+    if (agent.state === AGENT_DOWNED && agent.downTicks >= detCfg.arrest.downedTicks) {
+      captureAgent(state, agent, -1, detCfg, agentsCfg, "found");
     }
   }
 }

@@ -29,6 +29,7 @@
   },
   "arrest": {
     "downedAlways": true,
+    "downedTicks": 1200,
     "burnedAtHeat": 3,
     "arrestTicks": 20
   }

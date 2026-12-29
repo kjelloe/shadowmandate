@@ -124,7 +124,7 @@ export function stepRaids(state, cfg, rollFn) {
     raid.state = RAID_DONE;
     state.events.push({
       type: "raidSucceeded", raidId: raid.id,
-      firmId: raid.targetFirmId, byFirmId: raid.byFirmId, amount: e.amount | 0,
+      firmId: raid.targetFirmId, byFirmId: raid.byFirmId, amount: e.amount | 0, targetKind: raid.targetKind,
     });
   }
 
@@ -144,7 +144,7 @@ export function stepRaids(state, cfg, rollFn) {
       raid.state = RAID_DONE;
       state.events.push({
         type: "raidEnded", raidId: raid.id,
-        firmId: raid.targetFirmId, byFirmId: raid.byFirmId,
+        firmId: raid.targetFirmId, byFirmId: raid.byFirmId, targetKind: raid.targetKind,
       });
     }
   }
@@ -180,7 +180,7 @@ export function stepAssaults(state, cfg, rollFn) {
     raid.state = RAID_DONE;
     state.events.push({
       type: "raidEnded", raidId: raid.id,
-      firmId: raid.targetFirmId, byFirmId: raid.byFirmId,
+      firmId: raid.targetFirmId, byFirmId: raid.byFirmId, targetKind: raid.targetKind,
     });
   }
   state.raids = state.raids.filter((r) => r.state !== RAID_DONE);

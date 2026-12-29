@@ -15,7 +15,7 @@ import { sfc32Next } from "../shared/prng.js";
 import { worldToCellFloor } from "../shared/fixedmath.js";
 import { areaGridFor, CARRY_AREA_ASSET } from "./areas.js";
 import { carriesFor, handsFull, putDown, restore } from "./goods.js";
-import { isOn, jobOf, newRun } from "./jobs.js";
+import { isOn, jobOf, newRun, stayAway } from "./jobs.js";
 
 export const KIND_COURIER = 0;
 export const KIND_SURVEILLANCE = 1;
@@ -111,7 +111,7 @@ export function recoveryContractFor(state, firmId, cfg, agent) {
     stageTicks: 0,
     graceTicks: 0,
     burnsTaken: 0,
-    legsDone: 0,
+    legsDone: 0, breachTicks: 0, timesTaken: 0,
     // What makes it a recovery rather than an extraction.
     recoverAgentId: agent.id,
     holdingSiteId: site.id,
@@ -194,6 +194,8 @@ function generateContract(state, cfg, detCfg) {
     graceTicks: 0,      // D40 capture grace
     burnsTaken: 0,      // D39 recognition input
     legsDone: 0,        // D41 multi-stage progress
+    breachTicks: 0,     // Q164: how long a rival has stood at the post without a break
+    timesTaken: 0,      // S07: how often its operative was taken prisoner on it
   };
 }
 
@@ -333,21 +335,21 @@ function restock(state) {
   }
 }
 
+// A contested contract can be taken by more than one Firm; an ordinary one cannot. Disjoint
+// boards (D18) are what stop two players being sent to the same doorway by default.
+const isOffered = (contract, firmId) => (contract.contested ? (contract.contestedBy ?? []).includes(firmId)
+  : contract.acceptedBy < 0 && contract.reservedBy === firmId);
+
 export function acceptContract(state, agent, contractId, cfg) {
   const contract = state.contractPool.find((c) => c.id === contractId);
-  if (!contract) return "no_such_contract";
-  const contested = !!contract.contested;
-  // A contested contract can be taken by more than one Firm; an ordinary one
-  // still cannot. Keeping D18's promise for everything else matters — disjoint
-  // boards are what stop two players being sent to the same doorway by default.
-  if (!contested && contract.acceptedBy >= 0) return "already_taken";
-  if (contested && isOn(contract, agent.firmId)) return "already_taken";
-  if (!contested && contract.reservedBy !== agent.firmId) return "not_offered_to_you";
-  if (contested && !(contract.contestedBy ?? []).includes(agent.firmId)) {
-    return "not_offered_to_you";
-  }
+  if (contract && isOn(contract, agent.firmId)) return "already_taken";
+  // One answer for every job that is not on his board, whether there is one or somebody has it (D68).
+  const isTeaser = state.offers.some((o) => o.firmId === agent.firmId && o.teaserId === contractId);
+  if (!contract || !(isTeaser || isOffered(contract, agent.firmId))) return "not_offered_to_you";
   const firm = state.firms[agent.firmId];
   if (contract.tier > firm.tierUnlocked) return "tier_locked";
+  if (!isOffered(contract, agent.firmId)) return "not_offered_to_you";
+  const contested = !!contract.contested;
   if (agent.contractIds.length >= cfg.maxActivePerAgent) return "too_many_active";
 
   if (contested) {
@@ -443,8 +445,11 @@ function isOver(state, contract) {
 
 export function abandonContract(state, agent, contractId) {
   const contract = state.contractPool.find((c) => c.id === contractId);
+  if (!agent.contractIds.includes(contractId)) return "not_yours";      // nor whether there is one (D68)
   if (!contract) return "no_such_contract";
-  if (!agent.contractIds.includes(contractId)) return "not_yours";
+  const { timesTaken, burnsTaken } = jobOf(contract, agent.firmId);
+  const { patience, burned } = state.rules.ai_firms;
+  if (timesTaken >= patience.timesTaken || burnsTaken > burned.givesUp) stayAway(state, agent.firmId, { contractId });
   letGo(state, contract, agent);
   giveBack(state, contract, agent.firmId);
   state.events.push({ type: "contractAbandoned", contractId, firmId: agent.firmId });
@@ -459,7 +464,7 @@ function giveBack(state, contract, firmId) {
   }
   Object.assign(contract, {
     acceptedBy: -1, reservedBy: -1, stage: STAGE_OFFERED, stageTicks: 0, graceTicks: 0, burnsTaken: 0,
-    legsDone: 0, accessNoted: 0, breachNoted: 0,
+    legsDone: 0, accessNoted: 0, breachTicks: 0, timesTaken: 0,
   });
   if ((contract.recoverAgentId ?? -1) < 0) return;
   // D51: the debt follows the Firm, until the man is out.
@@ -560,9 +565,8 @@ export function goalCellOf(state, job, firmId) {
 }
 
 function atObjective(state, agent, contract, job, radius = 1) {
-  // S17: same rule as atSite — inside the objective site's area counts.
-  if ((contract.recoverAgentId ?? -1) < 0
-    && insideSiteArea(state, agent, job.siteId)) return true;
+  // S17: same rule as atSite.
+  if (agent.insideAreaId >= 0) return !isRecovery(contract) && insideSiteArea(state, agent, job.siteId);
   const cell = objectiveCellOf(state, contract);
   if (!cell) return false;
   const here = agentCell(agent);
@@ -574,7 +578,8 @@ function atSite(state, agent, siteId, radius = 1) {
   // freezes on entry, and an agent who came in off the diagonal (enterArea
   // accepts Chebyshev 1, this check is Manhattan) froze one cell too far and
   // never advanced past TRAVEL, looping in and out of the door forever.
-  if (insideSiteArea(state, agent, siteId)) return true;
+  // Inside the one next door he is not here, however near the doors are.
+  if (agent.insideAreaId >= 0) return insideSiteArea(state, agent, siteId);
   const cell = siteCell(state, siteId);
   if (!cell) return false;
   const here = agentCell(agent);
@@ -653,11 +658,51 @@ export function stepContracts(state, cfg, detCfg) {
     // same tick too only one of them does.
     for (const run of contract.runs.slice()) stepJob(state, contract, run, run.firmId, cfg, detCfg);
   }
+  endDeadlocks(state, cfg);
+}
+
+const siteOf = (state, siteId) => state.sites.find((s) => s.id === siteId);
+const isAtPost = (agent, site, spec) => Math.abs(worldToCellFloor(agent.x) - site.cellX)
+  + Math.abs(worldToCellFloor(agent.y) - site.cellY) <= spec.breachRadius;
+const rivalsAt = (state, site, firmId, spec) => state.agents.filter((a) => a.state === AGENT_ACTIVE
+  && a.firmId !== firmId && a.insideBuildingId < 0 && isAtPost(a, site, spec));
+
+// Q164: neither side has left for three minutes, so the post is over for whoever holds it. After
+// all of them have been stepped: two who hold posts against each other are out together, or the
+// one who came later would win by it.
+function endDeadlocks(state, cfg) {
+  const spec = cfg.types.defend, posts = [];
+  for (const contract of state.contractPool) {
+    if (contract.kind !== KIND_DEFEND) continue;
+    for (const job of contract.contested ? contract.runs : [contract]) {
+      if (job.stage !== STAGE_WORK || !(job.breachTicks > 0)) continue;
+      const firmId = contract.contested ? job.firmId : contract.acceptedBy;
+      posts.push({ contract, job, firmId, site: siteOf(state, job.siteId),
+        agent: state.agents.find((a) => a.firmId === firmId && a.contractIds.includes(contract.id)) });
+    }
+  }
+  const spent = posts.filter((p) => p.job.breachTicks >= spec.deadlockTicks);
+  const blocks = (p, q) => p.firmId !== q.firmId && isAtPost(p.agent, q.site, spec) && isAtPost(q.agent, p.site, spec);
+  const over = posts.filter((p) => spent.some((q) => q === p || blocks(p, q)));
+  for (const { job, firmId, site } of over) tellRivals(state, "postDeadlocked", rivalsAt(state, site, firmId, spec), job.siteId);
+  for (const { contract, job, firmId, agent } of over) {
+    failContract(state, contract, agent, "deadlock");
+    stayAway(state, firmId, { siteId: job.siteId });
+  }
+}
+
+// To whoever stands at somebody's post: that it is one, never which job. Whoever holds one against
+// it has his own two events.
+function tellRivals(state, type, rivals, siteId, more = {}) {
+  const holds = (a) => state.contractPool.some((c) => c.kind === KIND_DEFEND && a.contractIds.includes(c.id)
+    && jobOf(c, a.firmId)?.stage === STAGE_WORK);
+  for (const firmId of new Set(rivals.filter((a) => !holds(a)).map((a) => a.firmId))) state.events.push({ type, firmId, siteId, ...more });
 }
 
 // One tick of one Firm's work on it. `job` is where its progress is (engine/jobs.js).
 function stepJob(state, contract, job, firmId, cfg, detCfg) {
   const agent = state.agents.find((a) => a.firmId === firmId && a.contractIds.includes(contract.id));
+  if (agent?.state !== AGENT_ACTIVE) job.breachTicks = 0;      // Q164: a post nobody stands at is not contested
   if (!agent) return;
 
   // D40: capture starts a GRACE WINDOW, it does not fail the contract on
@@ -666,6 +711,7 @@ function stepJob(state, contract, job, firmId, cfg, detCfg) {
   if (agent.state === AGENT_HELD) {
     job.graceTicks = (job.graceTicks | 0) + 1;
     if (job.graceTicks === 1) {
+      job.timesTaken = (job.timesTaken | 0) + 1;
       state.events.push({
         type: "contractAtRisk", contractId: contract.id, firmId,
         agentId: agent.id, graceTicks: cfg.captureGraceTicks,
@@ -725,15 +771,8 @@ function stepJob(state, contract, job, firmId, cfg, detCfg) {
           failContract(state, contract, agent, "post_abandoned");
           break;
         }
-        const site = state.sites.find((x) => x.id === job.siteId);
-        const breached = site ? state.agents.some((other) =>
-          other.state === AGENT_ACTIVE
-          && other.firmId !== agent.firmId
-          && other.insideBuildingId < 0
-          && Math.abs(worldToCellFloor(other.x) - site.cellX)
-            + Math.abs(worldToCellFloor(other.y) - site.cellY) <= (spec.breachRadius ?? 3))
-          : false;
-        if (breached) {
+        const rivals = rivalsAt(state, siteOf(state, job.siteId), agent.firmId, spec);
+        if (rivals.length) {
           // The clock STOPS while a rival is on you; it does not reset. A
           // reset would mean any rival wandering past costs you the whole
           // hold, which makes the contract a coin-flip rather than a job.
@@ -742,15 +781,16 @@ function stepJob(state, contract, job, firmId, cfg, detCfg) {
           // every contract kind, so pausing means giving that tick back —
           // not skipping an increment that never happened here.
           job.stageTicks = (job.stageTicks - 1) | 0;
-          if (!job.breachNoted) {
-            job.breachNoted = 1;
+          job.breachTicks = (job.breachTicks | 0) + 1;
+          if (job.breachTicks === 1) {
             state.events.push({
               type: "defenceBreached", contractId: contract.id, agentId: agent.id,
-              siteId: job.siteId,
+              siteId: job.siteId, ticks: spec.deadlockTicks,
             });
+            tellRivals(state, "postContested", rivals, job.siteId, { ticks: spec.deadlockTicks });
           }
         } else {
-          job.breachNoted = 0;
+          job.breachTicks = 0;
           // A DEFENCE DRAWS THE AUTHORITIES. Sitting on a site for 1800 ticks
           // is conspicuous, and this is what makes the contract a contract
           // rather than a paid wait: the rival-assault path (8l) needs a
@@ -765,7 +805,7 @@ function stepJob(state, contract, job, firmId, cfg, detCfg) {
               const drawn = convergePatrols(state, site2.cellX, site2.cellY, detCfg);
               if (drawn > 0) {
                 state.events.push({
-                  type: "defenceNoticed", contractId: contract.id,
+                  type: "defenceNoticed", contractId: contract.id, firmId,
                   siteId: job.siteId, patrols: drawn,
                 });
               }

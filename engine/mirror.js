@@ -157,6 +157,7 @@ export function mirrorState(state) {
       heatIntel: (f.heatIntel ?? []).map((h) => ({ ...h })),
       knownRivalHqs: (f.knownRivalHqs ?? []).slice(),
       upgrades: (f.upgrades ?? []).slice(),
+      staysAway: f.staysAway.map((w) => ({ ...w })),
     })),
     events: [],
   };

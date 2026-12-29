@@ -1,6 +1,6 @@
 # S05 — HQ & Session Loop (Drop-in / Evac)
 
-*Feeds: M3 · Depends on: S01 · Status: **AS BUILT** to `sm-era-14`; FX-1 and Q166 change the hold and a second intruder (`specs/10`, 12.2)*
+*Feeds: M3 · Depends on: S01 · Status: **AS BUILT** to `sm-era-15`*
 
 ## Purpose
 
@@ -38,6 +38,7 @@ evac: {active, ticksRemaining, paused} }`
 |---|---|
 | agent inside perimeter | timer runs |
 | agent leaves perimeter | timer pauses |
+| agent goes indoors, building or compound (era 15, Q166) | timer pauses until he is outside again |
 | rival enters perimeter | alarm; timer keeps running (owner chooses: repel or risk) |
 | HQ destroyed | emergency evac (10s, no payout) |
 | agent downed | evac cancelled |
@@ -257,3 +258,11 @@ With two operatives in the field one is played, and there is one function for it
 without a job the one the last order was for (`firm.leadId`, hashed); else somebody on his feet, else whoever lies there; never
 a prisoner. The page (`view.leadId`), the AI, the beacon, the door and the badge in the view all ask it. So the rescuer brings
 his man home, stays the one who is played when he is done, and the beacon asks for him, not for the man he left at the holding site.
+
+## He holds the ground outside (2026-12-29, era `sm-era-15`; D92/Q166, D77/Q88)
+
+- **The beacon pauses while its man is indoors**, in a building or a compound, and goes on when he steps out inside the perimeter.
+  `whyNotHolding` in `engine/hq.js` is the one place: `evacPaused.reason` and `view.hq.evacPausedWhy` say `away` or `indoors`.
+- Somebody taken home by the server (S10) is ordered out of the building as well, also when his beacon runs already.
+- **Every rival on his feet in the perimeter loses his protection there**, not only the first one, whom the alarm names.
+- **Whoever empties a tent is told what he got** (`cacheLooted` to both Firms). A partner's tent ends the pact (S04).

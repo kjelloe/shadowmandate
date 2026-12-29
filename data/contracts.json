@@ -73,6 +73,7 @@
       "expiryTicks": 0,
       "passes": 1,
       "breachRadius": 3,
+      "deadlockTicks": 1800,
       "patrolDrawTicks": 300
     }
   },

@@ -260,5 +260,5 @@ test("D82: the attacker arrives and the hold stands still; when the defence is o
   s = apply(s, { type: CMD_ABANDON_CONTRACT, agentId: 0, contractId: id });
   s = tick(s);
   assert.deepEqual(s.raids, [], "he goes on attacking a post that nobody holds");
-  assert.deepEqual(s.events.filter((e) => e.type === "raidEnded").map((e) => e.firmId), [5]);
+  assert.deepEqual(s.events.filter((e) => e.type === "raidEnded").map((e) => [e.firmId, e.targetKind]), [[5, TARGET_SITE]]);
 });

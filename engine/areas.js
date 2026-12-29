@@ -18,7 +18,9 @@
 
 import { mix32, seedSfc32, sfc32Next } from "../shared/prng.js";
 import { findPath } from "./pathfind.js";
-import { hasLineOfSight, burnAgent, decayDetection } from "./detection.js";
+import { agentCell, hasLineOfSight, burnAgent, decayDetection } from "./detection.js";
+import { downAgent } from "./combat.js";
+import { jobOf } from "./jobs.js";
 import { CARRY_AREA_ASSET, handsFull, putDown } from "./goods.js";
 import { sightPctAt } from "./season.js";
 import { hasCredential } from "./access.js";
@@ -377,13 +379,25 @@ const passable = (tiles, w, h, x, y) =>
   x >= 0 && y >= 0 && x < w && y < h && tiles[y * w + x] !== AT_WALL;
 
 // ── Commands ───────────────────────────────────────────────────────────────
+// Whose compound he goes into from where he stands: two sites may lie side by side. The one where
+// a job of his is done inside, then the nearest, then the lowest id. The view tells the page.
+const SURVEILLANCE = 1, EXTRACTION = 2, STAGE_RETURN = 3;      // from contracts.js, which imports this file
+export function compoundAt(state, agent) {
+  const at = agentCell(agent);
+  const wanted = state.contractPool
+    .filter((c) => agent.contractIds.includes(c.id) && (c.kind === SURVEILLANCE || c.kind === EXTRACTION))
+    .map((c) => jobOf(c, agent.firmId)).filter((job) => job && job.stage < STAGE_RETURN).map((job) => job.siteId);
+  const cells = (s) => Math.abs(s.cellX - at.x) + Math.abs(s.cellY - at.y);
+  return state.sites
+    .filter((s) => Math.max(Math.abs(s.cellX - at.x), Math.abs(s.cellY - at.y)) <= 1)
+    .sort((a, b) => wanted.includes(b.id) - wanted.includes(a.id) || cells(a) - cells(b) || a.id - b.id)[0] ?? null;
+}
+
 export function enterArea(state, agent, cfg) {
   if (!agent || agent.state !== AGENT_ACTIVE) return "agent_not_active";
   if (agent.insideAreaId >= 0) return "already_inside";
   if (agent.insideBuildingId >= 0) return "agent_inside_building";
-  const ax = Math.trunc(agent.x / 256), ay = Math.trunc(agent.y / 256);
-  const site = state.sites.find((s) =>
-    Math.max(Math.abs(s.cellX - ax), Math.abs(s.cellY - ay)) <= 1);
+  const site = compoundAt(state, agent);
   if (!site) return "no_site_here";
   const area = areaFor(state, site.id, cfg);
   const tiles = areaGridFor(state, site.id, cfg).tiles;
@@ -467,11 +481,7 @@ export function takedown(state, agent, cfg, combatCfg, order = {}) {
     return null;
   }
   if (rival) {
-    rival.state = AGENT_DOWNED;
-    if (rival.carryKind === CARRY_AREA_ASSET) {
-      rival.carryKind = 0; rival.carryRef = -1;
-      area.assetTaken = 0;   // the asset falls; the mission is open again
-    }
+    downAgent(state, rival, state.rules.detection);
     exitArea(state, rival, cfg);   // dumped at the door for the street to find
     bumpAlarm(state, area, cfg, agent.firmId);
     state.events.push({ type: "agentDumped", areaId: area.id,

@@ -22,7 +22,7 @@ import { nearestStandableCell } from "./agents.js";
 import { hqOf, leadAgent, dropIn, activateEvac, extract } from "./hq.js";
 import { acceptContract, KIND_NAMES, requiresCredential, objectiveCellOf, goalCellOf,
   KIND_DEFEND, STAGE_WORK, STAGE_RETURN, STAGE_DONE, STAGE_FAILED } from "./contracts.js";
-import { asSeenBy, isOn } from "./jobs.js";
+import { asSeenBy, isOn, keepsAwayFrom } from "./jobs.js";
 import { loadedFirst } from "./goods.js";
 import { hasCredential, isDisrupted } from "./access.js";
 import {
@@ -34,7 +34,8 @@ import { findDropZones, autoSelectDropZone } from "./citygen.js";
 import { findPath } from "./pathfind.js";
 import { inStandoff, pactBetween, aiStandoffChoice, CHOICE_NONE } from "./standoff.js";
 import { cellToWorld, worldToCellFloor } from "../shared/fixedmath.js";
-import { sfc32Next } from "../shared/prng.js";
+import { protectionTicksLeft } from "./protection.js";
+import { mix32, sfc32Next } from "../shared/prng.js";
 import { ticksUntilNight } from "./season.js";
 import { areaGridFor, areaEntryDoors, CARRY_AREA_ASSET, AT_WALL, AT_COVER } from "./areas.js";
 
@@ -401,7 +402,12 @@ export function aiDecide(state, firmId, rules) {
   }
 
   // ── Out of action ──
-  if (agent.state === AGENT_DOWNED) { debug("agent_downed"); return { command: null, telemetry }; }
+  if (agent.state === AGENT_DOWNED) {
+    // Nobody else of the Firm is on his feet, or he would be the one who is played.
+    const givesUp = agent.downTicks >= waitsLying(state, agent, rules);
+    debug(givesUp ? "surrenders" : "agent_downed");
+    return { command: givesUp ? { type: 49, agentId: agent.id } : null, telemetry };
+  }
   if (agent.state === AGENT_INSIDE) {
     // Inside ON PURPOSE? The credential errand buys here — this early rule
     // ("indoors → leave") predates any reason for an AI to be indoors, and
@@ -484,6 +490,7 @@ export function aiDecide(state, firmId, rules) {
   for (const man of agent.insideAreaId < 0 ? view.fallen : []) {
     const own = man.firmId === firmId, act = own ? "rescue" : "capture";
     if (cellsApart(agent, man) > (own ? rescueCells : captureCells) || (!own && personality.standoffPolicy !== "engage")) continue;
+    if (!own && protectionTicksLeft(state, man.firmId) > 0) continue;
     const refusal = handsRefusal(state, agent, man, act);
     if (refusal === null) {
       debug(`${act}_begins`, { targetAgentId: man.id });
@@ -497,7 +504,7 @@ export function aiDecide(state, firmId, rules) {
   }
 
   // ── Evacuating: hold and get out ──
-  if (firm.state === FIRM_EVACUATING) {
+  if (firm.state === FIRM_EVACUATING && agent.insideAreaId < 0) {
     const hq = view.hq;
     if (!hq) return { command: null, telemetry };
     const cell = agentCell(agent);
@@ -558,7 +565,7 @@ export function aiDecide(state, firmId, rules) {
     const atDoor = Math.max(Math.abs(agent.areaCol - door.x),
       Math.abs(agent.areaRow - door.y)) <= 1;
     const carrying = agent.carryKind === CARRY_AREA_ASSET;
-    const leaving = !areaWork || (contract.kind === 2 && carrying);
+    const leaving = !areaWork || contract.siteId !== area.siteId || (contract.kind === 2 && carrying);
     if (leaving) {
       if (atDoor) return { command: { type: 46, agentId: agent.id }, telemetry };  // EXIT
       if (routeDone) return goTo(door.x, door.y);
@@ -886,11 +893,14 @@ export function aiDecide(state, firmId, rules) {
   // Burned more often than that on ONE job, something sees him every time he comes: he goes
   // through with it. In a locked-down district he would stay burned, so there he gives it up.
   const pressesOn = job && job.burnsTaken > hides && !locked;
+  const abandons = (reason) => {
+    debug(reason, { contractId: job.id });
+    return { command: { type: 41, agentId: agent.id, contractId: job.id }, telemetry };
+  };
+  // Taken on the same job again and again: something on that road takes him every time.
+  if (job && job.timesTaken >= rules.ai_firms.patience.timesTaken) return abandons("giving_up_taken");
+  if (agent.detection === DET_BURNED && !holdsPost && !pressesOn && job?.burnsTaken > givesUp) return abandons("giving_up_burned");
   if (agent.detection === DET_BURNED && !holdsPost && job?.stage !== STAGE_RETURN && !pressesOn) {
-    if (job && job.burnsTaken > givesUp) {
-      debug("giving_up_burned", { contractId: job.id });
-      return { command: { type: 41, agentId: agent.id, contractId: job.id }, telemetry };   // ABANDON
-    }
     const wait = waitingPlace(state, agent, cell, rules);
     if (!wait) { debug("cooling_off"); return { command: null, telemetry }; }
     debug("stepping_away");
@@ -1051,6 +1061,7 @@ export function aiDecide(state, firmId, rules) {
       // Checking reachability here rather than remembering past abandons keeps
       // it stateless and symmetric with the abandon rule: the same question,
       // asked before committing instead of after walking.
+      if (keepsAwayFrom(state, firm, contract)) continue;
       const target = goalCellOf(state, contract, firmId);
       if (target && !reachable(state, from, target)) continue;
       const score = scoreContract(state, view, contract, personality, rules, agent);
@@ -1081,6 +1092,15 @@ export function aiDecide(state, firmId, rules) {
 function doorIsClear(state, hq, rules) {
   return (state.districts[districtAt(state, hq.cellX, hq.cellY)]?.heat ?? 0) < rules.detection.arrest.burnedAtHeat
     && state.patrols.every((p) => Math.abs(p.x - hq.cellX) + Math.abs(p.y - hq.cellY) >= rules.hq.dropZoneMinClearRadius);
+}
+
+// How long he lies there before he gives himself up. People do it when they like, so an AI Firm does
+// it too, at no fixed moment: if only people did, everybody who saw it would know one (D68).
+// Now and then he waits for his two minutes to end.
+function waitsLying(state, agent, rules) {
+  const { minTicks, maxTicks } = rules.ai_firms.surrender;
+  const since = state.tick - agent.downTicks;
+  return minTicks + (mix32((mix32((state.worldSeed ^ since) >>> 0) + agent.id) >>> 0) % (maxTicks - minTicks + 1));
 }
 
 // Where somebody who is burned goes to cool down, or null when he is there or on his way: no

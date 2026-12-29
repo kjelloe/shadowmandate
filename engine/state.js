@@ -110,6 +110,7 @@ export function createFirm(id) {
     heatIntel: [],            // S09: bought knowledge, expires
     knownRivalHqs: [],
     upgrades: [],
+    staysAway: [],            // S07: { siteId, contractId, untilTick }, AI Firms only (jobs.js)
     graceTicks: 0,            // D31 disconnect grace
     protectedUntil: 0,        // S05/Q63: landed, no street attack on this Firm before this tick
     shieldUntil: 0,           // S10/Q119: the same after a restart, which no rival sees (Q113)

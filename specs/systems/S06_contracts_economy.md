@@ -1,6 +1,6 @@
 # S06 — Contracts & Economy
 
-*Feeds: M4 (tier 1), M6 (tier 2–3) · Depends on: S01, S05 · Status: **AS BUILT** to `sm-era-14`; the first part is the design, where an AS BUILT section differs that section holds*
+*Feeds: M4 (tier 1), M6 (tier 2–3) · Depends on: S01, S05 · Status: **AS BUILT** to `sm-era-15`; the first part is the design, where an AS BUILT section differs that section holds*
 
 ## Purpose
 
@@ -128,9 +128,9 @@ An extraction needs the goods in the compound of its site (S17), and they were t
 took the next job at that site could not do it. Now **they are there again as soon as an extraction
 job for that site lies on a board and nobody has taken it** (`restock`, at the end of `rebuildOffers`).
 
-- While the only job for them is under way they are not: they are with whoever took them, or
-  lost in the street. In a contested one the second Firm finds nothing.
-- They come back earlier in two cases, both since era 13 (below): for his own second job at the
+- While the only job for them is under way they are not: they are with whoever took them. In a contested one the second Firm finds nothing.
+- When whoever has them goes down they are in their place at once (era 15, S04).
+- They come back earlier in two more cases, both since era 13 (below): for his own second job at the
   site once the first is delivered, and when he has lost them and begins again.
 - An AI operative on the spot with empty hands gives the job up and leaves (S07).
 
@@ -255,3 +255,21 @@ not a verdict.
 **The reward table and the progression curve are one system.** Every reward
 change moved "deploys to tier 3" in or out of its 3-4 band; check both whenever
 either moves.
+
+## A post in deadlock, and whose door it is (2026-12-29, era `sm-era-15`; D92/Q164)
+
+- **A contested post ends.** While a rival is within `breachRadius` (3) the hold stands still, as before. After `defend.deadlockTicks`
+  (1800, three minutes) without a break the job is over for that Firm: `contractFailed`, reason `deadlock`, no pay, nothing off its
+  standing, recognition or tier.
+- **The count is not summed up**: with nobody there for one tick it begins again from nothing, and what he has of his hold is kept. So
+  passing by costs him time and never the job, and whoever wants to end it has to stand there for the three minutes.
+- **Two who hold posts against each other are out on the same tick**, whoever came first; otherwise the later one would win by it.
+- A post nobody of the Firm stands at, because he is down or in custody, is not contested.
+- **Both are told**: the defender by `defenceBreached` (with `ticks`) and the failure, the rival by `postContested` and `postDeadlocked`, which
+  name the site and never the job. `defenceNoticed` (police drawn to the post) goes to the Firm that holds it.
+- **Where two sites lie side by side** `compoundAt` in `engine/areas.js` says whose compound he goes into: the site where a job of his is done inside, then
+  the nearest, then the lowest id. `view.compoundHere` tells the page the same. And whoever is inside one compound is not at the site next door:
+  no clock of a job there runs.
+- New on a job, hashed, for each Firm in a race: `breachTicks` and `timesTaken` (how often its man was taken prisoner on it, S07). Both are gone when it goes back to the pool.
+- Given up, a job goes back as always: its goods fall, no standing is lost, and it lies in the pool for anybody, the same Firm too.
+- An offer says where it begins (`goalX`, `goalY`), for a man who is owed the Holding Site he is in.

@@ -52,9 +52,23 @@ M0: layout exists with firepower-derived seed values where reused; ruleset
 manifest hash test; i18n parity test; D8 grep test. Every later slice adds
 its keys here first.
 
-## Era 14 (2026-12-28) — the current ruleset
+## Era 15 (2026-12-29) — the current ruleset
 
-`data/ruleset.json` is **`sm-era-14`** (slices UP-1 and WH-3a: D75/Q64, Q77, D76/Q85, Q86, D80/Q107, Q109, D81/Q116, D83/Q134, D90/Q158, Q159).
+`data/ruleset.json` is **`sm-era-15`** (slice FX-1: D92/Q163 to Q166, D91/Q160). Rules in S04 to S07. A reading of 300 cities in S14.
+
+| File | Key | Change |
+|---|---|---|
+| `detection.json` | `arrest.downedTicks` 1200 | new, ruled (Q163) |
+| `contracts.json` | `types.defend.deadlockTicks` 1800 | new, ruled (Q164) |
+| `ai_firms.json` | `patience.timesTaken` 2, `jobTicks` 36000, `siteTicks` 6000 | new, starting values |
+| `ai_firms.json` | `surrender.minTicks` 300, `maxTicks` 1500 | new, starting values |
+
+New hashed state, none of it positional: `firm.staysAway`; `breachTicks` and `timesTaken` on a contract and on each record of a race. New command
+`surrender` (49). New events `postContested`, `postDeadlocked`. A save of era 14 is put aside as S10 says; bank, tier and paid upgrades stay.
+
+## Era 14 (2026-12-28)
+
+`data/ruleset.json` was `sm-era-14` (slices UP-1 and WH-3a: D75/Q64, Q77, D76/Q85, Q86, D80/Q107, Q109, D81/Q116, D83/Q134, D90/Q158, Q159).
 Rules in S04 to S09. A reading of 300 cities in S14.
 
 | File | Key | Change |

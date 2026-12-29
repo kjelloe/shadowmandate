@@ -227,7 +227,8 @@ is not told about someone else's deployment — asserted.
 | `byFirmId` | that Firm, and `againstFirmId` |
 | only agents | the Firms of `agentId`, `byAgentId` and `targetAgentId` |
 | `shotFired` | those, and every Firm that can see the shooter's cell |
-| `agentCaptured` | the Firm that lost him, and `byFirmId`, which has him (PL-0b) |
+| `agentCaptured`, `cacheLooted` | the Firm that lost him or it, and `byFirmId`, which has him (PL-0b) or it (era 15) |
+| `postContested`, `postDeadlocked` | by `firmId` the Firm whose man stands at somebody's post (S06). The site, never the job |
 | `contractContested` | every Firm racing for the job, without `firmIds`: that there is a rival, never which. It reached nobody before PL-0b |
 | `heatChanged` | with intel: every change, with exact `heat` and `delta`. Everybody else: `heatBand`, and only when it is another one (D20, SV-3): a change within the band said that something had just happened there |
 
@@ -247,11 +248,27 @@ else stops the server at start. A new season keeps the setting.
 `welcome.content.items` lists the items (slot, key, range, ticks, needsDrawn),
 derived from `data/combat.json`.
 
+**A refusal says no more than the view (D68, FX-1, era 15).** One answer for everything he may not know of, whatever the truth is:
+
+| Order | About | Answer |
+|---|---|---|
+| `useItem`, `capture`, `rescue` | an operative (or a patrol) he cannot see | `no_target` |
+| `liftCredential` | a patrol he cannot see | `no_guard` |
+| `standoffChoice` | a standoff that is not his | `no_such_standoff` |
+| `acceptContract` | a job that is not on his board | `not_offered_to_you` |
+| `abandonContract` | a job that is not his | `not_yours` |
+| `payBail`, `surrender` and every order for an operative | one who is not his | `not_your_agent` |
+
+What he sees he is told about in full. `test/refusals_say_no_more.test.js` gives each order in worlds that differ only in what he cannot see.
+Landing says nothing of who is in the way since SV-3 (`server/ground.js`).
+
+**View, new in era 15:** `agents[].lying`, `hq.evacPausedWhy`, `active[].deadlock`, `compoundHere`, `goalX`/`goalY` on every offer.
+
 `FORBIDDEN_IN_VIEW` in `engine/view.js` lists what must never cross the wire
 (contract pool, rng, rules, districtOwner, reachable). Add a field to the view
 and you must decide whether it belongs; you cannot inherit the decision.
 
-**Reaches nobody:** `alarmRaised`, `alarmEscalated`, `alarmEased`, `alarmCleared` and `defenceNoticed` name neither a Firm
+**Reaches nobody:** `alarmRaised`, `alarmEscalated`, `alarmEased`, `alarmCleared` name neither a Firm
 nor an agent. The view's `alarmStage` says it instead, for a site in sight; the toasts for the first two can never
 appear (slice CF-9).
 

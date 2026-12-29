@@ -15,7 +15,7 @@ import {
 import { agentCell, districtAt } from "./detection.js";
 import { clearCredentials } from "./access.js";
 import { captureAgent } from "./combat.js";
-import { noteFight } from "./protection.js";
+import { endProtection, noteFight } from "./protection.js";
 import { leaveStandoff } from "./standoff.js";
 import { giveUpAll, recoveryContractFor } from "./contracts.js";
 import { cellToWorld, worldToCellFloor } from "../shared/fixedmath.js";
@@ -367,6 +367,8 @@ function stepPerimeter(state, hq, cfg) {
       if (cell.x === hq.cellX && cell.y === hq.cellY && onTent?.id !== hq.looterId) onTent = agent;
       // For as long as he stands there: the alarm event is only for his arrival.
       noteFight(state, [hq.firmId, agent.firmId]);
+      // Q88: everybody who does it, not only the one the alarm names.
+      endProtection(state, agent.firmId);
     }
   }
 
@@ -413,6 +415,13 @@ function stepPerimeter(state, hq, cfg) {
   }
 }
 
+// He holds the ground at his HQ, outside (D28, Q166). Why he does not, or "".
+export function whyNotHolding(hq, lead, cfg) {
+  if (lead.insideBuildingId >= 0 || lead.insideAreaId >= 0) return "indoors";
+  const cell = agentCell(lead);
+  return withinPerimeter(hq, cell.x, cell.y, cfg) ? "" : "away";
+}
+
 function stepEvac(state, hq, cfg) {
   if (hq.evacActive === EVAC_NONE) return;
   const firm = state.firms[hq.firmId];
@@ -450,12 +459,11 @@ function stepEvac(state, hq, cfg) {
     return;
   }
 
-  const cell = agentCell(lead);
-  const inside = withinPerimeter(hq, cell.x, cell.y, cfg);
-  if (!inside) {
+  const reason = whyNotHolding(hq, lead, cfg);
+  if (reason) {
     if (!hq.evacPaused) {
       hq.evacPaused = 1;
-      state.events.push({ type: "evacPaused", firmId: hq.firmId });
+      state.events.push({ type: "evacPaused", firmId: hq.firmId, reason });
     }
     return;
   }
@@ -512,7 +520,7 @@ export function extract(state, firmId, cfg) {
   return { debrief };
 }
 
-function flyHome(state, agent) {
+export function flyHome(state, agent) {
   // S16 8e: credentials are per-SORTIE. They leave with the agent, so next
   // time you want the tier-2 door you go and get another pass — which keeps
   // them a thing you plan around rather than a permanent unlock.
@@ -531,7 +539,7 @@ function flyHome(state, agent) {
 function takeHome(state, firmId, detCfg, agentsCfg) {
   for (const agent of state.agents) {
     if (agent.firmId !== firmId || agent.state === AGENT_ABSENT) continue;
-    if (agent.state === AGENT_DOWNED) captureAgent(state, agent, -1, detCfg, agentsCfg);
+    if (agent.state === AGENT_DOWNED) captureAgent(state, agent, -1, detCfg, agentsCfg, "left");
     if (agent.state !== AGENT_HELD) flyHome(state, agent);
   }
 }

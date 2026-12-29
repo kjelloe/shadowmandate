@@ -1,6 +1,6 @@
 # S07 — AI Rival Firms
 
-*Feeds: M5 · Depends on: S03–S06 · Status: **AS BUILT** to `sm-era-14`; what an AI Firm still does badly is at the end*
+*Feeds: M5 · Depends on: S03–S06 · Status: **AS BUILT** to `sm-era-15`; what an AI Firm still does badly is at the end*
 
 ## Purpose
 
@@ -205,14 +205,22 @@ float expression that tripped the no-floats guard. It is a ruleset integer now.
 Reachability verified: 2–3 redrops per 20k-tick world on 4 of 5 seeds (the fifth
 had no captures), zero AI rejections across five seeds.
 
-## What it still does badly (audit of 2026-12-29, era `sm-era-14`; slice FX-1)
+## AS BUILT — it lets go (FX-1, 2026-12-29, `sm-era-15`; D92)
 
-Found by following 64 single cities for 100 minutes each. None of it shows in an average.
+Found by following 64 single cities for 100 minutes each; none of it showed in an average.
 
-- **At a post beside another's work both clocks stop for good** (**Q164**): `defenceBreached` pauses the hold while a rival is near,
-  the job has no end, and an AI never gives it up.
-- **Where two sites lie side by side it may go in at the wrong door.** `enterArea` takes the first site within a cell, not the one
-  of the job; inside, everything is read from the compound it is in. It then waits at the wrong vantage, or goes in and out.
-- **It buys the same man out for the same job on the same road**, up to 18 times. `doorIsClear` looks at the HQ's door only, and
-  `burned.givesUp` is not asked on the way back with goods.
+- **Taken prisoner twice on one job, it gives the job up with the second bail** (`patience.timesTaken` 2). It used to buy the same man out for
+  the same job on the same road up to 18 times.
+- **What it has given up it leaves alone for a while**, or the board would hand it back at once: that job for `patience.jobTicks` (an hour), whether it was
+  taken on it too often or burned too often; after a deadlock (S06) every job at that site for `patience.siteTicks` (ten minutes). `firm.staysAway`, hashed, AI Firms only:
+  a person's Firm keeps away from nothing.
+- **Its burns count on the way back too**: with goods in hand it still goes through with it, but in a locked-down district, after more than
+  `burned.givesUp` burns, it lets the job go like any other.
+- **It goes in at the door of its own job** (S06), and out again if it finds itself in another's compound.
+- **It gives itself up** when it lies there with nobody else of the Firm on his feet, at a moment nobody can foretell between `surrender.minTicks` and
+  `maxTicks`, and sometimes not at all: then it is found. If only people did it, whoever saw it would know one (D68).
+- It does not go for a man whose Firm is shielded.
 - Not a fault: six minutes in one place is a surveillance pass, three a wait at a defended post.
+
+**What it still does badly.** A second man it has got out of custody stands where he was let out until the Firm goes home: one is played at a time
+(S05). A raid on a partner's tent costs it the pact and its standing, and it does not weigh that.

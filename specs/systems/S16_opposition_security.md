@@ -601,6 +601,8 @@ to you". The texture inverts, and that inversion is the whole reason to add it:
   any rival wandering past costs the whole hold, making the contract a coin-flip
   rather than a job. Who ends up standing there is the standoff machine's
   business (S08), which is exactly the division of labour S16 asked for.
+  **Since era 15 a rival who stays for three unbroken minutes ends it, without pay** (D92/Q164; S06): two
+  who held posts beside each other used to stop each other for the rest of the season.
 
 Tier 2 rather than 1, because it needs rivals who actually arrive (8g/8i), and
 priced on its 1800-tick hold like every other type since the effort pass. The AI

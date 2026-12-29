@@ -47,6 +47,9 @@ export const CMD_CUT_JUNCTION = 43;
 // game for anyone. This is the missing half.
 export const CMD_LIFT_CREDENTIAL = 44;
 
+// Q163. He lies in the street and gives himself up to the Authority.
+export const CMD_SURRENDER = 49;
+
 // S17 mission areas (D63c/D64)
 export const CMD_ENTER_AREA = 45;
 export const CMD_EXIT_AREA = 46;
@@ -105,6 +108,7 @@ export function validate(command) {
     case CMD_EXIT_AREA:
     case CMD_HACK_TERMINAL:
     case CMD_HOLSTER:
+    case CMD_SURRENDER:
       return INT(command.agentId);
     case CMD_DRAW:
       return INT(command.agentId) && INT(command.slot);
@@ -172,6 +176,7 @@ export const COMMAND_NAMES = Object.freeze({
   [CMD_HOLSTER]: "holster",
   [CMD_RESCUE]: "rescue",
   [CMD_CAPTURE]: "capture",
+  [CMD_SURRENDER]: "surrender",
   [CMD_PAY_BAIL]: "payBail",
   [CMD_ENTER_BUILDING]: "enterBuilding",
   [CMD_EXIT_BUILDING]: "exitBuilding",

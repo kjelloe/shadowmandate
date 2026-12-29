@@ -54,6 +54,17 @@
   "captureCells": 2
  },
  "note_hands": "Era 14 (Q77): how far off an AI operative goes to help a man of his own up, and how far, if his temperament fights, to take a rival who lies there prisoner. Starting values.",
+ "patience": {
+  "timesTaken": 2,
+  "jobTicks": 36000,
+  "siteTicks": 6000
+ },
+ "note_patience": "Era 15 (FX-1): taken prisoner that often on ONE job, an AI Firm gives it up, and does not take it again for jobTicks, nor one it gave up burned; nor for siteTicks any job at a site where its post ended in deadlock (Q164). Starting values.",
+ "surrender": {
+  "minTicks": 300,
+  "maxTicks": 1500
+ },
+ "note_surrender": "Era 15 (FX-1, Q163): an AI operative who lies there with nobody of his Firm on his feet gives himself up after a time between the two, drawn from the moment he went down; above arrest.downedTicks (1200) the Authority finds him first. If only people did it, it would show who is one (D68). Starting values.",
  "waitForNightTicks": 2400,
  "note_night": "S17/D63a follow-up (2026-08-27): when an area contract's entry decision lands in DAYLIGHT with night no more than waitForNightTicks away, the AI holds at the site door and enters after dark - the 30% watcher-sight cut prices a short wait cheaper than a lit approach. A LONG wait is never taken: contract timers keep running.",
  "redropDebtFloor": -12,

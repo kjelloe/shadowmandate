@@ -78,6 +78,7 @@ test("apply is pure for every command in the vocabulary", () => {
     { type: CMD.CMD_HOLSTER, agentId: 0 },
     { type: CMD.CMD_RESCUE, agentId: 0, targetAgentId: 1 },
     { type: CMD.CMD_CAPTURE, agentId: 0, targetAgentId: 1 },
+    { type: CMD.CMD_SURRENDER, agentId: 0 },
     { type: CMD.CMD_ACTIVATE_EVAC, firmId: 0 },
     { type: CMD.CMD_CANCEL_EVAC, firmId: 0 },
     { type: CMD.CMD_EXTRACT, firmId: 0 },
@@ -110,6 +111,7 @@ test("copyState isolates every collection, including the newer ones", () => {
   s.pacts.push({ firmA: 0, firmB: 1, expiresTick: 100 });
   s.vehicles.push({ id: 0, kind: 0, firmId: 0, x: 0, y: 0, riderAgentId: -1,
     facing: 0, moveProgress: 0 });
+  s.firms[0].staysAway.push({ siteId: 1, contractId: -1, untilTick: 5 });
 
   const c = copyState(s);
   c.hqs[0].cacheResources = 999;
@@ -118,6 +120,8 @@ test("copyState isolates every collection, including the newer ones", () => {
   c.pacts[0].expiresTick = 999;
   c.vehicles[0].x = 999;
   c.agents[0].route.push({ x: 1, y: 1 });
+  c.firms[0].staysAway[0].untilTick = 999;
+  c.firms[0].staysAway.push({ siteId: 2, contractId: -1, untilTick: 5 });
 
   assert.notEqual(s.hqs[0].cacheResources, 999, "hqs aliased");
   assert.notEqual(s.contractPool[0].reward, 999, "contractPool aliased");
@@ -125,6 +129,7 @@ test("copyState isolates every collection, including the newer ones", () => {
   assert.notEqual(s.pacts[0].expiresTick, 999, "pacts aliased");
   assert.notEqual(s.vehicles[0].x, 999, "vehicles aliased");
   assert.equal(s.agents[0].route.length, 0, "agent route aliased");
+  assert.deepEqual(s.firms[0].staysAway, [{ siteId: 1, contractId: -1, untilTick: 5 }], "staysAway aliased");
 });
 
 test("every command in the vocabulary is implemented", () => {
@@ -170,6 +175,7 @@ test("every command in the vocabulary is implemented", () => {
     [CMD.CMD_EXIT_AREA]: { agentId: 0 },
     [CMD.CMD_TAKEDOWN]: { agentId: 0 },
     [CMD.CMD_HACK_TERMINAL]: { agentId: 0 },
+    [CMD.CMD_SURRENDER]: { agentId: 0 },
   };
   for (const [typeStr, fields] of Object.entries(probe)) {
     const type = Number(typeStr);

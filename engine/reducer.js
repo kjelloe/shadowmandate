@@ -19,17 +19,17 @@ import {
   CMD_PAY_BAIL, CMD_DIALOGUE_CHOICE, CMD_DORMANCY_TICK, CMD_DISCONNECT, CMD_RECONNECT,
   CMD_SEAT_FIRMS, CMD_RESUME, CMD_FALL_ASLEEP,
   CMD_ENTER_VEHICLE, CMD_EXIT_VEHICLE,
-  CMD_ENTER_AREA, CMD_EXIT_AREA, CMD_TAKEDOWN, CMD_HACK_TERMINAL,
+  CMD_ENTER_AREA, CMD_EXIT_AREA, CMD_TAKEDOWN, CMD_HACK_TERMINAL, CMD_SURRENDER,
 } from "./commands.js";
-import { AGENT_ACTIVE, AGENT_DOWNED, STANCE_HURRY } from "./state.js";
+import { AGENT_ACTIVE, AGENT_DOWNED, FIRM_UNDEPLOYED, STANCE_HURRY } from "./state.js";
 import {
   orderMove, snapMoveTarget, stepAgent, stepPatrol, boardVehicle, exitVehicle, syncVehicles,
 } from "./agents.js";
 import { stepDetection, stepHeat, agentCell } from "./detection.js";
 import {
-  beginHands, stepHands, targetOf, useItem, drawItem, holsterItem, stepArrests, payBail, ITEM_SIDEARM,
+  beginHands, stepHands, targetOf, useItem, drawItem, holsterItem, stepArrests, surrender, payBail, ITEM_SIDEARM,
 } from "./combat.js";
-import { dropIn, activateEvac, cancelEvac, extract, stepHqs, hqOf, redropAgent } from "./hq.js";
+import { dropIn, activateEvac, cancelEvac, extract, flyHome, stepHqs, hqOf, redropAgent } from "./hq.js";
 import {
   enterArea, exitArea, orderAreaMove, takedown, hackTerminal, stepAreas,
 } from "./areas.js";
@@ -85,6 +85,7 @@ export function copyState(state) {
       heatIntel: (f.heatIntel ?? []).map((h) => ({ ...h })),
       knownRivalHqs: (f.knownRivalHqs ?? []).slice(),
       upgrades: (f.upgrades ?? []).slice(),
+      staysAway: f.staysAway.map((w) => ({ ...w })),
     })),
     agents: state.agents.map((a) => ({
       ...a,
@@ -251,7 +252,26 @@ function applyHands(next, command, act) {
   const target = next.agents[command.targetAgentId];
   if (!actor || !target) return reject(next, command, "no_such_agent");
   if (actor.state !== AGENT_ACTIVE) return reject(next, command, "agent_not_active");
+  if (!isInView(next, actor, target)) return reject(next, command, "no_target");
   const err = beginHands(next, actor, target, act, next.rules.combat);
+  if (err) return reject(next, command, err);
+  return next;
+}
+
+// D68: a refusal tells no more than his view does. In the same compound everybody is seen.
+function isInView(state, actor, target) {
+  if (target.firmId === actor.firmId) return true;
+  if (target.state !== AGENT_ACTIVE && target.state !== AGENT_DOWNED) return false;
+  if (target.insideAreaId >= 0) return target.insideAreaId === actor.insideAreaId;
+  const { x, y } = agentCell(target);
+  return sightOf(state, actor.firmId)(x, y);
+}
+
+function applySurrender(next, command) {
+  const agent = next.agents[command.agentId];
+  if (!agent) return reject(next, command, "no_such_agent");
+  if (!next.rules) return reject(next, command, "no_ruleset");
+  const err = surrender(next, agent, next.rules.detection, next.rules.agents);
   if (err) return reject(next, command, err);
   return next;
 }
@@ -429,6 +449,8 @@ function applyPayBail(next, command) {
   const bank = fromCache ? (hq.cacheResources | 0) : (command.bank ?? 0);
   const result = payBail(next, firm, agent, next.rules.combat, next.rules.agents, bank, hq);
   if (result.error) return reject(next, command, result.error);
+  // S04: with his Firm at home there is nothing for him to do here. He is the one who lands next.
+  if (firm.state === FIRM_UNDEPLOYED) flyHome(next, agent);
   if (fromCache) hq.cacheResources = Math.max(0, (hq.cacheResources | 0) - (result.cost | 0));
   return next;
 }
@@ -575,12 +597,6 @@ function applyAdvanceTick(next) {
   // sent, and with the finished ones gone from the pool.
   stepAssaults(next, r.security?.raids, (lo, hi) => rollFrom(next, lo, hi));
   rebuildOffers(next, r.contracts, r.detection);
-
-  // Downed agents accumulate time; the number is what rescue and capture
-  // windows are measured against.
-  for (const agent of next.agents) {
-    if (agent.state === AGENT_DOWNED) agent.downTicks = (agent.downTicks + 1) | 0;
-  }
   return next;
 }
 
@@ -601,7 +617,8 @@ function applyCutJunction(next, command) {
 function applyLiftCredential(next, command) {
   const agent = next.agents[command.agentId];
   if (!agent) return reject(next, command, "no_agent");
-  const patrol = next.patrols.find((p) => p.id === command.patrolId);
+  const sees = sightOf(next, agent.firmId);
+  const patrol = next.patrols.find((p) => p.id === command.patrolId && sees(p.x, p.y));
   const r = liftCredentialFromGuard(next, agent, patrol, next.rules.security.access);
   if (!r.ok) return reject(next, command, r.reason);
   return next;
@@ -651,8 +668,7 @@ function fightersIn(state, e) {
   }
 }
 
-// Q107: who has attacked whom with his own hands, a hit or a try that failed. A prisoner and an
-// empty tent are not in it: S08 says that a pact is not trust.
+// Q107: who has attacked whom with his own hands, a hit or a try that failed.
 function attackIn(state, e) {
   switch (e.type) {
     case "shotFired": return e.slot === ITEM_SIDEARM && e.targetAgentId >= 0 ? [e.agentId, e.targetAgentId] : null;
@@ -661,10 +677,12 @@ function attackIn(state, e) {
     default: return null;
   }
 }
+// Q160: and every other hostile act that was done to somebody.
+const DONE_TO_A_FIRM = ["agentDumped", "agentCaptured", "cacheLooted"];
 function endPact(state, e) {
-  const [by, against] = e.type === "agentDumped" ? [e.byFirmId, e.firmId]
+  const [by, against] = DONE_TO_A_FIRM.includes(e.type) ? [e.byFirmId, e.firmId]
     : (attackIn(state, e) ?? []).map((id) => state.agents[id].firmId);
-  if (by !== undefined && by !== against) breakPact(state, by, against, state.rules.standoff);
+  if (by >= 0 && by !== against) breakPact(state, by, against, state.rules.standoff);
 }
 
 // Whom a Firm plays is whom it gives orders (leadAgent in hq.js). An order that names the Firm
@@ -708,6 +726,8 @@ function dispatch(next, command) {
       return applyHands(next, command, "rescue");
     case CMD_CAPTURE:
       return applyHands(next, command, "capture");
+    case CMD_SURRENDER:
+      return applySurrender(next, command);
     case CMD_DROP_IN:
       return applyDropIn(next, command);
     case CMD_ACTIVATE_EVAC:

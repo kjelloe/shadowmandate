@@ -33,6 +33,7 @@ import { raiseAlarm, ALARM_LOCKDOWN } from "../engine/security.js";
 import { grantCredential } from "../engine/access.js";
 import { enterArea } from "../engine/areas.js";
 import { dropIn } from "../engine/hq.js";
+import { newRun } from "../engine/jobs.js";
 import { findDropZones } from "../engine/citygen.js";
 import { RULES } from "./helpers.js";
 
@@ -80,6 +81,10 @@ function populatedWorld() {
   s.firms[0].leadId = 8;
   s.firms[0].upgrades = ["jammer", "sneak"];
   s.firms[0].graceTicks = 77;
+  // FX-1: what an AI Firm keeps away from, and how long a post is contested and a man was taken.
+  s.firms[0].staysAway = [{ siteId: 3, contractId: -1, untilTick: 9000 }, { siteId: -1, contractId: 4, untilTick: 9100 }];
+  Object.assign(s.contractPool[0], { breachTicks: 12, timesTaken: 1 });
+  Object.assign(s.contractPool[1], { contested: 1, acceptedBy: 1, stage: 1, runs: [{ ...newRun(s.contractPool[1], 1), breachTicks: 13, timesTaken: 2 }] });
   s.firms[0].fightUntil = 88;
   s.firms[0].shieldUntil = 99;
   // Q106: a name before anybody plays the Firm, and an offset that is not its number.
@@ -123,6 +128,9 @@ test("the populated world actually populates — otherwise this file proves noth
     "no Firm is shielded or fighting — protectedUntil, shieldUntil, graceTicks and fightUntil go uncompared at their defaults");
   assert.ok(s.firms.some((f) => f.nameId >= 0 && f.state === 0 && !f.isAi) && s.firms.some((f) => f.isAi && f.aiOffset !== f.id),
     "no named Firm that nobody plays, or no offset of its own — both writers go uncompared");
+  const marked = (r) => r.breachTicks > 0 && r.timesTaken > 0;
+  assert.ok(s.firms.some((f) => f.staysAway.length > 1) && s.contractPool.some(marked) && s.contractPool.some((c) => c.runs.some(marked)),
+    "no Firm keeps away from anything, or no post is contested — the era-15 fields go uncompared at their defaults");
   assert.ok(s.agents.some((a) => a.insideAreaId >= 0),
     "no agent inside an area — the area coordinate fields go uncompared at their defaults");
   // D74, and the FOURTH time this exact hole has opened: a beam's occupant list

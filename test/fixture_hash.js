@@ -35,6 +35,8 @@ export function hashStateLocal(state) {
     w.writeI32LE(f.protectedUntil); w.writeI32LE(f.shieldUntil); w.writeI32LE(f.fightUntil); w.writeI32LE(f.leadId);
     for (const h of (f.heatIntel ?? [])) { w.writeI32LE(h.districtId); w.writeI32LE(h.expiresTick); }
     for (const id of (f.knownRivalHqs ?? [])) w.writeI32LE(id);
+    w.writeI32LE(f.staysAway.length);
+    for (const s of f.staysAway) { w.writeI32LE(s.siteId); w.writeI32LE(s.contractId); w.writeI32LE(s.untilTick); }
     w.writeI32LE((f.upgrades ?? []).length);
     for (const slot of (f.upgrades ?? [])) { w.writeI32LE(slot.length); for (const ch of slot) w.writeU8(ch.charCodeAt(0)); }
   }
@@ -148,7 +150,7 @@ export function hashStateLocal(state) {
     w.writeI32LE(c.reservedBy); w.writeI32LE(c.acceptedBy); w.writeI32LE(c.stage);
     w.writeI32LE(c.stageTicks);
     w.writeI32LE(c.graceTicks ?? 0); w.writeI32LE(c.burnsTaken ?? 0);
-    w.writeI32LE(c.legsDone ?? 0);
+    w.writeI32LE(c.legsDone ?? 0); w.writeI32LE(c.breachTicks ?? 0); w.writeI32LE(c.timesTaken ?? 0);
     // S16 8g. Length-prefixed so two contracts with different contender sets
     // can never hash the same, and hash-inert for the ordinary case where both
     // lists are empty.
@@ -157,6 +159,7 @@ export function hashStateLocal(state) {
     for (const r of (c.runs ?? [])) {
       w.writeI32LE(r.firmId); w.writeI32LE(r.stage); w.writeI32LE(r.stageTicks);
       w.writeI32LE(r.graceTicks); w.writeI32LE(r.burnsTaken); w.writeI32LE(r.legsDone);
+      w.writeI32LE(r.breachTicks ?? 0); w.writeI32LE(r.timesTaken ?? 0);
       w.writeI32LE(r.siteId); w.writeI32LE(r.siteIdB);
     }
     w.writeI32LE((c.contestedBy ?? []).length);

@@ -332,7 +332,7 @@ the Firm.
 - **His operative may stand in the city still**, and then the Firm is no place for anybody. When nothing else is to
   be had, the server gives the orders he would give (`server/homeward.js`): out of the building or the compound, to
   the HQ, evac. An ordinary extraction: the cache is banked and the sortie counted. Whoever is in custody stays
-  there (D51); who lies in the street is waited for.
+  there (D51); who lies in the street is in custody after two minutes (S04), and then the Firm can go.
 - `full` and the band count such a Firm as a place.
 
 ### AS BUILT (7d, 2026-08-06)

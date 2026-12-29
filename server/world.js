@@ -333,8 +333,9 @@ export class World {
   takeHome() {
     if (this.state.tick % HOMEWARD_TICKS || this.freeFirms().length || this.toBeHad().length) return;
     const away = this.longAway();
-    if (away.some((id) => this.state.firms[id].state === FIRM_EVACUATING)) return;
-    const order = away.map((id) => homeward(this.state, id)).find(Boolean);
+    // One at a time. Whoever is on his way may still have to come out of a building (Q166).
+    const leaving = away.filter((id) => this.state.firms[id].state === FIRM_EVACUATING);
+    const order = (leaving.length ? leaving : away).map((id) => homeward(this.state, id)).find(Boolean);
     if (order) this.submit(order);
   }
 
@@ -928,8 +929,8 @@ export function relevantTo(event, firmId, ownerOf = null, sees = null) {
   // Between two Firms: both parties, and nobody else. A pact running out was
   // broadcast, which told everybody who had been allied with whom.
   if (event.firmA !== undefined) return event.firmA === firmId || event.firmB === firmId;
-  // Whoever takes a prisoner is told, like the Firm that lost him.
-  if (event.type === "agentCaptured" && event.byFirmId === firmId) return true;
+  // Whoever takes a prisoner or empties a tent is told, like the Firm that lost him.
+  if (["agentCaptured", "cacheLooted"].includes(event.type) && event.byFirmId === firmId) return true;
   // Everybody racing for the job (8g).
   if (event.firmIds !== undefined) return event.firmIds.includes(firmId);
   // Everything addressed to one Firm. A rejection is one of these: whoever

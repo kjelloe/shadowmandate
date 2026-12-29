@@ -164,3 +164,7 @@ home, and for his own next job at that site once the first is delivered. Everyth
 
 A takedown names whom it means (era `sm-era-14`, D83/Q134; S04), and the page's button takes whoever has the goods first, then a guard.
 It is there only when the engine lists somebody it would take (`areas[].takedown`): a guard who faces him is not on the list.
+
+**Side by side (era `sm-era-15`, FX-1).** Where two sites are a cell apart, GO IN leads into the compound of his own job (`compoundAt`, S06; `view.compoundHere`), and
+inside one he is not at the other. A takedown lays its man at the door like anybody who went down in the street (S04): what he carried falls,
+and his two minutes begin there.

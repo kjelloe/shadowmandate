@@ -12,13 +12,13 @@
 
 import { AGENT_ACTIVE, AGENT_DOWNED, AGENT_HELD } from "./state.js";
 import { heatBandFor, agentCell } from "./detection.js";
-import { aimedAt, reachRefusal, ticksFor, ITEM_SIDEARM } from "./combat.js";
+import { aimedAt, lyingOf, reachRefusal, ticksFor, ITEM_SIDEARM } from "./combat.js";
 import { actOf, handsOf, handsUpon } from "./hands.js";
-import { leadAgent } from "./hq.js";
+import { leadAgent, whyNotHolding } from "./hq.js";
 import { cameraReachPct } from "./upgrades.js";
 import { landingTicksLeft, protectionTicksLeft } from "./protection.js";
 import { hasHeatIntel } from "./buildings.js";
-import { goalCellOf, stageTargetTicks } from "./contracts.js";
+import { goalCellOf, stageTargetTicks, KIND_DEFEND } from "./contracts.js";
 import { asSeenBy, isOn } from "./jobs.js";
 import { waitsForHands } from "./goods.js";
 import { alarmStageOf } from "./security.js";
@@ -26,7 +26,7 @@ import { cameraFacingAt, isDisabled } from "./cameras.js";
 import { beamLiveAt } from "./sensors.js";
 import { worldToCellFloor } from "../shared/fixedmath.js";
 import { lightPhase, ticksUntilNight } from "./season.js";
-import { occupantsOf, takedownReach, areaGridFor, areaTemplateFor, areaEntryDoors } from "./areas.js";
+import { occupantsOf, takedownReach, compoundAt, areaGridFor, areaTemplateFor, areaEntryDoors } from "./areas.js";
 import { credentialTier } from "./access.js";
 
 const SIGHT = 10;          // what your own agent can make out, in cells
@@ -200,6 +200,8 @@ export function buildView(state, firmId, detCfg) {
       // Q77: the man he has his hands on, and whoever has his hands on him; how long still.
       hands: handsOf(state, a, need),
       inHands: handsUpon(state, a, need),
+      // Q163: he lies in the street: how long until the Authority takes him, and what he can do.
+      lying: lyingOf(state, a),
       // Q63: ticks until he can be attacked in the street.
       protectedTicks: protectionTicksLeft(state, a.firmId),
       contractIds: a.contractIds.slice(),
@@ -232,6 +234,7 @@ export function buildView(state, firmId, detCfg) {
       perimeterRadius: state.rules?.hq?.perimeterRadius ?? 4,
       cacheResources: hq.cacheResources, evacActive: hq.evacActive,
       evacTicks: hq.evacTicks, evacPaused: hq.evacPaused,
+      evacPausedWhy: hq.evacPaused && lead ? whyNotHolding(hq, lead, state.rules.hq) : "",
       alarmTicks: hq.alarmTicks,
     } : null,
 
@@ -391,6 +394,9 @@ export function buildView(state, firmId, detCfg) {
       return b ? { id: b.id, kind: b.kind, districtId: b.districtId } : null;
     })(),
 
+    // The site whose compound he would go into from where he stands, or -1: two may lie side by side.
+    compoundHere: lead?.state === AGENT_ACTIVE && lead.insideAreaId < 0 ? compoundAt(state, lead)?.id ?? -1 : -1,
+
     // Which building the operative is INSIDE, so the overlay knows to open.
     inside: (() => {
       if (!lead || lead.insideBuildingId < 0) return null;
@@ -420,6 +426,9 @@ export function buildView(state, firmId, detCfg) {
         recovery: (c.recoverAgentId ?? -1) >= 0 ? 1 : 0,
         // Where it wants him now; -1 when nowhere (his HQ is gone).
         ...(({ x, y }) => ({ goalX: x, goalY: y }))(goalCellOf(state, c, firmId) ?? { x: -1, y: -1 }),
+        // Q164: his post is contested now, and how long until it is over for it.
+        deadlock: c.kind === KIND_DEFEND && c.breachTicks > 0
+          ? (({ deadlockTicks: of }) => ({ left: of - c.breachTicks, of }))(state.rules.contracts.types.defend) : null,
         // Q133: he has the goods of another job, and cannot take these.
         handsFull: own.some((a) => waitsForHands(state, a, c)) ? 1 : 0,
         // 8g: a job leaves the board when it is taken, and the race starts then.
@@ -434,7 +443,9 @@ export function buildView(state, firmId, detCfg) {
       const pick = (id) => {
         const c = state.contractPool.find((x) => x.id === id);
         if (!c) return null;
+        const { x: goalX, y: goalY } = goalCellOf(state, c, firmId) ?? { x: -1, y: -1 };
         return {
+          goalX, goalY,             // where it begins; for a man who is owed, where he is held
           id: c.id, kind: c.kind, tier: c.tier, districtId: c.districtId,
           siteId: c.siteId, siteIdB: c.siteIdB, reward: c.reward,
           expiresTick: c.expiresTick, stage: c.stage, legsDone: c.legsDone ?? 0,

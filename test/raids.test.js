@@ -107,7 +107,7 @@ test("a raid that never lands EXPIRES", () => {
   const raid = scheduleRaid(s, 0, 1, CFG);
   s.tick = raid.expiresTick;
   stepRaids(s, CFG, always);
-  assert.ok(s.events.some((e) => e.type === "raidEnded"));
+  assert.deepEqual(s.events.filter((e) => e.type === "raidEnded").map((e) => e.targetKind), [0], "what it was aimed at, for the page");
   assert.equal(raidAgainst(s, 0), null, "the finished raid is still blocking new ones");
   assert.equal(s.raids.length, 0, "a resolved raid stayed in the collection and keeps hashing");
 });

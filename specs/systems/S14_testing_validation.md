@@ -439,6 +439,23 @@ again and came out as above, cell for cell.
 | Taken prisoner by a Firm | 0 | 0.01 | 11 in 1200 worlds |
 | Pacts, pacts broken, upgrades bought, men helped up | 0 | 0 | |
 
+**Era 15, the same instrument** (FX-1, 2026-12-29; the four era-14 runs above against four of era 15 with the same dice, difference city by city):
+
+| Mean of a world | Era 14 | Era 15 | Difference |
+|---|---|---|---|
+| **never tier 3**, runs of 300 | 8, 4, 5, 8: **2.1%** ± 1.2 | 9, 4, 4, 6: **1.9%** ± 1.2 | −0.2 ± 0.6 points |
+| Jobs completed | 23.9 | 24.7 | +0.8 ± 0.3 |
+| … without rescues | 22.0 | 22.6 | +0.6 ± 0.3 |
+| Jobs failed (a post in deadlock counts) | 15.1 | 16.0 | +1.0 ± 0.3 |
+| Caught | 19.5 | 19.5 | 0.0 ± 0.4 |
+| Burns | 46.2 | 46.3 | 0.0 ± 0.6 |
+| Bail paid | 2.4 | 1.7 | −0.8 ± 0.2 |
+| Replacements | 7.4 | 7.7 | +0.3 ± 0.1 |
+| Banked | 5731 | 5846 | +115 ± 72 |
+
+**What it cannot see:** between AI Firms almost nobody is put down but by a patrol, which takes him at once. So the two minutes, giving oneself up and
+the shield over a man on the ground (S04) do not move these numbers, and neither do pacts, of which there are none. Tests hold them; a playtest has to say how they feel.
+
 - **The share has not risen.** Rescues are rarer because they no longer crowd the board (what the trial above said); more of the ordinary work is done.
 - Completed by type, share in %, era 13 → 14: courier 11.9 → 12.9, surveillance 27.2 → 32.0, extraction 15.3 → 16.0, sabotage 4.7 → 5.0, acquisition 3.9 → 3.4,
   defend 18.9 → 22.6, rescues 17.9 → 8.0.
@@ -543,8 +560,9 @@ above and no battery.
 
 **Who has not moved for twenty minutes?** (2026-12-29) Asked of 64 single cities, 1000 to 1063, 60000 ticks each: in 9 on era 14
 and 11 on era 13 somebody had stood on one spot for the last 20 minutes and more (in 2 of the 11 only a second man
-nobody plays). The causes are in S07. The averages above do not show it, so ask it of every era; the reading CE-1 is held against
-comes after FX-1.
+nobody plays). The causes are in S07. The averages above do not show it, so ask it of every era.
+**On era 15, the same 64 cities: no Firm stood still for 20 minutes at any time, and nobody was bailed more than twice on one job.** Era 14, asked the same way: 9 cities
+with such a Firm, 11 with such a man, up to 17 times. The question is asked of a Firm: a second man nobody plays still stands where he was let out (S07).
 
 **Promises that had no guarding test**, found by mutation: Q56, Q57, Q81, Q91, Q94, Q102.
 They have one now, `test/rulings_guarded.test.js` (PL-0b). So have Q74, Q138 and Q141, found the same way on

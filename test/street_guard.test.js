@@ -214,7 +214,7 @@ for (const [name, act] of Object.entries(HOSTILE)) {
     protect(s, 0); protect(s, 1);
     s.firms[0].graceTicks = 50;
     s.firms[0].shieldUntil = s.tick + 70;
-    if (name === "a shot" || name.includes("suppressor")) s.firms[1].protectedUntil = 0;
+    if (["a shot", "taking a downed rival"].includes(name) || name.includes("suppressor")) s.firms[1].protectedUntil = 0;
     const theirs = s.firms[1].protectedUntil;
     const w = act(s, to);
     assert.equal(refusal(w), null);

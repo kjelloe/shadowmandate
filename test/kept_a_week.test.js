@@ -10,7 +10,7 @@ import { World } from "../server/world.js";
 import { LedgerStore } from "../server/ledger.js";
 import { hqOf, leadAgent } from "../engine/hq.js";
 import { AGENT_DOWNED, AGENT_HELD, AGENT_INSIDE } from "../engine/state.js";
-import { CMD_DROP_IN, CMD_ENTER_AREA } from "../engine/commands.js";
+import { CMD_ACTIVATE_EVAC, CMD_DROP_IN, CMD_ENTER_AREA, CMD_ENTER_BUILDING } from "../engine/commands.js";
 import { cellToWorld } from "../shared/fixedmath.js";
 import { RULES, SEATS } from "./helpers.js";
 
@@ -216,6 +216,7 @@ const inTheField = {
     h.world.run({ type: CMD_ENTER_AREA, agentId: a.id });
     assert.ok(h.world.state.agents[a.id].insideAreaId >= 0, "the test needs him inside");
   },
+  "lying in the street": (h, a) => { h.world.state.patrols = []; Object.assign(a, { state: AGENT_DOWNED, condition: 0 }); },
   "in custody": (h, a) => { Object.assign(a, { state: AGENT_HELD, holdingSiteId: h.world.state.holdingSites[0].id }); },
 };
 for (const [where, put] of Object.entries(inTheField)) {
@@ -248,6 +249,20 @@ test("Q143: one who cannot be taken home does not keep the next one there, and o
   for (let i = 0; i < 100 && !home().includes(true); i++) h.ticks(20);
   h.ticks(600);
   assert.deepEqual(home(), [false, true, false]);
+});
+
+test("Q143, Q166: he went indoors with his beacon running, and it waits for him: he is told to come out", (t) => {
+  const h = host(t), he = h.land(h.hello()), { id } = leadAgent(h.world.state, he.firmId);
+  h.world.run({ type: CMD_ACTIVATE_EVAC, firmId: he.firmId });
+  h.world.run({ type: CMD_ENTER_BUILDING, agentId: id });
+  assert.deepEqual([h.world.state.agents[id].state, hqOf(h.world.state, he.firmId).evacActive], [AGENT_INSIDE, 1]);
+  h.leave(he);
+  for (let i = 1; i < HUMANS; i++) h.hello();
+  h.ticks(500);
+  assert.equal(h.world.state.firms[he.firmId].state, 2, "before his time he is left alone");
+  h.later(KEPT);
+  h.ticks(600);
+  assert.equal(h.world.state.firms[he.firmId].state, 0);
 });
 
 test("Q143: nobody is taken home while there is room for newcomers", (t) => {
