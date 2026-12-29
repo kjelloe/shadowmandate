@@ -46,7 +46,7 @@ export const overTargets = (page, range = 2) => page.evaluate((range) => {
 // The arrow to the objective in every direction there is: what of it lies over what. With a job
 // running and the objective off the picture. `shown`: in how many of them it had a place.
 export const roundTheArrow = (page, steps = 48) => page.evaluate((steps) => {
-  const others = [...document.querySelectorAll("#hud button, .pill, #mission-banner, #minimap, .toast, #evac, #offline, #standoff, .overlay")].filter((el) => el.checkVisibility()).map((el) => [el.id || el.textContent, el.getBoundingClientRect()]);
+  const others = [...document.querySelectorAll("#hud button, .pill, #mission-banner, #minimap, .toast, #evac, #offline, #standoff, #down, #step:not(.nowhere), .overlay")].filter((el) => el.checkVisibility()).map((el) => [el.id || el.textContent, el.getBoundingClientRect()]);
   const him = window.__smFigure(), out = new Set();
   if (him) others.push(["the operative", him]);
   let shown = 0;
@@ -95,7 +95,7 @@ export const readLayout = (page, { show = [], tap = 44 } = {}) => page.evaluate(
   for (const el of forced) el.hidden = false;
   if (forced.length) window.__smPointAt?.();              // the arrow gives way to what has come
   const CONTROL = "button, input, [role=button], [role=tab], #zone-districts li, #zone-map";
-  const PANE = ".overlay, #standoff, #evac, #offline, #intro-card, .intro-note";
+  const PANE = ".overlay, #standoff, #evac, #offline, #down, #step";
   const SIGN = "#objective-tip, #objective-distance, .pill, #mission-banner, #minimap, .toast, #recovery, #sound-note, #refused, #splash-terminal, #debrief-terminal, #zone-hint, #zone-near, #claim-error, .screen > h1, .screen > h2, .screen > p";
   const css = getComputedStyle(document.documentElement);
   const inset = (side) => parseFloat(css.getPropertyValue(`--safe-${side}`)) || 0;
@@ -113,12 +113,12 @@ export const readLayout = (page, { show = [], tap = 44 } = {}) => page.evaluate(
   const there = (el) => el.checkVisibility({ visibilityProperty: true }) && !el.closest("[inert]") && real(boxOf(el));
   const nameOf = (el) => el.id || el.dataset.item && `hand${el.dataset.item}` || el.textContent.trim().slice(0, 18) || el.className;
   const all = (selector, kind) => [...document.querySelectorAll(selector)].filter(there)
-    .map((el) => ({ el, kind, name: nameOf(el), box: seen(el), pane: el.closest(PANE) })).filter((x) => real(x.box, 1));
+    .map((el) => ({ el, kind, name: nameOf(el), box: seen(el), pane: (el.matches(PANE) && el.parentElement.closest(PANE)) || el.closest(PANE) })).filter((x) => real(x.box, 1));
   const controls = all(CONTROL, "control"), things = [...controls, ...all(PANE, "pane"), ...all(SIGN, "sign")];
 
   // Himself: where he is drawn, or the middle of the picture for a client that cannot say.
   const world = document.getElementById("world");
-  if (!world.hidden && !document.querySelector("#intro:not([hidden])") && document.getElementById("captured").hidden) {
+  if (!world.hidden && document.getElementById("captured").hidden) {
     const px = innerWidth / 3.5, mid = { x: innerWidth / 2, y: innerHeight / 2 };
     const box = window.__smFigure ? window.__smFigure() : { left: mid.x - px * 0.07, right: mid.x + px * 0.07, top: mid.y - px * 0.13, bottom: mid.y };
     if (box) things.push({ el: document.createElement("i"), kind: "him", name: "the operative", box, pane: null });
@@ -187,11 +187,27 @@ export async function walkThrough(page, proc, url, visit, { tap = false, wire = 
   await visit("dropzone");
   await press("#zone-districts li");
   await seen("#world");
-  await seen("#intro");
+  // The advice of a first landing, as it comes; from then on only the pieces that are asked for.
+  const adviceUp = (id) => page.waitForFunction((id) => window.__smDebug.step === id, id, { timeout: 30000 });
+  await adviceUp("walk");
   await settled();
-  await visit("intro");
-  await press("#intro-dismiss");
-  await sleep(6500);                                     // the ship has gone
+  await visit("step-walk");
+  await press("#step-ok");
+  await adviceUp("board");
+  await settled();
+  await visit("step-board");
+  await page.evaluate(() => document.querySelector("#steps-on[aria-pressed=true]").click());
+  await gone("#step");
+  const advised = async (id) => {
+    const there = await page.evaluate((id) => window.__smAdvise(id), id);
+    // It may have to wait for a message to go.
+    await page.waitForFunction(() => document.querySelector("#step:not(.nowhere)")?.checkVisibility(), null, { timeout: 8000 }).catch(() => {});
+    await settled();
+    await visit(`step-${id}`, { step: there });
+    if (await page.isVisible("#step-ok")) await press("#step-ok");
+    await page.evaluate(() => window.__smAdvise(null));
+  };
+  await sleep(5000);                                     // the ship has gone
   const firm = await page.evaluate(() => window.__smDebug.firmId);
   await visit("hud");
 
@@ -199,6 +215,7 @@ export async function walkThrough(page, proc, url, visit, { tap = false, wire = 
   await seen("#building");
   await settled();
   await visit("building");
+  await advised("shop");
   await press("#building .close");
   await gone("#building");
   await page.waitForFunction(() => !document.getElementById("evac-btn").hidden);
@@ -206,6 +223,7 @@ export async function walkThrough(page, proc, url, visit, { tap = false, wire = 
   await seen("#evac-cancel");
   await settled();
   await visit("evac");
+  await advised("evac");
   await press("#evac-cancel");
   await gone("#evac-cancel");
 
@@ -241,6 +259,7 @@ export async function walkThrough(page, proc, url, visit, { tap = false, wire = 
   await press("#cityinfo .close");
   await quiet();
   await visit("mission");
+  for (const id of ["job", "patrol", "noticed", "burned", "lockdown", "home", "tent"]) await advised(id);
   await without("offline");
   await quiet();
 
@@ -248,6 +267,7 @@ export async function walkThrough(page, proc, url, visit, { tap = false, wire = 
   await seen("#raid");
   await sleep(1500);
   await visit("news");
+  await advised("compound");
   // Everything the street can offer at one time and place.
   await visit("busy", { show: ["enter-btn", "cut-btn", "suppress-btn", "begin-btn", "rescue-btn", "evac-btn", "recentre"] });
   await visit("compound", { show: ["exit-area-btn", "takedown-btn", "hack-btn"] });
@@ -261,6 +281,27 @@ export async function walkThrough(page, proc, url, visit, { tap = false, wire = 
   await gone("#rescue-btn");
   await quiet();
   // A shop with an upgrade that he owns among the others, and a board with all that he owes.
+  // Q163: he lies there himself; Q164: he holds a post against somebody.
+  await askFor(proc, "down", firm);
+  await seen("#down");
+  await quiet();
+  await visit("down");
+  await advised("down");
+  await askFor(proc, "news", firm);
+  await askFor(proc, "down", firm);
+  await seen("#down");
+  await sleep(1500);
+  await visit("down-news");
+  await press("#surrender-btn");
+  await settled();
+  await visit("down-sure");
+  await askFor(proc, "alone", firm);
+  await askFor(proc, "post", firm);
+  await page.waitForFunction(() => window.__smView.active.some((c) => c.deadlock));
+  await settled();
+  await visit("deadlock");
+  await quiet();
+  await askFor(proc, "alone", firm);
   await askFor(proc, "market", firm);
   await page.waitForFunction(() => window.__smView.atDoor?.kind === 1);
   await press("#enter-btn");
@@ -286,11 +327,17 @@ export async function walkThrough(page, proc, url, visit, { tap = false, wire = 
   await quiet();
   await sleep(1200);                                     // the picture has eased out
   await visit("drawn");
+  await advised("weapon");
   await press('#hand [data-item="2"]');
   await askFor(proc, "standoff", firm);
   await seen("#standoff");
   await settled();
   await visit("standoff");
+  await advised("standoff");
+  // Ten seconds are over soon: another one for the next picture.
+  await askFor(proc, "alone", firm);
+  await askFor(proc, "standoff", firm);
+  await seen("#standoff");
   await visit("standoff-offline", { show: ["offline"] });
   for (let i = 0; i < 6 && !await drawn(); i++) { await press('#hand [data-item="2"]'); await sleep(700); }
   await seen("#standoff-answer");
@@ -300,5 +347,6 @@ export async function walkThrough(page, proc, url, visit, { tap = false, wire = 
   await seen("#captured");
   await settled();
   await visit("captured");
+  await advised("custody");
   return firm;
 }

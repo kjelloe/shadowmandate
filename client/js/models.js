@@ -11,6 +11,13 @@ export const STANCES = [
 
 export const DETECTION_KEYS = ["hud.detection.unseen", "hud.detection.noticed", "hud.detection.burned"];
 export const DETECTION_CLASS = ["unseen", "noticed", "burned"];
+// What the pill says of him: on his feet it is who has seen him, else that he is not.
+export function statePill(agent) {
+  if (agent.state === 2) return { key: "hud.detection.down", cls: "burned" };
+  if (agent.state === 3) return { key: "hud.detection.held", cls: "burned" };
+  const d = agent.detection ?? 0;
+  return { key: DETECTION_KEYS[d], cls: DETECTION_CLASS[d] };
+}
 export const HEAT_KEYS = ["hud.heat.calm", "hud.heat.tense", "hud.heat.lockdown"];
 export const HEAT_CLASS = ["calm", "tense", "lockdown"];
 export const CONTRACT_KEYS = [
@@ -19,7 +26,7 @@ export const CONTRACT_KEYS = [
 ];
 
 export function ownAgent(view) {
-  if (!view) return null;
+  if (!view?.agents) return null;
   // Whom he plays is said by the engine (S05): with two in the field it is the one at work.
   return view.agents.find((a) => a.id === view.leadId) ?? view.agents.find((a) => a.state === 1) ?? view.agents[0] ?? null;
 }
@@ -133,15 +140,24 @@ export function objectiveFor(view, contract) {
   return { cellX: contract.goalX, cellY: contract.goalY };
 }
 
+const EVAC_NOTES = { away: "evac.paused", indoors: "evac.pausedIndoors" };
 export function evacDisplay(view) {
   const hq = view?.hq;
   if (!hq || !hq.evacActive) return null;
+  const emergency = hq.evacActive === 2;
   return {
     seconds: Math.max(0, Math.ceil(hq.evacTicks / 10)),
     paused: !!hq.evacPaused,
-    emergency: hq.evacActive === 2,
+    emergency,
+    noteKey: emergency ? "evac.emergency" : EVAC_NOTES[hq.evacPausedWhy] ?? "evac.hold",
   };
 }
+
+// Minutes and seconds of a clock that runs down.
+export const clock = (ticks) => {
+  const s = Math.ceil(Math.max(0, ticks) / 10);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
 
 // PLAYTEST 3 (finding 4): a burned operative must be TOLD where the re-spray
 // is, not left to remember which building was the cover shop. Pure decision:
@@ -337,8 +353,7 @@ export function disguiseFor(content, disguiseId) {
 const TOASTS = {
   perimeterAlarm: { key: "alarm.perimeter", alarm: true },
   agentBurned: { key: "alarm.burned", alarm: true },
-  agentCaptured: { key: "alarm.captured", alarm: true },
-  contractCompleted: { key: "debrief.contracts" },
+  contractCompleted: { key: "toast.jobDone", args: (e) => [e.reward ?? 0] },
   tierUnlocked: { key: "toast.tierUnlocked", args: (e) => [e.tier] },
   cacheLooted: { key: "toast.cacheLooted", alarm: true, args: (e) => [e.amount ?? 0] },
   carryDropped: { key: "toast.carryDropped", alarm: true },
@@ -378,9 +393,16 @@ const TOASTS = {
   agentRescued: { key: "toast.agentRescued" },
   evacCancelled: { key: "toast.evacCancelled" },
   contractAbandoned: { key: "toast.contractAbandoned" },
+  defenceNoticed: { key: "toast.defenceNoticed", alarm: true },
+  postContested: { key: "toast.postContested", args: (e) => [clock(e.ticks)] },
+  postDeadlocked: { key: "toast.postDeadlocked" },
+  raidSucceeded: { key: "raid.succeeded", alarm: true },
 };
+// How he came to be in custody (Q163).
+const inCustody = (e) => ({ key: `captured.why.${e.why}` });
+const raidOver = (e) => ({ key: e.targetKind === RAID_ON_POST ? "raid.overPost" : "raid.over" });
 // Why he let go (Q77), and only to whoever had his hands on somebody, or whose man was taken.
-const LET_GO = ["hit", "step", "gone"];
+const LET_GO = ["hit", "step", "gone", "protected"];
 function handsToast(e, own) {
   const mine = own?.has(e.agentId), his = own?.has(e.targetAgentId);
   if (e.type === "handsStarted") return !mine && his ? { key: "toast.beingTaken", alarm: true, event: e } : null;
@@ -406,6 +428,10 @@ export function toastsFor(events, firmId, own = null) {
       return e.byFirmId === firmId ? { key: "toast.pactBrokenByYou", args: [e.reputationCost], alarm: true, event: e }
         : { key: "toast.pactBroken", alarm: true, event: e };
     }
+    if (e.type === "agentCaptured" && !tookPrisoner(e, firmId)) return { ...inCustody(e), alarm: true, event: e };
+    if (e.type === "cacheLooted" && e.byFirmId === firmId) return { key: "toast.youLooted", args: [e.amount ?? 0], event: e };
+    if (e.type === "raidEnded") return { ...raidOver(e), event: e };
+    if (e.type === "contractFailed") return e.reason === "deadlock" ? { key: "toast.deadlock", alarm: true, event: e } : null;
     if (e.type === "raidIncoming" && e.targetKind === RAID_ON_POST) return { key: "toast.raidOnPost", alarm: true, event: e };
     if (tookPrisoner(e, firmId)) return { key: "toast.tookPrisoner", event: e };
     // Q72: his weapon answered for him. A button he pressed himself needs no telling.
@@ -576,20 +602,23 @@ export function missionBanner(view) {
   // and BEGIN" while outside, and once BEGIN is available it says press it.
   // Without this a new player stands on the site waiting for a timer that
   // no longer exists.
-  let hintKey = null;
-  if (c && (c.kind === 1 || c.kind === 2) && c.stage === 2 && !c.recovery
-    && Array.isArray(view?.agents)) {
+  let hintKey = null, hintArgs = [], stageKey = r.stageKey;
+  if (c.deadlock) { hintKey = "stage.deadlock"; hintArgs = [clock(c.deadlock.left)]; }      // Q164
+  const { state } = ownAgent(view) ?? {};
+  if (state === 2 || state === 3) stageKey = state === 2 ? "stage.down" : "stage.held";
+  else if (c && (c.kind === 1 || c.kind === 2) && c.stage === 2 && !c.recovery
+    && view.agents?.length) {
     const a = ownAgent(view);
-    if (a && a.insideAreaId < 0) {
-      hintKey = beginMission(view) ? "banner.pressBegin" : "banner.goBegin";
-    }
+    if (a.insideAreaId < 0) hintKey = beginMission(view) ? "banner.pressBegin" : "banner.goBegin";
+    // The message that he has it is gone in four seconds, and he may stand there for minutes.
+    else hintKey = c.kind === 1 ? "banner.hold" : a.carryKind > 0 ? "banner.getOut" : "banner.fetch";
   }
   return {
     kindKey: r.kindKey,
-    stageKey: r.stageKey,
-    hintKey,
-    progress: r.working ? r.progress : null,
-    atRisk: r.atRisk,
+    stageKey,
+    hintKey, hintArgs,
+    progress: r.working && stageKey === r.stageKey && hintKey !== "banner.fetch" && hintKey !== "banner.getOut" ? r.progress : null,
+    atRisk: r.atRisk || !!c.deadlock,
     others: rows.length - 1,
   };
 }
@@ -734,6 +763,7 @@ export function evacAvailable(view) {
   if (hq.evacActive) return false;                // the beacon's own panel calls it off
   const a = ownAgent(view);
   if (!a) return true;                            // D51: fold with nobody left
+  if (a.state === 2 || a.state === 4) return false;
   const r = hq.perimeterRadius ?? 4;
   return Math.abs(Math.floor(a.x / 256) - hq.cellX)
     + Math.abs(Math.floor(a.y / 256) - hq.cellY) <= r;
@@ -779,15 +809,16 @@ export function journalLine(e, firmId) {
     case "contractFailed": return { key: "journal.failed", args: [`failed.${e.reason ?? "other"}`] };
     case "contractExpired": return { key: "journal.expired", args: [] };
     case "agentBurned": return { key: "journal.burned", args: [] };
-    case "agentCaptured": return { key: "journal.captured", args: [] };
-    case "agentArrested": return { key: "journal.arrested", args: [] };
+    case "agentCaptured": return { ...inCustody(e), args: [] };
     case "agentDowned": return { key: "journal.downed", args: [] };
     case "evacStarted": return { key: "journal.evacStarted", args: [] };
     case "evacReady": return { key: "journal.evacReady", args: [] };
     case "evacCancelled": return { key: "journal.evacCancelled", args: [] };
     case "firmExtracted": return { key: "journal.extracted", args: [e.banked ?? 0] };
     case "perimeterAlarm": return { key: "journal.perimeterAlarm", args: [] };
-    case "cacheLooted": return { key: "journal.cacheLooted", args: [e.amount ?? 0] };
+    case "raidEnded": return { ...raidOver(e), args: [] };
+    case "raidSucceeded": return { key: "raid.succeeded", args: [] };
+    case "cacheLooted": return e.byFirmId === firmId ? { key: "journal.youLooted", args: [e.amount ?? 0] } : { key: "journal.cacheLooted", args: [e.amount ?? 0] };
     case "rivalHqRevealed": return { key: "journal.rivalRevealed", args: [] };
     case "bailPaid": return { key: "journal.bailPaid", args: [e.cost ?? 0] };
     // Q48: a redrop is one of the largest decisions in a sortie — it costs
@@ -902,12 +933,10 @@ const AREA_KINDS = [1, 2];
 export function beginMission(view) {
   const a = ownAgent(view);
   if (!a || a.state !== 1 || a.insideAreaId >= 0 || a.insideBuildingId >= 0) return null;
-  const ax = Math.floor(a.x / 256), ay = Math.floor(a.y / 256);
   for (const c of view?.active ?? []) {
     if (!AREA_KINDS.includes(c.kind) || c.stage !== 2 || c.recovery) continue;
-    const site = (view.sites ?? []).find((s) => s.id === c.siteId);
-    if (!site) continue;
-    if (Math.max(Math.abs(site.cellX - ax), Math.abs(site.cellY - ay)) <= 1) {
+    // Which door it is here, the engine says: two sites may lie side by side.
+    if (c.siteId >= 0 && view.compoundHere === c.siteId) {
       return {
         contractId: c.id, kind: c.kind,
         labelKey: c.kind === 1 ? "area.beginSurveillance" : "area.beginExtraction",
@@ -993,7 +1022,7 @@ export function transitLanes(tiles, size, minLen = 12) {
 
 // Ordered by how often a player reaches for them: the board is the mid-mission
 // tab and opens by default; the legend is reference and sits last.
-export const CITY_TABS = ["board", "log", "kit", "firm", "sortie", "history", "city", "places", "districts", "firms", "legend", "settings"];
+export const CITY_TABS = ["board", "log", "kit", "firm", "sortie", "history", "city", "places", "districts", "firms", "legend", "help", "settings"];
 
 // One row is [labelKey, value] or [labelKey, valueKey, ...args] for translated
 // values — the same shape `standingRows` uses, so the renderer stays one loop.
@@ -1046,7 +1075,7 @@ export function sortiePanel(view, journal) {
     ["city.sortie.completed", count("journal.completed")],
     ["city.sortie.failed", count("journal.failed", "journal.expired")],
     ["city.sortie.burns", count("journal.burned")],
-    ["city.sortie.captures", count("journal.captured")],
+    ["city.sortie.captures", j.filter((e) => e.key.startsWith("captured.why.")).length],
   ];
 }
 

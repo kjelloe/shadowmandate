@@ -150,9 +150,10 @@ async function main() {
       const dbg = await page.evaluate(() => window.__smDebug ?? null);
       failures.push(`drop-in never reached the world screen (debug: ${JSON.stringify(dbg)})`);
     } else {
-      // A fresh context gets the first-deployment intro; dismiss it so the
-      // checks below see the world, not the overlay.
-      await page.evaluate(() => document.getElementById("intro-dismiss")?.click());
+      // A fresh context gets the first piece of advice, and it can be closed (CF-11).
+      const advice = await page.waitForFunction(() => window.__smDebug.step === "walk", null, { timeout: 20000 }).then(() => true, () => false);
+      await page.evaluate(() => document.getElementById("step-ok").click());
+      if (!advice || await page.evaluate(() => window.__smDebug.step === "walk" && !document.getElementById("step").hidden)) failures.push("the first landing gives no advice, or it cannot be closed");
       // The world must actually TICK. A frozen world renders identically to a
       // live one, so compare two samples rather than trusting a single read.
       const t1 = await page.evaluate(() => window.__smDebug.tick);

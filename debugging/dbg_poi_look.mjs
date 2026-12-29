@@ -35,7 +35,7 @@ try {
     if (await page.evaluate(() => window.__smDebug?.screen === "world")) break;
     await sleep(300);
   }
-  await page.evaluate(() => document.getElementById("intro-dismiss")?.click());
+  await page.evaluate(() => document.querySelector("#steps-on[aria-pressed=true]")?.click());
   await sleep(6500);
 
   // The census FIRST, so the photograph is read against numbers rather than

@@ -38,9 +38,9 @@ try {
   // drawn frame, which is exactly what a photograph wants.
   await page.evaluate(() => window.__smFreeze?.(true));
   await sleep(300);
-  await page.screenshot({ path: "reports/look_intro.png", timeout: 90000 });   // intro overlay up
+  await page.screenshot({ path: "reports/look_intro.png", timeout: 90000 });   // the first advice
   await page.evaluate(() => window.__smFreeze?.(false));
-  await page.evaluate(() => document.getElementById("intro-dismiss")?.click());
+  await page.evaluate(() => document.querySelector("#steps-on[aria-pressed=true]")?.click());
   await sleep(6500);                                            // dropship gone, world settled
   await page.evaluate(() => window.__smFreeze?.(true));
   await sleep(300);

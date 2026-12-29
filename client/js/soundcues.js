@@ -49,6 +49,7 @@ const TOLD = {
   perimeterAlarm: "alert", raidIncoming: "raid", raidDispatched: "raid", defenceBreached: "alert",
   beamTripped: "alert", areaAlarm: "alert", protectionEnded: "warn",
   evacStarted: "evac.called", evacCancelled: "evac.off", evacReady: "good.small", firmExtracted: "ship.away",
+  raidEnded: "good.small", raidSucceeded: "alert", defenceNoticed: "warn", postContested: "warn", postDeadlocked: "good.small",
   rejected: "refused", serverError: "refused",
 };
 export const TOLD_EVENTS = Object.keys(TOLD);
@@ -103,7 +104,8 @@ export function cuesFor(prev, view, events, firmId) {
   for (const e of events ?? []) {
     if (e.type === "shotFired") { out.push(...shotCues(e, view, own)); continue; }
     if (!concerns(e, firmId, own)) continue;
-    if (e.type === "agentCaptured") out.push({ sound: e.firmId === firmId ? "captured" : "good.small" });
+    if (e.type === "cacheLooted" && e.byFirmId === firmId) out.push({ sound: "good.small" });
+    else if (e.type === "agentCaptured") out.push({ sound: e.firmId === firmId ? "captured" : "good.small" });
     else if (TOLD[e.type]) out.push({ sound: TOLD[e.type] });
   }
   return out;

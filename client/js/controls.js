@@ -4,12 +4,11 @@
 // THE VIEW DECIDES. A control is offered from what the engine sent; where the engine
 // refuses all the same, the refusal is shown as a sentence (hand.js, rejectionKey).
 
-import { TRAIT_KEYS, HEAT_KEYS } from "./models.js";
-import { armedAgent, hostilePress } from "./hand.js";
+import { TRAIT_KEYS, HEAT_KEYS, clock, ownAgent } from "./models.js";
+import { armedAgent, hostilePress, hostileStep } from "./hand.js";
 
-const CMD_CANCEL_EVAC = 12, CMD_RESCUE = 31, CMD_CAPTURE = 32, CMD_ABANDON = 41;
+const CMD_CANCEL_EVAC = 12, CMD_RESCUE = 31, CMD_CAPTURE = 32, CMD_ABANDON = 41, CMD_SURRENDER = 49;
 const STATE_DOWNED = 2, BEACON_UP = 1;
-const TICKS_PER_SECOND = 10;
 
 const cell = (v) => Math.floor(v / 256);
 const beside = (a, b) => Math.abs(cell(a.x) - cell(b.x)) + Math.abs(cell(a.y) - cell(b.y)) <= 1;
@@ -32,6 +31,25 @@ export function capturePress(view, armed, now) {
   return hostilePress(view, "capture", "hand.warnFire", captureCommand(view), armed, now);
 }
 
+// ── He lies there himself (Q163) ───────────────────────────────────────────
+// Instead of his gait and his weapons, which do nothing then.
+export function downPanel(view, short = false) {
+  const lying = ownAgent(view)?.lying;
+  return lying ? { key: `${lying.held ? "down.held" : "down.left"}${short ? "Short" : ""}`, args: [clock(lying.left)], canSurrender: !!lying.canSurrender } : null;
+}
+// Another of his men, while he plays this one.
+export function downLine(view, short = false) {
+  const man = (view?.agents ?? []).find((a) => a.lying && a !== ownAgent(view));
+  return man ? { key: short ? "down.manShort" : "down.man", args: [clock(man.lying.left)] } : null;
+}
+// Custody cannot be taken back, so it takes two presses.
+export function surrenderPress(view, armed, now) {
+  const him = ownAgent(view);
+  if (!him?.lying?.canSurrender) return { command: null, armed: null };
+  const step = hostileStep(armed, "surrender", 1, now);
+  return { command: step.go ? { type: CMD_SURRENDER, agentId: him.id } : null, armed: step.armed };
+}
+
 // ── The beacon ─────────────────────────────────────────────────────────────
 // Not in an emergency: there the clock is the way out, and nothing is left to hold.
 export function cancelEvacCommand(view, firmId) {
@@ -48,10 +66,6 @@ export function abandonCommand(view, contractId) {
 }
 
 // ── What the engine says and nobody was told ───────────────────────────────
-const clock = (ticks) => {
-  const s = Math.ceil(Math.max(0, ticks) / TICKS_PER_SECOND);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-};
 
 // `short`: where the stack over the radar is narrow and low, so that all of them have room.
 export function raidLine(view, short = false) {

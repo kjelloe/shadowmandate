@@ -116,7 +116,7 @@ test("D29: the board renders the teaser row, marked locked and last", () => {
 test("the evac panel shows seconds, and distinguishes paused from emergency", () => {
   assert.equal(evacDisplay(VIEW), null);
   const running = { hq: { evacActive: 1, evacTicks: 255, evacPaused: 0 } };
-  assert.deepEqual(evacDisplay(running), { seconds: 26, paused: false, emergency: false });
+  assert.deepEqual(evacDisplay(running), { seconds: 26, paused: false, emergency: false, noteKey: "evac.hold" });
   const paused = { hq: { evacActive: 1, evacTicks: 100, evacPaused: 1 } };
   assert.equal(evacDisplay(paused).paused, true);
   const emergency = { hq: { evacActive: 2, evacTicks: 600, evacPaused: 0 } };
@@ -1140,7 +1140,7 @@ test("S17: BEGIN appears only at the site of a workable area contract", async ()
   const base = {
     agents: [{ id: 0, state: 1, x: 10 * 256 + 128, y: 10 * 256 + 128,
       insideAreaId: -1, insideBuildingId: -1 }],
-    sites: [{ id: 7, cellX: 10, cellY: 10 }],
+    compoundHere: 7,
     active: [{ id: 1, kind: 2, stage: 2, siteId: 7, recovery: 0 }],
   };
   assert.equal(beginMission(base).labelKey, "area.beginExtraction");
@@ -1148,8 +1148,8 @@ test("S17: BEGIN appears only at the site of a workable area contract", async ()
     active: [{ id: 1, kind: 1, stage: 2, siteId: 7, recovery: 0 }] }).labelKey,
   "area.beginSurveillance");
   // Not at the site, wrong stage, recovery, courier kind, already inside: no button.
-  assert.equal(beginMission({ ...base,
-    agents: [{ ...base.agents[0], x: 20 * 256 }] }), null, "must be at the site");
+  assert.equal(beginMission({ ...base, compoundHere: -1 }), null, "must be at the site");
+  assert.equal(beginMission({ ...base, compoundHere: 8 }), null, "the door here leads into the compound next to it");
   assert.equal(beginMission({ ...base,
     active: [{ ...base.active[0], stage: 1 }] }), null, "must be at the work stage");
   assert.equal(beginMission({ ...base,
@@ -1238,21 +1238,25 @@ test("OB-1: the banner says the next INPUT for an area contract", async () => {
   const { missionBanner } = await import("../client/js/models.js");
   const base = {
     agents: [{ id: 0, state: 1, x: 20 * 256, y: 20 * 256, insideAreaId: -1, insideBuildingId: -1 }],
-    sites: [{ id: 7, cellX: 10, cellY: 10 }],
+    compoundHere: -1,
     active: [{ id: 1, kind: 2, stage: 2, siteId: 7, recovery: 0, tier: 1, reward: 100 }],
   };
   assert.equal(missionBanner(base).hintKey, "banner.goBegin",
     "traveling to an area contract must say GO");
-  const there = { ...base,
+  const there = { ...base, compoundHere: 7,
     agents: [{ ...base.agents[0], x: 10 * 256 + 128, y: 10 * 256 + 128 }] };
   assert.equal(missionBanner(there).hintKey, "banner.pressBegin",
     "standing at the site must say PRESS BEGIN");
   const inside = { ...base, agents: [{ ...base.agents[0], insideAreaId: 3 }] };
-  assert.equal(missionBanner(inside).hintKey, null, "inside, the hint is done");
+  assert.equal(missionBanner(inside).hintKey, "banner.fetch", "inside, it says where to go");
+  const loaded = { ...inside, agents: [{ ...inside.agents[0], carryKind: 7 }] };
+  assert.equal(missionBanner(loaded).hintKey, "banner.getOut", "and with the goods, that he has to leave (CF-11)");
+  const watch = { ...inside, active: [{ ...inside.active[0], kind: 1, stageTicks: 60, stageTarget: 120 }] };
+  assert.deepEqual([missionBanner(watch).hintKey, missionBanner(watch).progress], ["banner.hold", 0.5]);
   const courier = { ...base,
     active: [{ ...base.active[0], kind: 0 }] };
   assert.equal(missionBanner(courier).hintKey, null, "a courier has no BEGIN");
-  for (const key of ["banner.goBegin", "banner.pressBegin"]) {
+  for (const key of ["banner.goBegin", "banner.pressBegin", "banner.fetch", "banner.getOut", "banner.hold"]) {
     assert.ok(EN[key] && NO[key], `${key} missing from a catalog`);
   }
 });

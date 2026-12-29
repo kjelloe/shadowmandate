@@ -568,8 +568,8 @@ export function createScene(canvas) {
   // alone, who is always in his own view.
   const goingIn = new Map(), STEP_IN = 0.62;      // from the street side of his cell into the premises
   let doorway = null;
-  function drawDoorway(a, { share, front }, colour) {
-    if (!front || share <= 0 || share >= 1) return;
+  function drawDoorway(a, { share, front, shown = Math.min(1, share * 6, (1 - share) * 6) }, colour) {
+    if (!front || shown <= 0) return;
     if (!doorway) {
       const { back, wide, high, edge } = DOORWAY, shape = new THREE.Shape(), hole = new THREE.Path();
       const path = (to, w, h, y) => to.moveTo(-w / 2, y).lineTo(w / 2, y).lineTo(w / 2, h).lineTo(-w / 2, h).closePath();
@@ -584,7 +584,7 @@ export function createScene(canvas) {
       frame.renderOrder = 7; inside.renderOrder = 6;
       scene.add(doorway);
     }
-    const { frame, inside, back } = doorway.userData, shown = Math.min(1, share * 6, (1 - share) * 6);
+    const { frame, inside, back } = doorway.userData;
     doorway.visible = true;
     frame.material.color.set(colour); frame.material.opacity = shown; inside.material.opacity = 0.4 * shown;
     const x = Math.floor(a.x / CELL) + 0.5 - front.dx * back, z = Math.floor(a.y / CELL) + 0.5 - front.dz * back;
@@ -594,8 +594,10 @@ export function createScene(canvas) {
   }
   function wayIn(view, a, dt) {
     const inside = a.insideBuildingId >= 0, was = goingIn.get(a.id) ?? (inside ? 1 : 0);
-    const step = stillLegs ? 1 : dt / tokens.walk.doorSeconds, share = inside ? Math.min(1, was + step) : Math.max(0, was - step);
+    const step = dt / tokens.walk.doorSeconds, share = inside ? Math.min(1, was + step) : Math.max(0, was - step);
     goingIn.set(a.id, share);
+    // With less motion wanted he is in or out at once, and the frame stands still for the same moment.
+    if (stillLegs) return { share: inside ? 1 : 0, shown: share > 0 && share < 1 ? 1 : 0, dx: 0, dz: 0, front: doorFront(terrainTiles, mapSize, Math.floor(a.x / CELL), Math.floor(a.y / CELL)) };
     if (!share) return { share, front: null, dx: 0, dz: 0 };
     const front = doorFront(terrainTiles, mapSize, Math.floor(a.x / CELL), Math.floor(a.y / CELL));
     return { share, front, dx: -(front?.dx ?? 0) * STEP_IN * share, dz: -(front?.dz ?? 0) * STEP_IN * share };
@@ -1333,12 +1335,13 @@ export function createScene(canvas) {
     }
 
     // The objective: the same pulsing beacon the street uses, so "go here"
-    // reads identically indoors. Gone once the asset is taken — the objective
-    // is the DOOR then, and the door rings are already on.
+    // reads identically indoors. Gone once he has the goods — the objective
+    // is the DOOR then, and the door rings are already on. By his hands and not by the room: it
+    // is filled again as soon as another job for it is on a board (D82).
     if (keyMark) drawSquare(AREA_ORIGIN.x + keyMark.x + 0.5, 0.05, AREA_ORIGIN.z + keyMark.y + 0.5);
 
     ensureBeacon();
-    if (!area.assetTaken || self.carryKind !== 7) {
+    if (self.carryKind !== 7) {
       const pulse = 0.5 + 0.35 * Math.sin(s.tick / 4);
       beacon.visible = true; halo.visible = true;
       beacon.scale.set(s.markerZoom, 1, s.markerZoom);

@@ -69,7 +69,7 @@ try {
     await sleep(250);
     if (await page.evaluate(() => window.__smDebug?.screen === "world")) break;
   }
-  await page.evaluate(() => document.getElementById("intro-dismiss")?.click());
+  await page.evaluate(() => document.querySelector("#steps-on[aria-pressed=true]")?.click());
   // Step off the HQ roof and down the street so facades face the camera.
   await page.evaluate(() => {
     const a = window.__smView.agents[0];

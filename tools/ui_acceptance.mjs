@@ -119,6 +119,7 @@ async function keysOnly(browser, url, check, proc, failures) {
     return { screen: [...document.querySelectorAll(".screen")].find((s) => !s.hidden)?.id, focus: el.id || el.closest("[id]")?.id, tag: el.tagName, row: el.className,
       ring: el.matches(":focus-visible") && style.outlineStyle !== "none" && parseFloat(style.outlineWidth) >= 2,
       cell: a && [a.x >> 8, a.y >> 8], goal: a && [a.targetX >> 8, a.targetY >> 8], drawn: a?.drawn ?? 0, shield: a?.protectedTicks ?? 0,
+      step: document.getElementById("step").checkVisibility() ? window.__smDebug?.step : null,
       mark: window.__smMark?.() ?? null, quarter: window.__smCamera?.().quarter, firm: window.__smDebug?.firmId, tick: window.__smView?.tick ?? 0,
       building: !document.getElementById("building").hidden, city: !document.getElementById("cityinfo").hidden, standoff: !document.getElementById("standoff").hidden,
       answer: document.getElementById("standoff-answer").hidden ? "" : document.getElementById("standoff-answer").textContent, offline: !document.getElementById("offline").hidden,
@@ -155,15 +156,23 @@ async function keysOnly(browser, url, check, proc, failures) {
   x = await until((y) => y.screen === "dropzone" && y.tag === "LI");
   check("and Enter tries again", x.tag === "LI" && !await page.isVisible("#refused"), say(x));
   await key("Enter");
-  x = await until((y) => y.screen === "world" && y.focus === "intro-dismiss");
+  x = await until((y) => y.screen === "world" && y.step === "walk");
   await key("Enter");
-  x = await until((y) => y.focus === "view");
-  check("he has landed, the first advice is read, and the picture has the focus", x.screen === "world" && x.focus === "view" && x.ring && !!x.cell, say(x));
+  x = await until((y) => y.focus === "view" && y.step !== "walk");
+  check("he has landed, Enter closes the first advice, and the picture has the focus", x.screen === "world" && x.focus === "view" && x.ring && !!x.cell, say(x));
+  x = await until((y) => y.step === "board");
+  await key("q");
+  x = await until((y) => !y.step);
+  check("and Q the next one, without taking the focus", !x.step && x.focus === "view", say(x));
   await sleep(5500);                                       // the ship
 
   await key("e");
   x = await until((y) => y.building);
   const inside = x;
+  await until((y) => y.step === "shop");
+  await key("q");
+  await until((y) => !y.step);
+  await page.evaluate(() => document.getElementById("steps-on").click());       // no more of it
   await key("Escape");
   x = await until((y) => !y.building && y.cell);
   check("E goes inside, with the focus on the panel, and Esc comes out again", inside.building && inside.focus === "building" && inside.ring && !x.building && x.focus === "view", say([inside, x]));
@@ -363,19 +372,26 @@ async function main() {
     check("drop-in reaches the world screen", deployed);
     if (!deployed) throw new Error("cannot test HUD controls without deploying");
 
-    // --- first-deployment intro (playtest 3) -------------------------------
-    // A fresh browser context IS a first deployment, so the guided overlay
-    // must appear — and its dismiss must actually dismiss, or every control
-    // below is buried under it and the whole HUD is unusable for a new player.
-    const introShown = await page.evaluate(() => !document.getElementById("intro").hidden);
-    check("first deployment shows the intro overlay", introShown);
-    if (introShown) {
-      await evalT(() => document.getElementById("intro-dismiss").click(), undefined, "dismiss intro");
-      await sleep(300);
-      const gone = await page.evaluate(() =>
-        document.getElementById("intro").hidden && !!localStorage.getItem("sm_intro_seen"));
-      check("dismissing the intro hides it and remembers", gone);
-    }
+    // --- advice for whoever has never played (CF-11) ------------------------
+    // A fresh browser context IS a first deployment: the first piece comes by itself, blocks
+    // nothing, goes with one press, and is not there again.
+    const advice = () => evalT(() => ({ step: window.__smDebug.step, text: document.getElementById("step").checkVisibility() ? document.getElementById("step-text").textContent : "", kept: localStorage.getItem("sm_steps") }), undefined, "read the advice");
+    const untilAdvice = async (ok) => { let x = await advice(); for (let n = 0; n < 60 && !ok(x); n++) { await sleep(150); x = await advice(); } return x; };
+    let advised = await untilAdvice((x) => x.step === "walk" && x.text);
+    const under = await page.evaluate(() => document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.id);
+    check("a first landing says how to walk, and blocks nothing", /tap a street/i.test(advised.text) && under === "view", JSON.stringify({ advised, under }));
+    const okHit = await hitTest("step-ok");
+    check("and its button is not buried", okHit.ok, okHit.why);
+    await evalT(() => document.getElementById("step-ok").click(), undefined, "close the advice");
+    advised = await untilAdvice((x) => x.step === "board" && x.text);
+    check("one press closes it for good, and the next one says where the jobs are", /CITY INFO/.test(advised.text) && /walk/.test(advised.kept), JSON.stringify(advised));
+    const flip = () => evalT(() => document.getElementById("steps-on").click(), undefined, "switch the advice");
+    await flip();
+    const off = await advice();
+    await flip();
+    const anew = await untilAdvice((x) => x.step === "walk" && x.text);
+    check("the switch in SETTINGS turns it off, and on again from the beginning", !off.text && off.kept === "off" && /tap a street/i.test(anew.text), JSON.stringify({ off, anew }));
+    await flip();                                 // what follows has its own business with the page
 
     // --- enter and LEAVE the HQ building (playtest 5) ----------------------
     // The drop lands on the HQ safehouse door, so GO INSIDE is live at spawn —
@@ -515,8 +531,8 @@ async function main() {
       await other.goto(url, { waitUntil: "networkidle" });
       await other.click("#drop-in");
       await other.click("#zone-districts li");
-      await other.waitForSelector("#intro", { state: "visible" });
-      await other.click("#intro-dismiss");
+      await other.waitForSelector("#step", { state: "visible" });
+      await other.evaluate(() => document.getElementById("steps-on").click());
       await sleep(6000);
       await inWindow(other, "in Norwegian");
       await other.context().close();
@@ -960,6 +976,52 @@ async function main() {
     await pressHand(SIDEARM);
     fight = await until(lying, (x) => x.capture, 40);
     check("and whoever is left standing can take the other", fight.capture, JSON.stringify(fight));
+
+    // --- a job has a place (CF-11) ---------------------------------------------
+    await evalT(() => document.getElementById("city-btn").click(), undefined, "open the board");
+    const where = await until(() => evalT(() => [...document.querySelectorAll("#board-list li:not(.locked)")].map((li) => li.querySelector(".job-place")?.textContent ?? ""), undefined, "read where they are"), (x) => x.length >= 5 && x.every(Boolean));
+    check("every offer says its district, the walk and the direction", where.length >= 5 && where.every((s) => /^\w+, (\d+½? (s|min) walk (north|south|east|west)|right here)/.test(s)), JSON.stringify(where));
+    const offered = await evalT(() => [...document.querySelectorAll("#board-list li:not(.locked)")].map((li) => li.querySelector("span").textContent), undefined, "read the offers");
+    check("and no two of them read the same", new Set(offered).size === offered.length, JSON.stringify(offered));
+    await evalT(() => document.querySelector("#cityinfo .close").click(), undefined, "close the board");
+
+    // --- he lies in the street himself (Q163) ----------------------------------
+    await askFor(proc, "alone", firm);
+    await askFor(proc, "down", firm);
+    const floor = () => evalT(() => ({ down: document.getElementById("down").checkVisibility(), left: document.getElementById("down-left").textContent, pill: document.getElementById("detection").textContent,
+      button: document.getElementById("surrender-btn").textContent, stance: document.getElementById("stance").checkVisibility(), hand: document.getElementById("hand").checkVisibility(), evac: document.getElementById("evac-btn").checkVisibility(),
+      state: window.__smView.agents[0]?.state, custody: document.getElementById("captured").checkVisibility(), toasts: [...document.querySelectorAll(".toast")].map((x) => x.textContent) }), undefined, "read how he lies");
+    let fallen = await until(floor, (x) => x.down, 60);
+    check("whoever lies there is DOWN, with a clock, and what he cannot do is gone", fallen.down && fallen.pill === "DOWN" && /in [12]:\d\d/.test(fallen.left) && !fallen.stance && !fallen.hand && !fallen.evac, JSON.stringify(fallen));
+    const clockWas = fallen.left;
+    fallen = await until(floor, (x) => x.left !== clockWas, 60);
+    check("the clock runs down", fallen.left !== clockWas, fallen.left);
+    const giveUp = await hitTest("surrender-btn");
+    check("he can give himself up, and the button is not buried", giveUp.ok, giveUp.why);
+    await evalT(() => document.getElementById("surrender-btn").click(), undefined, "give up once");
+    fallen = await floor();
+    check("the first press only asks", /sure/i.test(fallen.button) && fallen.state === 2, JSON.stringify(fallen));
+    await evalT(() => document.getElementById("surrender-btn").click(), undefined, "give up");
+    fallen = await until(floor, (x) => x.custody && x.toasts.some((s) => /gave himself up/i.test(s)), 60);
+    check("the second does it: he is in custody, and the page says why", !fallen.down && fallen.custody && fallen.toasts.some((s) => /gave himself up/i.test(s)), JSON.stringify(fallen));
+    await evalT(() => document.querySelector("#captured-options button:not(:disabled)").click(), undefined, "pay bail");
+    fallen = await until(floor, (x) => !x.custody && x.stance, 60);
+    check("bail brings him back to where he can walk", !fallen.custody && fallen.stance && fallen.state === 1, JSON.stringify(fallen));
+
+    // --- the beacon indoors (Q166) ---------------------------------------------
+    await evalT(() => document.getElementById("evac-btn").click(), undefined, "call the ship");
+    const beacon = () => evalT(() => ({ up: document.getElementById("evac").checkVisibility(), note: document.getElementById("evac-note").textContent, eta: document.getElementById("evac-eta").textContent, door: document.getElementById("enter-btn").checkVisibility() }), undefined, "read the beacon");
+    let ship = await until(beacon, (x) => x.up && x.door, 40);
+    await evalT(() => document.getElementById("enter-btn").click(), undefined, "go inside");
+    ship = await until(beacon, (x) => /outside/i.test(x.note), 40);
+    const stood = ship.eta;
+    await sleep(1500);
+    check("indoors the clock of the ship stands, and the page says to step outside", /outside/i.test(ship.note) && (await beacon()).eta === stood, JSON.stringify(ship));
+    await evalT(() => document.querySelector("#building .close").click(), undefined, "step outside");
+    ship = await until(beacon, (x) => /hold/i.test(x.note), 40);
+    check("and outside it goes on", /hold/i.test(ship.note), JSON.stringify(ship));
+    await evalT(() => document.getElementById("evac-cancel").click(), undefined, "call it off");
+    await until(beacon, (x) => !x.up, 40);
 
     // --- an upgrade that does something (Q64, Q109) ---------------------------
     await askFor(proc, "market", firm);

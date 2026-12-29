@@ -56,8 +56,8 @@ try {
     await keys("Enter");
     await seen("#zone-districts li");
     await keys("Enter");
-    await seen("#intro");
-    await keys("Enter");
+    await seen("#world");
+    await page.evaluate(() => document.querySelector("#steps-on[aria-pressed=true]")?.click());
     await sleep(6500);
     for (let turn = 0; turn < 4; turn++) {
       if (ONLY === "mark") {
@@ -103,8 +103,8 @@ try {
   await seen("#zone-districts li");
   await photo("dropzone");
   await keys("ArrowDown", "Enter");
-  await seen("#intro");
-  await keys("Enter");
+  await seen("#world");
+    await page.evaluate(() => document.querySelector("#steps-on[aria-pressed=true]")?.click());
   await sleep(6500);
   // Half way through the door.
   await keys("e");

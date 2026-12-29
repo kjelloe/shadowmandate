@@ -56,7 +56,7 @@ try {
     if (await page.evaluate(() => window.__smDebug?.screen === "world")) break;
     await sleep(300);
   }
-  await page.evaluate(() => document.getElementById("intro-dismiss")?.click());
+  await page.evaluate(() => document.querySelector("#steps-on[aria-pressed=true]")?.click());
   // Let the AI Firms actually DEPLOY before reading the FIRMS tab. They land on
   // their own schedule, so an early read reports an empty city truthfully and
   // proves nothing about whether the roster works.

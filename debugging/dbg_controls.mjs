@@ -65,7 +65,7 @@ try {
   await seen("#claim-error");
   await shoot("claim");
   await click("#claim-back");
-  await page.evaluate(() => localStorage.setItem("sm_intro_seen", "1"));
+  await page.evaluate(() => localStorage.setItem("sm_steps", "off"));
   await click("#drop-in");
   await page.waitForSelector("#zone-districts li");
   await click("#zone-districts li");

@@ -12,6 +12,7 @@ import { cellToWorld } from "../shared/fixedmath.js";
 import { scheduleRaid } from "../engine/raids.js";
 import { raiseAlarm } from "../engine/security.js";
 import { newRun } from "../engine/jobs.js";
+import { acceptContract } from "../engine/contracts.js";
 import { captureAgent } from "../engine/combat.js";
 import { leadAgent, offerRecoveries } from "../engine/hq.js";
 import { seasonEndTick } from "../engine/season.js";
@@ -59,6 +60,33 @@ function beside(state, firmId, theirFirm, more) {
 }
 
 const SCENES = {
+  // He lies in the street himself, and nobody is near.
+  down(state, firmId) {
+    const { me } = clearStreet(state, firmId);
+    for (const a of state.agents) if (a.firmId === firmId && a !== me) Object.assign(a, { state: 0, firmId: -1, contractIds: [] });
+    Object.assign(me, { state: DOWNED, condition: 0 });
+  },
+  // The other person in the city stands beside him, neither of them protected any more.
+  meet(state, firmId) {
+    const { me, x, y } = clearStreet(state, firmId), other = state.agents.find((a) => a.firmId >= 0 && a.firmId !== firmId && a.state !== 0 && !state.firms[a.firmId].isAi);
+    stand(me, x, y);
+    stand(other, x + 1, y);
+    for (const id of [firmId, other.firmId]) Object.assign(state.firms[id], { protectedUntil: 0, shieldUntil: 0, graceTicks: 0 });
+  },
+  // He holds a post, and a rival stands two cells from it who wants no standoff.
+  post(state, firmId) {
+    const theirs = nobodys(state, firmId), { me } = clearStreet(state, firmId), { size, map } = state;
+    const mine = () => state.contractPool.find((c) => me.contractIds.includes(c.id));
+    if (!mine()) acceptContract(state, me, state.offers.find((o) => o.firmId === firmId).contractIds[0], state.rules.contracts);
+    const job = mine(), site = state.sites.find((s) => s.id === job.siteId);
+    Object.assign(job, { kind: 5, stage: 2, stageTicks: 400, contested: 0, runs: [], contestedBy: [], acceptedBy: firmId });
+    stand(me, site.cellX, site.cellY);
+    const beside = [[2, 0], [0, 2], [-2, 0], [0, -2], [1, 1], [-1, -1], [1, -1], [-1, 1]].map(([dx, dy]) => [site.cellX + dx, site.cellY + dy])
+      .find(([x, y]) => map.cells[y * size + x] === STREET) ?? [site.cellX + 2, site.cellY];
+    const them = state.agents.find((a) => a.state === 0);
+    them.firmId = theirs;
+    stand(them, ...beside);
+  },
   prisoner: (state, firmId) => beside(state, firmId, nobodys(state, firmId), { state: DOWNED, condition: 0 }),
   wounded: (state, firmId) => beside(state, firmId, firmId, { state: DOWNED, condition: 0 }),
   standoff(state, firmId) {

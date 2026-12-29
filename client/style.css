@@ -82,7 +82,7 @@ button:disabled { color: var(--type-menu-dim); text-shadow: none; }
    that is easy to lose while making the other half look good. */
 #building-greet, #building-options span, .city-rows li span:not(.when):not(.val),
 #captured-options .opt-note, #building-options .opt-note, #zone-districts .meta, #recovery, #refused, #elsewhere p, #claim p,
-.toast, #intro-card p, #evac-note, #evac-eta, #standoff-who, #standoff-answer {
+.toast, #step p, #city-pane-help dd, .job-place, #down p, #evac-note, #evac-eta, #standoff-who, #standoff-answer {
   font-family: var(--type-body);
   letter-spacing: normal;
   text-transform: none;
@@ -254,7 +254,13 @@ button.refused { border-color: var(--burn); box-shadow: 0 0 0 1px var(--burn); a
 #notices .pill { flex: none; max-width: 100%; }
 #protection { color: var(--shield); border-color: var(--shield); }
 #withdrawing { color: var(--amber); }
-#alarm, #raid { color: var(--alarm); border-color: var(--alarm); }
+#down { width: min(100%, 19rem); background: var(--glass-solid); border: 1px solid var(--alarm); border-top-width: 2px; border-radius: var(--cut);
+  box-shadow: var(--rim); padding: .5rem .6rem; display: grid; gap: .35rem; }
+#down h2 { font-size: .85rem; color: var(--alarm); }
+#down p { font-size: .82rem; line-height: 1.3; }
+#down #down-help { font-size: .76rem; color: var(--dim); }
+#down button { font-size: .78rem; line-height: 1.15; padding: 0 .4rem; }
+#alarm, #raid, #man-down { color: var(--alarm); border-color: var(--alarm); }
 #pact { color: var(--teal); }
 
 /* 44px and more: the mobile gate measures thumb targets. Going back to him has a place
@@ -349,7 +355,7 @@ button.refused { border-color: var(--burn); box-shadow: 0 0 0 1px var(--burn); a
 }
 /* Panes come in, they do not jump in. Only `opacity` and `translate` move: neither
    lays the page out again, and `translate` leaves the centring transform alone. */
-.overlay, .toast, #mission-banner, .pill, #standoff, #evac { animation: come .18s ease-out; }
+.overlay, .toast, #down, #mission-banner, .pill, #standoff, #evac { animation: come .18s ease-out; }
 .screen { animation: come-screen .28s ease-out; }
 @keyframes come { from { opacity: 0; translate: 0 6px; } }
 @keyframes come-screen { from { opacity: 0; } }
@@ -409,12 +415,15 @@ button.refused { border-color: var(--burn); box-shadow: 0 0 0 1px var(--burn); a
   #hand button { text-transform: none; }     /* or the longest name is cut off at 11px */
   /* A little wider than the buttons, so that the raid and the pact have one line. */
   #notices { width: calc(100% + .9rem); max-width: none; flex-flow: row wrap; align-content: flex-start; gap: var(--step); }
+  #notices .pill { padding: .16rem .3rem; }
   #offline { font-size: .69rem; padding: .3rem .5rem; }
   #mission-banner { flex-wrap: wrap; line-height: 1.15; padding: .1rem .5rem; gap: 0 .5rem; }
   #mission-stage { flex: 1 0 100%; order: 1; text-align: center; }
+  #mission-kind { font-size: .72rem; letter-spacing: .02em; } #objective { font-size: .69rem; }
   #hud-right > button, #evac button { font-size: .69rem; }
   #actions button { font-size: .69rem; padding: 0 .1rem; }      /* two in a row, whatever they say */
-  #evac { padding: .3rem; gap: .2rem; } #evac h2, #standoff h2 { display: none; }
+  #evac { padding: .3rem; gap: .2rem; } #evac h2, #standoff h2, #down h2 { display: none; }
+  #down { padding: .3rem .4rem; gap: .2rem; } #down p { font-size: .74rem; line-height: 1.2; } #down #down-help { font-size: .69rem; } #down button { font-size: .69rem; }
   #evac-eta { font-size: .7rem; } #evac-note { font-size: .69rem; }
   .toast { font-size: .7rem; padding: .25rem .5rem; }
   /* Two cells away, over the edge of a pavement, somebody stands beside this, not under it. */
@@ -430,6 +439,8 @@ button.refused { border-color: var(--burn); box-shadow: 0 0 0 1px var(--burn); a
   #hud-top { grid-template-columns: auto 1fr; }
   #hud-money { grid-column: 2; }
   #mission-banner { grid-column: 1 / -1; grid-row: 2; flex-wrap: wrap; }
+  /* The job and where it is, then what to do: two rows, whatever it is. */
+  #mission-stage { flex: 1 0 100%; order: 1; text-align: center; }
 }
 @media (max-width: 600px) {
   :root { --tracking: 0; --top: 4.7rem; --radar: 116px; --step: .25rem; }
@@ -441,7 +452,8 @@ button.refused { border-color: var(--burn); box-shadow: 0 0 0 1px var(--burn); a
   #hand button { text-transform: none; }
   #notices { max-width: 100%; flex-flow: row wrap; align-content: flex-start; gap: var(--step); }
   #offline { font-size: .74rem; padding: .35rem .55rem; }
-  #evac h2, #standoff h2 { display: none; }
+  #mission-banner { column-gap: .5rem; padding: .2rem .4rem; } #mission-kind { font-size: .72rem; letter-spacing: .02em; } #objective { font-size: .69rem; }
+  #evac h2, #standoff h2, #down h2 { display: none; }
   .toast { font-size: .74rem; }
   #app:not(.paned) #dock { left: calc(var(--at-l) + var(--radar) + .6rem); right: var(--at-r); width: auto; }
   #standoff { padding: .5rem; } #standoff-who { margin: 0; font-size: .8rem; }
@@ -481,6 +493,7 @@ button.refused { border-color: var(--burn); box-shadow: 0 0 0 1px var(--burn); a
 #key-list kbd { font-size: .72rem; margin-left: .3rem; }
 #key-list li > span:last-child { white-space: nowrap; }
 #city-note { flex: none; color: var(--dim); font-size: .74rem; margin: .5rem 0 0; }
+.job-place { font-size: .76rem; line-height: 1.3; color: var(--dim); margin-top: .1rem; }
 .city-rows .val { color: var(--type-menu-ink); }
 .city-rows .firm-name { letter-spacing: .06em; }
 /* The legend swatch is the ONE colour set from data rather than from CSS: it
@@ -592,35 +605,29 @@ button.refused { border-color: var(--burn); box-shadow: 0 0 0 1px var(--burn); a
 .prog i { display: block; height: 100%; width: 0; background: #53D6C6;
   transition: width .1s linear; }
 
-/* First-deployment intro (playtest 3). Corner notes point at the HUD clusters
-   they describe — the layout is corner-anchored on every viewport, so the
-   notes stay truthful on a phone without measuring anything. */
-#intro { position: absolute; inset: 0; z-index: 30;
-  background: rgba(10,12,15,.72); pointer-events: auto; }
-#intro { display: grid; place-items: center; padding: var(--at-t) var(--at-r) var(--at-b) var(--at-l); }
-#intro-card { width: min(24rem, 100%); max-height: 100%; overflow-y: auto;
-  background: var(--glass-solid); border: 1px solid var(--line); border-radius: var(--cut);
-  border-top: 2px solid var(--teal); box-shadow: 0 0 40px rgba(0,0,0,.55);
-  padding: .9rem 1.1rem; text-align: center; }
-#intro-card h2 { margin: 0 0 .5rem; letter-spacing: .12em; }
-#intro-card p { margin: .4rem 0; font-size: .85rem; line-height: 1.35; }
-#intro-card #intro-keys { display: none; }
-.keys #intro-card #intro-keys { display: block; }
-#intro-card button { position: sticky; bottom: 0; margin-top: .6rem; }
-@media (min-width: 1100px) and (min-height: 600px) {
-  #intro-card .intro-note { position: absolute; max-width: 15rem; margin: 0; text-align: left; font-size: .8rem;
-    background: var(--glass); border: 1px solid var(--teal); border-radius: var(--cut); padding: .5rem .65rem; }
-  .intro-tl { top: calc(var(--at-t) + var(--top)); left: calc(var(--at-l) + 20rem); }
-  .intro-tr { top: calc(var(--at-t) + var(--top) + 6rem); right: calc(var(--at-r) + var(--side) + .8rem); }
-  .intro-tr2 { top: calc(var(--at-t) + var(--top) + 13rem); right: calc(var(--at-r) + var(--side) + .8rem); }
-  .intro-bl { bottom: var(--at-b); left: calc(var(--at-l) + var(--radar) + 1rem); }
-}
-@media (max-height: 480px) {
-  /* The whole of it fits without a scroll when it may be as wide as the screen. */
-  #intro-card { width: min(46rem, 100%); padding: .5rem .8rem; }
-  #intro-card h2 { font-size: .9rem; margin: 0 0 .2rem; }
-  #intro-card p { font-size: .74rem; margin: .2rem 0; line-height: 1.25; }
-}
+/* Advice for whoever has never played (CF-11, steps.js): at the bottom under the messages, over
+   his head, or at the lower right, wherever it covers nothing; in the pane it speaks of. */
+#step { display: flex; align-items: center; gap: .6rem; pointer-events: auto; background: var(--glass-solid);
+  border: 1px solid var(--teal); border-left-width: 3px; border-radius: var(--cut); box-shadow: var(--rim); padding: .4rem .4rem .4rem .7rem; }
+#step { animation: come-screen .18s ease-out; }      /* it is measured while it comes, so it may not move */
+#step > div { flex: 1 1 auto; }
+#step p { margin: 0; font-size: .82rem; line-height: 1.3; }
+#step p + p { margin-top: .3rem; font-size: .74rem; }
+#step button { flex: none; min-width: 48px; padding: 0 .5rem; font-size: .78rem; }
+#dock #step { width: 100%; }
+#dock #step.nowhere { visibility: hidden; position: fixed; }
+#dock #step[data-at="high"] { position: fixed; left: 50%; translate: -50% 0; top: calc(var(--at-t) + var(--top)); width: min(27rem, calc(100% - 2 * (var(--left) + var(--at-l) + .5rem))); }
+#dock #step[data-at="wide"] { position: fixed; left: var(--at-l); right: var(--at-r); bottom: var(--floor); width: auto; max-width: 30rem; margin: 0 auto; }
+#dock:has(#step[data-at="wide"]:not([hidden])):has(#standoff:not([hidden])) #toasts { margin-bottom: var(--step-high); }
+#dock #step[data-at="right"] { position: fixed; right: var(--at-r); bottom: var(--at-b); width: var(--side); flex-direction: column; align-items: stretch; }
+.overlay #step { flex: none; margin: 0 0 .4rem; animation: none; }
+@media (max-width: 1099px), (max-height: 480px) { #step p { font-size: .74rem; } #step p + p { font-size: .72rem; } }
+@media (max-height: 480px) { #step { padding: .25rem .25rem .25rem .5rem; } #step p, #step p + p { font-size: .69rem; line-height: 1.25; } }
+#city-pane-help dl { margin: 0; font-size: .82rem; line-height: 1.35; }
+#city-pane-help dt { font-family: var(--type-display); color: var(--type-menu-accent); letter-spacing: .04em; margin-top: .6rem; }
+#city-pane-help dt:first-child { margin-top: 0; }
+#city-pane-help dd { margin: .1rem 0 0; }
+#city-pane-help .note { color: var(--dim); font-size: .74rem; margin: .8rem 0 0; }
 
 /* Pin toggle on active-contract rows (playtest 3). */
 #active-list li { flex-wrap: wrap; align-items: center; }

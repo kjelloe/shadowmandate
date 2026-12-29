@@ -66,7 +66,7 @@ async function main() {
       deployed = await page.evaluate(() => window.__smDebug?.screen === "world");
     }
     if (!deployed) { failures.push("never deployed"); throw new Error("bail"); }
-    await page.evaluate(() => document.getElementById("intro-dismiss")?.click());
+    await page.evaluate(() => document.querySelector("#steps-on[aria-pressed=true]")?.click());
 
     // Walk (hurry) to the nearest site, through the real command path.
     const site = await page.evaluate(() => {

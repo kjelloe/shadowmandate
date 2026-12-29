@@ -36,6 +36,13 @@ export function createToasts() {
 // over no button; if there is none, the one where they are least in the way. `boxes`: what
 // they would cover in each place; `keepClear`: whoever and whatever has to be seen.
 export const PLACES = ["low", "right", "high"];
+// The first of `places` in which nothing lies over anything, or null. `pairs(place)`: what
+// stands there with what it may not touch.
+const APART = 4;
+const meet = (a, b) => a.left < b.right + APART && a.right > b.left - APART && a.top < b.bottom + APART && a.bottom > b.top - APART;
+export function freePlace(places, pairs) {
+  return places.find((place) => !pairs(place).some(([a, b]) => meet(a, b))) ?? null;
+}
 export function placeFor(boxes, keepClear) {
   const over = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
   const costs = boxes.map((box) => keepClear.reduce((sum, b) => sum + over(box, b), 0));

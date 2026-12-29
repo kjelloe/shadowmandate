@@ -113,7 +113,7 @@ try {
   // The clock the diorama reads can be stopped, so a flash of a tenth of a second
   // can be photographed.
   await page.addInitScript(() => {
-    localStorage.setItem("sm_intro_seen", "1");
+    localStorage.setItem("sm_steps", "off");
     const real = performance.now.bind(performance);
     let held = null;
     performance.now = () => held ?? real();

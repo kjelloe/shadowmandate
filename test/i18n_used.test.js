@@ -4,6 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
+import { STEPS } from "../client/js/steps.js";
 import { CITY_TABS, LEGEND_GROUPS, LEGEND_STANCES, buildingRole } from "../client/js/models.js";
 import { itemCatalog } from "../engine/combat.js";
 import { RULES } from "./helpers.js";
@@ -26,7 +27,11 @@ const PUT_TOGETHER = [
   ["`aim.${", ["out_of_range", "no_line_of_fire", "street_attacks_off", "target_protected", "blocked"].map((r) => `aim.${r}`)],
   ["`population.${", ["empty", "few", "busy", "full"].map((b) => `population.${b}`)],
   ["`toast.standoffEnded.${", ["withdrawn", "left", "shot"].map((r) => `toast.standoffEnded.${r}`)],
-  ["`toast.letGo.${", ["hit", "step", "gone"].map((r) => `toast.letGo.${r}`)],
+  ["`toast.letGo.${", ["hit", "step", "gone", "protected"].map((r) => `toast.letGo.${r}`)],
+  ["`captured.why.${", ["captor", "patrol", "found", "surrendered", "left"].map((w) => `captured.why.${w}`)],
+  ["t(`step.${id}.name`)", STEPS.map((s) => `step.${s.id}.name`)],
+  ["t(`step.${step.id}`)", STEPS.map((s) => `step.${s.id}`)],
+  ['${short ? "Short" : ""}`', ["down.leftShort", "down.heldShort"]],
   ["`hands.${", ["rescue", "capture"].map((a) => `hands.${a}`)],
   ["`${item.key}.what`", RULES.payloads.shops.flatMap((s) => s.catalog).filter((i) => i.effect.type === "upgrade").map((i) => `${i.key}.what`)],
   ["`alarm.site${", [1, 2, 3].map((n) => `alarm.site${n}`)],

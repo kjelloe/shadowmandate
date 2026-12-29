@@ -42,6 +42,20 @@ export function whereIs(view, map, cellX, cellY, walk) {
   };
 }
 
+// Where every offer on the board is, by its number: district, walk and direction from him, where
+// it leads on to, and which of two it is when nothing else tells them apart. The engine says
+// where (`goalX`, `goalY`).
+export function offerPlaces(view, offers, map, walk, t) {
+  const rows = offers.filter((c) => c.goalX >= 0).map((c) => {
+    const text = placeText(whereIs(view, map, c.goalX, c.goalY, walk), t, true), next = (view.sites ?? []).find((s) => s.id === c.siteIdB);
+    return { id: c.id, kind: c.kind, text: next ? t("board.then", text, t(traitAt(view, map, next.cellX, next.cellY) ?? "place.city")) : text };
+  });
+  return new Map(rows.map((r) => {
+    const alike = rows.filter((x) => x.kind === r.kind && x.text === r.text);
+    return [r.id, alike.length > 1 ? t("board.twin", r.text, alike.indexOf(r) + 1, alike.length) : r.text];
+  }));
+}
+
 // `toward`: with the direction, for a place that nothing else on the screen points at.
 export function placeText(where, t, toward = false) {
   const { traitKey, seconds, windKey } = where, name = traitKey ? t(traitKey) : t("place.city");

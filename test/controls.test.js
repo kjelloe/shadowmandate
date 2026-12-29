@@ -91,10 +91,10 @@ test("HELP HIM UP is there beside your own man who is down, and gets him up", ()
 });
 
 test("both ends of it are said in words, and each to the right Firm", () => {
-  const taken = { type: "agentCaptured", agentId: 1, firmId: 1, byFirmId: 0 };
-  assert.equal(toastsFor([taken], 1)[0].key, "alarm.captured");
+  const taken = { type: "agentCaptured", agentId: 1, firmId: 1, byFirmId: 0, why: "captor" };
+  assert.equal(toastsFor([taken], 1)[0].key, "captured.why.captor");
   assert.equal(toastsFor([taken], 0)[0].key, "toast.tookPrisoner");
-  assert.equal(journalLine(taken, 1).key, "journal.captured");
+  assert.equal(journalLine(taken, 1).key, "captured.why.captor");
   assert.equal(journalLine(taken, 0).key, "journal.tookPrisoner");
   for (const type of ["agentRescued", "evacCancelled", "contractAbandoned"]) {
     both(toastsFor([{ type }], 0)[0].key);

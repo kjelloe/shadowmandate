@@ -12,7 +12,7 @@
 // { keys: [[what `matches` looks for, what the page prints, the button]], textKey }
 export const SHORTCUTS = [
   { textKey: "keys.mark", keys: [["ArrowUp", "\u2191", null, "mark"], ["ArrowDown", "\u2193", null, "mark"], ["ArrowLeft", "\u2190", null, "mark"], ["ArrowRight", "\u2192", null, "mark"]] },
-  { textKey: "keys.goOn", keys: [["Enter", "Enter", "#intro-dismiss, #drop-in, #zone-districts .recommended, #debrief-return, #take-over", "go"]] },
+  { textKey: "keys.goOn", keys: [["Enter", "Enter", "#step-ok, #drop-in, #zone-districts .recommended, #debrief-return, #take-over", "go"]] },
   { textKey: "keys.target", keys: [["Tab", "Tab", null, "target"]] },
   { textKey: "keys.away", keys: [["Escape", "Esc", "#cityinfo .close, #claim-back, #building .close", "away"]] },
   { textKey: "keys.stances", keys: [["Digit1", "1", "#stance button:nth-child(1)"], ["Digit2", "2", "#stance button:nth-child(2)"], ["Digit3", "3", "#stance button:nth-child(3)"]] },
@@ -20,6 +20,8 @@ export const SHORTCUTS = [
   { textKey: "keys.begin", keys: [["b", "B", "#begin-btn"]] },
   { textKey: "keys.enter", keys: [["e", "E", "#enter-btn"]] },
   { textKey: "keys.rescue", keys: [["h", "H", "#rescue-btn"]] },
+  { textKey: "keys.giveUp", keys: [["u", "U", "#surrender-btn"]] },
+  { textKey: "keys.step", keys: [["q", "Q", "#step-ok"]] },
   { textKey: "keys.capture", keys: [["p", "P", "#capture-btn"]] },
   { textKey: "keys.suppress", keys: [["s", "S", "#suppress-btn"]] },
   { textKey: "keys.cut", keys: [["x", "X", "#cut-btn"]] },

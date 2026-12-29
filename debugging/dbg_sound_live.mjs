@@ -43,7 +43,7 @@ try {
   await page.waitForFunction(() => window.__smDebug?.screen === "world", null, { timeout: 60000 });
   await sleep(2500);
   console.log("landing:", JSON.stringify(await stats()));
-  if (await page.isVisible("#intro-dismiss")) await page.click("#intro-dismiss");
+  await page.evaluate(() => document.querySelector("#steps-on[aria-pressed=true]")?.click());
   await cdp.send("Profiler.enable");
   const walk = () => page.evaluate(() => { const a = window.__smDebug.agent, n = window.__walks = (window.__walks | 0) + 1;
     window.__smSend({ type: 20, agentId: a.id, cellX: (a.x >> 8) + (n % 2 ? 6 : -6), cellY: a.y >> 8 }); });

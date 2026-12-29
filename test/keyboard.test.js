@@ -466,5 +466,17 @@ test("SCENE: with less motion wanted, the mark, the camera and the door have no 
     assert.ok(Math.hypot(once.sx - later.sx, once.sy - later.sy) < 2, JSON.stringify([once, later]));
     stage.draw({ ...view({ state: 4, insideBuildingId: 7 }), buildings: [] });
     assert.equal(stage.people("agent").length, 0);
+    // The door he uses is framed all the same, for a moment, and nothing about it moves (CF-11).
+    const tiles = new Array(SIZE * SIZE).fill(4);
+    for (let x = 0; x < SIZE; x++) tiles[17 * SIZE + x] = 1;
+    tiles[16 * SIZE + 16] = 5;
+    const house = { id: 7, kind: 0, cellX: 16, cellY: 16, exitX: -1, exitY: -1 }, street = await flat(640, 360, tiles);
+    const frame = () => { let d = null; street.scene.traverseVisible((o) => { if (o.userData.role === "doorway") d = o; }); return d && [d.position.x, d.position.z, d.scale.x, d.userData.frame.material.opacity].join(); };
+    settle(street, { ...view(), buildings: [house] });
+    const seen = [];
+    for (let i = 0; i < TOKENS.walk.doorSeconds * 30; i++) { street.draw({ ...view({ state: 4, insideBuildingId: 7 }), buildings: [house] }); seen.push(frame()); }
+    assert.ok(seen.every((x) => x && x === seen[0]), `${seen}`);
+    settle(street, { ...view({ state: 4, insideBuildingId: 7 }), buildings: [house] });
+    assert.equal(frame(), null);
   } finally { delete globalThis.matchMedia; }
 });

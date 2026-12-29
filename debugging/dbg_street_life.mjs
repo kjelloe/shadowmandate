@@ -23,7 +23,7 @@ try {
   await page.goto(`http://127.0.0.1:${PORT}`, { waitUntil: "networkidle" });
   await page.click("#drop-in");
   for (let i = 0; i < 60; i++) { await sleep(250); if (await page.evaluate(() => window.__smDebug?.screen === "world")) break; }
-  await page.evaluate(() => document.getElementById("intro-dismiss")?.click());
+  await page.evaluate(() => document.querySelector("#steps-on[aria-pressed=true]")?.click());
   // Walk to the transit avenue (x=57 on this seed) so the traffic is in frame.
   await page.evaluate(() => {
     const a = window.__smView.agents[0];

@@ -1,6 +1,6 @@
 # S12 — Client & UI
 
-*Feeds: M3–M7 · Depends on: all systems · Status: **AS BUILT** to CF-10 (2026-12-28); the oldest sections are history, "The layout" and what follows it hold*
+*Feeds: M3–M7 · Depends on: all systems · Status: **AS BUILT** to CF-11 (2026-12-29); the oldest sections are history, "The layout" and what follows it hold*
 
 ## Purpose
 
@@ -37,7 +37,7 @@ pointer but for the tabs of City Info in a desktop window (36px high).
 `models.js` holds most, `hand.js` the weapon, `controls.js` the buttons, `motion.js` the walk,
 `zoom.js`, `toasts.js`, `keys.js` and `panes.js` the interface (CF-8), `keymark.js` and
 `places.js` the keyboard's mark and where something is, in words (CF-9), `keyhints.js` which
-buttons have their key printed on them (CF-10; it asks the page). Session seam:
+buttons have their key printed on them (CF-10; it asks the page), `steps.js` the advice (CF-11). Session seam:
 `session.js` — every module reads `session.view` and calls `session.send()`.
 
 ## Renderer
@@ -182,9 +182,8 @@ Nothing left: the layout is measured (below), the zooms are tokens, the tilt is 
 - **Auto-extract**: `evacReady` on a human-seated Firm makes the SERVER issue
   `CMD_EXTRACT` (deduped; AI Firms issue their own). The beacon must end in a
   debrief, never a hung "ETA: 0".
-- **First-deployment intro**: `#intro` overlay on the first `show("world")` of
-  a browser (localStorage `sm_intro_seen`), corner notes anchored to the HUD
-  clusters they describe. The ui gate asserts it appears and dismisses.
+- **First-deployment intro**: an overlay with everything at once. Replaced by advice in
+  steps ("Advice", CF-11).
 - **Pins**: up to `MAX_PINS` (3) accepted contracts; `pinnedCells` in models
   resolves through `objectiveFor` so a ring follows the contract's current
   target. Steady ring = watched, pulsing ring = current objective, on BOTH
@@ -325,7 +324,7 @@ rival (red flash) and walks the captive off. Rules it lives under:
 ## City Info (CI-1, owner-ruled 2026-08-28)
 
 One panel, reachable from the splash and the field. It began with these five tabs and has
-twelve now (CI-2, CI-3/CI-4 below, SETTINGS from CF-8).
+thirteen now (CI-2, CI-3/CI-4 below, SETTINGS from CF-8, HELP from CF-11).
 
 | Tab | Owns | Source |
 |---|---|---|
@@ -509,6 +508,7 @@ sends; the engine refuses, `reject.*` says why. The hostile presses are function
 | Control | There when | Sends |
 |---|---|---|
 | CALL OFF EVAC, in the beacon's panel. EVAC itself hides while the beacon is up | the beacon is up, not in an emergency | `cancelEvac` |
+| GIVE HIMSELF UP, in the panel of a man who lies there; asks once (CF-11) | the man he plays lies there and `lying.canSurrender` | `surrender` |
 | HELP HIM UP | one of your own is down, at most a cell away | `rescue` |
 | TAKE PRISONER; under protection the first press warns | a rival is down, at most a cell away | `capture` |
 | GIVE UP on a running contract, asks once ("SURE?") | always, for every running job (Q115, S06) | `abandonContract` |
@@ -566,7 +566,7 @@ state, on two phones, upright and sideways, with and without a notch, in both la
 - **City Info's tabs are one row that scrolls**, 44px high, the chosen one always in sight with a
   piece of the next. Chosen over groups because a group is a second press on the way to the
   board, and over rows because they took 200 of a phone's 290 pixels. A desktop window has
-  room for all of them. SETTINGS is the last: pixel look, rain, sound, the list of keys.
+  room for all of them. SETTINGS is the last: pixel look, rain, advice, sound, the list of keys.
 - **Safe areas**: every edge is `--at-l/-r/-t/-b`, which is .5rem and the phone's own inset.
 - **Toasts** (`toasts.js`): one at a time on a low screen, two elsewhere. The others wait, and
   while one waits a toast stays 1.6 s instead of 4. The same text is not said twice. With a weapon
@@ -602,7 +602,8 @@ The whole game goes with keys alone; `npm run ui` plays a sortie that way and co
 | Esc | takes the mark away; else closes the panel, leaves the building, leaves the code screen |
 
 The other keys stand for buttons (`keys.js`; the list in SETTINGS is made from the same table, and a test
-fails when the page listens for a key that is not in it). New: `J` gives up the first running job, `O` opens the code screen.
+fails when the page listens for a key that is not in it). `J` gives up the first running job, `O` opens the code screen,
+`U` lets him give himself up, `Q` (and Enter) closes a piece of advice.
 
 - **Up is up on the screen, in all four views.** The camera looks along the diagonal of the grid, so the four
   neighbours of a cell are up-right, down-right, down-left and up-left, and every arrow has two to choose
@@ -702,5 +703,85 @@ are printed, at 844x390 and 640x360 nearly none are, in both languages (`npm run
 - **ENGAGE** says "Your weapon is out. Tap them to fire", and the panel says WEAPON OUT when the other has drawn. A broken pact is told to each side for what it is.
 - **The shop** says under each upgrade what it does, and an owned one has OWNED in the place of its price and button. KIT lists them.
   Walking times with a load go by the harness (`places.js`).
-- **The board** has what is owed above the five offers, as "Bring back your man". It scrolls inside City Info; `npm run mobile` looks at it with six of them.
+- **The board** has what is owed above the five offers, as "Fetch your man". It scrolls inside City Info; `npm run mobile` looks at it with six of them.
 - Beacon, arrow and pins go where the engine says (`goalX`, `goalY`, S06), and the page plays whom the engine names (`leadId`, S05).
+
+## A man who lies in the street (CF-11, 2026-12-29; D92/Q163)
+
+- **Panel `#down`** in the left stack, in the place of his gait and his weapons, which do nothing then: how long until the
+  police take him (`lying.left`), who may come, GIVE HIMSELF UP. With hands on him it says that the clock stands. On a phone it has no title:
+  the pill and the line at the top say DOWN and "he lies in the street". The button asks once, because custody cannot be taken back.
+- **The state pill** says DOWN, and HELD in custody, never UNSEEN. EVAC, the way to the job, the arrow and, on that panel, alarm and pact are away.
+- **Another of his men** who lies there while he plays this one is a line among the notices: YOUR MAN IS DOWN with the clock.
+- **Why he is in custody** is a message and a line in the log for each of the five ways (`agentCaptured.why`).
+- The custody pane no longer says that nobody is in the field: a second man may lie there.
+
+## Where a job is (CF-11)
+
+Under every offer: district, walking time as he walks now, direction from him, and where it leads on to (a courier's second
+place). Two that read the same get "(1 of 2 there)": two jobs of one kind at one place differ in nothing else. The place is `goalX`,
+`goalY` of the offer; the page looks nothing up. Running jobs have their place too. Only the text of these lines changes
+as he walks; the rows stay. Not on the splash: he is nowhere yet.
+
+## Advice (CF-11)
+
+`steps.js` has 16 pieces, each of at most 125 characters in both languages, each with the moment it is for: landing, board, first job,
+a patrol near, noticed, burned, lockdown, inside a compound, pay in the cache, waiting for the ship, a rival's HQ, behind a door,
+standoff, weapon in the hand, down, custody.
+
+- **One at a time, each once in a browser** (`sm_steps`). Closed with OK, `Q` or Enter; or it goes by itself when its moment has
+  passed and it was up for six seconds. Until then it stays, or it would flicker with a patrol at the edge of what is near. An urgent one
+  takes the place of another, which then comes back; its button does nothing for the first 0.4 s, for the press that was meant for the other.
+- **It blocks nothing and covers nothing.** In a pane if it speaks of one (building, custody), else the first free place of: at the
+  bottom, over his head, across the screen over the radar, lower right; upright the third first. Free means no control, line, message,
+  target or himself under it. Where there is none it waits, and is not used up.
+- **Again**: the switch Advice in SETTINGS, off and on. **All of it** stands under HELP in City Info, on the splash too.
+- It tells nothing that is not in the view: `when` of each is a question to the view.
+
+## Said now (CF-11)
+
+- **The beacon** says why it stands: away from the HQ, or indoors (Q166).
+- **A contested post**: "contested: over without pay in 2:41" in the line at the top (Q164); a message when it is over, and to the rival who stands there
+  what his standing there does.
+- **A raid**: that it is over, on the HQ or on a post, or that they got what they came for. **Looting**: to whoever emptied a tent, how much; it sounds like a gain.
+  **Police** drawn to his post.
+- **Inside a compound** the line at the top says the next thing to do ("go to the ring", "stay in the ring, unseen", "leave by a door"). The
+  message that he has the goods was gone in four seconds and "work the site" stood there for good. With the goods in his hands the
+  ring at the objective is gone, also when the room has been filled again for another job.
+- **The shop** says BUY. It said ACCEPT, and in Norwegian "TA OPPDRAG", take the job.
+- **In custody** and while he has his hands on somebody no way to a job is shown.
+- **Upgrades** last the season: in the shop, in KIT and at the end of a season. The cache is looted, not "lost if the HQ falls".
+- The line at the top has two rows on a phone held upright, whatever the job and the language: job and place, then what to do.
+- **Reduced motion**: the doorway he uses stands framed for the same moment, still; he is in or out at once.
+- BEGIN is there for the compound the engine names (`compoundHere`), where two sites lie side by side.
+
+## One Norwegian word for each thing (CF-11, 2026-12-29)
+
+`no.json` had two or three words for the same thing, and one of them was often the wrong trade: a *dekkbutikk* sells tyres.
+`test/norwegian.test.js` reads this table: nothing in the column "Not" stands in any Norwegian line, and where the English
+line has the word on the left, the Norwegian one has the word beside it. A new thing goes in here first.
+
+| English | Norwegian | Not | Why this one |
+|---|---|---|---|
+| operative | agent | operatør | An *operatør* works a machine or a switchboard. The word of the trade, and of D8, is agent |
+| hq | base | hovedkvarter, feltbase, hk, hq | One short word that fits a button, a pill and a sentence. The *hovedkvarter* is where the Firm's directors sit, not a tent for one evening |
+| dropship | landingsskip | droppskip, transport | *Dropp* is the English word. This one says what it does |
+| reputation | omdømme | anseelse | The everyday word for what others think of a firm. Where he stands among the Firms is *plassering* |
+| recognition | anerkjennelse | gjenkjennelse | *Gjenkjennelse* is what a camera does with a face |
+| cover shop | forkledningsbutikk | dekkbutikk, dekke | It sells disguises. *Dekk* is a tyre, and *dekning* is what he hides behind |
+| contract, contracts, job, mission | oppdrag | kontrakt, jobb, redningsjobb | People are given an *oppdrag*; a *kontrakt* is signed with a phone company |
+| sortie, deployment, undeployed | tokt | utplassering, utplassert, utrykning | One trip out and home again, which is what a *tokt* is. *Oppdrag* was both a job and the whole trip |
+| cache | lager | forråd | Known to everybody, and short enough for the pill at the top |
+| safe house | skjulested | tilfluktssted, tilfluktsrom | A *tilfluktsrom* is a bomb shelter |
+| cubby hole | krypinn | smutthull, avlukke | A small place one creeps into. A *smutthull* is a gap in a law |
+| badge, credential | adgangskort | skilt, arbeidspass, entreprenørskilt | What hangs round the neck and opens a door. A *skilt* is on a wall or on a car |
+| raid, raiders | angrep, angripere, angriper | raid | The everyday word exists |
+| heat | uro | varme, varmt, press | *Varme* is a translated idiom. A district that is *rolig*, *spent* or *urolig* is one scale |
+| stance, stances | gangart | holdning, stilling | How he walks: SNIK, GÅ, SKYND. A *stilling* is a job one applies for |
+| evac | evakuer | evak | As on the button. The advice said EVAK, and no button did |
+| banked | banken | banket | *Banket* is beaten up |
+| extracted | hjem | hentet ut | *Uthenting* is one of the kinds of job. He himself goes home |
+| compound | anlegg | kompleks | |
+| standoff | konfrontasjon | dødvann | |
+| custody | varetekt | fangenskap | |
+| rival crew, rival crews | rival | rivaliserende lag, rivaliserende gruppe | It is a Firm, not a team |

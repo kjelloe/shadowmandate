@@ -223,7 +223,7 @@ test("the page leaves a key alone that already means something", () => {
   for (const held of ["ctrlKey", "metaKey", "altKey"]) assert.equal(shortcutFor({ key: "r", [held]: true }), null, "Ctrl+R loads the page again");
   assert.equal(shortcutFor({ key: "E" }).print, "E");
   assert.equal(shortcutFor({ key: "=" }).print, "+");
-  assert.equal(shortcutFor({ key: "q" }), null);
+  assert.equal(shortcutFor({ key: "z" }), null);
   assert.deepEqual(["ArrowRight", "ArrowLeft", "Home", "End", "x"].map((k) => tabAfter(k, 0, 12)), [1, 11, 0, 11, null]);
 });
 

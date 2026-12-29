@@ -8,7 +8,7 @@ import { createRemoteSession } from "./session.js";
 import { createScene } from "./scene.js";
 import { createMinimap } from "./minimap.js";
 import {
-  STANCES, DETECTION_KEYS, DETECTION_CLASS, HEAT_KEYS, HEAT_CLASS,
+  STANCES, statePill, HEAT_KEYS, HEAT_CLASS,
   ownAgent, heatDisplay, districtUnder, boardRows, activeRows, jobAtHand, objectiveFor,
   objectiveBearing, evacDisplay, toastsFor, debriefRows, reputationBar,
   payloadForBuilding, overlayRows, disguiseFor, districtChoices, standingRows, missionBanner,
@@ -27,15 +27,16 @@ import {
 } from "./hand.js";
 import {
   rescueCommand, captureCommand, capturePress, cancelEvacCommand, abandonCommand, raidLine, pactRows,
-  pactLine, alarmLine, createAlarmWatch, standoffAnswer, hotDistricts, contestedLine, firmLabel, newSeasonLines, sortieLostLines, firmNewsLines,
+  downPanel, downLine, surrenderPress, pactLine, alarmLine, createAlarmWatch, standoffAnswer, hotDistricts, contestedLine, firmLabel, newSeasonLines, sortieLostLines, firmNewsLines,
 } from "./controls.js";
 import { createAttract } from "./attract.js";
 import { createSound } from "./sound.js";
 import { createWheel } from "./zoom.js";
-import { createToasts, placeFor, PLACES } from "./toasts.js";
+import { createToasts, placeFor, freePlace, PLACES } from "./toasts.js";
 import { SHORTCUTS, PRINTED, shortcutFor, isTaken, tabAfter, rowAfter } from "./keys.js";
 import { createKeyMark, openIn, targetAfter } from "./keymark.js";
-import { whereIs, placeText, secondsFor, timeText } from "./places.js";
+import { whereIs, placeText, offerPlaces, secondsFor, timeText } from "./places.js";
+import { STEPS, STEP_ORDER, createSteps } from "./steps.js";
 import { createKeyHints } from "./keyhints.js";
 import { pictureShift, arrowPlace } from "./panes.js";
 import { isLate } from "./smooth.js";
@@ -124,8 +125,8 @@ $("#drop-in").textContent = t("splash.dropIn");
 let arranged = "", arrowMiddle = { x: 0, y: 0 };
 function arrange() {
   const open = ["cityinfo", "building", "captured"].filter((id) => !$(`#${id}`).hidden);
-  const inWorld = !$("#world").hidden, intro = inWorld && !$("#intro").hidden;
-  const signature = `${open}:${inWorld}:${intro}:${innerWidth}x${innerHeight}`;
+  const inWorld = !$("#world").hidden;
+  const signature = `${open}:${inWorld}:${innerWidth}x${innerHeight}`;
   if (signature === arranged) return;
   arranged = signature;
   const city = open.includes("cityinfo");
@@ -133,7 +134,6 @@ function arrange() {
   $("#app").classList.toggle("city-open", city);
   // Behind something modal there is nothing to press, by finger or by Tab.
   $("#splash").inert = city;
-  $("#hud").inert = $("#minimap").inert = $("#view").inert = intro;
   const boxOf = (id) => { const { left, right, top, bottom } = $(id).getBoundingClientRect(); return { left, right, top, bottom }; };
   const pane = inWorld && open.length ? boxOf(`#${open[0]}`) : null;
   const at = pictureShift({ width: innerWidth, height: innerHeight, left: pane ? boxOf("#hud-left").right : 0, pane });
@@ -339,13 +339,6 @@ session.onChange((s, events) => {
     renderer?.resize();
     // First sight of the world this session: fly the ship in.
     if (!flightSeen) { flightSeen = true; startDropship(1); }
-    // First deployment EVER on this browser: the guided overlay (playtest 3).
-    // localStorage rather than the ledger, because the thing being taught is
-    // this client's controls, not this Firm's history.
-    if (!localStorage.getItem("sm_intro_seen")) {
-      $("#intro").hidden = false;
-      $("#intro-dismiss").focus({ preventScroll: true });
-    }
   }
   if (!deployed) flightSeen = false;
   if (deployed) { if (s.briefing) s.briefing.sortieLost = false; s.firmNews = null; }
@@ -383,6 +376,7 @@ session.onChange((s, events) => {
     boardCount: (s.view.board?.contracts ?? []).length,
     activeCount: (s.view.active ?? []).length,
     lastEvents: (events ?? []).map((e) => e.type),
+    step: stepShown && !$("#step").classList.contains("nowhere") ? stepShown.id : null,
     // S05 choreography, exposed for the same reason as everything else here:
     // "the maths is right" and "a ship crossed the screen" are different
     // claims, and only the browser can answer the second.
@@ -506,10 +500,9 @@ function paint(s, events) {
   const agent = ownAgent(view);
   if (agent) {
     lastStance = agent.stance;
-    const d = agent.detection ?? 0;
-    const det = $("#detection");
-    det.textContent = t(DETECTION_KEYS[d]);
-    det.className = `pill ${DETECTION_CLASS[d]}`;
+    const state = statePill(agent), det = $("#detection");
+    det.textContent = t(state.key);
+    det.className = `pill ${state.cls}`;
 
     const cell = { x: Math.floor(agent.x / 256), y: Math.floor(agent.y / 256) };
     const district = districtUnder(view, cell.x, cell.y);
@@ -545,6 +538,7 @@ function paint(s, events) {
     $(id).disabled = atIt;
   }
   renderNews(view);
+  renderDown(view);
   renderActive(view);
   renderArea(view);
   renderObjectiveArrow(view);
@@ -555,6 +549,7 @@ function paint(s, events) {
   renderCaptured(view);
   renderEvac(view);
   arrange();
+  renderStep(view);
   printHints();
   if (!canMark()) clearMark();
   else if (chosen && !renderer.targets().some((x) => x.at === chosen)) choose(null);
@@ -570,9 +565,12 @@ function say(id, line) {
 }
 function renderNews(view) {
   const short = narrow.matches;
-  say("#alarm", alarmLine(view));
+  // Where he lies, what he can do about it counts; the pact stands in FIRMS too.
+  const lies = !!downPanel(view);
+  say("#alarm", lies ? null : alarmLine(view));
   say("#raid", raidLine(view, short));
-  say("#pact", pactLine(view, (id) => firmLabel(session.content, view, id, t), short));
+  say("#man-down", downLine(view, short));
+  say("#pact", lies ? null : pactLine(view, (id) => firmLabel(session.content, view, id, t), short));
 }
 const narrow = matchMedia("(max-height: 480px), (max-width: 600px)");
 
@@ -627,7 +625,103 @@ function renderHand(view) {
   shield.hidden = !(own?.protectedTicks > 0);
   if (!shield.hidden) shield.textContent = t("hand.protected", secondsOf(own.protectedTicks));
   $("#withdrawing").hidden = !own?.withdrawing;
+  $("#stance").hidden = own?.state === 2 || own?.state === 3;
   $("#suppress-btn").hidden = !suppressorUse(view, session.content?.items);
+}
+
+// He lies there (Q163).
+let armedSurrender = null;
+function renderDown(view) {
+  const panel = downPanel(view, narrow.matches);
+  $("#down").hidden = !panel;
+  if (!panel) { armedSurrender = null; return; }
+  say("#down-left", panel);
+  const button = $("#surrender-btn"), sure = armedSurrender && Date.now() < armedSurrender.until;
+  button.hidden = !panel.canSurrender;
+  const text = t(sure ? "down.sure" : "down.giveUp");
+  if (button.textContent !== text) button.textContent = text;
+}
+$("#surrender-btn").addEventListener("click", () => {
+  const { command, armed } = surrenderPress(session.view, armedSurrender, Date.now());
+  armedSurrender = armed;
+  if (command) session.send(command); else markPressed("asking");
+  renderDown(session.view);
+});
+
+// ── Advice for whoever has never played (CF-11, steps.js) ─────────────────
+// One at a time. It stands in the pane it speaks of, else where it covers nobody and nothing;
+// where there is no such place now, it waits.
+const steps = createSteps(localStorage), STEP_PLACES = ["low", "high", "wide", "right"];
+let stepShown = null, stepPlacedAt = 0, stepHasRoom = true, asked = null;
+const roomForStep = (step) => (step.pane ? !$(`#${step.pane}`).hidden && $("#cityinfo").hidden : !$("#app").classList.contains("paned"));
+function renderStep(view) {
+  const step = asked ? (roomForStep(asked) ? asked : null) : steps.pick(view, Date.now(), roomForStep), el = $("#step");
+  if (step === stepShown) return;
+  // One that takes the place of another must not be closed by the press that was meant for that.
+  if (stepShown && step) { el.inert = true; setTimeout(() => { el.inert = false; }, 400); }
+  stepShown = step;
+  el.hidden = !step;
+  pageReadAt = 0;
+  if (!step) { showToasts(); return; }
+  $("#step-text").textContent = t(`step.${step.id}`);
+  $("#step-keys").hidden = step.id !== "walk" || !root.classList.contains("keys");
+  if (step.pane) $(`#${step.pane} > ul`).before(el); else $("#toasts").after(el);
+  el.dataset.at = innerHeight > innerWidth ? "wide" : "low";
+  stepHasRoom = true;
+  showToasts();
+  placeStep();
+  printHints();
+}
+function placeStep(targets = null) {
+  stepPlacedAt = Date.now();
+  const el = $("#step");
+  if (!stepShown || stepShown.pane || el.hidden) return;
+  const him = window.__smFigure?.();
+  const people = targets ?? (him && ownAgent(lastView)?.drawn ? renderer.overlay().aims.map((a) => boxAround(a, him.bottom - him.top)) : []);
+  const boxOf = (x) => { const { left, right, top, bottom } = x.getBoundingClientRect(); return { left, right, top, bottom }; };
+  const others = [...document.querySelectorAll("#hud button, #hud .pill, #down, #mission-banner, #evac, #standoff, #offline, .toast, .overlay, #minimap")].filter((x) => !el.contains(x) && x.checkVisibility());
+  // `wide`: across the screen, over the radar and whatever else stands at the bottom. On a phone
+  // held upright that is the roomiest.
+  const floor = Math.min(...["#minimap", "#standoff", "#offline"].map((q) => $(q)).filter((x) => x.checkVisibility()).map((x) => x.getBoundingClientRect().top), innerHeight);
+  el.style.setProperty("--floor", `${innerHeight - floor + 6}px`);
+  const places = innerHeight > innerWidth ? ["wide", ...STEP_PLACES] : STEP_PLACES;
+  const at = freePlace(el.classList.contains("nowhere") ? places : [el.dataset.at, ...places], (place) => {
+    el.dataset.at = place;
+    $("#dock").style.setProperty("--step-high", `${el.offsetHeight + 6}px`);
+    // The messages stand on it when it is at the bottom, and may then stand on him.
+    return [el, ...document.querySelectorAll(".toast")].flatMap((x) => (x === el ? [him, ...people, ...others.map(boxOf)] : [him]).filter(Boolean).map((b) => [boxOf(x), b]));
+  });
+  stepHasRoom = at !== null;
+  el.dataset.at = at ?? "low";
+  el.classList.toggle("nowhere", !at);
+  pageReadAt = 0;
+}
+// For the gate: this one, whatever is going on, until it is closed; and with targets where it says.
+window.__smAdvise = (id) => { asked = STEPS.find((s) => s.id === id) ?? null; stepShown = null; $("#step").hidden = true; renderStep(session.view); return stepShown?.id ?? null; };
+window.__smPlaceStep = (targets) => { placeStep(targets); return stepHasRoom ? $("#step").dataset.at : null; };      // for the gate
+$("#step-ok").addEventListener("click", () => {
+  if (asked) asked = null; else steps.close(Date.now());
+  renderStep(session.view);
+  if (byKey && focusIsLost()) focusOn("#view");
+});
+function labelSteps() {
+  $("#steps-on").textContent = t(steps.on() ? "settings.stepsOn" : "settings.stepsOff");
+  $("#steps-on").setAttribute("aria-pressed", String(steps.on()));
+}
+labelSteps();
+$("#steps-on").addEventListener("click", () => { steps.set(!steps.on()); labelSteps(); if (session.view) renderStep(session.view); });
+let helpBuilt = false;
+function buildHelp() {
+  if (helpBuilt) return;
+  helpBuilt = true;
+  const host = $("#city-pane-help"), note = document.createElement("p"), list = document.createElement("dl");
+  note.className = "note";
+  note.textContent = t("step.note");
+  for (const id of STEP_ORDER) {
+    list.appendChild(document.createElement("dt")).textContent = t(`step.${id}.name`);
+    list.appendChild(document.createElement("dd")).textContent = t(`step.${id}`);
+  }
+  host.append(list, note);
 }
 
 // Anything that would end his protection asks once first (Q94): hand.js decides, this
@@ -671,6 +765,7 @@ function overlayNow() {
 function writeOverView() {
   const { aims, words } = overlayNow();
   if (toastEls.size && Date.now() - placedAt > 300) placeToasts();
+  if (stepShown && Date.now() - stepPlacedAt > 300) placeStep();
   placeArrow(aims);
   const rows = [
     ...aims.map((a) => ({ text: t(aimLabelKey(a)), cls: `aim${a.blocked ? " blocked" : ""}${a.at === chosen ? " chosen" : ""}`, sx: a.sx, sy: a.sy + 26 })),
@@ -748,7 +843,7 @@ function renderBanner(view, events) {
   // OB-1: the hint outranks the bare stage word — "work" tells a new player
   // nothing; "get to the site and press BEGIN" is the actual next input.
   $("#mission-stage").textContent = b.hintKey
-    ? `${t(b.hintKey)}${more}`
+    ? `${t(b.hintKey, ...b.hintArgs)}${b.hintKey === "banner.hold" ? pct : ""}${more}`
     : `${t(b.stageKey)}${pct}${more}`;
 }
 
@@ -882,14 +977,16 @@ function renderCityInfo() {
   // under their own change signatures; regenerating them here every tick would
   // destroy each button between mousedown and mouseup, which is exactly the
   // defect that made ACCEPT do nothing for a whole playtest round.
-  const isBoard = cityTab === "board", isLegend = cityTab === "legend", isSettings = cityTab === "settings";
+  const isBoard = cityTab === "board", isLegend = cityTab === "legend", isHelp = cityTab === "help", isSettings = cityTab === "settings";
   $("#city-pane-board").hidden = !isBoard;
   $("#city-pane-legend").hidden = !isLegend;
+  $("#city-pane-help").hidden = !isHelp;
   $("#city-pane-settings").hidden = !isSettings;
   const rowsHost = $("#city-pane-rows");
-  rowsHost.hidden = isBoard || isLegend || isSettings;
+  rowsHost.hidden = isBoard || isLegend || isHelp || isSettings;
   if (isLegend) buildLegend();
-  if (isBoard || isLegend || isSettings) return;
+  if (isHelp) buildHelp();
+  if (rowsHost.hidden) return;
 
   const signature = `${cityTab}:${journal.length}:${view?.tick ?? -1}:${(view?.firms ?? []).length}`;
   if (signature === citySignature) return;
@@ -1000,7 +1097,25 @@ function contestedTag(row) {
   return [tag];
 }
 
+// Where a job is, under its name. He walks, so it changes all the time: only the text does.
+const boardPlaces = new Map(), activePlaces = new Map();      // contractId -> its line
+function placeLine(host, id, lines) {
+  const at = document.createElement("div");
+  at.className = "job-place";
+  host.appendChild(at);
+  lines.set(id, at);
+}
+function writePlaces(view, jobs, lines) {
+  if (!lines.size || $("#cityinfo").hidden) return;
+  const places = offerPlaces(view, jobs, session.districtMap, art().tokens.walk, t);
+  for (const [id, el] of lines) { const text = places.get(id) ?? ""; if (el.textContent !== text) el.textContent = text; }
+}
+
 function renderBoard(view) {
+  renderOffers(view);
+  writePlaces(view, view.board?.contracts ?? [], boardPlaces);
+}
+function renderOffers(view) {
   const rows = boardRows(view);
   const signature = rows.map((r) => `${r.id}:${r.tier}:${r.reward}:${r.accepted}:${r.locked}:${r.contested}:${r.rivals}`).join("|");
   if (signature === boardSignature) return;
@@ -1008,6 +1123,7 @@ function renderBoard(view) {
 
   const list = $("#board-list"), focusBack = heldFocus(list);
   list.textContent = "";
+  boardPlaces.clear();
   $("#board-empty").hidden = rows.length > 0;
   for (const row of rows) {
     const li = document.createElement("li");
@@ -1016,6 +1132,7 @@ function renderBoard(view) {
     label.textContent = `${t("board.tier")} ${row.tier}  ${t(row.kindKey)}`;
     const right = document.createElement("span");
     right.textContent = `+${row.reward}`;
+    if (!row.locked) placeLine(label, row.id, boardPlaces);
     label.append(...contestedTag(row));
     li.append(label, right);
     if (row.accepted) {
@@ -1074,12 +1191,9 @@ function renderActive(view) {
     activeSignature = signature;
     const list = $("#active-list"), focusBack = heldFocus(list);
     list.textContent = "";
-    if (!rows.length) {
-      const li = document.createElement("li");
-      li.textContent = t("board.none");
-      list.appendChild(li);
-    }
+    $("#active-title").hidden = !rows.length;
     progressBars.clear();
+    activePlaces.clear();
     abandonButtons.clear();
     for (const row of rows) {
       const li = document.createElement("li");
@@ -1088,6 +1202,7 @@ function renderActive(view) {
       label.textContent = `${t(row.kindKey)} — ${t(row.stageKey)}`;
       const right = document.createElement("span");
       right.textContent = `+${row.reward}`;
+      placeLine(label, row.id, activePlaces);
       label.append(...contestedTag(row));
       if (row.atRisk) {
         const risk = document.createElement("span");
@@ -1133,6 +1248,7 @@ function renderActive(view) {
 
   // Per-tick, structure untouched.
   labelAbandon();
+  writePlaces(view, (view.active ?? []).map((c) => ({ ...c, siteIdB: -1 })), activePlaces);
   for (const row of rows) {
     const fill = progressBars.get(row.id);
     if (fill) fill.style.width = `${Math.round(row.progress * 100)}%`;
@@ -1142,7 +1258,8 @@ function renderActive(view) {
   const el = $("#objective");
   const first = jobAtHand(view);
   const target = objectiveFor(view, first);
-  if (!first || !target) { el.hidden = true; return; }
+  // While he has his hands on somebody, and once he lies there, the way to a job is not what counts.
+  if (!first || !target || handsLine(view) || !onHisFeet(view) || areaView(view)) { el.hidden = true; return; }
   el.hidden = false;
   const place = placeText(placeOf(view, target.cellX, target.cellY), t);
   if (el.textContent !== place) el.textContent = place;
@@ -1192,6 +1309,7 @@ $("#debrief-return").addEventListener("click", () => {
   show("splash");
 });
 
+const onHisFeet = (view) => [1, 4].includes(ownAgent(view)?.state);
 const placeOf = (view, cellX, cellY) => whereIs(view, session.districtMap, cellX, cellY, art().tokens.walk);
 
 // What it points at: decided with each view, drawn with each frame, because the camera turns.
@@ -1199,7 +1317,7 @@ let arrowTo = null;
 function renderObjectiveArrow(view) {
   const agent = ownAgent(view), here = agent && { x: Math.floor(agent.x / 256), y: Math.floor(agent.y / 256) };
   const bearing = here && objectiveBearing(view, here.x, here.y);
-  arrowTo = bearing && bearing.distance > 6 ? bearing : null;
+  arrowTo = bearing && bearing.distance > 6 && onHisFeet(view) ? bearing : null;
 }
 // What of the page stands over the picture, from the arrow's middle. It changes rarely, and
 // asking costs a layout.
@@ -1208,7 +1326,7 @@ const fromArrow = (r) => ({ left: r.left - arrowMiddle.x, right: r.right - arrow
 function overPicture() {
   if (Date.now() - pageReadAt < 250) return pageBoxes;
   pageReadAt = Date.now();
-  pageBoxes = [...document.querySelectorAll("#hud button, #hud .pill, #mission-banner, #evac, #offline, .toast, #standoff, .overlay, #minimap")].filter((el) => el.checkVisibility()).map((el) => fromArrow(el.getBoundingClientRect()));
+  pageBoxes = [...document.querySelectorAll("#hud button, #hud .pill, #mission-banner, #down, #step:not(.nowhere), #evac, #offline, .toast, #standoff, .overlay, #minimap")].filter((el) => el.checkVisibility()).map((el) => fromArrow(el.getBoundingClientRect()));
   return pageBoxes;
 }
 function placeArrow(aims, angle = null) {
@@ -1241,7 +1359,7 @@ const angleTo = (from, to) => Math.atan2(to.sy - from.sy, to.sx - from.sx);
 
 let buildingSignature = "";
 let inSince = null;              // when he went in; 0: he is outside; null: nobody has looked yet
-const doorMs = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : art().tokens.walk.doorSeconds * 1000;
+const doorMs = art().tokens.walk.doorSeconds * 1000;
 // S16 8d. The counter-play needs a control or it does not exist for a player:
 // the mechanism was fully testable and completely unreachable until this.
 function renderJunction(view) {
@@ -1389,7 +1507,7 @@ function renderBuilding(view) {
       li.appendChild(cost);
     }
     const go = document.createElement("button");
-    go.textContent = t(row.kind === "buy" ? "board.accept" : "common.confirm");
+    go.textContent = t(row.kind === "buy" ? "shop.buy" : "common.confirm");
     // A row the bank cannot cover is visibly out of reach, not a button that
     // silently does nothing (playtest 5: every refusal read as a dead click).
     if ((row.cost ?? 0) > (view.bank ?? 0)) {
@@ -1520,8 +1638,7 @@ function renderEvac(view) {
   if (!evac) { panel.hidden = true; return; }
   panel.hidden = false;
   $("#evac-eta").textContent = t("evac.eta", evac.seconds);
-  $("#evac-note").textContent = evac.emergency ? t("evac.emergency")
-    : evac.paused ? t("evac.paused") : t("evac.hold");
+  $("#evac-note").textContent = t(evac.noteKey);
   $("#evac-cancel").hidden = !cancelEvacCommand(view, session.firmId);
 }
 
@@ -1529,7 +1646,7 @@ function renderEvac(view) {
 // toasts.js says which are up; how many there is room for, the height of the screen.
 const toasts = createToasts(), toastEls = new Map();
 let toastTimer = null;
-const toastRoom = () => (innerHeight <= 480 ? 1 : 2);
+const toastRoom = () => (innerHeight <= 480 || stepShown ? 1 : 2);
 function addToast(text, alarm) {
   toasts.add(text, alarm, toastRoom(), Date.now());
   showToasts();
@@ -1542,7 +1659,7 @@ function placeToasts(targets = null) {
   const dock = $("#dock"), him = lastView && ownAgent(lastView)?.drawn ? window.__smFigure?.() : null;
   if (!him || !toastEls.size) { dock.dataset.toasts = PLACES[0]; return; }
   const people = targets ?? renderer.overlay().aims.map((a) => boxAround(a, him.bottom - him.top));
-  const fixed = [...document.querySelectorAll("#hud button, #evac, #standoff, #mission-banner, .overlay, #hud .pill, #minimap")].filter((el) => el.checkVisibility()).map((el) => el.getBoundingClientRect());
+  const fixed = [...document.querySelectorAll("#hud button, #evac, #standoff, #mission-banner, #down, #step:not(.nowhere), .overlay, #hud .pill, #minimap")].filter((el) => el.checkVisibility()).map((el) => el.getBoundingClientRect());
   const boxes = PLACES.map((at) => { dock.dataset.toasts = at; return $("#toasts").getBoundingClientRect(); });
   dock.dataset.toasts = placeFor(boxes, [him, ...people, ...fixed]);
 }
@@ -1733,7 +1850,7 @@ function printKeys() {
       el.setAttribute("aria-keyshortcuts", print);
     }
   }
-  for (const [id, textKey] of [["#sound-note", "keys.sound"], ["#intro-keys", "keys.list"]]) $(id).dataset.key = SHORTCUTS.find((s) => s.textKey === textKey).keys[0][1];
+  for (const [id, textKey] of [["#sound-note", "keys.sound"], ["#step-keys", "keys.list"]]) $(id).dataset.key = SHORTCUTS.find((s) => s.textKey === textKey).keys[0][1];
 }
 printKeys();
 function buildKeyList() {
@@ -1756,7 +1873,7 @@ buildKeyList();
 // seen. What they send is what a tap sends.
 const keyMark = createKeyMark(), HELD_KEY_MS = 90;
 let chosen = null, markedAt = 0;
-const canMark = () => !$("#world").hidden && $("#intro").hidden && ownAgent(session.view)?.state === 1;
+const canMark = () => !$("#world").hidden && ownAgent(session.view)?.state === 1;
 function choose(at) { chosen = at; renderer?.chooseTarget(at); }
 function clearMark() {
   if (!keyMark.cell && !chosen) return false;
@@ -2033,12 +2150,6 @@ $("#city-btn").addEventListener("click", toggleCity);
 // Reachable from the SPLASH too (owner-ruled): reading the city and your own
 // standing matters most BEFORE committing to a drop.
 $("#splash-city").addEventListener("click", toggleCity);
-$("#intro-dismiss").addEventListener("click", () => {
-  $("#intro").hidden = true;
-  arrange();
-  if (byKey) focusOn("#view");
-  localStorage.setItem("sm_intro_seen", "1");
-});
 for (const b of document.querySelectorAll("#standoff [data-choice]")) {
   b.addEventListener("click", () => {
     perform(standoffPress(session.view, Number(b.dataset.choice), armedAct, Date.now()));

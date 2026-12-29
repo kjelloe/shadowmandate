@@ -29,7 +29,9 @@ const TAP_MIN = 44;          // S12: >= 44px on coarse pointers
 
 // One player for each screen, and one who has not dropped in.
 const screens = SCREENS.filter((s) => !process.env.SCREEN || s.name === process.env.SCREEN);
-const PEOPLE = screens.length + 1;
+// The two smallest once more in Norwegian, whose words are longer.
+const runs = [...screens.map((s) => ({ ...s, locale: "en-GB" })), ...screens.filter((s) => Math.min(s.width, s.height) === 360).map((s) => ({ ...s, name: `${s.name}, Norwegian`, locale: "nb-NO" }))];
+const PEOPLE = runs.length + 1;
 const NOTCHED = ["hud", "city-0", "news", "standoff"];     // looked at again with a notch and a home bar
 
 function startServer() {
@@ -83,9 +85,10 @@ async function main() {
       return { ctx, page };
     };
 
-    for (const vp of screens) {
+    for (const vp of runs) {
       console.log(`\n--- ${vp.name} ---`);
-      const check = checksFor(vp.name), { ctx, page } = await newPhone(vp), cdp = await ctx.newCDPSession(page);
+      const inEnglish = vp.locale === "en-GB";
+      const check = checksFor(vp.name), { ctx, page } = await newPhone(vp, { locale: vp.locale }), cdp = await ctx.newCDPSession(page);
       const wire = await wireOf(page);
       const total = { text: Infinity, states: 0, controls: 0, overlaps: 0, smallest: Infinity };
       const clear = (what, got) => {
@@ -126,9 +129,9 @@ async function main() {
           check("the radar takes less than a quarter of the screen", mini > 0 && mini < 0.25, `${Math.round(mini * 100)}%`);
           await fingers();
         },
-        async "city-11"() {
+        async "city-12"() {
           const page_ = await page.evaluate(() => { const el = document.getElementById("city-body"); return { inside: el.scrollHeight, room: el.clientHeight, controls: el.querySelectorAll("button, input").length }; });
-          check("the settings need no scroll", page_.inside <= page_.room + 1 && page_.controls >= 9, JSON.stringify(page_));
+          check("the settings need no scroll", page_.inside <= page_.room + 1 && page_.controls >= 10, JSON.stringify(page_));
         },
         async drawn() {
           // Real messages: he asks for HURRY, which a drawn weapon refuses, and the longest
@@ -136,12 +139,18 @@ async function main() {
           const longest = Object.values(JSON.parse(readFileSync("client/i18n/no.json", "utf8"))).filter((x) => /beskyttet i \{0\}/.test(x)).sort((a, b) => b.length - a.length)[0];
           await page.tap("#stance button:nth-child(3)");
           await page.waitForSelector(".toast");
+          await advice();
           await page.evaluate((text) => { document.querySelector(".toast").textContent = text; }, longest.replace("{0}", "58"));
           const { places, used, out, messages } = await overTargets(page);
           console.log(`     messages stand ${used.join(", ")}`);
           check("neither the longest message nor the radar covers a target at full range, or him", places === 16 && messages > 0 && !out.length, out.join("; "));
         },
-        async mission() { await arrow("with a job running"); },
+        async mission() { await arrow("with a job running"); await banner(); },
+        async down() {
+          const said = await page.evaluate(() => ({ pill: document.getElementById("detection").textContent, panel: document.getElementById("down").innerText, idle: ["stance", "hand", "evac-btn", "enter-btn"].filter((id) => document.getElementById(id).checkVisibility()) }));
+          check("he lies there: the pill says DOWN, the panel counts, and nothing is offered that does nothing", said.pill === "DOWN" && /police in [12]:\d\d/i.test(said.panel) && /operative|man of yours/i.test(said.panel) && !said.idle.length, JSON.stringify(said));
+          await arrowGone();
+        },
         async standoff() { await arrow("in a standoff", 0.5); },
         async news() { await arrow("with every notice up"); },
         async offline() {
@@ -160,8 +169,43 @@ async function main() {
             const tops = new Set(tabs.map((b) => Math.round(b.getBoundingClientRect().top)));
             return { rows: tops.size, high: el.getBoundingClientRect().height, tabs: tabs.length, first: tabs[0].getAttribute("aria-selected") };
           });
-          check("the tabs of City Info are one row, and it opens on the first", strip.rows === 1 && strip.high < 60 && strip.first === "true" && strip.tabs === 12, JSON.stringify(strip));
+          check("the tabs of City Info are one row, and it opens on the first", strip.rows === 1 && strip.high < 60 && strip.first === "true" && strip.tabs === 13, JSON.stringify(strip));
         },
+      };
+      // The longest line there can be at the top, for every kind of job, in this language.
+      const banner = async () => {
+        const wrong = await page.evaluate(async (no) => {
+          const t = await (await fetch(`i18n/${no ? "no" : "en"}.json`)).json(), q = (id) => document.getElementById(id), was = ["mission-kind", "mission-stage"].map((id) => [id, q(id).textContent]), out = [];
+          const kinds = Object.keys(t).filter((k) => k.startsWith("contract.")), stages = [...Object.keys(t).filter((k) => /^stage\.(travel|work|return|handsFull|deadlock)$/.test(k)), "banner.goBegin", "banner.pressBegin", "banner.fetch", "banner.getOut", "banner.hold"];
+          for (const k of kinds) for (const s of stages) {
+            q("mission-kind").textContent = t[k]; q("mission-stage").textContent = `${t[s].replace("{0}", "2:59")} (+1)`;
+            const low = q("mission-banner").getBoundingClientRect().bottom, next = Math.min(q("stance").getBoundingClientRect().top, q("camera").getBoundingClientRect().top), r = q("mission-banner").getBoundingClientRect();
+            const beside = [q("hud-state"), q("hud-money")].some((x) => { const b = x.getBoundingClientRect(); return b.right > r.left && b.left < r.right && b.bottom > r.top && b.top < r.bottom; });
+            if (low > next || beside) out.push(`${t[k]} ${t[s]}`);
+          }
+          for (const [id, text] of was) q(id).textContent = text;
+          return out;
+        }, !inEnglish);
+        check("the line at the top has room for every job at every stage", !wrong.length, wrong.join("; "));
+      };
+      const arrowGone = async () => check("and no arrow sends him anywhere", await page.evaluate(() => !document.getElementById("objective-arrow").checkVisibility() && !document.getElementById("objective").checkVisibility()));
+      // With a target in every place he may stand in: the advice lies on none, or waits.
+      const advice = async () => {
+        const got = await page.evaluate(() => {
+          window.__smAdvise("weapon");
+          const him = window.__smFigure(), tall = him.bottom - him.top, half = tall * 0.4, out = [], used = {};
+          for (const [dx, dy] of [[2, 0], [1, 1], [0, 2], [-1, 1], [-2, 0], [-1, -1], [0, -2], [1, -1]]) {
+            const { sx, sy } = window.__smNear(dx, dy), box = { left: sx - half, right: sx + half, top: sy - tall, bottom: sy }, at = window.__smPlaceStep([box]);
+            used[at] = (used[at] ?? 0) + 1;
+            if (!at) continue;
+            const r = document.getElementById("step").getBoundingClientRect();
+            for (const b of [box, him]) if (b.right > r.left && b.left < r.right && b.bottom > r.top && b.top < r.bottom) out.push(`${dx},${dy} ${at}`);
+          }
+          document.getElementById("step-ok").click(); window.__smAdvise(null);
+          return { out, used };
+        });
+        console.log(`     the advice stands ${JSON.stringify(got.used)}`);
+        check("advice lies on no target at full range and not on him", !got.out.length && (got.used.null ?? 0) < 8, JSON.stringify(got));
       };
       // Whichever way the objective lies, neither the arrow to it nor its words are over anything.
       // `least`: in what share of the directions it has a place. Under him in a low window stands
@@ -226,9 +270,10 @@ async function main() {
           && await page.evaluate(() => getComputedStyle(document.getElementById("view")).touchAction) === "none", JSON.stringify({ before, near, touch, back }));
       };
       const done = await walkThrough(page, proc, url, async (name, { show, tab } = {}) => {
+        if (name.startsWith("step-")) check(`${name} has a place`, await page.evaluate(() => document.querySelector("#step:not(.nowhere)")?.checkVisibility() ?? false));
         clear(tab ? `${name} (${tab})` : name, await readLayout(page, { show, tap: TAP_MIN }));
         if (tab) { const at = await chosenTab(); if (!at.inside) check(`the tab ${tab} is in sight when it is chosen`, false, JSON.stringify(at)); }
-        await also[name]?.();
+        if (inEnglish) await also[name]?.(); else if (name === "mission") await banner(); else if (name === "drawn") await advice();
         if (!NOTCHED.includes(name)) return;
         await setNotch(cdp, vp);
         await sleep(300);
@@ -238,7 +283,7 @@ async function main() {
         await setNotch(cdp, vp, false);
         await sleep(300);
       }, { tap: true, wire });
-      check("every state was reached", done !== undefined && total.states >= 37, `${total.states}`);
+      check("every state was reached", done !== undefined && total.states >= 55, `${total.states}`);
       console.log(`${vp.name}: ${total.states} looks, ${total.controls} controls, ${total.overlaps} overlaps, smallest target ${total.smallest}px, smallest letters ${total.text}px`);
       check(`no letter is under ${LEAST_TEXT}px`, total.text >= LEAST_TEXT, `${total.text}`);
 

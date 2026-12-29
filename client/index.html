@@ -92,8 +92,16 @@
       <div id="hud-left">
         <div id="stance" class="chips"></div>
         <div id="hand" class="chips" hidden></div>
+        <!-- He lies there: in the place of his gait and his weapons, which do nothing then. -->
+        <div id="down" hidden>
+          <h2 data-i18n="down.title"></h2>
+          <p id="down-left" role="timer"></p>
+          <p id="down-help" data-i18n="down.help"></p>
+          <button id="surrender-btn"></button>
+        </div>
         <div id="notices">
           <div id="withdrawing" class="pill" data-i18n="hand.withdrawing" hidden></div>
+          <div id="man-down" class="pill" hidden></div>
           <div id="protection" class="pill" hidden></div>
           <div id="alarm" class="pill" hidden></div>
           <div id="raid" class="pill" hidden></div>
@@ -138,6 +146,15 @@
           <p data-i18n="offline.field"></p>
         </div>
         <div id="toasts" role="status"></div>
+        <!-- Advice for whoever has never played (steps.js). Moved into a pane when it speaks of one. -->
+        <div id="step" role="status" hidden>
+          <div>
+            <p id="step-text"></p>
+            <!-- Only where there is a keyboard; the key of the list is printed behind it (keys.js). -->
+            <p id="step-keys" data-i18n="step.keys" hidden></p>
+          </div>
+          <button id="step-ok" data-i18n="step.ok"></button>
+        </div>
         <div id="standoff" hidden>
           <h2 data-i18n="standoff.title"></h2>
           <p id="standoff-who"></p>
@@ -149,23 +166,6 @@
           </div>
           <p id="standoff-answer" role="status" hidden></p>
         </div>
-      </div>
-    </div>
-
-    <div id="intro" hidden>
-      <div id="intro-card">
-        <h2 data-i18n="intro.welcome"></h2>
-        <p data-i18n="intro.move"></p>
-        <!-- Only where there is a keyboard; the key of the list is printed behind it (keys.js). -->
-        <p id="intro-keys" data-i18n="intro.keys"></p>
-        <p data-i18n="intro.goal"></p>
-        <p data-i18n="intro.begin"></p>
-        <!-- Beside what they speak of on a large screen, in the card on a small one. -->
-        <p class="intro-note intro-tl" data-i18n="intro.stance"></p>
-        <p class="intro-note intro-tr" data-i18n="intro.board"></p>
-        <p class="intro-note intro-tr2" data-i18n="intro.evac"></p>
-        <p class="intro-note intro-bl" data-i18n="intro.radar"></p>
-        <button id="intro-dismiss" class="primary" data-i18n="intro.go"></button>
       </div>
     </div>
 
@@ -202,18 +202,20 @@
            the playtest-5 defect that made ACCEPT do nothing for a whole
            playtest round. -->
       <div id="city-pane-board" hidden>
-        <h3 data-i18n="board.active"></h3>
+        <h3 id="active-title" data-i18n="board.active" hidden></h3>
         <ul id="active-list"></ul>
         <h2 data-i18n="board.title"></h2>
         <ul id="board-list"></ul>
         <p id="board-empty" data-i18n="board.empty"></p>
       </div>
       <div id="city-pane-legend" hidden></div>
+      <div id="city-pane-help" hidden></div>
       <div id="city-pane-rows"></div>
       <div id="city-pane-settings" hidden>
         <div id="settings">
           <button id="pixel-look" aria-pressed="false"></button>
           <button id="rain-look" aria-pressed="false"></button>
+          <button id="steps-on" aria-pressed="true"></button>
         </div>
         <div id="sound-settings"></div>
         <div id="key-list"></div>
