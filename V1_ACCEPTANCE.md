@@ -1,7 +1,7 @@
 # V1 Acceptance Sweep (slice 7g)
 
 *First run 2026-08-05 (suite 203). Last checked in full 2026-12-27 against `ea9c93d`, era `sm-era-12`; row 11
-and the count again on 2026-12-28, era `sm-era-14`. The sections after the table are the record of August, corrected where they mislead.*
+on 2026-12-28 and row 4 and the count on 2026-12-29, era `sm-era-14`. The sections after the table are the record of August, corrected where they mislead.*
 
 The 14 criteria are from `plan-version1.md`. **Verdicts are honest, including
 those that do not pass.** A sweep that reports what was hoped for rather
@@ -12,7 +12,7 @@ than what was measured is worth nothing.
 | 1 | Join without lobby; dropship plays; HQ at chosen zone | **PASS** (2026-08-07) |
 | 2 | Tier 1 contracts complete; tier 2 unlocks and persists in the ledger | **PASS** |
 | 3 | Detection and heat observably change a sortie; heat fuzzy, informant exact | **PASS** |
-| 4 | Downed → capture; bail and re-drop work; an Extraction recovers a captured agent | **PASS** (D51, 2026-08-07) |
+| 4 | Downed → capture; bail and re-drop work; an Extraction recovers a captured agent | **PARTIAL** (2026-12-29). Bail, re-drop and the recovery work from custody. The step before it, an operative who is down in the street, has no end of its own and nothing on the page (Q163, FX-1, CF-11) |
 | 5 | Evac: 30s hold, interruption rules, cache banks only on clean extraction | **PASS** |
 | 6 | AI rivals visibly operate; HQ raid triggers the alarm with a winnable race home | **PASS** |
 | 7 | Standoff offers Engage/Withdraw/Negotiate and honours the outcome | **PASS** |
@@ -25,7 +25,7 @@ than what was measured is worth nothing.
 | 13 | Replays exact; pinned fixture stable; sim gate + battery pass on shipping ruleset | **PARTIAL.** Replays and fixture pass, from the last save on (S10). The last battery ran on era 3; the one for era 12 was withdrawn (D90), and the same instrument ran on the development machine for eras 12 to 14 (S14) |
 | 14 | Desktop + mobile browser; en/no; painted low-poly; zero "Syndicate" strings | **PASS in emulation** (four phone screens in headless Chromium). No real phone and no other browser has been tried |
 
-**Of the 15 rows 13 pass, 1 is partial (13) and 1 waits for a band (10b, Q54).**
+**Of the 15 rows 12 pass, 2 are partial (4, 13) and 1 waits for a band (10b, Q54).**
 
 ---
 

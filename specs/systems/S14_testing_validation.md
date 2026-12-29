@@ -541,6 +541,11 @@ name Firms by number say so with `SEATS` from `test/helpers.js`; the rest draw.
 **The 36% holds nothing any more (D90):** 2.8% on era 13 was ruled acceptable. The current era has the local reading
 above and no battery.
 
+**Who has not moved for twenty minutes?** (2026-12-29) Asked of 64 single cities, 1000 to 1063, 60000 ticks each: in 9 on era 14
+and 11 on era 13 somebody had stood on one spot for the last 20 minutes and more (in 2 of the 11 only a second man
+nobody plays). The causes are in S07. The averages above do not show it, so ask it of every era; the reading CE-1 is held against
+comes after FX-1.
+
 **Promises that had no guarding test**, found by mutation: Q56, Q57, Q81, Q91, Q94, Q102.
 They have one now, `test/rulings_guarded.test.js` (PL-0b). So have Q74, Q138 and Q141, found the same way on
 2026-12-27: `test/rulings_page.test.js`. Of 44 mutations of rulings that day the other 40 were red at once (the fourth

@@ -1,6 +1,6 @@
 # S07 — AI Rival Firms
 
-*Feeds: M5 · Depends on: S03–S06 · Status: **AS BUILT**; weapons from WH-1 (`sm-era-6`), below*
+*Feeds: M5 · Depends on: S03–S06 · Status: **AS BUILT** to `sm-era-14`; what an AI Firm still does badly is at the end*
 
 ## Purpose
 
@@ -204,3 +204,15 @@ float expression that tripped the no-floats guard. It is a ruleset integer now.
 
 Reachability verified: 2–3 redrops per 20k-tick world on 4 of 5 seeds (the fifth
 had no captures), zero AI rejections across five seeds.
+
+## What it still does badly (audit of 2026-12-29, era `sm-era-14`; slice FX-1)
+
+Found by following 64 single cities for 100 minutes each. None of it shows in an average.
+
+- **At a post beside another's work both clocks stop for good** (**Q164**): `defenceBreached` pauses the hold while a rival is near,
+  the job has no end, and an AI never gives it up.
+- **Where two sites lie side by side it may go in at the wrong door.** `enterArea` takes the first site within a cell, not the one
+  of the job; inside, everything is read from the compound it is in. It then waits at the wrong vantage, or goes in and out.
+- **It buys the same man out for the same job on the same road**, up to 18 times. `doorIsClear` looks at the HQ's door only, and
+  `burned.givesUp` is not asked on the way back with goods.
+- Not a fault: six minutes in one place is a surveillance pass, three a wait at a defended post.

@@ -1,6 +1,6 @@
 # S05 — HQ & Session Loop (Drop-in / Evac)
 
-*Feeds: M3 · Depends on: S01 · Status: **AS BUILT**, landing protection and grace to `sm-era-8`*
+*Feeds: M3 · Depends on: S01 · Status: **AS BUILT** to `sm-era-14`; FX-1 and Q166 change the hold and a second intruder (`specs/10`, 12.2)*
 
 ## Purpose
 

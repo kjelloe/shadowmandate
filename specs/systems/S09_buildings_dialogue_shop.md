@@ -99,7 +99,7 @@ by `engine/upgrades.js` and nowhere else:
 | Cargo harness (`carry`) | Speed with a load | 205/256 → 256/256 |
 | Sensor jammer II (`jammer`) | A camera's reach against this Firm's operatives, on top of the night | 100 → 80% |
 
-The Firm's, not the operative's, until the season ends; saved with the world, so an era bump takes them (S10). The same for people
+The Firm's, not the operative's, until the season ends; kept with the bank in the ledger, so an era bump does not take them (S10). The same for people
 and AI Firms; AI Firms do not buy any (**Q161**). The shop says what each does and shows an owned one as owned. The view
 shows its owner the shorter reach of a camera. Starting values, unmeasured.
 

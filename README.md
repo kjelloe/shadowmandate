@@ -9,19 +9,19 @@ self-hostable Node server, deterministic engine. Sibling of **Fireline
 Command**, built on the same forked stack (pure reducer, fog-filtered views,
 painted low-poly art).
 
-**Status: playable in a browser; no public server yet.** Rulings D1–D85. **M0–M6
+**Status: playable in a browser; no public server yet.** Rulings D1–D91. **M0–M6
 and M8 are complete, M7 is done but for the deploy:** seeded city generation,
 agents with stances, detection and heat, day and night, disable-only combat with
 weapons you draw and holster, the Field HQ session loop with a world ledger, six
 contract types, guarded compounds, AI rival Firms, seasons, and site security
 (alarms, cameras, sensor beams, junction boxes, credentials). The client is a
 three.js diorama whose art is code: streets you can see yourself walk down, in
-six districts, with traffic, weather, signs and sound, all made in code. Next: the balance
-battery, what a public server still needs, and a crowd (`specs/10`, section 12).
+six districts, with traffic, weather, signs and sound, all made in code. Next: the owner's
+playtest, what a public server still needs, and a crowd (`specs/10`, section 12).
 
 ```bash
 npm install && npm start     # then open http://localhost:8080 and play
-npm test                     # about 1090 tests
+npm test                     # about 1370 tests
 npm run gallery              # every visual and portrait -> reports/gallery.png
 ```
 

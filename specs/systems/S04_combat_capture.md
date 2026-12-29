@@ -36,7 +36,8 @@ capture; captured agents go to Holding Sites; exits via bail or re-drop (D17).
 
 ### Capture exits (D17)
 
-- State: `heldAgents[]` on HoldingSite; Firm notified through fog.
+- State: `heldAgents[]` on HoldingSite; Firm notified through fog. *(Built: with the Firm at home bail lets him out at the Holding Site at
+  once, not at the next drop-in as below; FX-1.)*
 - **Bail**: command `payBail(firmId, agentId)` — costs
   `bail.pctOfBank ⚙ × tierFactor`; agent released at HQ (if deployed) or next
   drop-in. Only from banked resources (not cache).
@@ -64,7 +65,8 @@ contract. All disable-only invariants: **no entity deletion event exists**
 
 ## AS BUILT (M2, 2026-08-04) — `engine/combat.js`
 
-Implemented: suppressor / disruptor / sidearm, condition damage, downed+crawl,
+Implemented: suppressor / disruptor / sidearm, condition damage, downed (**nobody crawls**: whoever goes down loses his
+route and may give no order, so `agents.crawlSpeed` moves nobody; how it ends is **Q163**),
 rescue, capture to Holding Sites, D27 Authority arrests. The D6 no-deletion
 invariant is enforced by `test/guards.test.js`, not merely intended.
 
@@ -317,7 +319,7 @@ not positional; which of the two it is, the Firms say.
 A shot, the suppressor (also when it fails) or a takedown on a pact partner goes, ends the pact on the spot and costs the attacker
 `standoff.pactBreakReputation` (8) standing: event `pactBroken`, told to both. A refused one breaks nothing, nor does a shot at somebody
 beside him. A person's standing is written down at once (`World.settle`). Taking a partner prisoner and emptying his tent
-leave the pact alone, as S08 has it that a pact is not trust (**Q160**).
+leave the pact alone in era 14. **Ruled, not built (D91/Q160):** both end it too, slice FX-1 (`specs/10`, 12.2).
 
 ## To pin
 

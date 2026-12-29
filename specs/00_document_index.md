@@ -3,7 +3,7 @@
 **Project codename:** multisyndicate
 **Game title:** Shadow Mandate
 **Status:** In production — design of record established 2026-07-31; M0–M6 and M8 built, M7 built
-but for the deploy, the street plan (`10`) mostly built on the client's side; era `sm-era-14`, 1345 tests (updated 2026-12-28)
+but for the deploy, the street plan (`10`) mostly built on the client's side; era `sm-era-14`, 1377 tests (updated 2026-12-29)
 
 ## Reading order
 
@@ -196,7 +196,7 @@ but for the deploy, the street plan (`10`) mostly built on the client's side; er
 | D73 | The 36% diagnosed; scope declared | **`beamTripped` 1687 vs 0** — read as the heat spiral, and **that was wrong (see D74)**: a beam is LEVEL-triggered (fires every tick an agent STANDS in it) while it implements a CROSSING — 614 consecutive ticks measured. Waiting is the game working (D41 patrol window, WD-1 dark), and nobody asserted the stationary case. **Diagnosed, NOT fixed → Q55.** Q54's band stays unset and **the deploy is HELD** until the 36% resolves. Every battery column now declares its scope, guard-enforced; `heatLockdownTicks` → **`districtLockdownTicks`** |
 | D74 | Beam edge-triggered; D73 corrected | Beam fires on ENTRY, not every tick (`beam.inside` = inside AND LIVE, so a beam coming back on still trips a camper). **`beamTripped` 1687 → 36.** **But it fixed nothing else — D73's causal claim was WRONG**: `raiseAlarm` is idempotent while an alarm is live, so outcomes are byte-identical. Real drivers by reason: `sustained` 144 vs 18, `burned` 97 vs 25, `beam` **8 vs 0**. Kept because correct, not because it solved the spiral. Era `sm-era-4` |
 
-## Twentieth decision batch (2026-12-25 to 27, Q56–Q142)
+## Twentieth decision batch (2026-12-25 to 28, Q56–Q162)
 
 | # | Decision | Ruling |
 |---:|---|---|
@@ -211,6 +211,13 @@ but for the deploy, the street plan (`10`) mostly built on the client's side; er
 | D83 | The look approved (Q126–Q134) | With paler day walls; `debugging/look/` is the approved set. Baseline on era 12, then A/Bs with several runs, then ONE era with the rescue loop, one load for each job and the looter fault (RL-1). Built, era 13 |
 | D84 | Meanwhile (Q135) | A signage slice, sound (CF-5) and the interface tidy-up (CF-8). Built |
 | D85 | Sound, zoom, the colour limit (Q136–Q142) | Sound on for a first visit, music a switch, steps heard to 1.6 cells, zoom 1.5 to 70, a standoff closes City Info, the limit is an average and a view stops at about 3%. Built |
+| D86 | Six rulings from the second audit (Q143–Q148) | A kept Firm goes to a newcomer after 7 days away, only when no other is free; the informant sells the nearest unknown rival; a loud shot costs Recognition; playable with keys alone; vehicles and the destroyed HQ are V2, the beacon WH-2. Built |
+| D87 | After SV-3 and CF-9 (Q149–Q153) | What he is told before landing is the city's plan only; bank and tier stay with a released Firm; bail from the bank only; a bought HQ on the radar; orders without a connection are dropped and said so. Built |
+| D88 | The deploy (Q154, Q155) | A rollback restores ledger and world together; daily copies fetched by another machine, the key apart (the owner's to set up) |
+| D89 | Distances (Q156) | A distance on the page is a walking time at the present stance. Built |
+| D90 | The 36% closed (Q157–Q159) | 2.8% is acceptable, the battery withdrawn; the burned AI as built; a charge wants its man; rescues beside the five jobs. Built, era 14 |
+| D91 | Era 14 accepted (Q160–Q162) | Every hostile act ends a pact: weapons and takedown **built**, a prisoner and a looted tent in FX-1; AI Firms buy upgrades after CE-1's baseline; paid upgrades kept in the ledger (SV-4) |
+| D92 | Four rulings from the third audit (Q163–Q166) | Custody after two minutes on the ground; a post in deadlock over after three; protection covers a man who is down; the beacon pauses indoors. To build in FX-1 |
 
 **Open owner questions:** Q54 (a band for time to tier 3). **No battery has been run since era 3**; the one
 for era 12 was withdrawn (D90), and local runs of the same instrument stand in for it (`systems/S14`).
