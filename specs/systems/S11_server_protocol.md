@@ -180,6 +180,7 @@ signal does not wait. Sockets end with the process, and the client comes back by
 
 **What he missed.** After the `welcome` comes a `debrief` if his dropship landed while he
 was away. `briefing.sortieLost` is true if the city was begun again while he was in it.
+`briefing.newEra` is when the operator means to bring a new era (`NEW_ERA_AT`, Q185), with the milliseconds left; null without one and when it is over.
 
 **Nothing that arrives may stop the server.** A request that cannot be read is answered
 400. A websocket frame that cannot be read ends its connection. A frame whose handling

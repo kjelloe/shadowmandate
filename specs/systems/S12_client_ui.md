@@ -542,6 +542,12 @@ sends; the engine refuses, `reject.*` says why. The hostile presses are function
   before the `welcome` that carries it, so the line appears with the second.
 - `briefing.sortieLost`: the city was begun again while he was in it. The page leaves the
   empty city for the splash, and the splash says so (`splash.sortieLost`) until he lands.
+- **Which district a cell is of** the welcome says (`districtMap.owner`); `session.js` puts it on every view and `districtUnder` reads it. Until CF-16
+  it was the nearest core, which beside a border is now and then the neighbour's (108 of the 4096 cells of 4711): heat pill, lockdown advice and
+  the counts of the DISTRICTS pane were the wrong district's there. `test/page_cf15.test.js` holds page and engine together for every cell of four cities.
+- **A new era announced (Q185, CF-15)**: `briefing.newEra` is `{at, isDay, leftMs}` or null. `#new-era` on the splash says when it comes, that
+  sorties end and their caches are lost, and that bank, tier and paid upgrades stay. An hour is said in the reader's time zone, with its name; a day
+  is the operator's day everywhere. It goes by itself when `leftMs` is over: the server's clock counts, not the browser's.
 - A restart in which the city goes on needs nothing: the socket comes back by itself, and he
   stands where he stood, protected for two minutes (S10).
 - `npm run ui` goes through all three with a real server.
@@ -780,6 +786,13 @@ standoff, weapon in the hand, down, custody.
 - `debugging/dbg_told.mjs` plays the emptied tent and a raid with both ends on two pages against the real engine; that a Firm is another one
   after a week is in `mobile` ("a splash that says that his Firm is another one now").
 
+- **The city steps back while he reads (NV-7, D97)**: round City Info, a building or the custody panel the picture is darker
+  (`#pane-shade`, under everything of the page), and the city's sounds are at 0.45 (`sound.behindPane`). Not the splash, not a standoff.
+  The dark ends 40 pixels or more before he stands (`paneShade`), so nobody walks up to him in it. Steps, sirens, shots and warnings keep their
+  loudness: they are on other buses. It is a shadow that stands still, not a blur. A panel has a thin cold upper edge; the open tab glows a little.
+- **A district too hot to come home to (CF-15)** is said there too, after the patrol: whoever is burned is taken from heat 3, and an AI
+  Firm pays no bail then. The view tells everybody of a lockdown (4 and more); of heat 3 it tells only a Firm that has paid for the
+  number (D20), so to others nothing is said at 3. Which district the HQ is in: below. The room for both sentences is kept from the start.
 - **A patrol at his door (Q176, CF-13)** is said beside PAY BAIL while one that is not stunned is within eight cells of his HQ
   (`DOOR_CLEAR`, the distance at which an AI Firm would not pay either; the HQ sees ten). He may pay all the same. It is one element for as long as
   the page lives (`role="status"`, and the button is described by it), so nothing is built anew when a patrol comes or goes, and its room is kept from

@@ -7,7 +7,7 @@
 import { buildSound } from "./soundsynth.js";
 import { busGains } from "./soundsettings.js";
 
-const EASE = 0.03, STOLEN = 0.012, SAME_STEP = 0.03, FOREVER = 1e6, BUSES = ["ambience", "effects", "interface"];
+const EASE = 0.03, STEP_BACK = 0.2, STOLEN = 0.012, SAME_STEP = 0.03, FOREVER = 1e6, BUSES = ["ambience", "effects", "interface"];
 
 // Straight up to `knee`, then bending: whatever comes in, no more than `top` goes out.
 export function limitCurve(knee = 0.7, top = 0.96, n = 1025) {
@@ -17,13 +17,13 @@ export function limitCurve(knee = 0.7, top = 0.96, n = 1025) {
   });
 }
 
-export function buildMixer(ctx, cfg, settings) {
+export function buildMixer(ctx, cfg, settings, behind = false) {
   const { limiter } = cfg, press = ctx.createDynamicsCompressor(), trim = ctx.createGain(), shape = ctx.createWaveShaper(), master = ctx.createGain();
   press.threshold.value = limiter.threshold; press.ratio.value = limiter.ratio; press.knee.value = limiter.knee;
   press.attack.value = limiter.attack; press.release.value = limiter.release;
   trim.gain.value = limiter.trim;                // takes back what the compressor adds by itself
   shape.curve = limitCurve();
-  const buses = {}, gains = busGains(settings, cfg);
+  const buses = {}, gains = busGains(settings, cfg, behind);
   // The city goes through one gain more, which only ever fades it in.
   const city = ctx.createGain();
   city.connect(master);
@@ -34,7 +34,7 @@ export function buildMixer(ctx, cfg, settings) {
 }
 
 export function createSoundEngine({ cfg, settings, Context }) {
-  let ctx = null, mixer = null, turn = 0, hidden = false, now = settings;
+  let ctx = null, mixer = null, turn = 0, hidden = false, behind = false, now = settings;
   let voices = [];                       // { name, gain, priority, ends, sound, level, side }
   const loops = new Map(), lastAt = new Map(), count = { played: 0, dropped: 0, stolen: 0, most: 0 };
   const ready = () => !!ctx && ctx.state === "running" && now.on;
@@ -126,16 +126,22 @@ export function createSoundEngine({ cfg, settings, Context }) {
     // From a click or a key of the player's, and from nowhere else.
     wake() {
       if (!now.on || !Context) return;
-      if (!ctx) { ctx = new Context({ latencyHint: "interactive" }); mixer = buildMixer(ctx, cfg, now); }
+      if (!ctx) { ctx = new Context({ latencyHint: "interactive" }); mixer = buildMixer(ctx, cfg, now, behind); }
       return settle();
     },
     set(next) {
       now = next;
       if (!ctx) return;
-      const gains = busGains(now, cfg), t = ctx.currentTime;
+      const gains = busGains(now, cfg, behind), t = ctx.currentTime;
       mixer.master.gain.setTargetAtTime(gains.master, t, EASE);
       for (const name of BUSES) mixer.buses[name].gain.setTargetAtTime(gains[name], t, EASE);
       return settle();
+    },
+    // The city steps back while he reads in a pane.
+    behind(pane) {
+      if (pane === behind) return;
+      behind = pane;
+      if (ctx) mixer.buses.ambience.gain.setTargetAtTime(busGains(now, cfg, behind).ambience, ctx.currentTime, STEP_BACK);
     },
     hide(h) { hidden = h; return settle(); },
     awake: ready,

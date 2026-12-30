@@ -4,7 +4,7 @@ Drop-in/drop-out covert-ops game. Sibling of Fireline Command
 (`~/GIT/firepower` — the fork source, never modified from here).
 
 **Status (2026-12-29): M0–M6 and M8 complete, M7 done but for the deploy (7e) and native GPU perf (7f),
-which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1551 green, era
+which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1579 green, era
 `sm-era-17`**, plus four browser gates (`smoke`, `ui`, `mobile`, `gallery`). **What is next, in which order,
 and what a public server still needs: `specs/10`, section 14 (the plan) and 12.3 (the deploy).** What was built when, and why: `dev-log.md`;
 which ruling is which: `specs/01` (D1–D97).
@@ -147,6 +147,7 @@ node debugging/dbg_feel.mjs                 # specs/10: what fills the picture, 
 CLIENT_DIR=/old/client node debugging/dbg_feel.mjs   # the same for another client: before / after
 node debugging/dbg_look_set.mjs             # has the pinned look (debugging/look/) moved? exit 1 = yes
 PIN=1 node debugging/dbg_look_set.mjs       # replace it: a decision, goes in the dev-log
+node debugging/dbg_crowd.mjs                # CF-14: calls and frame times with nobody, today's few, forty people; exit 1 over 120
 node debugging/dbg_hand.mjs                 # a drawn weapon, aim lines, a shot, photographed
 node debugging/dbg_controls.mjs             # PL-0b controls and notices, photographed, and what is out of reach
 node debugging/dbg_first_evening.mjs        # splash to a banked sortie, doing only what the page says
@@ -446,7 +447,7 @@ what) · `admit`, `socket`, `session`, `population` (seats, tabs, the band) ·
 `feel_probe` (the probe's own arithmetic) · `money`, `before_he_lands`, `silent_line`, `line`, `kept_a_week`,
 `clock`, `one_server`, `hostile` (SV-3) · `copies`, `requests`, `preflight`, `deploy` (OP-1a) · `keyboard` (CF-9, CF-10) · `upgrades`,
 `hands`, `aim_by_name`, `engage`, `debts`, `page_era14` (era 14) · `kept_upgrades` (SV-4) · `hands_who_is_who` (D68 with a man on the ground),
-`rulings_era14` · `nobody_stands_still`, `ai_lets_go`, `refusals_say_no_more` (era 15) · `street_pace` (era 16: pace, rounds, a patrol's back, how it is drawn) · `page_cf11`, `page_cf12`, `page_cf13`, `gates` (the harness of `ui` and `mobile`) · `docs_current` (ruling ranges and eras in the documents)
+`rulings_era14` · `nobody_stands_still`, `ai_lets_go`, `refusals_say_no_more` (era 15) · `street_pace` (era 16: pace, rounds, a patrol's back, how it is drawn) · `page_cf11`, `page_cf12`, `page_cf13`, `page_cf15`, `page_nv7`, `crowd` (passers-by as instances), `gates` (the harness of `ui` and `mobile`) · `docs_current` (ruling ranges and eras in the documents)
 · `ai_upgrades` (era 17: AI Firms at the market, what a rival could notice, `carried.ai`; a stunned patrol and a charge), `disruptor_charge`, `sight_count` (S03: in sight and out of it).
 
 ## Workflow

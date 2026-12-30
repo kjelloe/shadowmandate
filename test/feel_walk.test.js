@@ -222,10 +222,13 @@ function crossing() {
 const nextTo = (cells) => (k) => cells + (k * 12) / 256;    // MOVE, a tick apart
 
 function legs(figure) {
+  if (figure.legs) return figure.legs;
   const out = [];
   figure.traverse((o) => { if (/^leg[LR]$/.test(o.name)) out.push(o.rotation.x); });
   return out;
 }
+
+const seen = (stage, role) => (role === "civilian" ? stage.crowd() : stage.people(role));
 
 test("SCENE: everybody turns and steps, and stands still when still", async () => {
   const stage = await openScene({ tiles: crossing(), size: SIZE });
@@ -246,18 +249,18 @@ test("SCENE: everybody turns and steps, and stands still when still", async () =
     for (let f = 0; f < 6; f++) {
       stage.draw(view);
       for (const role of Object.keys(swing)) {
-        const [l, r] = legs(stage.people(role)[0]);
+        const [l, r] = legs(seen(stage, role)[0]);
         swing[role] = Math.max(swing[role], Math.abs(l));
       }
     }
   }
   for (const role of Object.keys(swing)) {
-    nearAngle(stage.people(role)[0].rotation.y, Math.PI / 2, 0.25, `${role} walks east`);
+    nearAngle(seen(stage, role)[0].rotation.y, Math.PI / 2, 0.25, `${role} walks east`);
     assert.ok(swing[role] > 0.3, `${role}: the legs never moved (${swing[role]})`);
   }
   for (let f = 0; f < 240; f++) stage.draw({ ...view, agents: [{ ...view.agents[0], targetX: view.agents[0].x }] });
   for (const role of Object.keys(swing)) {
-    near(legs(stage.people(role)[0])[0], 0, 0.02, `${role} stopped in mid-stride`);
+    near(legs(seen(stage, role)[0])[0], 0, 0.02, `${role} stopped in mid-stride`);
   }
 });
 
@@ -271,7 +274,7 @@ test("SCENE: figures stand on the drawn ground, not in it", async () => {
   });
   for (let f = 0; f < 60; f++) stage.draw(view);
   for (const role of ["agent", "patrol", "civilian"]) {
-    const { position } = stage.people(role)[0];
+    const { position } = seen(stage, role)[0];
     const lift = position.y - surfaceHeightAt(surface, position.x, position.z);
     assert.ok(lift > -0.003 && lift < 0.003 + walk.bob, `${role} stands ${lift} off the ground`);
     assert.ok(position.y > 0.04, `${role} is not on the pavement (${position.y})`);
@@ -337,7 +340,7 @@ test("SCENE: nobody is drawn, turned or outlined who is not in the view", async 
   // They leave the view: the same frame loses them, silhouette and all.
   stage.draw(streetView(SIZE, { agents: full.agents }));
   assert.equal(silhouettes(), 1);
-  for (const role of ["rival", "patrol", "civilian"]) assert.equal(stage.people(role).length, 0, role);
+  for (const role of ["rival", "patrol", "civilian"]) assert.equal(seen(stage, role).length, 0, role);
 });
 
 test("only people whose ring shows through walls are outlined", () => {

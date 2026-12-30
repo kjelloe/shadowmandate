@@ -183,6 +183,51 @@ window.frameTimes = ({ views, frames, pixelLook }) => {
   client.setPixelLook?.(false);
   return out;
 };
+// What a view costs (dbg_crowd.mjs): its calls and triangles, and the middle of `frames` whole frames
+// with the read-back, and of the client's own work in them, in ms.
+window.cost = ({ views, quarter = 0, w, h, hour, rain = 0, frames = 0 }) => {
+  canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
+  client.resize(); client.stage?.({ hour, rain });
+  seam.renderer.render = () => {};         // settling needs no picture
+  pose(views[0], quarter, 20);
+  const gl = seam.renderer.getContext(), one = new Uint8Array(4), whole = [], work = [], middle = (a) => a.sort((p, q) => p - q)[Math.floor(a.length / 2)] ?? null;
+  let inside = 0;
+  seam.renderer.render = (...a) => { const t = wallClock(); realRender(...a); inside += wallClock() - t; };
+  for (let i = 0; i <= frames; i++) {
+    const start = wallClock();
+    clock += 1000 / 60; inside = 0;
+    client.draw(views[Math.floor(i / 6) % views.length]);
+    const done = wallClock();
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one);
+    if (i > 5) { whole.push(wallClock() - start); work.push(done - start - inside); }
+  }
+  seam.renderer.render = realRender;
+  const { calls, triangles } = seam.renderer.info.render;
+  canvas.style.width = `${W}px`; canvas.style.height = `${H}px`; client.resize(); client.stage?.({ rain: 0 });
+  return { calls, triangles, frame: middle(whole), work: middle(work) };
+};
+// Ten views a second of the city's clock, as fast as they can be drawn: every two seconds another
+// wave of people nobody has seen before. What is held after each minute.
+window.held = async ({ waves, minutes }) => {
+  const gl = seam.renderer.getContext(), out = [];
+  if (!gl.countBuffers) {
+    const { createBuffer, deleteBuffer } = gl; let n = 0;
+    gl.createBuffer = (...a) => { n++; return createBuffer.apply(gl, a); };
+    gl.deleteBuffer = (...a) => { n--; return deleteBuffer.apply(gl, a); };
+    gl.countBuffers = () => n;
+  }
+  for (let i = 0; i < minutes * 600; i++) {
+    const n = Math.floor(i / 20), view = waves[n % waves.length][i % 20];
+    clock += 100; client.draw({ ...view, tick: 4000 + i, civilians: view.civilians.map((c) => ({ ...c, id: c.id + n * 100 })) });
+    if ((i + 1) % 600) continue;
+    await new Promise((done) => setTimeout(done, 20));
+    globalThis.gc?.();
+    let objects = 0; seam.scene.traverse(() => objects++);
+    const { memory, programs } = seam.renderer.info;
+    out.push({ objects, geometries: memory.geometries, textures: memory.textures, programs: programs.length, buffers: gl.countBuffers(), heap: globalThis.gc ? performance.memory.usedJSHeapSize / 1e6 : null });
+  }
+  return out;
+};
 // A photograph at any size: hour { dark, dusk }, rain 0 to 1, cells across, frames of
 // 1/20 s before it, so that what moves has moved.
 window.photo = ({ view, views = null, quarter = 0, w = 960, h = 540, hour = null, rain = 0, zoom = null, frames = 24, pixelLook = false, moment = null }) => {

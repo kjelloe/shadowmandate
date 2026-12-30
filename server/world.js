@@ -65,7 +65,7 @@ export class World {
   // `now` is the date, `steady` only counts (server/clock.js); a test that sets one sets both.
   constructor({ id, seed, size, rules, ledger, aiCount = 3, now = null, steady = now ?? steadyClock, calendar = null, tickMs = 100,
     streetAttacks = null, seatSecret = newSeatSecret(), seating = null, saves = null, saveSeconds = 60,
-    keptDays = rules.server?.firmKeptDays ?? 0 }) {
+    keptDays = rules.server?.firmKeptDays ?? 0, newEra = null }) {
     this.id = id;
     this.rules = rules;
     this.ledger = ledger;
@@ -75,6 +75,7 @@ export class World {
     this.unsure = null;                   // a jump of the calendar that was not believed when he came
     this.owedMs = 0;                      // sleep the city has not aged by yet
     this.tickMs = tickMs;
+    this.newEra = newEra;                 // when the operator means to bring one (settings.js)
     this.firstSeed = seed;
     this.size = size;
     this.aiCount = aiCount;
@@ -875,6 +876,12 @@ export class World {
     return { type: event.type, districtId: event.districtId, heatBand };
   }
 
+  // How long there is still to say so goes by the server's clock: a browser's may be wrong.
+  newEraSoon() {
+    const { at, isDay, over } = this.newEra ?? {}, leftMs = over - this.now();
+    return leftMs > 0 ? { at, isDay, leftMs } : null;
+  }
+
   briefingFor(firmId) {
     const led = this.ledgerOf(firmId);
     return {
@@ -883,6 +890,7 @@ export class World {
       ledger: led,
       // The city was begun again while he was in it. Until he lands once more.
       sortieLost: !!this.ledger?.waitingFor(this.id, firmId).sortieLost,
+      newEra: this.newEraSoon(),
       news: worldNews(this.state, led?.lastExtractTick ?? 0, this.rules.detection, firmId),
       activeFirms: this.state.firms.filter((f) => f.state !== 0).length,
       contracts: this.state.contractPool.filter((c) => c.acceptedBy < 0).length,

@@ -1018,7 +1018,7 @@ audit after it Q106–Q110, which are open. The text of all of them is in `dev-q
 
 ## 12. What is built, what is left, and the list before a public deploy
 
-As of 2026-12-29, era `sm-era-16`, after a third audit at `3c85ffa` (the lists of all three are in the private `dev-log.md`;
+As of 2026-12-30, era `sm-era-17`, after a third audit at `3c85ffa` (the lists of all three are in the private `dev-log.md`;
 here only the subjects are named). Sizes are S, M, L relative to the slices already built.
 
 ### 12.1 What is built since section 8.4
@@ -1104,7 +1104,7 @@ is queued no engine era is pushed**: the worker runs what it pulls.
 - [ ] **Owner:** the copies fetched daily by another machine, 28 days kept; `ledger.json.key` once in a password manager (Q155, D88).
 - [ ] **Owner:** `tools/deploy/deploy.env`, the server's environment and the unit filled in; the example unit has never been started.
 - [ ] `SEED` of the first public city chosen on the era that is deployed, and walked by the owner (Q186, D96).
-- [ ] The splash can say that a new era comes tomorrow (Q185, D96).
+- [x] The splash can say that a new era comes tomorrow (Q185, D96).
 - [ ] `COMMIT` and `ADDRESS_HEADER` set, `SEAT_SECRET` and `TICK_MS` not; compression in the proxy; the clock synchronised
       before the server starts: `npm run preflight` says so for all but the proxy (`RUNNING.md`, "Before you let strangers in").
 - [ ] Two people on two machines play one evening on the real host, phones included. No real phone has run the game.
@@ -1233,8 +1233,9 @@ people.** Until he has walked, only work that does not hang on his answer is sta
 | 1b | **CF-13** The warning beside PAY BAIL (Q176), the disruptor's charges on the page, the radar's marks for patrols, leftovers of small screens; gates that cannot be green over nothing | page | no | **built 2026-12-30** | Suite, four gates and look set on both together |
 | 1c | **A fourth audit**, of era 16 and CF-12, by somebody who built neither | audit | — | **done 2026-12-29** | Every finding reproduced. A fault in the engine is repaired inside era 17, before it is pushed, so that it costs no era of its own |
 | 2 | **The playtest** | owner | — | **now** | 14.3 |
-| 3 | **CF-14** People that cost little to draw: the client's half of CE-2 | page | no | **built**, goes in after 1a | 14.4; forty people cost at most 100 calls on a tall phone (462 before) |
-| 3b | **CF-15** Figures for a crowd: sleeves in the colour of the coat (Q184, D96), and a figure of about 150 triangles if a measurement on a graphics card or a phone asks for it (440 now) | page | no | after 3 | Twelve looks told apart in the pictures; the look set pinned again on the owner's word |
+| 3 | **CF-14** People that cost little to draw: the client's half of CE-2 | page | no | **built 2026-12-30** | 14.4; forty people cost at most 100 calls on a tall phone (462 before) |
+| 3b | **CF-15, CF-16** Sleeves in the colour of the coat (Q184), a new era said on the splash (Q185, `NEW_ERA_AT`), a district too hot to come home to, the heat of the right district along borders | page, server | no | **built 2026-12-30** | S12, S15, S11 |
+| 3d | A figure of about 150 triangles for the crowd (440 now) | page | no | if a measurement on a graphics card or a phone asks for it | Frame time with forty people |
 | 3c | **NV-0 to NV-7** The neon upgrade (D97) | page | no | **running** in copies of its own; goes in after 3b | `11_neon_upgrade_plan.md`, section 7. The owner sees the pictures after NV-3 before the look is pinned. It holds up neither the playtest nor the deploy |
 | 4 | **SL-1** Honest lines (Q75, Q78); with it the looter's name leaves the wire (Q180, D96) | engine | bump | after 1a is pushed | 14.5 |
 | 4b | **AI-3** AI Firms use the disruptor (Q182, D95), and the other habits by which one can be told from a person (D68; the list is in the private log) | engine | bump | after 4 is read | They stun by the command and limits people have; for each habit a test that a rival cannot tell; S14's reading |
@@ -1293,6 +1294,12 @@ wanted on an ordinary screen (3.4) that does not hold.
 4. Proof before there is a crowd: a stage scene with forty people. At most 120 calls in every view of the look set's places
    at 390x844, the time of a frame not worse than today's with the few there are, and the look set unmoved where nobody walks.
 
+**Built** (2026-12-29, no era), one call for each part. The figures measured are in the dev-log. Beside the text:
+
+- Whoever is seen for the first time starts at a phase of his own. Before, people who came into view together marched in step.
+- The five colours of coats became four new ones. Two of the five were nearly `coatDark`, which rivals and patrols wear.
+- The legs and the hem are the same grey for all twelve looks, as they were. The sleeves take the colour of the coat (CF-15, Q184).
+
 ### 14.5 SL-1, honest lines
 
 1. Sight and shots cross water (Q78 and Q75 as ruled); a line between two cells is clear both ways or not at all.
@@ -1309,8 +1316,7 @@ wanted on an ordinary screen (3.4) that does not hold.
 | "Nobody stands still" (FX-1, CE-1) counted going in and out of one compound as moving. On era 16 a man did only that in 10 of 64 cities | Mended in era 17; the check counts entries too (S14) |
 | In one city an AI Firm with an empty tent waits up to 45 minutes, because the jobs on its board need a pass it cannot pay for | AI-3 |
 | People on one pavement walk through each other, and where ten stand their shade adds up to black | CE-2 decides where they walk |
-| With rivals and patrols in every state in one picture 960x540 needs 131 draw calls; the limit is 120 | With CF-15 |
-| The page does not say that a district too hot is a reason to wait with bail, though AI Firms wait for it | The next slice of the page |
+| With rivals and patrols in every state in one picture 960x540 needs 131 draw calls; the limit is 120 | With the crowd (CE-2) |
 | Whoever is looted is not told by whom, but the server sends the name | SL-1 (Q180, D96) |
 | City 4711, the default, is the one where a new player's nearest job lies behind four patrols (Q172) | Another `SEED` for the first public city (Q186, D96), chosen on the era that is deployed: those in which the script of a first evening gets home in most runs, then walked by the owner |
 | 19 numbers in `data/` without a reader | With the slice that touches the file, as in 13.7 |

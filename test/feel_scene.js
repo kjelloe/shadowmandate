@@ -60,6 +60,21 @@ export async function openScene({ tiles, size, seed = 4711, districts = null, wi
       });
       return out;
     },
+    // The passers-by of this frame, read back from the instances (client/js/crowd.js): where each stands,
+    // which way he is turned, and how far his legs are swung.
+    crowd() {
+      const of = {}, m = new Matrix4(), read = (mesh, i) => { mesh.getMatrixAt(i, m); return m.clone(); };
+      scene.traverseVisible((o) => { if (o.isInstancedMesh && o.userData.part) (of[o.userData.part] ??= []).push(o); });
+      if (!of.shade) return [];
+      return Array.from({ length: of.shade[0].count }, (_, i) => {
+        const legs = [2 * i, 2 * i + 1].map((k) => read(of.leg[0], k)), { elements: e } = legs[0], shade = new Vector3().setFromMatrixPosition(read(of.shade[0], i));
+        const size = Math.hypot(e[0], e[1], e[2]), turn = Math.atan2(-e[2], e[0]);
+        const swing = ({ elements: q }) => Math.atan2((Math.sin(turn) * q[4] + Math.cos(turn) * q[6]) / size, q[5] / size);
+        // Trunks are kept by shape; his is the one that stands on his hem.
+        const hem = read(of.skirt[0], i), over = of.upper.flatMap((o) => Array.from({ length: o.count }, (_, k) => read(o, k))).find((u) => Math.hypot(u.elements[12] - hem.elements[12], u.elements[13] - hem.elements[13], u.elements[14] - hem.elements[14]) < 1e-6);
+        return { trunk: over, position: shade, rotation: { y: turn }, joints: { legs, skirt: hem }, legs: legs.map(swing), scale: size };
+      });
+    },
     people(role) {
       const out = [];
       scene.traverse((o) => { if (o.isGroup && o.visible && o.userData.role === role) out.push(o); });

@@ -1,14 +1,36 @@
 // tools/stage_door.mjs — tools/stage.mjs and some scenes more, for the page's own gates (CF-13): a
-// patrol at the door of his HQ, nobody there, and a disruptor that is running out.
+// patrol at the door of his HQ, nobody there, a disruptor that is running out, a crowd, and a district that
+// is too hot to come home to.
 //
 //   node --import ./tools/stage_door.mjs server/index.js     (with an "ipc" channel, as there)
 
+import { districtAt } from "../engine/detection.js";
 import { World } from "../server/world.js";
 import "./stage.mjs";
 
 const NEAR = 3;
 const patrolAt = (x, y) => ({ id: 0, districtId: 0, x, y, offX: 0, offY: 0, facing: 0, routeIdx: 0, alertTicks: 0, stunnedUntil: 0, targetX: -1, targetY: -1, route: [] });
+
+// `n` passers-by on the streets nearest to a cell, so near that all of them are in one picture (CF-14).
+// In the engine's own terms: he is off the middle of his cell along the street only, and looks along it.
+// They walk on from there by themselves.
+export function crowdRound(state, x, y, n = 40) {
+  const { size, map, districtOwner } = state, road = (cx, cy) => cx >= 0 && cy >= 0 && cx < size && cy < size && [1, 6].includes(map.cells[cy * size + cx]), cells = [];
+  for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) if (road(x + dx, y + dy)) cells.push({ x: x + dx, y: y + dy, far: dx * dx + dy * dy });
+  const near = cells.sort((a, b) => a.far - b.far || a.y - b.y || a.x - b.x).slice(0, 4);
+  state.civilians = Array.from({ length: n }, (_, id) => {
+    const c = near[id % near.length], along = Math.round(((id * 0.618) % 1) * 200 - 100), east = road(c.x - 1, c.y) || road(c.x + 1, c.y), back = id % 3 === 0;
+    return { id, districtId: districtOwner[c.y * size + c.x], x: c.x, y: c.y, offX: east ? along : 0, offY: east ? 0 : along,
+      targetX: c.x, targetY: c.y, wander: 0, fleeTicks: 0, facing: east ? (back ? 4 : 0) : (back ? 2 : 6) };
+  });
+}
+
+const homeOf = (state, firmId) => { const hq = state.hqs.find((h) => h.firmId === firmId); return state.districts[districtAt(state, hq.cellX, hq.cellY)]; };
 const SCENES = {
+  crowd(state, firmId) {
+    const me = state.agents.find((a) => a.firmId === firmId && a.state === 1);
+    crowdRound(state, me.x >> 8, me.y >> 8);
+  },
   // It stands there: its round is this one cell.
   patrolAtDoor(state, firmId) {
     const { size, map } = state, hq = state.hqs.find((h) => h.firmId === firmId), cells = [];
@@ -27,6 +49,8 @@ const SCENES = {
   // As it is just after the last of three quick shots: the longest its button has to say.
   noCharge(state, firmId) { for (const a of state.agents) if (a.firmId === firmId) a.disruptorFullTick = state.tick + state.rules.combat.items.disruptor.refillTicks; },
   doorClear(state) { state.patrols = []; },
+  hotAtHome(state, firmId) { homeOf(state, firmId).heat = state.rules.detection.heat.max; },
+  coolAtHome(state, firmId) { homeOf(state, firmId).heat = 0; },
 };
 
 if (process.send) {

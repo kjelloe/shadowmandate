@@ -143,6 +143,7 @@ export function createSound({ tokens, t, panel = null, page = globalThis.documen
     fired: guard((slot) => { shotAt = now(); engine.play(["suppress", "shot.stun", "shot.sidearm"][slot] ?? "shot.sidearm"); }),
     // The mute of a shortcut: on or off, remembered like the button. Returns what it is now.
     toggle: guard(() => { change({ on: !settings.on }); relabel(); return settings.on; }),
+    behind: guard((pane) => engine.behind(pane)),
     stats,
   };
 }

@@ -11,7 +11,10 @@
   <section id="splash" class="screen">
     <canvas id="attract" aria-hidden="true"></canvas>
     <h1 id="wordmark" data-i18n="splash.title"></h1>
-    <pre id="splash-terminal"></pre>
+    <div id="splash-left">
+      <pre id="splash-terminal"></pre>
+      <p id="new-era" role="status" hidden></p>
+    </div>
     <p id="refused" role="alert" hidden></p>
     <div id="splash-buttons" class="row">
       <button id="drop-in" class="primary"></button>
@@ -64,6 +67,7 @@
 
   <section id="world" class="screen" hidden>
     <canvas id="view" tabindex="0" role="application" data-i18n-label="camera.picture"></canvas>
+    <div id="pane-shade" aria-hidden="true" hidden></div>
     <canvas id="minimap" width="180" height="180"></canvas>
     <!-- Words over the picture: what an aim line says, what a shot did. -->
     <div id="over-view" aria-hidden="true"></div>

@@ -154,6 +154,16 @@ export function firmLabel(content, view, firmId, t) {
 }
 
 // ── What happened to his city while he looked away ─────────────────────────
+// That a new era comes (Q185). `until` counts on the page's own steady clock, as `now` does (session.js). A day is the
+// operator's day wherever it is read, an hour is the reader's.
+export function newEraLine(era, now, t, language, timeZone = undefined) {
+  if (!era || now >= era.until) return "";
+  const tongue = language === "en" ? "en-GB" : language, zone = era.isDay ? "UTC" : timeZone;
+  const parts = (what) => new Intl.DateTimeFormat(tongue, { ...what, timeZone: zone }).format(new Date(era.at));
+  const day = parts({ weekday: "long", day: "numeric", month: "long" });
+  return era.isDay ? t("splash.newEraDay", day) : t("splash.newEraHour", day, parts({ hour: "2-digit", minute: "2-digit", timeZoneName: "short" }));
+}
+
 // Above everything else on the splash, until he lands again.
 export function sortieLostLines(briefing, t) {
   return briefing?.sortieLost ? [t("splash.sortieLost"), ""] : [];

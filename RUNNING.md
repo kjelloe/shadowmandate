@@ -23,6 +23,7 @@ All of them are variables of the environment.
 | `SAVE_SECONDS` | 60 | How often it is saved; at least 1 |
 | `CODE_KEY_PATH` | `<ledger file>.key` | The secret behind the recovery codes, made at the first start |
 | `SEAT_SECRET` | random at each start | Which Firms are an AI's is drawn from it. For tests and gates only; on a public server leave it out, or keep it like a password. At least 16 characters |
+| `NEW_ERA_AT` | nothing | When a new era comes: a day (`2027-01-06`) or an hour with its time zone (`2027-01-06T19:00+01:00`). Until then the splash says that sorties end, and what stays. A day is over at midnight UTC |
 | `TICK_MS` | 100 | Milliseconds from one tick to the next, 1 to 60000. Pacing only; the gates run slower. Leave it out on a public server |
 | `STREET_ATTACKS` | from `data/season.json`, now on | `on` or `off`: whether Firms may attack each other's agents in the street. The splash and City Info show it, and a new season keeps it |
 | `IDENTITIES_PER_ADDRESS` | 4 | New players from one address in 24 hours |
@@ -385,7 +386,8 @@ npm run deploy -- --go
    back, with ledger and world from the copy**. What was played on the new one meanwhile is in `ledger.replaced-<time>/`.
 
 Whoever is in the city stays there. **A new era (`data/ruleset.json`) ends every sortie in the field**, with its cache; banks, upgrades, tiers, Firms, the city's
-streets and the day of the season stay, and whoever was there is told on the splash. If somebody is in the city such a deploy does not go on without
+streets and the day of the season stay, and whoever was there is told on the splash. Announce it the day before: `NEW_ERA_AT` in `server.env`, then stop and start
+the unit, which ends no sortie. Take the line out before the deploy that brings the era. If somebody is in the city such a deploy does not go on without
 one of these:
 
 ```bash
@@ -476,6 +478,7 @@ SEED=4711 node debugging/sm_systems.mjs   # what actually fires in a run
 node tools/sm_worldday.mjs 12             # AI world-day metrics as CSV
 node debugging/dbg_feel.mjs               # what fills a street picture; can you see yourself
 node debugging/dbg_look_set.mjs           # has the pinned look (debugging/look/) moved?
+node debugging/dbg_crowd.mjs              # what people in the street cost to draw: calls, frame times
 node debugging/dbg_controls.mjs           # the controls and notices of PL-0b, photographed
 node debugging/dbg_layout.mjs             # every state on four phone screens: pictures, and what covers what
 node debugging/dbg_hand.mjs               # a drawn weapon, its aim lines, a shot, photographed

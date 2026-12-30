@@ -27,7 +27,7 @@ import {
 } from "./hand.js";
 import {
   rescueCommand, captureCommand, capturePress, cancelEvacCommand, abandonCommand, raidLine, pactRows,
-  downPanel, downLine, surrenderPress, pactLine, alarmLine, createAlarmWatch, standoffAnswer, hotDistricts, contestedLine, firmLabel, newSeasonLines, sortieLostLines, firmNewsLines,
+  downPanel, downLine, surrenderPress, pactLine, alarmLine, createAlarmWatch, standoffAnswer, hotDistricts, contestedLine, firmLabel, newSeasonLines, sortieLostLines, newEraLine, firmNewsLines,
 } from "./controls.js";
 import { createAttract } from "./attract.js";
 import { createSound } from "./sound.js";
@@ -38,7 +38,7 @@ import { createKeyMark, openIn, targetAfter } from "./keymark.js";
 import { whereIs, placeText, wayText, offerPlaces, secondsFor, timeText } from "./places.js";
 import { STEPS, STEP_ORDER, createSteps } from "./steps.js";
 import { createKeyHints } from "./keyhints.js";
-import { pictureShift, arrowPlace, createWayInWords } from "./panes.js";
+import { paneShade, pictureShift, arrowPlace, createWayInWords } from "./panes.js";
 import { isLate } from "./smooth.js";
 
 const $ = (sel) => document.querySelector(sel), root = document.documentElement;
@@ -135,9 +135,15 @@ function arrange() {
   // Behind something modal there is nothing to press, by finger or by Tab.
   $("#splash").inert = city;
   const boxOf = (id) => { const { left, right, top, bottom } = $(id).getBoundingClientRect(); return { left, right, top, bottom }; };
-  const pane = inWorld && open.length ? boxOf(`#${open[0]}`) : null;
+  // Where it will stand: it is still coming in, a few pixels below its place.
+  const placeOfPane = ({ offsetLeft: left, offsetTop: top, offsetWidth, offsetHeight }) => ({ left, top, right: left + offsetWidth, bottom: top + offsetHeight });
+  const pane = inWorld && open.length ? placeOfPane($(`#${open[0]}`)) : null;
   const at = pictureShift({ width: innerWidth, height: innerHeight, left: pane ? boxOf("#hud-left").right : 0, pane });
   renderer?.shiftPicture(at.x, at.y, pane);
+  const shade = paneShade({ width: innerWidth, height: innerHeight, at, pane }), dark = $("#pane-shade");
+  dark.hidden = !shade;
+  if (shade) { for (const k of ["left", "top", "width", "height"]) dark.style[k] = `${shade[k]}px`; dark.style.setProperty("--reach", `${shade.reach}px`); }
+  sound.behind(!!pane);
   $("#objective-arrow").style.translate = `${at.x}px ${at.y}px`;
   arrowMiddle = { x: innerWidth / 2 + at.x, y: innerHeight / 2 + at.y };
   hudReadAt = pageReadAt = 0;
@@ -258,6 +264,14 @@ function showConnection(s) {
   clearInterval(zoneTimer);
   if (lost) $("#zone-hint").textContent = t("offline.short"); else askForZones();
 }
+// A splash that is left open hears nothing from a city that sleeps, so it looks for itself.
+function sayNewEra() {
+  const text = newEraLine(session.newEra, performance.now(), t, document.documentElement.lang);
+  $("#new-era").hidden = !text;
+  if ($("#new-era").textContent !== text) $("#new-era").textContent = text;
+}
+setInterval(sayNewEra, 1000);
+
 // Why the splash does not let him in: `door`, no seat; `sentBack`, the drop zones were
 // refused. The second is over when he tries again.
 let door = null, sentBack = null;
@@ -292,6 +306,7 @@ session.onChange((s, events) => {
   const noLanding = (events ?? []).find((e) => e.type === "rejected");
   if (noLanding && !$("#dropzone").hidden) { sentBack = noLanding.reason; clearInterval(zoneTimer); show("splash"); }
   sayRefused();
+  sayNewEra();
   answered();
   if (!s.view) return;
   if ((events ?? []).some((e) => e.type === "dropZonesReady")) { zonesAsked = false; if (!$("#dropzone").hidden) showZonePicker(); }
@@ -406,6 +421,7 @@ session.onChange((s, events) => {
     quarter: renderer?.quarter() ?? 0,
     panned: renderer?.isPanned() ?? false,
     cells: renderer?.inspect().shownCells ?? null,
+    calls: renderer?.inspect().renderer.info.render.calls ?? null,
   });
   // CF-8: where he is drawn, and where a place near him is, so that a gate can say
   // whether something lies over either.
@@ -1555,15 +1571,17 @@ let capturedSignature = "";
 // what a screen reader listens to may be built anew for that. It has its room from the start, so
 // that no button slides away under a finger.
 const doorNote = Object.assign(document.createElement("div"), { id: "captured-door", role: "status" });
-function writeDoor(atDoor) {
-  const text = atDoor ? t("captured.patrolAtDoor") : "";
+const DOOR_REASONS = { patrolAtDoor: "captured.patrolAtDoor", hotAtDoor: "captured.hotAtDoor" };
+const doorText = (sit) => Object.keys(DOOR_REASONS).filter((why) => sit[why]).map((why) => t(DOOR_REASONS[why])).join(" ");
+function writeDoor(sit) {
+  const text = sit?.canBail ? doorText(sit) : "";
   if (doorNote.textContent !== text) doorNote.textContent = text;
 }
 function keepRoomForDoor(canBail) {
   const was = doorNote.textContent;
   doorNote.style.minHeight = "";
   if (!canBail) return;
-  doorNote.textContent = t("captured.patrolAtDoor");
+  doorNote.textContent = doorText({ patrolAtDoor: true, hotAtDoor: true });
   doorNote.style.minHeight = `${doorNote.getBoundingClientRect().height}px`;
   doorNote.textContent = was;
 }
@@ -1573,13 +1591,13 @@ function renderCaptured(view) {
   if (!sit) {
     if (!panel.hidden) { panel.hidden = true; if (byKey && focusIsLost()) focusOn("#view"); }
     capturedSignature = "";
-    writeDoor(false);
+    writeDoor(null);
     return;
   }
   // On the panel, not on its first button: Enter was perhaps meant for something else.
   if (panel.hidden) { panel.hidden = false; if (byKey) focusOn(panel); }
   const signature = `${sit.heldCount}:${sit.bailCost}:${sit.canBail}:${sit.canRedrop}:${sit.redropCost}:${sit.canPullOut}:${sit.evacRunning}`;
-  if (signature === capturedSignature) { writeDoor(sit.canBail && sit.patrolAtDoor); return; }
+  if (signature === capturedSignature) { writeDoor(sit); return; }
   capturedSignature = signature;
 
   $("#captured-where").textContent = sit.cellX >= 0
@@ -1623,7 +1641,7 @@ function renderCaptured(view) {
   const bail = option("captured.bail", view.bank > 0 ? "captured.bailNote" : "captured.bailBroke", sit.canBail, sit.bailCost, () => {
     if (held) session.send({ type: 33, agentId: held.id, firmId: session.firmId });
   });
-  bail.text.append(doorNote);
+  bail.text.after(doorNote);
   bail.go.setAttribute("aria-describedby", doorNote.id);
   keepRoomForDoor(sit.canBail);
   // Q48: bring in a replacement without leaving the field. Listed second

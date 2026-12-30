@@ -165,7 +165,7 @@ in picture 6 for a security beam: it is the mark of the objective. It takes the 
 | **NV-4** | Signs and accents | Large wall signs, one to a block; strips over doors, at crossings, in compounds; roofs; hologram | L | New limits of colour, measured inside each district; `loudness.js` fitted again |
 | **NV-5** | Moments | Ship, shot, hit | S | The one who fired is still seen in every frame |
 | **NV-6** | Air and green | Mist, shrubs, sway, perhaps smog shadows | M | Nobody hidden: contrast of people in mist as without |
-| **NV-7** | The page | Edge, darkening behind the board, quieter behind a panel | S | `ui` and `mobile` |
+| **NV-7** | The page (**built 2026-12-30**) | Edge, darkening behind the board, quieter behind a panel | S | `ui` and `mobile` |
 
 **Order.** Section 7. After
 NV-3 the look is shown to the owner and pinned again; after NV-4 once more. NV-5 to NV-7 in any order. None of it holds up

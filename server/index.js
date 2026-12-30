@@ -45,7 +45,7 @@ function orStop(begin) {
 }
 
 const rules = loadRuleset();
-const { port: PORT, listen: LISTEN, seed: SEED, size: SIZE, tickMs: TICK_MS } = orStop(() => serverSettings(process.env));
+const { port: PORT, listen: LISTEN, seed: SEED, size: SIZE, tickMs: TICK_MS, newEra: NEW_ERA } = orStop(() => serverSettings(process.env));
 const COMMIT = orStop(() => commitName(process.env, ROOT));
 const LIMITS = orStop(() => serverLimits(rules, process.env));
 const STREET_ATTACKS = orStop(() => streetAttacksSetting(rules, process.env.STREET_ATTACKS));
@@ -69,7 +69,7 @@ const worlds = new Map();
 function getWorld(id) {
   if (!worlds.has(id)) {
     const world = new World({ id, seed: SEED, size: SIZE, rules, ledger, streetAttacks: STREET_ATTACKS, seatSecret: SEAT_SECRET,
-      saves: new SaveFile(PATHS.world), saveSeconds: LIMITS.saveSeconds, keptDays: LIMITS.firmKeptDays, tickMs: TICK_MS,
+      saves: new SaveFile(PATHS.world), saveSeconds: LIMITS.saveSeconds, keptDays: LIMITS.firmKeptDays, tickMs: TICK_MS, newEra: NEW_ERA,
       calendar, now: () => calendar.now(), steady });
     worlds.set(id, world);
     if (world.sleepingSince === null) world.start();      // somebody's agent is in the city

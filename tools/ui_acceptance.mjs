@@ -505,6 +505,15 @@ async function aWeapon(tools) {
   await pressHand(DISRUPTOR);
   await until(() => hand(DISRUPTOR), (x) => x.drawn === 0);
 
+  // --- forty people about him (CF-14) -------------------------------------
+  const CALLS = 120;                     // specs/10, 7.3
+  const street = () => evalT(() => ({ people: window.__smView.civilians.length, calls: window.__smCamera().calls, frames: window.__smFrames }), undefined, "count what is drawn");
+  const quiet = await street();
+  await askFor(server.proc, "crowd", await evalT(() => window.__smDebug.firmId, undefined, "his Firm"));
+  const arrived = await until(street, (x) => x.people >= 30), crowded = await until(street, (x) => x.frames > arrived.frames + 2);
+  check("forty people in the street cost at most twelve draw calls more, and the picture stays under its limit",
+    crowded.people >= 30 && crowded.calls > 0 && crowded.calls <= quiet.calls + 12 && crowded.calls <= CALLS, JSON.stringify({ quiet, crowded }));
+
   // Off he goes, for the shot at the end of this gate: a rival who comes to his
   // HQ is attacking it, and that ends the rival's own protection.
   const HQ_AWAY = 7;
@@ -922,8 +931,15 @@ async function downAndBack(tools) {
   await askFor(server.proc, "doorClear", firm);
   atDoor = await until(door, (x) => !x.said, 40);
   check("it goes away when the door is clear, and no button has moved under his finger", !atDoor.said && atDoor.same && atDoor.top === stoodAt && movedTo === stoodAt, JSON.stringify({ stoodAt, movedTo, ...atDoor }));
+  await askFor(server.proc, "hotAtHome", firm);
+  atDoor = await until(door, (x) => x.said, 40);
+  check("a district that is too hot is said there as well, and he may pay all the same", /too hot/i.test(atDoor.said) && !/patrol is near/i.test(atDoor.said) && !atDoor.off && atDoor.same, JSON.stringify(atDoor));
   await askFor(server.proc, "patrolAtDoor", firm);
-  await until(door, (x) => x.said, 40);
+  atDoor = await until(door, (x) => /patrol is near/i.test(x.said), 40);
+  check("both reasons are said together, and still no button has moved", /too hot/i.test(atDoor.said) && /patrol is near/i.test(atDoor.said) && atDoor.top === stoodAt, JSON.stringify({ stoodAt, ...atDoor }));
+  await askFor(server.proc, "coolAtHome", firm);
+  atDoor = await until(door, (x) => !/too hot/i.test(x.said), 40);
+  check("the heat goes and the patrol is still said", /patrol is near/i.test(atDoor.said) && !/too hot/i.test(atDoor.said), JSON.stringify(atDoor));
   await evalT(() => document.querySelector("#captured-options button:not(:disabled)").click(), undefined, "pay bail");
   fallen = await until(floor, (x) => !x.custody && x.stance, 60);
   await askFor(server.proc, "doorClear", firm);
@@ -1004,7 +1020,7 @@ async function downAndBack(tools) {
 }
 
 async function theServerStops(tools) {
-  const { check, server, page, until, land } = await playerOn(tools);
+  const { check, server, newContext, page, until, land } = await playerOn(tools);
   const { firm } = await land();
   // --- the server stops and starts under his feet (D80/Q108) --------------
   const { restart } = server;
@@ -1043,6 +1059,26 @@ async function theServerStops(tools) {
   const lost = await until(async () => ({ text: await read("splash-terminal"), ...await place() }), (x) => x.screen === "splash" && /BEGIN AGAIN/.test(x.text), 200);
   check("when the city had to begin again the page says that the sortie is lost, on the splash",
     lost.screen === "splash" && /BEGIN AGAIN/.test(lost.text) && lost.text.includes(name), JSON.stringify(lost));
+
+  // --- a new era is on its way (Q185) -------------------------------------
+  const said = (on) => on.evaluate(() => { const el = document.getElementById("new-era"); return el?.checkVisibility() ? el.textContent : ""; });
+  check("no new version is announced where the operator has named none", await said(page) === "", await said(page));
+  const announce = (at) => restart(() => { server.env.NEW_ERA_AT = at; });
+  const inDays = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10), dayIn = (tongue, day) => new Intl.DateTimeFormat(tongue, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(day));
+  const soon = inDays(3);
+  await announce(soon);
+  const news = await until(() => said(page), (x) => x, 200);
+  check("a new version is announced on the splash: when, that sorties end, and what stays",
+    news.includes(dayIn("en-GB", soon)) && /sorties/i.test(news) && ["bank", "tier", "upgrades"].every((w) => news.toLowerCase().includes(w)), news);
+  const theirs = await (await newContext({ locale: "nb-NO" })).newPage();
+  await theirs.goto(server.url);
+  const nytt = await until(() => said(theirs), (x) => x, 200);
+  check("and in Norwegian", nytt.includes(dayIn("nb-NO", soon)) && /tokt/i.test(nytt) && ["bank", "nivå", "oppgraderinger"].every((w) => nytt.toLowerCase().includes(w)), nytt);
+  await theirs.close();
+  await announce(`${new Date(Date.now() + 14000).toISOString().slice(0, 19)}Z`);
+  const hour = await until(() => said(page), (x) => / at \d\d:\d\d/.test(x), 200);
+  const over = await until(() => said(page), (x) => !x, 250);
+  check("with an hour it says the hour, and nothing any more when that has come", / at \d\d:\d\d/.test(hour) && over === "", JSON.stringify({ hour, over }));
 }
 
 // A sortie without a pointer (CF-9, D86/Q145): nothing but `page.keyboard` touches the page.
@@ -1192,8 +1228,14 @@ async function keysOnly(tools) {
   x = await until((y) => y.drawn === 0 && y.mark === null, 20);          // the frame goes with the next view
   check("5 again puts it away", x.drawn === 0 && x.mark === null, say(x));
 
+  const steppedBack = () => page.evaluate(() => { const el = document.getElementById("pane-shade"), r = el.getBoundingClientRect(), p = document.getElementById("cityinfo").getBoundingClientRect(), him = window.__smFigure();
+    return { shown: el.checkVisibility(), off: [r.left - p.left, r.top - p.top, r.right - p.right, r.bottom - p.bottom].map((d) => Math.round(d * 10) / 10), reach: parseFloat(el.style.getPropertyValue("--reach")), him, left: p.left }; });
+  const before_ = await steppedBack();
   await key("i");
   const opened = await read();
+  let dark = await steppedBack();
+  for (let i = 0; i < 40 && !(dark.left - dark.reach > dark.him?.right && dark.off.every((d) => Math.abs(d) <= 1)); i++) { await sleep(150); dark = await steppedBack(); }      // the pane comes in, the city moves over
+  check("the city is darker round City Info, and not as far as where he stands", !before_.shown && dark.shown && dark.off.every((d) => Math.abs(d) <= 1) && dark.reach > 10 && dark.left - dark.reach > dark.him.right, say([before_, dark]));
   await key("ArrowRight");
   const tab = await page.evaluate(() => document.querySelector("#city-tabs [aria-selected=true]").textContent);
   await key("ArrowLeft");
@@ -1213,7 +1255,7 @@ async function keysOnly(tools) {
   check("J twice gives the job up", await page.evaluate(() => window.__smView.active.length) === 0);
   await key("Escape");
   x = await read();
-  check("Esc closes it and gives the picture the focus back", !x.city && x.focus === "view", say(x));
+  check("Esc closes it and gives the picture the focus back, and its light", !x.city && x.focus === "view" && !(await steppedBack()).shown, say(x));
 
   await askFor(server.proc, "standoff", x.firm);
   await until((y) => y.standoff);                          // and at once, while it is still shut for a finger

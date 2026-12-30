@@ -56,9 +56,14 @@ test("a free port is free, and a taken one says by whom and what to do", async (
 });
 
 test("a gate with several servers asks for the port of each", async (t) => {
-  const other = createServer((req, res) => res.end(""));
+  // The one before it has to be free, and on a busy machine it may be somebody else's.
+  let other, port;
+  do {
+    if (other) await stop(other);
+    other = createServer((req, res) => res.end(""));
+    port = await listen(other);
+  } while (await portTaken(port - 1, "UI_PORT", 100));
   t.after(() => stop(other));
-  const port = await listen(other);
   const ask = (from, many) => new Promise((done) => execFile(process.execPath, ["--input-type=module", "-e",
     `import { claimPort } from ${JSON.stringify(join(ROOT, "tools/port.mjs"))}; await claimPort(${from}, "UI_PORT", ${many}); console.log("free");`], (e, out, err) => done(`${e?.code ?? 0} ${out}${err}`)));
   assert.match(await ask(port - 1, 1), /^0 free/);

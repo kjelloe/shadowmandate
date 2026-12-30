@@ -312,12 +312,12 @@ test("SCENE: everybody on foot stands on a patch of shade", async () => {
   const shades = (view) => {
     stage.draw(view);
     let n = 0;
-    stage.scene.traverseVisible((o) => { if (o.isMesh && o.material.alphaMap && o.geometry.type === "CircleGeometry") n++; });
+    stage.scene.traverseVisible((o) => { if (o.isMesh && o.material.alphaMap && o.geometry.type === "CircleGeometry") n += o.isInstancedMesh ? o.count : 1; });
     return n;
   };
   assert.equal(shades(streetView(SIZE)), 0);
   assert.equal(shades(streetView(SIZE, {
-    agents: [operative(4, 4)], civilians: [{ id: 1, x: 6, y: 6, offX: 0, offY: 0, facing: 0, fleeing: 0 }],
+    agents: [operative(4, 4)], civilians: [{ id: 1, x: 5, y: 4, offX: 0, offY: 0, facing: 0, fleeing: 0 }],
   })), 2);
 });
 
@@ -325,7 +325,7 @@ test("SCENE: the street lamps' light fades by day", async () => {
   const stage = await openScene({ tiles: street(), size: SIZE });
   const glow = () => {
     let sum = 0;
-    stage.scene.traverse((o) => { if (o.isInstancedMesh && o.material.alphaMap) sum += o.material.opacity; });
+    stage.scene.traverse((o) => { if (o.isInstancedMesh && o.material.alphaMap && o.userData.role !== "shade") sum += o.material.opacity; });
     return sum;
   };
   const settle = (night) => { for (let i = 0; i < 80; i++) stage.draw(streetView(SIZE, { night }), 0.25); return glow(); };

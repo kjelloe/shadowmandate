@@ -497,11 +497,13 @@ test("SCENE: stunned means arcs, and they end with it", async () => {
 
 test("SCENE: umbrellas go up in the rain, one at most for each passer-by who is drawn", async () => {
   const stage = await openScene(street());
-  const people = Array.from({ length: 12 }, (_, i) => ({ id: i + 1, x: i + 2, y: 8, facing: 0, fleeing: i === 0 ? 1 : 0 }));
+  const people = Array.from({ length: 12 }, (_, i) => ({ id: i + 1, x: 11 + (i % 3), y: 8, facing: 0, fleeing: i === 0 ? 1 : 0 }));
   const up = (rain, civilians) => {
     stage.client.stage({ rain });
     stage.draw(streetView(SIZE, { agents: [operative(12, 8)], civilians }));
-    return stage.people("umbrella").length;
+    let n = 0;
+    stage.scene.traverseVisible((o) => { if (o.userData.role === "umbrella") n += o.count; });
+    return n;
   };
   assert.equal(up(0, people), 0);
   const open = up(1, people);

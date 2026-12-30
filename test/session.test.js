@@ -202,3 +202,14 @@ test("a Firm that is another than last time is news, and says whether the season
   sockets.at(-1).say({ type: "seasonRotated", closed: { season: 2 }, opened: {} });
   assert.equal(come(1, 3), null, "the end of the season has told him");
 });
+
+test("every view knows which cells are whose, from the welcome on, and forgets it with the city", (t) => {
+  const { session, sockets } = connected(t), seen = [], say = (msg) => sockets[0].say(msg);
+  session.onChange((s) => seen.push(s.view?.districtOwner));
+  say({ type: "view", view: { tick: 2 }, events: [] });
+  say({ type: "welcome", firmId: 3, token: "mine", view: { tick: 3 }, districtMap: { owner: [0, 1], traits: [] } });
+  say({ type: "view", view: { tick: 4 }, events: [] });
+  say({ type: "dropZones", zones: [], districtMap: { owner: [1, 1], traits: [] } });
+  say({ type: "seasonRotated", closed: { season: 1 }, opened: {} });
+  assert.deepEqual(seen, [null, [0, 1], [0, 1], [1, 1], undefined]);
+});

@@ -85,7 +85,7 @@
   "carGlass": "#141A22",
   "headlight": "#F4E2B4",
   "taillight": "#FF2F5A",
-  "streetwear": ["#2E3440", "#3A2E33", "#30382E", "#40352A", "#2B2B30"]
+  "streetwear": ["#4A2A30", "#323D2A", "#463724", "#3B2F47"]
  },
  "note_firms": "S15 palettes. Firm identity is carried by COLOUR AND SYMBOL together — colour alone fails for a colourblind player, which is the same reason the 7a silhouette pass exists.",
  "firms": [
@@ -571,10 +571,11 @@
   "menuDim": "#6E7C8C",
   "dialogInk": "#E8E6E0"
  },
- "note_sound": "Sound (CF-5, specs/10 3.11), made in code: no file, nothing recorded. defaults: levels 0 to 1 as on the sliders, squared for the ear; quiet: what is left of the city under the quiet setting. fadeIn: seconds the city takes to come up when it starts or comes back. voices, loops: the most that sound at once. limiter: trim takes back the gain the compressor adds. reach: cells from the middle of the picture to silence. steps: loudness by stance in the order of data/agents.json noiseRadius; one number for everybody else, because their stance is not in the view. bed: what sounds all the time, per district by day and night; far: small noises on the world's clock, every so many ticks, a share of them left out. sounds: bus, priority (the lowest gives way), gain, vary (share of pitch), parts. A part: wave with hz [from, to] or noise (white, pink, brown); filter [kind, hz, q, to]; at, attack, hold, decay, glide in seconds; in a loop no envelope but wobbles { of: hz | gain | filter, hz, depth }. debugging/dbg_sound.mjs measures them all.",
+ "note_sound": "Sound (CF-5, specs/10 3.11), made in code: no file, nothing recorded. defaults: levels 0 to 1 as on the sliders, squared for the ear; quiet: what is left of the city under the quiet setting; behindPane: while he reads in a pane. fadeIn: seconds the city takes to come up when it starts or comes back. voices, loops: the most that sound at once. limiter: trim takes back the gain the compressor adds. reach: cells from the middle of the picture to silence. steps: loudness by stance in the order of data/agents.json noiseRadius; one number for everybody else, because their stance is not in the view. bed: what sounds all the time, per district by day and night; far: small noises on the world's clock, every so many ticks, a share of them left out. sounds: bus, priority (the lowest gives way), gain, vary (share of pitch), parts. A part: wave with hz [from, to] or noise (white, pink, brown); filter [kind, hz, q, to]; at, attack, hold, decay, glide in seconds; in a loop no envelope but wobbles { of: hz | gain | filter, hz, depth }. debugging/dbg_sound.mjs measures them all.",
  "sound": {
   "defaults": {"on": true, "master": 0.7, "ambience": 0.7, "effects": 0.85, "interface": 0.7, "quiet": false, "music": false},
   "quiet": 0.3,
+  "behindPane": 0.45,
   "headroom": 2,
   "fadeIn": 1.2,
   "voices": 16,

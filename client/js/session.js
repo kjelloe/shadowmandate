@@ -24,6 +24,7 @@ export function createRemoteSession({ url }) {
     view: null,
     firmId: null,
     briefing: null,
+    newEra: null,        // when the operator brings a new version: { at, isDay, until }
     connected: false,
     lost: false,         // from losing the connection until the welcome that brings it back
     elsewhere: false,    // from losing the seat until the welcome that gives it back
@@ -71,7 +72,11 @@ export function createRemoteSession({ url }) {
     },
   };
 
-  const emit = (events = []) => { for (const fn of listeners) fn(session, events); };
+  const emit = (events = []) => {
+    // The view says how hot each district is, the welcome which cells are its own.
+    if (session.view) session.view.districtOwner = session.districtMap?.owner ?? null;
+    for (const fn of listeners) fn(session, events);
+  };
 
   function claimRefused(reason) {
     if (!claiming) return false;
@@ -137,6 +142,7 @@ export function createRemoteSession({ url }) {
           noteFirm(msg);
           session.firmId = msg.firmId;
           session.briefing = msg.briefing;
+          session.newEra = msg.briefing?.newEra ? { ...msg.briefing.newEra, until: performance.now() + msg.briefing.newEra.leftMs } : null;
           session.view = msg.view;
           if (msg.tiles) session.tiles = msg.tiles;
           if (msg.districtMap) session.districtMap = msg.districtMap;

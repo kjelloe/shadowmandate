@@ -20,11 +20,12 @@ export function writeSoundSettings(storage, settings) {
   try { storage.setItem(SOUND_KEY, JSON.stringify(settings)); } catch { /* private window: it lasts as long as the page */ }
 }
 
-// How loud each bus is. Quiet lowers the city and leaves what tells the player something.
-export function busGains(settings, { quiet, headroom }) {
+// How loud each bus is. Quiet lowers the city and leaves what tells the player something. So does
+// a pane he reads in, `behind` which the city lies then.
+export function busGains(settings, { quiet, behindPane, headroom }, behind = false) {
   return {
     master: settings.on ? settings.master ** 2 * headroom : 0,
-    ambience: settings.ambience ** 2 * (settings.quiet ? quiet : 1),
+    ambience: settings.ambience ** 2 * (settings.quiet ? quiet : behind ? behindPane : 1),
     effects: settings.effects ** 2,
     interface: settings.interface ** 2,
   };

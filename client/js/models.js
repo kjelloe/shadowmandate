@@ -39,8 +39,13 @@ export function heatDisplay(view, districtId) {
   return { band: d.heatBand, exact: d.heat >= 0 ? d.heat : null };
 }
 
+// Which district a cell is of. The page is told with the welcome, and has it on every view
+// (session.js). Without that map it is the nearest core, which beside a border is now and then
+// the neighbour's: 108 of the 4096 cells of city 4711.
 export function districtUnder(view, cellX, cellY) {
   if (!view?.districts?.length) return null;
+  const mine = view.districtOwner?.[cellY * view.size + cellX];
+  if (mine !== undefined) return view.districts.find((d) => d.id === mine) ?? null;
   let best = null, bestD = Infinity;
   for (const d of view.districts) {
     const dist = Math.abs(d.coreX - cellX) + Math.abs(d.coreY - cellY);
@@ -217,6 +222,7 @@ export function captureSituation(view) {
     canPullOut: !!view.hq && !view.hq.evacActive,
     evacRunning: !!view.hq?.evacActive,
     patrolAtDoor: patrolAtDoor(view),
+    hotAtDoor: hotAtDoor(view),
   };
 }
 
@@ -226,6 +232,16 @@ export function captureSituation(view) {
 export const DOOR_CLEAR = 8;
 const patrolAtDoor = ({ hq, patrols }) => !!hq && (patrols ?? []).some((p) => !p.disabled
   && Math.abs(p.x - hq.cellX) + Math.abs(p.y - hq.cellY) < DOOR_CLEAR);
+
+// The other reason for which an AI Firm waits: a district where patrols take whoever is burned
+// (`arrest.burnedAtHeat` in data/detection.json). The view says a lockdown to everybody; that a
+// tense district has come this far it says only to a Firm that has paid for the number (D20).
+export const TOO_HOT = 3;
+const LOCKDOWN = 2;
+function hotAtDoor(view) {
+  const district = view.hq && districtUnder(view, view.hq.cellX, view.hq.cellY);
+  return !!district && (district.heatBand === LOCKDOWN || district.heat >= TOO_HOT);
+}
 
 // PLAYTEST 13 (finding 1): "shouldn't re-spray shops be visible on the map as a
 // place of interest all the time?" They should. Until now a cover shop appeared
@@ -1237,21 +1253,16 @@ export function districtsPanel(view) {
     if ((h.heldOwn ?? []).length) held.add(`${h.cellX},${h.cellY}`);
   }
   const hqAt = view?.hq ? `${view.hq.cellX},${view.hq.cellY}` : null;
-  const nearest = (cx, cy) => {
-    // Districts are reported by their CORE, so "which district is this cell in"
-    // is answered the same way districtUnder does it — one rule, not two.
-    const d = districtUnder(view, cx, cy);
-    return d ? d.id : -1;
-  };
+  const districtOf = (cx, cy) => districtUnder(view, cx, cy)?.id ?? -1;
   return (view?.districts ?? []).map((d) => {
     const offers = (view?.board?.contracts ?? []).filter((c) => {
       const site = (view.sites ?? []).find((s) => s.id === c.siteId);
-      return site && nearest(site.cellX, site.cellY) === d.id;
+      return site && districtOf(site.cellX, site.cellY) === d.id;
     }).length;
     let holds = 0;
     for (const key of held) {
       const [x, y] = key.split(",").map(Number);
-      if (nearest(x, y) === d.id) holds++;
+      if (districtOf(x, y) === d.id) holds++;
     }
     return {
       id: d.id,
@@ -1260,7 +1271,7 @@ export function districtsPanel(view) {
       heatKey: HEAT_KEYS[d.heatBand | 0] ?? HEAT_KEYS[0],
       heatExact: d.heat >= 0 ? d.heat : null,
       offers,
-      hasHq: !!hqAt && nearest(view.hq.cellX, view.hq.cellY) === d.id,
+      hasHq: !!hqAt && districtOf(view.hq.cellX, view.hq.cellY) === d.id,
       holdsYours: holds > 0,
     };
   });

@@ -93,13 +93,13 @@ process.on("exit", () => { for (const proc of running) proc.kill("SIGTERM"); });
 for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => process.exit(1));
 
 // The shipped server on a ledger that is thrown away, with an ear for tools/stage.mjs and stage_door.mjs.
-// `proc` is another one after `restart`. `fail` hears of it when it ends by itself.
+// `proc` is another one after `restart`, which starts it with what `env` holds then. `fail` hears of it when it ends by itself.
 export async function serve({ port, env = {}, fail = () => {} }) {
   const dir = mkdtempSync(join(tmpdir(), "sm-gate-")), log = [];
-  const word = ownWord(), asked = new WeakSet(), server = { proc: null, dir, url: `http://127.0.0.1:${port}`, stop, restart };
+  const word = ownWord(), asked = new WeakSet(), server = { proc: null, dir, env, url: `http://127.0.0.1:${port}`, stop, restart };
   async function start() {
     const proc = server.proc = spawn(process.execPath, ["--import", "./tools/stage_door.mjs", "server/index.js"], {
-      env: { ...process.env, PORT: String(port), SEED: "4711", SIZE: "64", ...env, COMMIT: word, LEDGER_PATH: join(dir, "ledger.json") },
+      env: { ...process.env, PORT: String(port), SEED: "4711", SIZE: "64", ...server.env, COMMIT: word, LEDGER_PATH: join(dir, "ledger.json") },
       stdio: ["ignore", "pipe", "pipe", "ipc"],
     });
     running.add(proc);

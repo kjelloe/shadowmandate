@@ -21,6 +21,19 @@ function listenAddress(env) {
   return env.LISTEN;
 }
 
+// When a new era comes, for the splash (Q185): a day, or an hour with its time zone. A day is over
+// when it is over in UTC.
+const DAY = /^\d{4}-\d\d-\d\d$/, HOUR = /^(\d{4}-\d\d-\d\d)T\d\d:\d\d(?::\d\d)?(?:Z|[+-]\d\d:\d\d)$/, DAY_MS = 86_400_000;
+function newEra({ NEW_ERA_AT: set }) {
+  if (!set) return null;
+  const isDay = DAY.test(set), day = isDay ? set : HOUR.exec(set)?.[1], at = Date.parse(set), first = Date.parse(day);
+  // 30 February is a day in March to Date.parse.
+  if (!(at >= 0 && first >= 0) || new Date(first).toISOString().slice(0, 10) !== day) {
+    throw new Error(`NEW_ERA_AT must be a day such as 2027-01-06, or an hour with its time zone such as 2027-01-06T19:00+01:00, not "${set}"`);
+  }
+  return { at, isDay, over: isDay ? at + DAY_MS : at };
+}
+
 export function serverSettings(env) {
   const size = wholeNumber(env, "SIZE", 64);
   if (size !== 64 && size !== 128) throw new Error(`SIZE must be 64 or 128, not "${env.SIZE}"`);
@@ -32,5 +45,6 @@ export function serverSettings(env) {
     // 10 Hz. Pacing only, for gates and tests: the reducer counts ticks and reads no
     // clock, so another rate changes no outcome.
     tickMs: wholeNumber(env, "TICK_MS", 100, { least: 1, most: 60_000 }),
+    newEra: newEra(env),
   };
 }

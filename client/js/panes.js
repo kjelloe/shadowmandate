@@ -16,6 +16,16 @@ export function pictureShift({ width, height, left = 0, pane = null }) {
   return { x: 0, y: Math.round(Math.min(0, pane.top - ABOVE - height / 2)) };
 }
 
+// How far the city is darkened round a pane (NV-7): most of the way to him and no further, because
+// whoever comes for him has to be seen. `at`: where he stands, from the middle.
+const SHADE_MOST = 120, SHADE_CLEAR = 40, SHADE_SHARE = 0.7;
+export function paneShade({ width, height, at, pane }) {
+  if (!pane) return null;
+  const x = width / 2 + at.x, y = height / 2 + at.y, { left, right, top, bottom } = pane;
+  const far = Math.hypot(Math.max(left - x, 0, x - right), Math.max(top - y, 0, y - bottom));
+  return { left, top, width: right - left, height: bottom - top, reach: Math.round(Math.max(0, Math.min(SHADE_MOST, (far - SHADE_CLEAR) * SHADE_SHARE))) };
+}
+
 // Where the arrow has no place, the line at the top says which way it is (CF-12). It goes on
 // saying so for a while: the longer line may take the arrow's place, and the two would swap for ever.
 const KEEP_MS = 3000;

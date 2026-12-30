@@ -29,7 +29,7 @@ const MACHINE = "1. What the machine needs", USER = "2. The user, his folders an
 // Where RUNNING.md says how each of them is put right.
 export const STEPS = {
   node: MACHINE, clock: MACHINE, space: MACHINE, user: USER, folder: USER,
-  environment: SETTINGS, settings: SETTINGS, port: SETTINGS, limits: SETTINGS, ADDRESS_HEADER: SETTINGS, LISTEN: SETTINGS, SEAT_SECRET: SETTINGS, TICK_MS: SETTINGS,
+  environment: SETTINGS, settings: SETTINGS, port: SETTINGS, limits: SETTINGS, NEW_ERA_AT: SETTINGS, ADDRESS_HEADER: SETTINGS, LISTEN: SETTINGS, SEAT_SECRET: SETTINGS, TICK_MS: SETTINGS,
   STREET_ATTACKS: SETTINGS, LEDGER_PATH: SETTINGS, SAVE_PATH: SETTINGS, CODE_KEY_PATH: SETTINGS, COPIES_PATH: SETTINGS,
   key: OLD, world: OLD, "old ledgers": OLD, COMMIT: DEPLOY, COPIES_KEPT: COPIES,
 };
@@ -135,6 +135,11 @@ export function preflight({ env, root = ROOT, node = process.versions.node, cloc
     user: () => userState(paths, uid),
     ...(file && { environment: () => environmentIn(file) }),
     settings: () => { const { port, seed, size } = serverSettings(env); return ok(`port ${port}, seed ${seed}, size ${size}`); },
+    NEW_ERA_AT: () => {
+      const { newEra } = serverSettings({ NEW_ERA_AT: env.NEW_ERA_AT });
+      if (!newEra) return ok("not set: the splash announces nothing");
+      return newEra.over > Date.now() ? ok(`the splash says that a new version comes ${env.NEW_ERA_AT}`) : warn(`${env.NEW_ERA_AT} is past: the splash says nothing`);
+    },
     port: () => portState(serverSettings(env).port, paths.ledger, isTaken),
     limits: () => { serverLimits(rules, env); return ok("read"); },
     COMMIT: () => {

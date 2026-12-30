@@ -122,7 +122,8 @@ function drum(rTop, rBottom, h, flat, hex, token) {
 }
 
 // `long`: the operatives' coat. Everybody else wears a jacket, so the coat stays their mark.
-function personCore(coatHex, { long = true, sleeve = coatHex } = {}) {
+// `dyed`: sleeves that take the tint, a passer-by's (Q184).
+function personCore(coatHex, { long = true, dyed = false } = {}) {
   const g = new THREE.Group(), C = body();
   g.add(leg("legL", -0.075), leg("legR", 0.075));
   const skirt = long
@@ -131,9 +132,10 @@ function personCore(coatHex, { long = true, sleeve = coatHex } = {}) {
       place(box(0.012, 0.40, 0.02, C.trouser), 0, 0.49, 0.158),
       place(box(0.05, 0.05, 0.02, C.coatDark), 0, WAIST, 0.118))
     : joint("skirt", 0, WAIST, 0, place(drum(0.155, 0.165, 0.18, 0.74, coatHex), 0, 0.64, 0));
+  const sleeve = (...size) => (dyed ? tintable(box(...size, "#ffffff")) : box(...size, coatHex));
   const arm = (name, x) => joint(name, x, SHOULDER, 0,
-    place(tilt(box(0.088, 0.24, 0.115, sleeve), 0, 0, x < 0 ? 0.05 : -0.05), x * 1.0, 0.95, 0),
-    place(tilt(box(0.078, 0.22, 0.10, sleeve), -0.16, 0, 0), x * 1.04, 0.745, 0.016),
+    place(tilt(sleeve(0.088, 0.24, 0.115), 0, 0, x < 0 ? 0.05 : -0.05), x * 1.0, 0.95, 0),
+    place(tilt(sleeve(0.078, 0.22, 0.10), -0.16, 0, 0), x * 1.04, 0.745, 0.016),
     place(box(0.062, 0.075, 0.08, C.skin), x * 1.04, 0.605, 0.036));
   const upper = joint("upper", 0, WAIST, 0,
     skirt,
@@ -250,7 +252,7 @@ function buildPatrol() {
 // the head has the colour of their mark in the legend.
 const carried = () => TOKENS?.marks?.civilian;
 function passerby(extra) {
-  const C = body(), core = personCore(C.coatDark, { long: false });
+  const C = body(), core = personCore(C.coatDark, { long: false, dyed: true });
   const jacket = tintable(drum(0.178, 0.17, 0.37, 0.72, "#ffffff"));
   wear(core.upper, place(jacket, 0, 0.93, 0), ...extra(C));
   return core.figure;

@@ -141,7 +141,7 @@ export const readLayout = (page, { show = [], tap = 44 } = {}) => page.evaluate(
   if (forced.length) { window.__smPlaceToasts?.(); window.__smPointAt?.(); }      // the messages and the arrow give way to what has come
   const CONTROL = "button, input, [role=button], [role=tab], #zone-districts li, #zone-map";
   const PANE = ".overlay, #standoff, #evac, #offline, #down, #step";
-  const SIGN = "#objective-tip, #objective-distance, .pill, #mission-banner, #minimap, .toast, #recovery, #sound-note, #refused, #splash-terminal, #debrief-terminal, #zone-hint, #zone-near, #claim-error, .screen > h1, .screen > h2, .screen > p";
+  const SIGN = "#objective-tip, #objective-distance, .pill, #mission-banner, #minimap, .toast, #recovery, #sound-note, #refused, #new-era, #splash-terminal, #debrief-terminal, #zone-hint, #zone-near, #claim-error, .screen > h1, .screen > h2, .screen > p";
   const css = getComputedStyle(document.documentElement);
   const inset = (side) => parseFloat(css.getPropertyValue(`--safe-${side}`)) || 0;
   const safe = { left: inset("l"), top: inset("t"), right: innerWidth - inset("r"), bottom: innerHeight - inset("b") };
@@ -411,7 +411,8 @@ export async function walkThrough(page, proc, url, look, { tap = false, wire = n
   await askFor(proc, "custody", firm);
   await seen("#captured");
   await askFor(proc, "patrolAtDoor", firm);
-  await page.waitForFunction(() => document.getElementById("captured-door")?.textContent, null, { timeout: LONG });
+  await askFor(proc, "hotAtHome", firm);
+  await page.waitForFunction(() => /too hot|for hett/i.test(document.getElementById("captured-door")?.textContent), null, { timeout: LONG });
   await settled();
   await visit("captured");
   await advised("custody");

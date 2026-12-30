@@ -43,6 +43,7 @@ import { aimMarks, apart, armedAgent, insidePicture } from "./hand.js";
 import { createCutaway, figureBehindMass } from "./cutaway.js";
 import { defaultZoom, nextStep, nearestStep } from "./zoom.js";
 import { markSide, openHalf, cellsForBoth, farthestOut, middleFor } from "./keymark.js";
+import { createCrowd, lookOf } from "./crowd.js";
 import { resolveVisual, tintFor, detectionMark } from "./asset_resolver.js";
 import { art } from "./assets.js";
 
@@ -305,15 +306,13 @@ export function createScene(canvas) {
   // Ask the resolver WHAT to show; the manifest and factory decide HOW. A role
   // the manifest does not know draws nothing and says so, rather than quietly
   // rendering as something else.
-  // `look`: the manifest entry to draw, where one role has several; `tone`: a colour of
-  // its own instead of the mark the manifest names.
-  function takeVisual(role, stateMark = null, zoomScale = 1, look = role, tone = null) {
-    const resolved = resolveVisual(manifest, look);
+  function takeVisual(role, stateMark = null, zoomScale = 1) {
+    const resolved = resolveVisual(manifest, role);
     if (resolved.kind !== "procedural") {
       if (!warned.has(role)) { warned.add(role); console.warn(`no visual for role "${role}"`); }
       return null;
     }
-    let m = pool.find((x) => !x.inUse && x.role === look);
+    let m = pool.find((x) => !x.inUse && x.role === role);
     if (!m) {
       const group = buildProcedural(resolved.key);
       if (!group) return null;
@@ -325,7 +324,7 @@ export function createScene(canvas) {
       group.userData.role = role;
       if (resolved.entry.opens) opened(group);
       if (resolved.entry.outline) group.userData.outline = buildOutline(group);
-      m = { role: look, group, inUse: false, baseScale, tint: null };
+      m = { role, group, inUse: false, baseScale, tint: null };
       pool.push(m);
       markers.add(group);
     }
@@ -334,7 +333,7 @@ export function createScene(canvas) {
     // Markers that are INFORMATION (sites, the pin) shrink as you close in
     // (playtest 9: "4 times too big at max zoom"); world objects pass 1.
     m.group.scale.setScalar(m.baseScale * zoomScale);
-    const tint = tone ?? tintFor(tokens, resolved.entry, stateMark);
+    const tint = tintFor(tokens, resolved.entry, stateMark);
     if (tint && tint !== m.tint) { applyTint(m.group, tint); m.tint = tint; }
     return m.group;
   }
@@ -362,13 +361,16 @@ export function createScene(canvas) {
   scene.add(fx.mesh, dust.mesh);
   const effects = createEffects(tokens.effects, { still: stillLegs });
   const hand = createHandLayer(scene, tokens, { still: stillLegs, light: fx, effects });
+  const crowd = createCrowd(markers, { tokens, manifest });
+  // `look`: a passer-by, one of the crowd; everybody else is a figure of his own.
   function drawPerson(key, role, x, z, { mark = null, posture = null, facing = null, looks = true,
-    heading = 0, ground = () => 0, down = false, drawn = 0, cells = false, look = role, tone = null, seed = 0 } = {}) {
+    heading = 0, ground = () => 0, down = false, drawn = 0, cells = false, look = null, seed = 0 } = {}) {
     const p = cells ? stridePos(key, x, z) : { x, z };
     const walk = tokens.walk;
     const before = gaits.get(key);
     facing = hand.facing(key, frameAt, placeOf) ?? facing;
-    const gait = advanceGait(before ?? startGait(p.x, p.z, facing ?? heading),
+    // A crowd that comes into view together does not march in step.
+    const gait = advanceGait(before ?? { ...startGait(p.x, p.z, facing ?? heading), phase: look ? 2 * hash2(0x57e9, seed, 1) : 0 },
       p.x, p.z, frameDt, walk, { snap: SNAP_CELLS, facing });
     gait.crouch = smoothTo(before?.crouch, posture === "sneak" ? 1 : 0, frameAlpha, 2);
     gait.hurry = smoothTo(before?.hurry, posture === "hurry" ? 1 : 0, frameAlpha, 2);
@@ -377,8 +379,9 @@ export function createScene(canvas) {
     const fell = before?.fallen ?? (down ? 1 : 0), step = stillLegs ? 1 : frameDt / walk.fallSeconds;
     gait.fallen = down ? Math.min(1, fell + step) : Math.max(0, fell - step);
     gaits.set(key, gait);
-    const g = takeVisual(role, mark, 1, look, tone);
     placed.set(key, { x: p.x, y: gait.level, z: p.z });
+    if (look && !crowd.seen(p.x, gait.level, p.z)) return { ...p, y: gait.level };
+    const g = look ? crowd.puppet(look) : takeVisual(role, mark);
     if (!g) return { ...p, y: gait.level };
     setHeld(g, down ? 0 : drawn);
     const legs = stillLegs ? NO_LEGS : gaitPose(gait, walk, FIGURE_HIP * figureScale);
@@ -392,10 +395,9 @@ export function createScene(canvas) {
     g.scale.y *= 1 - (1 - walk.sneakHeight) * gait.crouch;
     applyPose(g, pose, legs.leg, fall);
     if (g.userData.outline) g.userData.outline.color.set(tokens.marks[mark ?? role]);
-    takeDisc(tokens.ground.shade, p.x, gait.level, p.z);
+    if (look) crowd.add(look, p.x, gait.level, p.z); else takeDisc(tokens.ground.shade, p.x, gait.level, p.z);
     return { ...p, y: gait.level, heading: gait.heading };
   }
-  const PASSERSBY = ["civilian", "civilianHood", "civilianHat"];
   const NO_LEGS = { leg: 0, lift: 0 }, poseNow = {};
   let clockSeconds = 0;            // for what moves by itself; stands still in a frozen picture
   const seeds = new Map();
@@ -955,6 +957,7 @@ export function createScene(canvas) {
     if (av) {
       aimed = [];
       hand.draw(now, { me: null, aims: [], placeOf });
+      crowd.begin(camera); crowd.send();               // nobody out there
       drawAreaMode(av, tick);
       sweepTracks();
       effects.draw(now, fx, dust);
@@ -983,6 +986,7 @@ export function createScene(canvas) {
     // position, so the view still travels with the operative — looking two
     // streets ahead should not become looking at a fixed patch of city.
     place(lookingAt(eye));
+    crowd.begin(camera);
 
     // Procedural visuals stand ON the ground; their own geometry carries the
     // height, so the renderer no longer guesses a lift per marker type.
@@ -1088,15 +1092,13 @@ export function createScene(canvas) {
     // matter, and a bystander's whole message is that they do not.
     for (const c of view.civilians ?? []) {
       const key = `civ:${c.id}`, seen = walkerPos(key, c);
-      const h = hash2(0x5ee7, c.id, 1), wear = tokens.body.streetwear;
       drawPerson(key, "civilian", seen.x, seen.z,
         { posture: c.fleeing ? "hurry" : null, heading: octantToRadians(c.facing), ground: onStreet,
-          look: PASSERSBY[c.id % PASSERSBY.length], tone: wear[Math.floor(h * wear.length) % wear.length], seed: c.id + 1 });
+          look: lookOf(c.id), seed: c.id + 1 });
       // Whoever has an umbrella opens it, unless he is running for his life.
       const at_ = placed.get(key);
-      if (at_ && weather.rain > 0.25 && !c.fleeing && h < 0.6) {
-        const u = put(takeVisual("umbrella", null, Math.min(1, (weather.rain - 0.2) * 4), "umbrella", tokens.look.umbrellas[c.id % tokens.look.umbrellas.length]), at_.x, at_.z, at_.y);
-        if (u) u.rotation.y = c.id;
+      if (weather.rain > 0.25 && !c.fleeing && hash2(0x5ee7, c.id, 1) < 0.6 && crowd.seen(at_.x, at_.y, at_.z)) {
+        crowd.umbrella(at_.x, at_.y, at_.z, Math.min(1, (weather.rain - 0.2) * 4), c.id, tokens.look.umbrellas[c.id % tokens.look.umbrellas.length]);
       }
     }
     const dest = moveTarget(view);
@@ -1212,6 +1214,7 @@ export function createScene(canvas) {
       beacon.visible = false; halo.visible = false;
     }
 
+    crowd.send();
     sweepTracks();
     drawMoments(view, now);
     drawCity(tick, dt, dark);

@@ -468,7 +468,14 @@ shot. A patrol that has been put out, and a rival who is down, lie on the ground
   frame time is judged: over 24 ms twice running is a step down, under 18.5 ms six times a step up. A level left
   twice for being slow is not tried again. Low: fewer pixels and drops; no halo, reflection, steam or litter.
 - **Colours of vertices are four bytes.** Three to a corner cost 38 ms a frame where four cost 3 (guarded).
-- **Not built:** the crowd (CE-2), a drone, shutters, going inside seen as one movement.
+- **Passers-by are drawn all at once** (`crowd.js`, CF-14): one draw call for each part (legs, two arms, hem, three
+  trunks, three heads, umbrellas, shade), twelve at most, whatever their number. Operatives and patrols stay figures of
+  their own. The scene poses one puppet per shape by the same lines as every other figure and writes down where its joints
+  are, so the walk cannot drift from CE-1's. Whoever is out of the picture is not sent, but walks on.
+- **Twelve looks:** three shapes in the four coats of `body.streetwear`, from the id alone (`lookOf`), so the same person
+  is the same in every browser. Trunk and sleeves have the coat's colour (Q184), hem and legs are grey. No long coat, no cap in a colour of its own, no colour near a mark or an operative's coat
+  (`test/crowd.test.js`).
+- **Not built:** more people than today (CE-2, the engine's half), a drone, shutters, going inside seen as one movement.
 
 ## Paler walls by day, and light that goes with its sign (LS-1a, 2026-12-26; D83)
 

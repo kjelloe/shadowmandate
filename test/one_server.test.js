@@ -141,11 +141,12 @@ test("a key that is missing is named, and no other one is made in its place", (t
 
 test("a setting that is no number, or none that can be, stops the server and is named", async (t) => {
   const good = { PORT: 8080, SEED: 4711, SIZE: 64, TICK_MS: 100 };
-  assert.deepEqual(serverSettings({}), { port: 8080, listen: undefined, seed: 4711, size: 64, tickMs: 100 });
-  assert.deepEqual(serverSettings({ PORT: "9000", SEED: "0", SIZE: "128", TICK_MS: "20" }), { port: 9000, listen: undefined, seed: 0, size: 128, tickMs: 20 });
+  assert.deepEqual(serverSettings({}), { port: 8080, listen: undefined, seed: 4711, size: 64, tickMs: 100, newEra: null });
+  assert.deepEqual(serverSettings({ PORT: "9000", SEED: "0", SIZE: "128", TICK_MS: "20" }), { port: 9000, listen: undefined, seed: 0, size: 128, tickMs: 20, newEra: null });
   assert.deepEqual(serverSettings({ PORT: "", SEED: "" }).port, good.PORT, "set to nothing is not set");
   const wrong = { PORT: ["abc", "0", "70000", "80.5", "-1"], SEED: ["abc", "-1", "1e3", "4294967296"], SIZE: ["7", "abc", "0", "65", "1000"],
-    TICK_MS: ["abc", "0", "-5", "0.5", " ", "99999999"], LISTEN: ["localhost", "127.0.0", "eth0", "*"] };
+    TICK_MS: ["abc", "0", "-5", "0.5", " ", "99999999"], LISTEN: ["localhost", "127.0.0", "eth0", "*"],
+    NEW_ERA_AT: ["soon", "2027-02-30", "2027-01-06T19:00", "2027-01-06 19:00", "06.01.2027", "2027-02-30T19:00Z", "2027-01-06T25:00Z", "1767700800"] };
   for (const [name, values] of Object.entries(wrong)) for (const value of values) {
     assert.throws(() => serverSettings({ [name]: value }), new RegExp(`${name} .*"${value}"`), `${name}=${value}`);
   }

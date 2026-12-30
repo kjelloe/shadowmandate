@@ -40,8 +40,10 @@ try { ({ chromium } = await import("playwright")); }
 catch { console.error("playwright not installed: npm i -D playwright"); process.exit(2); }
 
 // A server and a browser of its own for one walk, and phones to open in it.
+// A new version is announced on all of them (Q185), so that the splash is as full as it can be.
+const TOMORROW = `${new Date(Date.now() + 86400000).toISOString().slice(0, 10)}T19:00Z`;
 async function phones({ fail, atEnd, index }, people = 0) {
-  const server = await serve({ port: PORT + index, fail, env: { SEAT_SECRET: QUIET, IDENTITIES_PER_ADDRESS: String(people), TICK_MS: process.env.TICK_MS ?? "150" } });
+  const server = await serve({ port: PORT + index, fail, env: { SEAT_SECRET: QUIET, IDENTITIES_PER_ADDRESS: String(people), NEW_ERA_AT: TOMORROW, TICK_MS: process.env.TICK_MS ?? "150" } });
   atEnd(server.stop);
   const browser = await launchBrowser(chromium, { headless: !HEADED });
   atEnd(() => browser.close());
@@ -81,6 +83,8 @@ async function oneScreen(vp, tools) {
       });
       check("the longest recovery code there can be is put in", longest);
       clear("splash with it", await readLayout(page, { tap: TAP_MIN }));
+      const news = await page.evaluate(() => { const el = document.getElementById("new-era"); return el?.checkVisibility() ? el.textContent : ""; });
+      check("a new version is announced on it, with its hour", /\d\d:\d\d/.test(news), news);
       const note = await page.evaluate(async () => {
         const el = document.getElementById("sound-note"), said = el.textContent, there = el.checkVisibility();
         const no = await (await fetch("i18n/no.json")).json();
