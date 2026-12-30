@@ -198,7 +198,7 @@ test("SCENE: the paler wall reaches the buildings and the rims of their roofs, o
       const shader = { ...THREE.ShaderLib.lambert, uniforms: {} };
       o.material.onBeforeCompile(shader);
       programs[o.userData.role] = shader;
-      if (o.userData.dressing) for (const v of o.geometry.attributes.pale.array) { assert.ok(v === 0 || Math.abs(v - want) < 1e-6); if (v) rims++; }
+      if (o.userData.dressing) for (const v of o.geometry.attributes.pale.array) { assert.ok(v === 0 || v === -1 || Math.abs(v - want) < 1e-6); if (v > 0) rims++; }
     });
     assert.ok(Math.abs(programs.mass.uniforms.cityPale.value - want) < 1e-9, `${name}: the walls`);
     assert.match(programs.mass.fragmentShader, /diffuseColor\.rgb = cityByDay\(diffuseColor\.rgb, cityPale\)/);

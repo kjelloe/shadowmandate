@@ -8,7 +8,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { launchBrowser, rendererName } from "../tools/browser.mjs";
 import { makeWorld, placeAgent } from "../test/helpers.js";
 import { buildView } from "../engine/view.js";
-import { TRAIT_STYLES } from "../client/js/terrain3d.js";
+import { TRAIT_STYLES, parkPlacements, setTerrainTokens } from "../client/js/terrain3d.js";
 import { buildAreaGrid, areaEntryDoors } from "../engine/areas.js";
 import { CLASSES, TILE_CLASS, pickSpots, seededRandom } from "./feel_lib.mjs";
 
@@ -90,6 +90,16 @@ export function sixPlaces() {
     out[style] = { setup: shops.setup, photo: { view, hour: NIGHT } };
   }
   {
+    // Beside a park (terrain3d.js), a street at its edge.
+    setTerrainTokens(JSON.parse(readFileSync(join(ROOT, "client/assets/metadata/style_tokens.json"), "utf8")).terrain);
+    const parks = parkPlacements(shops.tiles, SIZE, 1000, shops.districts), near = (x, y) => parks.filter((p) => Math.abs(p.x - x) < 2 && Math.abs(p.y - y) < 2).length, road = (x, y) => shops.tiles[y * SIZE + x] === 1;
+    let best = [0, 20, 20];
+    for (let y = 6; y < SIZE - 6; y++) for (let x = 6; x < SIZE - 6; x++) if (road(x, y) && near(x, y) > best[0]) best = [near(x, y), x, y];
+    const a = placeAgent(shops.state, { cellX: best[1], cellY: best[2] });
+    out.park = { setup: shops.setup, photo: { view: { ...buildView(shops.state, 0, shops.state.rules.detection), tick: 4000 }, hour: NIGHT } };
+    a.targetX = a.x; a.targetY = a.y;
+  }
+  {
     const { state } = world(4711), cfg = state.rules.areas, template = 2, grid = buildAreaGrid(4711, 3, cfg, template), tiles = Array.from(grid.tiles), w = cfg.width, h = cfg.height;
     placeAgent(state, { cellX: 20, cellY: 20 });
     const free = tiles.map((t, i) => [i % w, Math.floor(i / w), t]).filter(([x, y, t]) => ![4, 8].includes(t) && Math.abs(x - grid.objective.x) + Math.abs(y - grid.objective.y) === 3);
@@ -99,6 +109,8 @@ export function sixPlaces() {
       guards: [{ id: 0, x: grid.objective.x, y: grid.objective.y, facing: 1, down: 0, alerted: 0 }], terminals: [], occupants: [] }];
     out["6"] = { setup: { ...works.setup, districts: null }, photo: { view, hour: NIGHT, zoom: 5 } };
   }
+  // By day and in rain as well: "port day", "6 rain".
+  for (const [name, { setup, photo }] of Object.entries(out)) { out[`${name} day`] = { setup, photo: { ...photo, hour: DAY } }; out[`${name} rain`] = { setup, photo: { ...photo, rain: 1 } }; }
   return out;
 }
 

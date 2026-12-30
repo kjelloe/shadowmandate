@@ -980,12 +980,19 @@ export function parkPlacements(tiles, size, seed, districts = null) {
           alt: hash2(seed ^ (0x4400 + i), x, y) < 0.4,
         });
       }
-      out.push({ x, y, trees, path: hash2(seed ^ 0x5c0f, x, y) < 0.34 });
+      // Shrubs in the corners and low hedges along the edges, both below a man's knee and none of them near the middle of the
+      // cell, where people stand: nothing here is cover, and nothing looks like it.
+      const shrubs = [[-1, -1], [1, -1], [1, 1], [-1, 1]].filter((_, i) => hash2(seed ^ (0x5500 + i), x, y) < cfg.shrubs)
+        .map(([cx, cz], i) => ({ dx: cx * (0.3 + hash2(seed ^ (0x6600 + i), x, y) * 0.08), dz: cz * (0.3 + hash2(seed ^ (0x7700 + i), x, y) * 0.08), s: 0.7 + hash2(seed ^ (0x8800 + i), x, y) * 0.5 }));
+      const hedges = [[0, -1], [1, 0], [0, 1], [-1, 0]].filter(([ex, ez], i) => tiles[(y + ez) * size + x + ex] !== t && hash2(seed ^ (0x9900 + i), x, y) < cfg.hedges).map(([ex, ez]) => ({ ex, ez }));
+      out.push({ x, y, trees, shrubs, hedges, path: hash2(seed ^ 0x5c0f, x, y) < 0.34 });
     }
   }
   return out;
 }
 
+// A man is 0.182 high.
+export const SHRUB_H = 0.075, HEDGE_H = 0.06;
 const LAWN_LIFT = 0.012, PATH_LIFT = 0.008, LAWN_INSET = 0.04, PATH_HALF = 0.06;
 
 // The lawn's four corners (north-west, south-west, south-east, north-east) and
@@ -1066,7 +1073,20 @@ export function buildParks(tiles, size, seed, districts = null) {
   const a = canopy(main, cfg.foliage), b = canopy(alt, cfg.foliageAlt);
   if (a) group.add(a);
   if (b) group.add(b);
+  const shrubs = spots.flatMap((p) => p.shrubs.map((b) => ({ ...b, x: p.x + 0.5 + b.dx, z: p.y + 0.5 + b.dz, g: p.groundH })));
+  const low = (geometry, hex, list) => {
+    if (!list.length) return;
+    const mesh = new THREE.InstancedMesh(geometry, lambert(hex), list.length);
+    list.forEach((b, i) => put(mesh, i, ...b));
+    mesh.instanceMatrix.needsUpdate = true;
+    group.add(mesh);
+  };
+  low(new THREE.IcosahedronGeometry(1, 0), cfg.shrub, shrubs.flatMap((b) => [[0, 0, 1], [0.045, 0.02, 0.75], [-0.02, 0.045, 0.7]].map(([ox, oz, k]) => [b.x + ox * b.s, b.g + SHRUB_H * 0.42 * k * b.s, b.z + oz * b.s, 0.042 * k * b.s, SHRUB_H * 0.55 * k * b.s, 0.042 * k * b.s])));
+  // In two pieces, so that there is always a way through.
+  low(new THREE.BoxGeometry(1, 1, 1), cfg.hedge, spots.flatMap((p) => p.hedges.flatMap(({ ex, ez }) => [-0.26, 0.26].map((along) => [p.x + 0.5 + ex * 0.42 + (ex ? 0 : along), p.groundH + HEDGE_H / 2, p.y + 0.5 + ez * 0.42 + (ez ? 0 : along), ex ? 0.05 : 0.3, HEDGE_H, ez ? 0.05 : 0.3]))));
   for (const m of group.children) m.userData.role = "park";
+  // What the wind moves: see SWAY in citylook.js.
+  for (const m of [a, b]) if (m) m.userData.leaves = true;
   return group;
 }
 

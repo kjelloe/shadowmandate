@@ -303,7 +303,7 @@ const THINGS = {
   planter: (k, C, t) => { k.box(0, 0.025, 0, 0.16, 0.05, 0.075, t.style === "research" ? C.white : C.concrete); for (const [x, r] of [[-0.045, 0.036], [0.01, 0.043], [0.055, 0.033]]) k.ball(x, 0.065, 0, r, t.v < 0.5 ? C.green : C.green2); },
   hedge: (k, C) => { k.box(0, 0.02, 0, 0.3, 0.04, 0.09, C.concrete); k.box(0, 0.07, 0, 0.28, 0.07, 0.07, C.green2); k.box(0, 0.108, 0, 0.26, 0.01, 0.055, C.green); },
   bench: (k, C) => { for (const z of [-0.02, 0.0, 0.02]) k.box(0, 0.046, z, 0.2, 0.007, 0.015, C.wood); k.box(0, 0.078, -0.036, 0.2, 0.03, 0.006, C.wood); for (const x of [-0.08, 0.08]) k.box(x, 0.022, 0, 0.01, 0.044, 0.05, C.dark); },
-  tree: (k, C, t) => { k.box(0, 0.012, 0, 0.12, 0.024, 0.12, C.concrete); k.cyl(0, 0.09, 0, 0.012, 0.16, C.wood); for (const [x, y, z, r] of [[0, 0.22, 0, 0.07], [0.045, 0.19, 0.02, 0.05], [-0.04, 0.2, -0.02, 0.05], [0.01, 0.28, 0, 0.045]]) k.ball(x, y, z, r * (0.9 + t.v * 0.3), t.v < 0.5 ? C.green : C.green2); },
+  tree: (k, C, t) => { k.box(0, 0.012, 0, 0.12, 0.024, 0.12, C.concrete); k.cyl(0, 0.09, 0, 0.012, 0.16, C.wood); for (const [x, y, z, r] of [[0, 0.22, 0, 0.07], [0.045, 0.19, 0.02, 0.05], [-0.04, 0.2, -0.02, 0.05], [0.01, 0.28, 0, 0.045]]) k.ball(x, y, z, r * (0.9 + t.v * 0.3), t.v < 0.5 ? C.green : C.green2, { pale: -1 }); },
   bike: (k, C) => { for (const x of [-0.045, 0.045]) k.cyl(x, 0.032, 0, 0.032, 0.006, C.dark, { rx: Math.PI / 2 }); k.box(0, 0.05, 0, 0.085, 0.007, 0.007, C.cloth3); k.box(-0.015, 0.045, 0, 0.007, 0.05, 0.007, C.cloth3, { rz: 0.4 }); k.box(0.045, 0.062, 0, 0.006, 0.055, 0.006, C.steel, { rz: -0.2 }); k.box(0.05, 0.088, 0, 0.006, 0.005, 0.045, C.steel); },
   drums: (k, C, t) => { k.cyl(-0.05, 0.05, 0, 0.034, 0.1, C.rust); k.cyl(0.03, 0.05, 0.012, 0.034, 0.1, C.crate2); k.cyl(-0.05, 0.075, 0, 0.0355, 0.006, C.dark); k.cyl(0.03, 0.075, 0.012, 0.0355, 0.006, C.dark); if (t.v < 0.4) k.cyl(0.1, 0.034, 0, 0.034, 0.1, C.rust, { rx: Math.PI / 2 }); },
   pallets: (k, C, t) => { const n = 2 + Math.floor(t.v * 4); for (let i = 0; i < n; i++) { k.box(0, 0.012 + i * 0.024, 0, 0.17, 0.007, 0.12, C.wood, { ry: i * 0.05 }); k.box(0, 0.003 + i * 0.024, 0, 0.16, 0.011, 0.018, C.wood, { k: 0.7 }); } if (t.v < 0.5) k.box(0, 0.03 + n * 0.024, 0, 0.12, 0.05, 0.09, C.crate); },
@@ -511,7 +511,10 @@ export function buildDressing(plan, cfg, { storey, uniforms, look, patchThing, p
 }
 
 // Where a wall meets the ground it is darker, outside too. One quad per open side.
-export function buildFoot(instances, tiles, size, groundAt, { reach, opacity, color }) {
+// And of what stands about: a soft patch under it, as under a car. How wide and deep each kind stands on the ground.
+const STANDS = { bin: [0.065, 0.055], box: [0.05, 0.03], drums: [0.15, 0.07], stall: [0.27, 0.12], boxes: [0.13, 0.08], vending: [0.1, 0.08], planter: [0.16, 0.075], crates: [0.2, 0.1], pallets: [0.17, 0.12],
+  hedge: [0.3, 0.09], tree: [0.12, 0.12], bench: [0.2, 0.05], barrel: [0.07, 0.07], crate: [0.1, 0.1] };
+export function buildFoot(instances, tiles, size, groundAt, { reach, opacity, color, under }, things = []) {
   const position = [], uv = [], index = [];
   const cells = new Set(instances.filter((b) => !b.sub).map((b) => b.y * size + b.x));
   for (const b of instances) {
@@ -527,6 +530,18 @@ export function buildFoot(instances, tiles, size, groundAt, { reach, opacity, co
       }
       index.push(base, base + 1, base + 2, base, base + 2, base + 3);
     }
+  }
+  for (const t of things) {
+    const stands = STANDS[t.kind];
+    if (!stands) continue;
+    const [w, d] = stands.map((v) => v / 2), c = Math.cos(t.turn ?? 0), s = Math.sin(t.turn ?? 0), base = position.length / 3;
+    // Dark under the thing itself, and nothing at `under` cells beside it: ten triangles, because a city has two thousand of them.
+    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+    const put = (x, z, v) => { const px = t.x + x * c + z * s, pz = t.z - x * s + z * c; position.push(px, groundAt(px, pz) + 0.0045, pz); uv.push(0.5, v); };
+    for (const [ix, iz] of corners) put(ix * w, iz * d, 0.9);
+    for (const [ix, iz] of corners) put(ix * (w + under * 0.8), iz * (d + under * 0.8), 0);
+    index.push(base, base + 2, base + 1, base, base + 3, base + 2);
+    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; index.push(base + i, base + j, base + j + 4, base + i, base + j + 4, base + i + 4); }
   }
   if (!index.length) return null;
   const geometry = new THREE.BufferGeometry();

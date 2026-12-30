@@ -1236,7 +1236,7 @@ people.** Until he has walked, only work that does not hang on his answer is sta
 | 3 | **CF-14** People that cost little to draw: the client's half of CE-2 | page | no | **built 2026-12-30** | 14.4; forty people cost at most 100 calls on a tall phone (462 before) |
 | 3b | **CF-15, CF-16** Sleeves in the colour of the coat (Q184), a new era said on the splash (Q185, `NEW_ERA_AT`), a district too hot to come home to, the heat of the right district along borders | page, server | no | **built 2026-12-30** | S12, S15, S11 |
 | 3d | A figure of about 150 triangles for the crowd (440 now) | page | no | if a measurement on a graphics card or a phone asks for it | Frame time with forty people |
-| 3c | **NV-0 to NV-7** The neon upgrade (D97) | page | no | **built 2026-12-30** but for NV-6 (mist, shrubs, sway), which is running | `11_neon_upgrade_plan.md`; the look is pinned anew |
+| 3c | **NV-0 to NV-7** The neon upgrade (D97) | page | no | **built 2026-12-30** | `11_neon_upgrade_plan.md`; the look is pinned anew, 16 pictures |
 | 4 | **SL-1** Honest lines (Q75, Q78); with it the looter's name leaves the wire (Q180, D96) | engine | bump | after 1a is pushed | 14.5 |
 | 4b | **AI-3** AI Firms use the disruptor (Q182, D95), and the other habits by which one can be told from a person (D68; the list is in the private log) | engine | bump | after 4 is read | They stun by the command and limits people have; for each habit a test that a rival cannot tell; S14's reading |
 | 5 | What the playtest asks for: pace (Q173), rounds (Q174), prices, sound | both | bump only if a number of the engine moves | after 2 | 14.3 |

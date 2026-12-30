@@ -648,3 +648,16 @@ fewer looks into textures on wet ground (`setRich`), so that they cost no more t
 
 **Probes.** `dbg_six_views.mjs`: the six places of the painting, and one each in port and research, with their numbers. `dbg_marks.mjs`, `dbg_crawl.mjs`, and
 `dbg_glow_times.mjs`, which draws two clients in turns.
+
+## Mist, green things and shade (NV-6, 2026-12-30; specs/11)
+
+- **Low mist** lies in parks, in the port and thinly in compounds (`look.mist`, `mistMap` in `citylook.js`): slow banks, thicker at night and in rain, without an edge
+  anywhere, still under reduced motion. **It lies on the ground and under everybody**: it is in the shaders of the ground, of the feet of walls and of parks, never in
+  a figure's. So it hides nobody, and since it is paler than any coat, a man in it stands out at least as well. It is
+  never paler than dry paving, on which every mark has to stand out anyway: a mark on a dark road loses in it what it would lose on the pavement beside it. No draw call; the lowest level of
+  quality goes without it. `test/mist.test.js` holds
+  people and marks in it; `dbg_marks.mjs` measures them in the thickest bank of a port street.
+- **Shrubs and hedges** in parks (`terrain.districtStyles.residential.park`): below a man's middle, at the edge of their cell, in pieces with a way through, and never
+  between two cells of a park. Nothing in the engine knows them, so nothing about them may look like cover. Baked with the park.
+- **Leaves sway** (`SWAY`, `look.mist.sway`): corners that carry -1 in the attribute `pale`. A few pixels; the city's clock, still under reduced motion.
+- **Shade under what stands about**, bins, barrels, stalls, benches, trees on pavements, is part of the one mesh that darkens the feet of walls (`buildFoot`, `STANDS`).

@@ -234,6 +234,10 @@
      "foliage": "#37542F",
      "foliageAlt": "#2C4526",
      "trunk": "#2A2119",
+     "shrub": "#2F4A33",
+     "hedge": "#27402E",
+     "shrubs": 0.55,
+     "hedges": 0.7,
      "density": 0.5
     }
    },
@@ -413,7 +417,8 @@
   "wet": { "darker": 0.34, "puddles": 1.0, "sheen": 0.075, "ripples": 0.16, "night": 0.60, "indoors": 0.55, "skyNight": "#5E6C94", "skyDay": "#A8B0B8" },
   "glow": { "halo": 0.40, "wash": 0.36, "spill": 0.24, "mirror": 3.4, "day": 0.05, "mirrorBelow": 1.7, "stretch": 4.2, "wider": 1.25, "pass": { "strength": 1.2, "near": 0.35 }, "rooms": { "warm": "#FFC066", "strength": 0.26 } },
   "signs": { "panel": 0.05, "day": 0.34, "frameSeconds": 0.45, "runSeconds": 4, "thinnest": 2.4 },
-  "foot_shade": { "reach": 0.15, "opacity": 0.42, "color": "#000000" },
+  "foot_shade": { "reach": 0.15, "opacity": 0.42, "color": "#000000", "under": 0.045 },
+  "mist": { "night": "#526077", "day": "#868C8F", "park": 0.67, "port": 0.36, "indoors": 0.45, "byDay": 0.45, "inRain": 1.0, "sway": 0.03 },
   "wind": [0.34, 0.14],
   "umbrellas": ["#33364A", "#4A3244", "#3A4636", "#52483A"],
   "rain": { "streaks": 900, "splashes": 420, "color": "#C2CEE4", "opacity": 0.34, "splash": 0.55, "speed": 6.5, "length": 0.24 },

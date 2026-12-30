@@ -7,6 +7,7 @@
 
 import { openStage, world, placeIn, sixPlaces, NIGHT, DAY, ROOT } from "./six_lib.mjs";
 import { roadFeatures, lampReach, setTerrainTokens } from "../client/js/terrain3d.js";
+import { createCityLook } from "../client/js/citylook.js";
 import { readFileSync } from "node:fs";
 
 const env = process.env, LEAST = Number(env.LEAST ?? 0.10), EDGE = 0.2;
@@ -56,9 +57,16 @@ const here = [base.agents[0].x / 256, base.agents[0].y / 256];
 const dark = lampsAt.length && (() => { for (let y = 10; y < 54; y++) for (let x = 10; x < 54; x++) if (w.tiles[y * 64 + x] === 1 && inside({ x, y }, "residential") && lampsAt.every((l) => Math.hypot(l.px - x - 0.5, l.pz - y - 0.5) > 0.95)) return [x + 0.5, y + 0.5]; return here; })();
 // Where the called-out patrol of picture 2 stands: under a pink sign, beside a lit machine.
 const called = sixPlaces()["2"].photo.view.patrols[1], bySign = [called.x + 0.12, called.y + 0.5];
+// In a bank of mist: where the noise that citylook.js makes them of is thick at tick 4000, on a street of the port. And beside a park.
+const { data: grains, width: grainy } = createCityLook(tokens.look).uniforms.cityNoise.value.image, [windX, windZ] = tokens.look.wind;
+const grainAt = (u, v) => { const k = (t) => ((Math.floor(t * grainy) % grainy) + grainy) % grainy; return grains[(k(v) * grainy + k(u)) * 4] / 255; };
+const thick = (x, z) => { const d = 400 * 0.018, one = (f, m) => grainAt(x * f - windX * d * m, z * f - windZ * d * m); return one(0.115, 1) * 0.62 + one(0.31, 2.1) * 0.38; };
+const misty = (style) => { for (let y = 10; y < 54; y++) for (let x = 10; x < 54; x++) if (w.tiles[y * 64 + x] === 1 && inside({ x, y }, style) && lampsAt.every((l) => Math.hypot(l.px - x - 0.5, l.pz - y - 0.5) > 0.6) && thick(x + 0.5, y + 0.5) > 0.56) return [x + 0.5, y + 0.5]; return null; };
+const parkAt = sixPlaces().park.photo.view.agents[0], byPark = [parkAt.x / 256, parkAt.y / 256];
 const SPOTS = {
   "dry day": [dark, DAY, 0], "night, no lamp": [dark, NIGHT, 0], "rain, no lamp": [dark, NIGHT, 1],
   "warm pool, homes": [pool("residential", true), NIGHT, 0], "warm pool, shops, rain": [pool("commercial", true), NIGHT, 1], "cool pool, shops": [pool("commercial", false), NIGHT, 0], "cool pool, rain": [pool("commercial", false), NIGHT, 1],
+  "mist in the port": [misty("port"), NIGHT, 0], "mist in the port, day": [misty("port"), DAY, 0], "mist in the port, rain": [misty("port"), NIGHT, 1], "beside a park": [byPark, NIGHT, 0],
   "beside a sign": [bySign, NIGHT, 0], "beside a sign, rain": [bySign, NIGHT, 1],
 };
 const m = tokens.marks;

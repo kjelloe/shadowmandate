@@ -164,7 +164,7 @@ in picture 6 for a security beam: it is the mark of the objective. It takes the 
 | **NV-3** | Glow (**built 2026-12-30**) | The pass on high; wider halos and stronger cones below | S | At most 2 ms at 1920x1080 on the owner's card; low and medium no slower than today |
 | **NV-4** | Signs and accents (**built 2026-12-30**) | Large wall signs, one to a block; strips over doors, at crossings, in compounds; roofs; hologram | L | New limits of colour, measured inside each district; `loudness.js` fitted again |
 | **NV-5** | Moments (**built 2026-12-30**) | Ship, shot, hit | S | The one who fired is still seen in every frame |
-| **NV-6** | Air and green | Mist, shrubs, sway, perhaps smog shadows | M | Nobody hidden: contrast of people in mist as without |
+| **NV-6** | Air and green (**built 2026-12-30**, without smog shadows) | Mist, shrubs, sway, perhaps smog shadows | M | Nobody hidden: contrast of people in mist as without |
 | **NV-7** | The page (**built 2026-12-30**) | Edge, darkening behind the board, quieter behind a panel | S | `ui` and `mobile` |
 
 **Order.** Section 7. After

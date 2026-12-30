@@ -13,7 +13,7 @@
 
 import * as THREE from "three";
 import { hash2 } from "./terrain3d.js";
-import { createCityLook, lampMap, WALL_KINDS, PAVING_KINDS } from "./citylook.js";
+import { createCityLook, lampMap, mistMap, WALL_KINDS, PAVING_KINDS } from "./citylook.js";
 import { createGlow } from "./glow.js";
 import { createPiles, pour } from "./bake.js";
 import { createSignPile, glyphTile, LETTER_WIDE } from "./signs.js";
@@ -135,7 +135,8 @@ export function buildArea(areaStatic, ox, oz, { look = null, patch = null } = {}
   }
   const surface = look ? createCityLook(look) : null;
   surface?.lampsOf(lampMap(lamps, [], ox, oz, w, h));
-  group.userData.free = () => surface?.freeLamps();
+  surface?.mistOf(mistMap(() => look.mist.indoors, w, h));
+  group.userData.free = () => surface?.free();
   const add = (pile, kind, role) => {
     const material = new THREE.MeshLambertMaterial({ vertexColors: true });
     if (kind !== "ground") patch?.(material);

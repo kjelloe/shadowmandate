@@ -122,6 +122,22 @@ export function lampMap(lamps, strips, x0, z0, w, h) {
   return { map, blink, at: [x0, z0, 1 / w, 1 / h] };
 }
 
+// Where low mist may lie, one number to a cell, 0 to 1, soft from cell to cell so that it has no edge. `amount`: (x, z) -> 0..1.
+// THE MIST LIES ON THE GROUND, UNDER EVERYBODY (NV-6): it is in the shaders of the ground and of the feet of walls, and in
+// nobody's. It hides no one, and a man in it stands out more, not less, because it is paler than he is.
+export function mistMap(amount, w, h) {
+  const data = new Uint8Array(w * h * 4), at = (x, z) => (x < 0 || z < 0 || x >= w || z >= h ? 0 : amount(x, z));
+  for (let z = 0; z < h; z++) for (let x = 0; x < w; x++) {
+    let sum = 0;
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) sum += at(x + dx, z + dz) * [4, 2, 1][Math.abs(dx) + Math.abs(dz)];
+    data[(z * w + x) * 4] = Math.round(255 * Math.min(1, sum / 11));                 // a lone cell has its share too
+  }
+  const map = new THREE.DataTexture(data, w, h);
+  map.magFilter = map.minFilter = THREE.LinearFilter;
+  map.needsUpdate = true;
+  return map;
+}
+
 // One set of values for the whole city, changed once a frame.
 export function createCityLook(look) {
   const uniforms = {
@@ -143,18 +159,25 @@ export function createCityLook(look) {
     cityLife: { value: new THREE.Vector2(look.windowLife.share, look.windowLife.seconds) },
     cityRooms: { value: new THREE.Vector3(look.windowLife.bright, look.windowLife.brighter, look.windowLife.others) },
     cityLamps: { value: null }, cityLampAt: { value: new THREE.Vector4(0, 0, 1, 1) }, cityLampNow: { value: 0 }, cityRich: { value: 1 },
+    cityMist: { value: null }, cityMistAt: { value: new THREE.Vector4(0, 0, 1, 1) }, cityMistTone: { value: new THREE.Vector4(0, 0, 0, 0) },
+    cityWind: { value: new THREE.Vector3(look.wind[0], look.wind[1], look.mist.sway) },
     cityBlink: { value: null }, cityPhase: { value: new THREE.Vector2(1, 0) },
     cityTones: { value: [look.lamps.warm.core, look.lamps.warm.edge, look.lamps.cool.core, look.lamps.cool.edge].map((hex) => { const c = new THREE.Color(hex); return new THREE.Vector3(c.r, c.g, c.b); }) },
   };
   const night = raw(look.haze.night), day = raw(look.haze.day), skyNight = raw(look.wet.skyNight), skyDay = raw(look.wet.skyDay);
-  const mixed = new THREE.Vector3();
+  let misty = true;
+  const mixed = new THREE.Vector3(), [mistNight, mistDay] = [look.mist.night, look.mist.day].map((hex) => { const c = new THREE.Color(hex); return new THREE.Vector3(c.r, c.g, c.b); });
   return {
     uniforms,
     // From lampMap.
     lampsOf({ map, blink, at }) { uniforms.cityLamps.value = map; uniforms.cityBlink.value = blink; uniforms.cityLampAt.value.set(...at); },
     // Below the highest level the ground looks once for the lamps beyond it and not twice, and one sheet of rain runs down a wall.
     setRich(on) { uniforms.cityRich.value = on ? 1 : 0; },
-    freeLamps() { uniforms.cityLamps.value?.dispose(); uniforms.cityBlink.value?.dispose(); },
+    // From mistMap, over the same ground as the lamps' light.
+    mistOf(map) { uniforms.cityMist.value = map; },
+    // The lowest level goes without it, as without steam.
+    showMist(on) { misty = on; },
+    free() { for (const name of ["cityLamps", "cityBlink", "cityMist"]) uniforms[name].value?.dispose(); },
     frame({ time, dark, dusk = 0, wet, rain, focus, toward, span, pixel, still = false }) {
       uniforms.cityTime.value = time; uniforms.cityFlow.value = still ? 0 : time;
       uniforms.cityPhase.value.set(...(Math.floor((time * 10) / 6) % 2 ? [0, 1] : [1, 0]));      // as the scene switches the heads
@@ -169,13 +192,15 @@ export function createCityLook(look) {
       uniforms.cityFine.value = Math.max(0, Math.min(1, (0.022 / pixel - 2.2) / 2.5));
       mixed.copy(day).lerp(night, dark);
       uniforms.cityHaze.value.set(mixed.x, mixed.y, mixed.z, look.haze.most * (1 + (look.haze.inRain - 1) * rain));
+      mixed.copy(mistDay).lerp(mistNight, dark);
+      uniforms.cityMistTone.value.set(mixed.x, mixed.y, mixed.z, misty && uniforms.cityMist.value ? (look.mist.byDay + (1 - look.mist.byDay) * dark) * (1 + (look.mist.inRain - 1) * rain) : 0);
       uniforms.citySky.value.copy(skyDay).lerp(skyNight, dark);
     },
     // `surface`: "mass" (walls and roofs), "ground" (road, paving, open ground) or
     // "thing" (everything that stands about). `kind`: a WALL_KINDS number. `pale`: the
     // share of its colour a building loses by day (1 - dayChroma); what is painted like
-    // a wall and stands among things says so corner by corner, in the attribute `pale`.
-    patch(material, surface, { kind = 0, pale = 0 } = {}) {
+    // a wall and stands among things says so corner by corner, in the attribute `pale`. `mist`: whether low mist lies on it; of the things only on a park.
+    patch(material, surface, { kind = 0, pale = 0, mist = surface !== "thing" } = {}) {
       const before = material.onBeforeCompile;
       material.onBeforeCompile = function (shader, renderer) {
         before?.call(this, shader, renderer);
@@ -183,24 +208,27 @@ export function createCityLook(look) {
         shader.vertexShader = shader.vertexShader
           .replace("#include <common>", `#include <common>
             varying vec3 vCityAt, vCityUp;
+            ${surface === "thing" ? SWAY : ""}${mist ? MIST_AT : ""}
             ${surface === "ground" ? "attribute float paving; varying float vPaving;" : ""}
             ${surface === "thing" ? "attribute float pale; varying float vPale;" : ""}`)
-          .replace("#include <project_vertex>", `#include <project_vertex>
+          .replace("#include <project_vertex>", `${surface === "thing" ? "#ifndef USE_INSTANCING\n transformed.xz += citySway(transformed, pale);\n#endif" : ""}
+            #include <project_vertex>
             vec4 cityAt = vec4(transformed, 1.0);
             vCityUp = normal;
             #ifdef USE_INSTANCING
               cityAt = instanceMatrix * cityAt;
             #endif
             vCityAt = (modelMatrix * cityAt).xyz;
+            ${!mist ? "" : "vMist = cityMistTone.w > 0.0 ? textureLod(cityMist, (vCityAt.xz - cityLampAt.xy) * cityLampAt.zw, 0.0).r * cityMistTone.w : 0.0;"}
             ${surface === "ground" ? "vPaving = paving;" : ""}
             ${surface === "thing" ? "vPale = pale;" : ""}`);
         shader.fragmentShader = shader.fragmentShader
-          .replace("#include <common>", `#include <common>\n${COMMON}${surface === "ground" ? "varying float vPaving;" : surface === "thing" ? "varying float vPale;" : ""}`)
+          .replace("#include <common>", `#include <common>\n${!mist ? "" : "uniform vec4 cityMistTone; uniform vec3 cityWind; varying float vMist;\n"}${COMMON}${surface === "ground" ? "varying float vPaving; vec3 cityLampHere = vec3(0.0);" : surface === "thing" ? "varying float vPale;" : ""}`)
           .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\n${DETAIL[surface]}`)
-          .replace("#include <opaque_fragment>", `${FINISH[surface]}\n#include <opaque_fragment>`);
+          .replace("#include <opaque_fragment>", `${mist ? MIST[surface] : ""}${HAZE}\n#include <opaque_fragment>`);
       };
       // Two materials share a program only when everything that wrote it is the same.
-      material.customProgramCacheKey = () => `city-${surface}-${material.transparent}-${before ?? ""}`;
+      material.customProgramCacheKey = () => `city-${surface}-${mist}-${material.transparent}-${before ?? ""}`;
       material.needsUpdate = true;
       return material;
     },
@@ -219,7 +247,7 @@ export const roomLight = ({ share, seconds, bright, brighter, others }) => `
   }`;
 const COMMON = `
   varying vec3 vCityAt, vCityUp;
-  uniform sampler2D cityNoise;
+    uniform sampler2D cityNoise;
   uniform float cityRich, cityTime, cityFlow, cityNight, cityWet, cityRain, cityFine, citySpan, cityKind, cityPale, cityDaylight;
   uniform vec4 cityFocus, cityHaze, cityStrength, cityWater;
   uniform vec3 citySky, cityStreet;
@@ -236,7 +264,7 @@ const COMMON = `
   }
   float cityHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   // What paler() does, by day.
-  vec3 cityByDay(vec3 c, float pale) { return mix(c, vec3(dot(c, vec3(${LIGHT.join()}))), pale * cityDaylight); }
+  vec3 cityByDay(vec3 c, float pale) { return mix(c, vec3(dot(c, vec3(${LIGHT.join()}))), max(pale, 0.0) * cityDaylight); }
   // 1 on a line at every whole number of v, "wide" as a share of the pitch.
   float cityLine(float v, float wide) { float d = abs(fract(v + 0.5) - 0.5); return 1.0 - smoothstep(wide * 0.5, wide, d); }
   // Rings of falling drops: one drop per tile, each with a start of its own.
@@ -249,6 +277,21 @@ const COMMON = `
   }
 `;
 
+// Leaves in the wind: a corner that says so below 0 in `pale`, by how far. Slow, a few pixels at most, each tree in its own time.
+const SWAY = `
+  uniform vec3 cityWind; uniform float cityFlow;
+  vec2 citySway(vec3 p, float leaf) {
+    float own = dot(floor(p.xz * 2.0), vec2(1.7, 2.9));
+    return cityWind.xy * cityWind.z * max(0.0, -leaf) * (sin(cityFlow * 1.3 + own) + 0.4 * sin(cityFlow * 3.1 + own * 1.7 + p.y * 9.0));
+  }`;
+const MIST_AT = "uniform sampler2D cityMist; uniform vec4 cityLampAt, cityMistTone; varying float vMist;";
+// In slow banks, thicker near the ground, and lit by the lamps that stand in it.
+const mistOver = (lamp, up) => `
+  if (vMist > 0.004) {
+    vec2 drift = cityWind.xy * cityFlow * 0.018;
+    float bank = texture2D(cityNoise, vCityAt.xz * 0.115 - drift).r * 0.62 + texture2D(cityNoise, vCityAt.xz * 0.31 - drift * 2.1).r * 0.38;
+    outgoingLight = mix(outgoingLight, cityMistTone.rgb + ${lamp} * 0.12, vMist * smoothstep(0.40, 0.62, bank) * ${up});
+  }`;
 const HAZE = `
   {
     // Depth: whatever is further up the picture stands further away.
@@ -374,7 +417,8 @@ const DETAIL = {
       if (cityRich > 0.5) beyond += 0.5 * cityLampLight(at - cityFocus.zw * 0.62);
       totalEmissiveRadiance += glint * (citySky * cityWater.z * 0.75 + beyond * 0.055);
     }
-    totalEmissiveRadiance += diffuseColor.rgb * cityLampLight(at);
+    cityLampHere = cityLampLight(at);
+    totalEmissiveRadiance += diffuseColor.rgb * cityLampHere;
     float ring = cityRain * cityWater.w * cityFine * (cityRipple(at * 9.0, cityTime) + cityRipple(at * 13.0 + 0.5, cityTime * 1.13));
     totalEmissiveRadiance += citySky * (cityWater.z * pool * (0.35 + 0.65 * cityWet) * (0.75 + 0.5 * near.r) + ring * (0.25 + 0.75 * pool) + 0.10 * smoothstep(0.52, 0.54, level) * smoothstep(0.57, 0.545, level) * puddles);
   }`,
@@ -388,4 +432,4 @@ const DETAIL = {
     if (vCityAt.y < 0.7) totalEmissiveRadiance += diffuseColor.rgb * cityLampLight(vCityAt.xz) * 0.5 * smoothstep(0.7, 0.1, vCityAt.y);
   }`,
 };
-const FINISH = { mass: HAZE, ground: HAZE, thing: HAZE };
+const MIST = { ground: mistOver("cityLampHere", "1.0"), mass: mistOver("vec3(0.0)", "exp(-max(0.0, vCityAt.y - 0.03) * 9.0)"), thing: mistOver("vec3(0.0)", "exp(-max(0.0, vCityAt.y - 0.06) * 12.0)") };

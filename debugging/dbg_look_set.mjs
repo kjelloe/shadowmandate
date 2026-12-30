@@ -24,7 +24,7 @@ const ROOT = new URL("../", import.meta.url).pathname, SET = join(ROOT, "debuggi
 // A corner where two large signs of two colours stand whole in the picture (dressing.js, grand.js).
 const LARGE_SIGNS = { seed: 4711, name: "large-signs-night", spot: { x: 27.5, y: 24.1 }, quarter: 0 };
 // Chosen and not pinned yet: named, and no failure while there is no file. The next PIN=1 pins them.
-const WAITING = ["large-signs-night"];
+const WAITING = [];
 // Which city shows which district.
 const PLACES = [[1000, ["residential", "commercial", "government", "research", "port"]], [4711, ["industrial"]]];
 

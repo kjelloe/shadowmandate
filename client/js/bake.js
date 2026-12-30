@@ -81,13 +81,14 @@ export function bakeStill(group, material, chunk = CHUNK) {
     if (!still(o)) return;
     const kind = kindOf(o);
     if (!kinds.has(kind)) kinds.set(kind, createPiles(chunk));
-    const piles = kinds.get(kind);
+    // The number of each corner: what kind of paving it is, -1 for none; in a park, whether it is leaves.
+    const piles = kinds.get(kind), extra = kind === "park" && !o.userData.leaves ? 0 : -1;
     if (o.isInstancedMesh) {
       for (let i = 0; i < o.count; i++) {
         o.getMatrixAt(i, m);
-        pour(piles, o.geometry, m.premultiply(o.matrixWorld), o.material.color, -1);
+        pour(piles, o.geometry, m.premultiply(o.matrixWorld), o.material.color, extra);
       }
-    } else pour(piles, o.geometry, o.matrixWorld, o.material.color, -1);
+    } else pour(piles, o.geometry, o.matrixWorld, o.material.color, extra);
     gone.push(o);
   });
   for (const o of gone) {
@@ -97,7 +98,7 @@ export function bakeStill(group, material, chunk = CHUNK) {
   }
   for (const [kind, piles] of kinds) {
     const mat = material(kind);
-    for (const geo of piles.geometries({ extra: "paving" })) {
+    for (const geo of piles.geometries({ extra: kind === "park" ? "pale" : "paving" })) {
       const mesh = new THREE.Mesh(geo, mat);
       mesh.userData.role = kind === "post" ? "fitting" : kind;
       group.add(mesh);
