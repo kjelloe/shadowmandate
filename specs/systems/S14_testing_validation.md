@@ -529,6 +529,28 @@ What each step did, against the one before it, the same dice:
 - 64 cities of 100 minutes, one by one: no Firm stood on one spot for 20 minutes, no man entered one compound more than 7 times in 20 minutes (era 16: 323 to 600 times, in 10 cities), nobody was bailed
   more than twice on one job. AI rejections 0 at 12000 and 60000 ticks on four seeds.
 
+**Era 18, the same instrument** (SL-1, 2026-12-30: a line is clear both ways or not at all, and crosses water): against era 17, the same dice, 8 runs of 300 each, the number fixed
+before the first; ± is 95%, city by city. Nothing was tuned. The runs of era 17 were made again for the columns about ports and came out cell for cell.
+
+| Mean of a world | Era 17 | Era 18 | Difference |
+|---|---|---|---|
+| **never tier 3**, runs of 300 | 3, 2, 2, 3, 2, 2, 1, 3: **0.75%** | 2, 0, 3, 2, 1, 0, 1, 4: **0.54%** | −0.2 ± 0.3 points (6 worlds worse, 11 better) |
+| Tier 2, tier 3 first reached, minutes | 16.4, 44.3 | 16.5, 44.3 | 0.0 ± 0.1, −0.1 ± 0.3 |
+| Jobs completed, failed | 26.9, 11.3 | 27.0, 11.2 | +0.1 ± 0.2, −0.1 ± 0.2 |
+| … courier, surveillance, extraction | 4.3, 8.7, 6.3 | 4.3, 8.7, 6.3 | 0.0 ± 0.1 each |
+| … sabotage, acquisition, defend | 1.70, 1.2, 4.7 | 1.79, 1.2, 4.7 | +0.08 ± 0.05, 0.0 ± 0.1, 0.0 ± 0.1 |
+| Burns, caught | 41.5, 14.5 | 41.2, 14.4 | −0.3 ± 0.4, −0.1 ± 0.2 |
+| Bail, landings, banked | 1.5, 13.0, 5443 | 1.6, 12.9, 5456 | +0.1 ± 0.1, −0.1 ± 0.1, +13 ± 44 |
+| Upgrades bought (of 9) | 8.1 | 8.0 | 0.0 ± 0.1 |
+| **In port districts** (198 of the 300 cities have one), a world of those: burns, caught | 9.4, 3.1 | 9.5, 3.1 | +0.1 ± 0.3, 0.0 ± 0.1 |
+| … for ten minutes on foot there: noticed, burned, caught | 3.34, 2.23, 0.73 | 3.37, 2.23, 0.72 | +0.03 ± 0.11, 0.00 ± 0.08, −0.02 ± 0.04 |
+
+- **For AI Firms it is the same game**, in ports too, so no sight was tuned. The lines gained over water and lost at corners are few, and few of them are ever walked on.
+- Each half alone, 2 runs of 300: water, burns in ports +0.2 ± 0.3 and never tier 3 the same 5 worlds; both ways, burns −0.6 ± 0.7, burns in ports −0.3 ± 0.3.
+- The AI does not use a quay to hide or to watch from, so what water is worth to a person is not in here.
+- 64 cities of 100 minutes: nobody on one spot for 20 minutes, nobody more than 7 times into one compound in 20 minutes, nobody bailed more than twice on one job. AI rejections 0 at 12000 and 60000
+  ticks on four seeds.
+
 **A first evening** (Q172, the number that asks how it is for a person). `debugging/dbg_first_evening.mjs` does only what the page says; its policy, ported to node without the page (a new Firm, no
 rivals, 12 minutes), ran in 300 cities:
 

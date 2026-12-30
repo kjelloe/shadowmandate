@@ -3,7 +3,7 @@
 **Project codename:** multisyndicate
 **Game title:** Shadow Mandate
 **Status:** In production — design of record established 2026-07-31; M0–M6 and M8 built, M7 built
-but for the deploy, the street plan (`10`) mostly built on the client's side; era `sm-era-17`, 1627 tests (updated 2026-12-30)
+but for the deploy, the street plan (`10`) mostly built on the client's side; era `sm-era-18`, 1635 tests (updated 2026-12-30)
 
 ## Reading order
 
@@ -225,7 +225,7 @@ but for the deploy, the street plan (`10`) mostly built on the client's side; er
 | D96 | Before the playtest (Q180, Q184–Q186) | The looter's name leaves the wire: SL-1. Sleeves in the coat's colour: CF-15. At most one era a week once strangers play. Another first public city than 4711 |
 | D97 | The neon upgrade (Q187–Q190) | Half as strong as the painting, new limits of colour, damp nights, an overcast day, own glyphs and Firm names; the owner sees the pictures after NV-3 before the look is pinned |
 
-**Open owner questions:** Q173 (the pace) and Q174 (four patrols on one round), both for the playtest; Q54 (a band for time to tier 3) after the playtest. **No battery has been run since era 3**; the one
+**Open owner questions:** Q191 (other ways to learn who looted), Q173 (the pace) and Q174 (four patrols on one round), both for the playtest; Q54 (a band for time to tier 3) after the playtest. **No battery has been run since era 3**; the one
 for era 12 was withdrawn (D90), and local runs of the same instrument stand in for it (`systems/S14`).
 
 ## Sibling project references

@@ -321,8 +321,16 @@ test("D68: whoever is raided is not told by whom, because only AI Firms raid", (
     const sent = world.eventFor({ type, raidId: 1, firmId: 5, byFirmId: 0, targetKind: 0 }, 5);
     assert.deepEqual(sent, { type, raidId: 1, firmId: 5, targetKind: 0 });
   }
-  const looted = { type: "cacheLooted", firmId: 5, byFirmId: 0, amount: 3 };
-  assert.deepEqual(world.eventFor(looted, 5), looted, "anybody can loot, and he is seen doing it");
+});
+
+test("D96, Q180: whoever is looted is sent the sum and not by whom, an AI Firm or a person; the looter is sent all of it", () => {
+  const world = new World({ id: "w", seed: 4711, size: 48, rules: RULES, ledger: null, ...SEATS(3) });
+  const looted = { type: "cacheLooted", firmId: 5, amount: 3 };
+  for (const byFirmId of [0, 7]) {
+    assert.notEqual(world.state.firms[0].isAi, world.state.firms[7].isAi, "the test needs one of each");
+    assert.deepEqual(world.eventFor({ ...looted, byFirmId }, 5), looted);
+    assert.deepEqual(world.eventFor({ ...looted, byFirmId }, byFirmId), { ...looted, byFirmId });
+  }
 });
 
 test("Q106: the tick an AI Firm acts on is not its number", () => {

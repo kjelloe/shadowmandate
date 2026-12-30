@@ -1065,7 +1065,7 @@ is queued no engine era is pushed**: the worker runs what it pulls.
 | 8 | **AI-2** AI Firms buy upgrades | By the rules people have (Q161, D91); with it a stunned patrol no longer keeps a charge from being planted (Q175, D94) | 7 read | S | Changes what every later battery measures | An AI that owns one, bought by the player's command | `sm-era-17` | **built 2026-12-30** |
 | 9 | **CE-2** The crowd | As in 8.2 | 7 | L | Drawing 40 figures: people already cost 8 to 15 draw calls each, and a tall phone goes over 120 in 10 of 384 views | As in 8.2 | bump | — |
 | 10 | **WH-2** The street reacts | As in 8.2; AI Firms that do not fight run home (Q83); the beacon that rivals see (Q147) | 9 | M | The street stays empty | As in 8.2 | bump, battery | — |
-| 11 | **SL-1** Honest lines | Sight and shots cross water, a line is clear both ways or not at all (Q75, Q78) | 7 read | S | Burns in port districts | No one-way pair of cells over 20 seeds | bump, battery | — |
+| 11 | **SL-1** Honest lines | Sight and shots cross water, a line is clear both ways or not at all (Q75, Q78) | 7 read | S | Burns in port districts | No one-way pair of cells over 20 seeds | `sm-era-18` | **built 2026-12-30** |
 | 12 | **WH-3** Push and cover | Push, stun, immunity, spread, half cover, bodies, charge and refill, noise, goods on the ground (Q123), parked cars as cover (Q128) | 5, 11 | L | Loss of control between players | As in 8.2 | bump | — |
 | 13 | **CE-3** Street plan | As in 8.2 | 7 read | L | Two batteries in one era | As in 8.2 | bump, battery | — |
 | 14 | **WH-4** Three more weapons | As in 8.2 | 12 played | M | — | As in 8.2 | bump, battery | — |
@@ -1220,7 +1220,7 @@ Nineteen numbers in `data/` without a reader and a dozen unused exports: each go
 Large pictures in the repository: only on the owner's word, because taking them out of the history rewrites it. Q54, a
 band for the time to tier 3: after CE-1, when the pace is final.
 
-## 14. The plan from here (2026-12-30, after era 17)
+## 14. The plan from here (2026-12-30, after era 18 and the neon upgrade)
 
 Goal: **the owner walks in the city and says what it lacks, a few friends play on a real server, and the street fills with
 people.** Until he has walked, only work that does not hang on his answer is started.
@@ -1237,8 +1237,8 @@ people.** Until he has walked, only work that does not hang on his answer is sta
 | 3b | **CF-15, CF-16** Sleeves in the colour of the coat (Q184), a new era said on the splash (Q185, `NEW_ERA_AT`), a district too hot to come home to, the heat of the right district along borders | page, server | no | **built 2026-12-30** | S12, S15, S11 |
 | 3d | A figure of about 150 triangles for the crowd (440 now) | page | no | if a measurement on a graphics card or a phone asks for it | Frame time with forty people |
 | 3c | **NV-0 to NV-7** The neon upgrade (D97) | page | no | **built 2026-12-30** | `11_neon_upgrade_plan.md`; the look is pinned anew, 16 pictures |
-| 4 | **SL-1** Honest lines (Q75, Q78); with it the looter's name leaves the wire (Q180, D96) | engine | bump | after 1a is pushed | 14.5 |
-| 4b | **AI-3** AI Firms use the disruptor (Q182, D95), and the other habits by which one can be told from a person (D68; the list is in the private log) | engine | bump | after 4 is read | They stun by the command and limits people have; for each habit a test that a rival cannot tell; S14's reading |
+| 4 | **SL-1** Honest lines (Q75, Q78); the looter's name leaves the wire (Q180, D96) | engine | `sm-era-18` | **built 2026-12-30** | No one-way pair of street cells over 20 seeds; eight runs of 300 against era 17: never tier 3 in 13 of 2400 worlds against 18, port districts no harder |
+| 4b | **AI-3** AI Firms use the disruptor (Q182, D95), and the other habits by which one can be told from a person (D68; the list is in the private log) | engine | bump | **next** | They stun by the command and limits people have; for each habit a test that a rival cannot tell; S14's reading |
 | 5 | What the playtest asks for: pace (Q173), rounds (Q174), prices, sound | both | bump only if a number of the engine moves | after 2 | 14.3 |
 | 6 | **OP-1** The deploy | owner, with help | no | after 2 and 5 | 12.3 all ticked |
 | 7 | **CE-2** The crowd, the engine's half | engine | bump | after 2, 3 | 8.2 |
@@ -1317,7 +1317,7 @@ wanted on an ordinary screen (3.4) that does not hold.
 | In one city an AI Firm with an empty tent waits up to 45 minutes, because the jobs on its board need a pass it cannot pay for | AI-3 |
 | People on one pavement walk through each other, and where ten stand their shade adds up to black | CE-2 decides where they walk |
 | With rivals and patrols in every state in one picture 960x540 needs 131 draw calls; the limit is 120 | With the crowd (CE-2) |
-| Whoever is looted is not told by whom, but the server sends the name | SL-1 (Q180, D96) |
+| Whoever is looted can still learn by whom in three other ways | Q191 |
 | City 4711, the default, is the one where a new player's nearest job lies behind four patrols (Q172) | Another `SEED` for the first public city (Q186, D96), chosen on the era that is deployed: those in which the script of a first evening gets home in most runs, then walked by the owner |
 | 19 numbers in `data/` without a reader | With the slice that touches the file, as in 13.7 |
 | Q54, a band for the time to tier 3 | After step 5, when the pace is final |

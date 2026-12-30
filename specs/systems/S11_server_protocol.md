@@ -228,7 +228,7 @@ is not told about someone else's deployment — asserted.
 | `byFirmId` | that Firm, and `againstFirmId` |
 | only agents | the Firms of `agentId`, `byAgentId` and `targetAgentId` |
 | `shotFired` | those, and every Firm that can see the shooter's cell |
-| `agentCaptured`, `cacheLooted` | the Firm that lost him or it, and `byFirmId`, which has him (PL-0b) or it (era 15) |
+| `agentCaptured`, `cacheLooted` | the Firm that lost him or it, and `byFirmId`, which has him (PL-0b) or it (era 15). Whoever is looted gets it without `byFirmId` (D96, era 18), an AI's doing or a person's |
 | `postContested`, `postDeadlocked` | by `firmId` the Firm whose man stands at somebody's post (S06). The site, never the job |
 | `contractContested` | every Firm racing for the job, without `firmIds`: that there is a rival, never which. It reached nobody before PL-0b |
 | `heatChanged` | with intel: every change, with exact `heat` and `delta`. Everybody else: `heatBand`, and only when it is another one (D20, SV-3): a change within the band said that something had just happened there |

@@ -1,6 +1,6 @@
 # S03 — Detection & Heat
 
-*Feeds: M2 · Depends on: S01, S02 · Status: **AS BUILT** to `sm-era-17` (in sight and out of it are counted apart)*
+*Feeds: M2 · Depends on: S01, S02 · Status: **AS BUILT** to `sm-era-18` (honest lines)*
 
 ## Purpose
 
@@ -92,7 +92,20 @@ cooldown again, and one by somebody already burned still costs heat (S04).
 with jammer II a camera has 80% of its reach, after the night's 70%. Both are asked per operative in `perceivedBy`.
 
 **A patrol has a back since `sm-era-16`** (D77/Q80; its pace: S02), below.
-**Ruled, not built:** sight will cross water and count only when clear both ways (D75/Q75, Q78; slice SL-1).
+**A line is clear both ways or not at all, and crosses water, since `sm-era-18`** (D75/Q75, Q78), below.
+
+## AS BUILT — honest lines (SL-1, 2026-12-30, era `sm-era-18`; D75/Q75, Q78)
+
+`hasLineOfSight` is the one function for patrols, cameras, the guards of a compound and every shot (S04).
+
+- **Clear both ways or not at all.** It walks the cells from either end, because the two walks round differently at a corner, and asks both. Until era 17 one of two could see the
+  other and not be seen: in 20 cities 9.4% of the ordered pairs of street cells up to four cells apart were clear in one direction only, 5.8% up to seven. Up to two cells there was none,
+  so with the ranges of today no shot was ever unanswerable by it; sight was.
+- **Water stops nothing**; only building mass does. Water lies in port districts alone.
+- What that does to the lines of a street cell, up to seven cells: elsewhere 6% fewer than before, in a port district 4% more (the corners take 6% there too and the water gives 10%).
+
+The page has no line of its own: it draws what `view.agents[].aim` says, and that asks the same function (S04). `test/honest_lines.test.js`: no one-way pair over 20 cities nor in any
+compound, and a mark that says "in reach" is a shot that is not refused.
 
 ## AS BUILT — in sight and out of it are two counts (2026-12-29, era `sm-era-17`)
 

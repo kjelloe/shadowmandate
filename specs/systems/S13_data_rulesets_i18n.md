@@ -53,9 +53,14 @@ M0: layout exists with firepower-derived seed values where reused; ruleset
 manifest hash test; i18n parity test; D8 grep test. Every later slice adds
 its keys here first.
 
-## Era 17 (2026-12-29) — the current ruleset
+## Era 18 (2026-12-30) — the current ruleset
 
-`data/ruleset.json` is **`sm-era-17`** (slice AI-2: D91/Q161, D94/Q175, D95/Q181/Q183, and a repair of S03). Rules in S07, S06, S04 and S03, a reading of 300 cities in S14.
+`data/ruleset.json` is **`sm-era-18`** (slice SL-1: D75/Q75, Q78). Rules in S03 and S04, the reading in S14. No number changed, no new state, no new command. The era is new because the same
+commands give another city: a save of era 17 is put aside as S10 says; bank, tier and paid upgrades stay.
+
+## Era 17 (2026-12-29)
+
+`data/ruleset.json` was `sm-era-17` (slice AI-2: D91/Q161, D94/Q175, D95/Q181/Q183, and a repair of S03). Rules in S07, S06, S04 and S03, a reading of 300 cities in S14.
 
 | File | Key | Change |
 |---|---|---|

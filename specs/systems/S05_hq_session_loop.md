@@ -265,4 +265,4 @@ his man home, stays the one who is played when he is done, and the beacon asks f
   `whyNotHolding` in `engine/hq.js` is the one place: `evacPaused.reason` and `view.hq.evacPausedWhy` say `away` or `indoors`.
 - Somebody taken home by the server (S10) is ordered out of the building as well, also when his beacon runs already.
 - **Every rival on his feet in the perimeter loses his protection there**, not only the first one, whom the alarm names.
-- **Whoever empties a tent is told what he got** (`cacheLooted` to both Firms). A partner's tent ends the pact (S04).
+- **Whoever empties a tent is told what he got** (`cacheLooted` to both Firms). His victim is told how much and not by whom (D96, S11). A partner's tent ends the pact (S04).

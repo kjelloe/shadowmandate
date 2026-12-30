@@ -448,12 +448,13 @@ test("D77, Q88: whoever goes to a tent loses his protection, also when somebody 
 
 // ── What a seat is told ───────────────────────────────────────────────────
 
-test("whoever empties a tent is told what he got, and nobody else", () => {
+test("whoever empties a tent is told what he got, his victim what is gone and not by whom, and nobody else anything", () => {
   const { base, put, tick, told } = city();
   base(5, X, Y).cacheResources = 70; base(9, X + 8, Y);
   put(1, 9, X, Y);
   tick(RULES.hq.lootTicks);
-  for (const firm of [5, 9]) assert.deepEqual(of(told[firm], "cacheLooted").map((e) => [e.firmId, e.byFirmId, e.amount]), [[5, 9, 70]]);
+  for (const [firm, by] of [[5, undefined], [9, 9]]) assert.deepEqual(of(told[firm], "cacheLooted").map((e) => [e.firmId, e.byFirmId, e.amount]), [[5, by, 70]]);
+  assert.ok(!("byFirmId" in of(told[5], "cacheLooted")[0]), "D96: not by whom");
   assert.equal(relevantTo({ type: "cacheLooted", firmId: 5, byFirmId: 9, amount: 70 }, 3), false);
 });
 

@@ -140,10 +140,9 @@ cells away, behind a building, from 100 to 55 to 10 to 0. `itemRefusal` in
 | `no_line_of_fire` | The line is blocked, or the target cell is itself a building or water |
 
 - **Line of fire is the sight rule**, `hasLineOfSight`, from the user to the
-  target cell. Buildings and water block it; cover and fences do not. One rule
-  means that whoever is shot at stood where the shooter could look. **Ruled, not
-  built (D75: Q75, Q78):** sight and shots will cross water, and a line will count
-  only if it is clear both ways; one era for both, slice SL-1 (`specs/10`, 12.2).
+  target cell. Buildings block it; cover, fences and (since era 18, D75/Q75) water do not. One rule
+  means that whoever is shot at stood where the shooter could look, and since era 18 (Q78) that he
+  can shoot back: a line is clear both ways or not at all (S03).
 - The target cell must be open as well. Sight never looks AT a wall, but the
   disruptor acts one cell around its target, so aimed into a wall it would have
   reached the guard behind it.

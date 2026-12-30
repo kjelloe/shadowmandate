@@ -1,6 +1,6 @@
 {
- "version": "sm-era-17",
- "note": "Era 17 (2026-12-29, slice AI-2; D91 Q161, D94 Q175, D95 Q181 Q183): AI Firms buy upgrades at a market between two jobs, by the player's order and out of their cache (ai_firms.json: wants, keepsBack, market). A patrol that is stunned does not count as near when a charge is planted. The disruptor holds three charges, all back in 120 seconds (combat.json: charges, refillTicks). Being in sight and being out of it are counted apart, as S03 says: a glimpse after hiding does not burn, and a burned man does not cool while he is watched. An AI Firm asks whose goods it carries before it leaves a compound with them. New state: inSight, disruptorFullTick.",
+ "version": "sm-era-18",
+ "note": "Era 18 (2026-12-30, slice SL-1; D75 Q75 Q78): sight and shots cross water, and a line between two cells is clear both ways or not at all. No new state, no new number.",
  "files": [
   "terrain.json",
   "agents.json",

@@ -74,13 +74,6 @@ test("a clear lane at the same distance still hits — the wall is what stopped 
   assert.equal(shot.agents[1].condition, RULES.agents.conditionMax - RULES.combat.items.sidearm.damage);
 });
 
-test("water stops a shot because it stops sight: one rule for both (Q75)", () => {
-  const { s, from, to } = duel();
-  s.map = { ...s.map, cells: s.map.cells.slice() };
-  s.map.cells[from.y * s.size + from.x + 1] = WATER;
-  assert.equal(refusal(use(s, ITEM_SIDEARM, to)), "no_line_of_fire");
-});
-
 test("the disruptor cannot be aimed INTO a wall to reach the guard behind it", () => {
   const { s, from, to } = duel({ distance: 2, blocked: true });
   s.agents[1].state = AGENT_ABSENT;

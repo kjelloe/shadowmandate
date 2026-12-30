@@ -5,7 +5,7 @@
 // active agents nothing here writes state.
 
 import { DET_UNSEEN, DET_NOTICED, DET_BURNED, AGENT_ACTIVE, AGENT_DOWNED, STANCE_SNEAK, STANCE_HURRY, tileAt } from "./state.js";
-import { coverTier, T_BLOCK, T_WATER } from "./terrain.js";
+import { coverTier, T_BLOCK } from "./terrain.js";
 import { lineCells } from "./pathfind.js";
 import { worldToCellFloor } from "../shared/fixedmath.js";
 // Acyclic: cameras.js imports only agents.js, which imports no detection code.
@@ -23,15 +23,15 @@ export function agentCell(agent) {
 
 // Line of sight: building mass blocks it. Cover does not BLOCK sight, it
 // shortens it (handled by the effective radius below) — an agent in an alley
-// is harder to make out, not invisible.
+// is harder to make out, not invisible. Water stops nothing (Q75).
+//
+// Clear both ways or not at all (Q78): the walk between two cells rounds differently from
+// the other end, and one could have seen and hit the other round a corner, unanswered.
 export function hasLineOfSight(map, x0, y0, x1, y1) {
-  for (const c of lineCells(x0, y0, x1, y1)) {
-    if (c.x === x0 && c.y === y0) continue;
-    if (c.x === x1 && c.y === y1) continue;
-    const t = tileAt(map, c.x, c.y);
-    if (t === T_BLOCK || t === T_WATER) return false;
-  }
-  return true;
+  return isWalkClear(map, x0, y0, x1, y1) && isWalkClear(map, x1, y1, x0, y0);
+}
+function isWalkClear(map, x0, y0, x1, y1) {
+  return lineCells(x0, y0, x1, y1).slice(1, -1).every((c) => tileAt(map, c.x, c.y) !== T_BLOCK);
 }
 
 // The effective distance at which this patrol can make this agent out, given

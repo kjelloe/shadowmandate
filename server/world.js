@@ -868,6 +868,8 @@ export class World {
     if (event.type === "contractLost") { const { toFirmId, ...rest } = event; return rest; }
     // By whom, only an AI Firm can be (engine/raids.js), so it is not said (D68).
     if (RAID_EVENTS.includes(event.type)) { const { byFirmId, ...rest } = event; return rest; }
+    // By whom he is not told (D96); the looter is, or his page would not know that it was he.
+    if (event.type === "cacheLooted" && event.firmId === firmId) { const { byFirmId, ...rest } = event; return rest; }
     if (event.type !== "heatChanged") return event;
     if (hasHeatIntel(this.state, this.state.firms[firmId], event.districtId)) return event;
     // Within its band it says nothing, or he would know that something has just happened there.
