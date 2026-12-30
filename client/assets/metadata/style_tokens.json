@@ -64,7 +64,7 @@
   "viewFrame": "#B9BDC4",
   "keyMark": "#5CB8FF"
  },
- "note_body": "Body colours are the PAINTED part — the part a tint never touches. Keeping them separate from marks is what lets detection state stay readable: the coat stays the coat while the state band changes colour.",
+ "note_body": "Body colours are the PAINTED part — the part a tint never touches. Keeping them separate from marks is what lets detection state stay readable: the coat stays the coat while the state band changes colour. trim: the pale edging of an operative's coat. shirt: under a passer-by's open jacket. rim: the dark edge round everybody. folds: how cloth is painted on the corners of its parts, times its own colour: the sides by turns deep and high, from top to foot, and behind.",
  "body": {
   "coat": "#3C424A",
   "coatDark": "#2C3138",
@@ -85,7 +85,15 @@
   "carGlass": "#141A22",
   "headlight": "#F4E2B4",
   "taillight": "#FF2F5A",
-  "streetwear": ["#4A2A30", "#323D2A", "#463724", "#3B2F47"]
+  "streetwear": ["#4A2A30", "#323D2A", "#463724", "#3B2F47"],
+  "trim": "#8D97A4",
+  "shirt": "#7C7F84",
+  "rim": "#07080A",
+  "folds": {
+   "coat": { "deep": 0.6, "high": 1.8, "top": 1.15, "foot": 0.7, "behind": 0.82 },
+   "street": { "deep": 0.84, "high": 1.42, "top": 1.12, "foot": 0.86, "behind": 0.88 },
+   "legs": { "deep": 0.7, "high": 1.9, "top": 0.9, "foot": 1.2, "behind": 0.9 }
+  }
  },
  "note_firms": "S15 palettes. Firm identity is carried by COLOUR AND SYMBOL together — colour alone fails for a colourblind player, which is the same reason the 7a silhouette pass exists.",
  "firms": [
@@ -152,6 +160,8 @@
    "ledgeShade": 1.35,
    "parapetShade": 1.2,
    "roofShade": 0.45,
+   "roofKeep": 0.1,
+   "tones": [[1, 1], [1.45, 0.94], [0.92, 1.04], [1.3, 1]],
    "door": { "width": 0.11, "height": 0.2 },
    "doorLeaf": "#101317",
    "doorFrame": "#4A5058",
@@ -159,6 +169,41 @@
    "shopGlass": 0.5,
    "bin": "#2F3A38",
    "binChance": 0.09
+  },
+  "note_relief": "The built shape of houses (relief.js, BD-1 and BD-2, specs/12). roofs: what a district's houses have on their roofs, as shares; a house is of one kind. ridges: low ridges with standing seams along the whole house; teeth: a steep side of glass and a long back; plates: square plates with joints; broad: a wide sloping border; frame: a second, lower frame round a sunk middle. band: the border along every edge as [in from the edge, over the roof], never higher than it is far in; rib: from seam to seam, one of them to a house, 0 without. ridge: pitch and height, one of each to a house; edge: its flat upper side. covers: what lies on the flat of a roof, one of them to a house: hard square plates on works, quiet ones elsewhere, or long ones; and how wide. walls: course: a ledge at every so many storeys; pier: a pier at every so many windows. Lengths in cells; out: how far it stands before the wall, 0.035 at most. Shades multiply the wall's own colour, before gamma. test/relief.test.js holds the rules.",
+  "relief": {
+   "roofs": {
+    "commercial": { "plates": 0.35, "frame": 0.35, "broad": 0.3 },
+    "residential": { "broad": 0.4, "ridges": 0.35, "plates": 0.25 },
+    "industrial": { "ridges": 0.4, "teeth": 0.35, "plates": 0.25 },
+    "government": { "frame": 0.55, "broad": 0.45 },
+    "research": { "plates": 0.45, "frame": 0.3, "teeth": 0.25 },
+    "port": { "ridges": 0.6, "plates": 0.25, "teeth": 0.15 }
+   },
+   "band": { "narrow": [[0.024, 0.01], [0.084, 0.05], [0.1, 0.05], [0.1, 0]], "broad": [[0.024, 0.01], [0.17, 0.07], [0.19, 0.07], [0.19, 0]], "rib": [0.0625, 0.0833, 0.125, 0] },
+   "frame": { "from": 0.19, "wide": 0.024, "high": 0.024 },
+   "ridge": { "pitch": [0.5, 0.3333], "high": [0.05, 0.065], "edge": 0.018, "rib": 0.0909 },
+   "covers": {
+    "commercial": [["quiet", 0.5], ["long", 0.25], ["quiet", 0.3333], ["long", 0.3333]],
+    "residential": [["quiet", 0.3333], ["long", 0.2], ["quiet", 0.5], ["long", 0.3333]],
+    "industrial": [["hard", 0.25], ["hard", 0.2], ["hard", 0.3333]],
+    "government": [["quiet", 0.5], ["long", 0.3333], ["quiet", 0.3333]],
+    "research": [["quiet", 0.25], ["long", 0.25], ["quiet", 0.5]],
+    "port": [["hard", 0.25], ["hard", 0.2], ["hard", 0.3333]]
+   },
+   "eaves": { "out": 0.03, "under": 0.042, "over": 0.005, "shade": 0.022 },
+   "ledge": { "out": 0.026, "high": 0.03, "shade": 0.03 },
+   "course": { "out": 0.016, "high": 0.02, "shade": 0.022 },
+   "pier": { "out": 0.013, "wide": 0.032, "air": 0.004, "dark": 0.011 },
+   "walls": {
+    "commercial": { "course": 3, "pier": 2 },
+    "residential": { "course": 1, "pier": 4 },
+    "industrial": { "course": 9, "pier": 1 },
+    "government": { "course": 1, "pier": 1 },
+    "research": { "course": 1, "pier": 4 },
+    "port": { "course": 9, "pier": 2 }
+   },
+   "shades": { "slope": 0.42, "edge": 0.68, "inner": 0.2, "outer": 0.5, "sunk": 0.3, "deck": 0.45, "ridge": 0.42, "gable": 0.6, "glass": 0.3, "eaves": 1.45, "eavesTop": 0.6, "under": 0.28, "ledge": 1.65, "ledgeTop": 0.75, "course": 1.55, "pier": 1.45, "pierSide": 0.5 }
   },
   "note_road": "The street dressing (playtest 5): streets are 2-lane with a broken centre line (D75), transit avenues are 4-lane with a double centre line and lane dashes, and lamp posts stand at the kerb — some lit (warm sodium or cool halide; cone is the opacity of the light in the air, dayGlow the share of it left by day, when the heads go as far toward lampOff; headBright: how much brighter than its colour a head is at night; the pool on the ground is look.lamps), some dead, some blinking. All deterministic per seed, all decorative: markings are paint on the ground and lamps sit OFF the cell centres, so nothing covers an agent or implies an obstacle. lampGap: cells between lamps, on alternating sides. litShare/blinkShare partition the lamps (the remainder are dead — this city does not maintain its streets). sidewalk and frontage where a district names no paving. kerbShade: the kerb stone against its paving.",
   "road": {
@@ -178,6 +223,14 @@
    "blinkShare": 0.15,
    "cone": 0.14,
    "dayGlow": 0.1
+  },
+  "note_roadwork": "Paint and iron in the street (roadwork.js, BD-4, specs/12). stone: the dark kerb under the dashes. dash: on it, one `each` so many cells, inset from its edge. stop: a line before a crossing, how far from the middle of the cell it begins and ends. hatch: slanted bars before a crossing on streets of works and port. grate: a square grating in the middle of a junction, half its side. Nothing round, nothing near a mark's colour. Lengths in cells.",
+  "roadwork": {
+   "dash": { "long": 0.1, "wide": 0.018, "each": 0.25, "inset": 0.009 },
+   "stop": [0.236, 0.262], "stopAvenue": [0.262, 0.29],
+   "hatch": { "from": [0.137, 0.222], "pitch": 0.075, "bar": 0.034 },
+   "grate": { "half": 0.12, "rim": 0.012, "bars": 6 },
+   "colors": { "stone": "#3E3D3B", "dash": "#A39F94", "stop": "#787E86", "hatch": "#6C6A62", "rim": "#454A51", "plate": "#30353C", "slot": "#14171B" }
   },
   "note_clutter": "Street furniture (playtest 3, finding 3 — the reference city is CLUTTERED at ground level). Purely cosmetic, deterministic per seed, placed only on alleys, yards and rough ground, and kept low and OFF cell centres: the honesty rule means decoration must never cover an agent or read as an obstacle the simulation does not model. density is per eligible cell.",
   "clutter": {
@@ -334,6 +387,13 @@
   "parked": 0.17,
   "vents": 0.045,
   "overhead": 0.12,
+  "note_landmarks": "Large things, lamps on walls, rails (landmarks.js, BD-5, specs/12). houses: what stands on one roof cell of a house, and on what share of a district's houses; blockLeast: a research block of so many cells has one large dish or dome. displays: a lit shop window with an awning and no sign, on street walls where nothing hangs: share, width, from low to high, how bright (k) and how strong its light on the pavement. hoods: share of street walls with a pair of hooded lamps, at y; half and high: their room on the wall; radius and strength of their light, which counts toward D97's limit for light. rails: share of houses with a rail round the roof, how high; quay: height at the water, where nobody walks, and how far inside the water it stands.",
+  "landmarks": { "houses": { "industrial": { "kind": "tanks", "share": 0.4 }, "port": { "kind": "tanks", "share": 0.35 }, "commercial": { "kind": "lantern", "share": 0.35 }, "government": { "kind": "lantern", "share": 0.3 }, "research": { "kind": "lantern", "share": 0.25 } }, "blockLeast": 5 },
+  "displays": { "share": { "commercial": 0.65, "residential": 0.4, "research": 0.12 }, "wide": 0.38, "low": 0.05, "high": 0.155, "k": 0.42, "strength": 0.4 },
+  "hoods": { "share": { "commercial": 0.2, "residential": 0.25, "industrial": 0.35, "port": 0.35, "government": 0.15, "research": 0.15 }, "y": 0.158, "half": 0.034, "high": 0.026, "radius": 0.07, "strength": 0.5 },
+  "rails": { "roofs": { "commercial": 0.15, "residential": 0.2, "government": 0.12, "research": 0.25, "industrial": 0.1 }, "high": 0.045, "quay": 0.085, "inWater": 0.04 },
+  "note_yards": "Tanks, pipes and steel in yards (yards.js, BD-3, Q195), where the engine gives strong cover, and on no other ground. share: of the corners of yard cells that carry something; walls: of the walls round them.",
+  "yards": { "share": 0.72, "walls": 0.6 },
   "note_signage": "Which signs a district has beside those on its walls (signage.js, D84). pylon, crown, board, mark: shares of its roofs with a tower of writing, a line of it, a double picture board, a painted number. outline, ledge: shares of its houses with a tube round the roof, or along the ledge over the third storey. run: share of the roof signs along which light walks. cell: one glyph, in cells. calm: this near to another district no roof signs. door: what hangs beside a front door. hues: where they are not the neon colours. markShade: painted roofs against the stencil colour.",
   "markShade": 0.3,
   "note_self": "How much of its own halo and wash a sign on a wall has (glow.js, `self`), so that its writing can be read; its light in the street is whole.",
@@ -386,9 +446,9 @@
   "head": { "radius": 0.055, "strength": 0.5, "pool": 0.13, "reach": 0.36 },
   "tail": { "radius": 0.05, "strength": 0.6, "brake": 1.7 },
   "wet": { "share": 1.1, "wide": 0.05, "long": 0.3 },
-  "train": { "body": "#4A5260", "band": "#D8E2F4", "beam": "#2A2F37", "window": "#F2E2B2" }
+  "train": { "body": "#4A5260", "band": "#D8E2F4", "beam": "#2A2F37", "tie": "#3A414B", "window": "#F2E2B2" }
  },
- "note_look": "The surfaces close to (citylook.js), light that is drawn (glow.js) and the air (atmosphere.js). grain, courses, grime: how strongly noise, joints and dirt show, around a mean of 1. foot: how much darker the foot of a wall is. streetGlow: what the street throws up the walls at night. windowLife: share of lit rooms that are dark just now, and how often a room may change. haze: at the far edge of the picture, at most; it never lies over the operative. wet: darker, puddles, sheen and ripples are shares; night: how damp a dry night is. glow: strength of the halo, the colour on wall and paving, the reflection; day: what is left of all of it by day; mirrorBelow: nothing higher than this is reflected. signs.thinnest: a tube is drawn at least this many pixels thick, up to twice its own width. weather: ticks; one shower in each period. dusk: the light between the two, and the share of a phase it takes.",
+ "note_look": "The surfaces close to (citylook.js), light that is drawn (glow.js) and the air (atmosphere.js). grain, courses, grime: how strongly noise, joints and dirt show, around a mean of 1. foot: how much darker the foot of a wall is. edges: the light of their own that upper edges of roofs have at night (relief.js), so that a dark roof can be read; more than 0.15 and they shine like lamps. streetGlow: what the street throws up the walls at night. windowLife: share of lit rooms that are dark just now, and how often a room may change. haze: at the far edge of the picture, at most; it never lies over the operative. wet: darker, puddles, sheen and ripples are shares; night: how damp a dry night is. glow: strength of the halo, the colour on wall and paving, the reflection; day: what is left of all of it by day; mirrorBelow: nothing higher than this is reflected. signs.thinnest: a tube is drawn at least this many pixels thick, up to twice its own width. weather: ticks; one shower in each period. dusk: the light between the two, and the share of a phase it takes.",
  "note_grade": "The curve and the grade (grade.js). toe: how much darker the darks are, at night and by day; knee: where the shoulder begins; white: how much of what is far over white goes to white; reach: how far up the shadows' tint goes; colour, colourDay: saturation at night and by day (as much as the deeper darks would take from the walls). districts: multipliers of shadows and lights at night; a full day has none. lamps (citylook.js): day: the share of their light left; reach in cells; core and edge: the two colours of a pool, and none of them a mark's; strength under the lamp. rooms: what falls out of a row of windows. windowLife: bright: share of the lit rooms that are `brighter` times as bright, `others` the rest.",
  "look": {
   "grade": {
@@ -410,7 +470,7 @@
    "indoors": { "reach": 0.62, "strength": 5.0 },
    "rooms": { "core": "#FFAE55", "reach": 0.32, "strength": 0.2 }
   },
-  "grain": 0.34, "courses": 0.26, "grime": 0.30, "foot": 0.30,
+  "edges": 0.15, "grain": 0.34, "courses": 0.26, "grime": 0.30, "foot": 0.30,
   "streetGlow": { "color": "#9C86A8", "strength": 0.32 },
   "windowLife": { "share": 0.10, "seconds": 23, "bright": 0.30, "brighter": 5.0, "others": 1.25 },
   "haze": { "night": "#1C1F38", "day": "#8E9498", "most": 0.17, "inRain": 1.7 },
@@ -427,10 +487,10 @@
   "weather": { "everyTicks": 12000, "rainTicks": 2400, "easeTicks": 150, "dryTicks": 1500 },
   "dusk": { "evening": 0.09, "dawn": 0.10 }
  },
- "note_shot": "A shot as it is seen (specs/10, 6.6). Times in milliseconds: the line from muzzle to target, the flash with its light on the ground, the spark where it lands, and how long whoever was hit leans back. light: strength and reach in cells of a real light, one of two in the scene. halo: the soft light round the muzzle, on the ground and along the line; more than this and the flash hides whoever fired; mirror, image: strength, half width and half length of what stands of it in a wet street. falloff: round the white line, in the warm lamps' colour, so many times as wide. Under prefers-reduced-motion there is no flash, no light and no leaning; the line stands for stillMs instead.",
+ "note_shot": "A shot as it is seen (specs/10, 6.6). Times in milliseconds: the line from muzzle to target, the flash with its light on the ground, how long the shooter looks there (sparkMs) and how long the light where it lands stands (ballMs; ball: its size in cells, smaller than a trunk), and how long whoever was hit is thrown back, by step cells at the most. light: strength and reach in cells of a real light, one of two in the scene. halo: the soft light round the muzzle, on the ground and along the line; more than this and the flash hides whoever fired; mirror, image: strength, half width and half length of what stands of it in a wet street. falloff: round the white line, in the warm lamps' colour, so many times as wide. Under prefers-reduced-motion there is no flash, no light and no leaning; the line stands for stillMs instead.",
  "shot": {
   "line": "#FFFBF0", "flash": "#FFE9A8", "spark": "#FFFFFF",
-  "lineMs": 80, "flashMs": 100, "sparkMs": 500, "flinchMs": 300, "stillMs": 600, "wordMs": 1400,
+  "lineMs": 80, "flashMs": 100, "sparkMs": 500, "ballMs": 150, "ball": { "hit": 0.012, "miss": 0.008 }, "flinchMs": 450, "step": 0.02, "stillMs": 600, "wordMs": 1400,
   "light": { "intensity": 0.5, "reach": 1.4 },
   "halo": { "muzzle": 0.55, "radius": 0.08, "ground": 0.22, "line": 0.14, "mirror": 1.6, "image": [0.09, 0.3] },
   "falloff": { "wide": 3, "opacity": 0.3 }
@@ -510,9 +570,9 @@
   "pixel": 2,
   "steps": 14
  },
- "note_budget": "Triangle budgets are a MOBILE constraint, not an aesthetic one. The client already runs on a phone (7b) and a busy street draws dozens of these. Raised 2026-08-18 for the detail pass (playtest 3, finding 3: 'many more vertices'). triFloor is the other half of the same promise: a builder that quietly regresses to boxes stays under budget and green, so the floor is what makes the detail pass assertable.",
+ "note_budget": "Triangle budgets are a MOBILE constraint, not an aesthetic one. The client already runs on a phone (7b) and a busy street draws dozens of these. Raised 2026-08-18 for the detail pass (playtest 3, finding 3: 'many more vertices'). triFloor is the other half of the same promise: a builder that quietly regresses to boxes stays under budget and green, so the floor is what makes the detail pass assertable. figure: 1000 since FD-2 (2026-12-30), for the dark rim, which is each large part once more; it costs no draw call, and those are what is scarce.",
  "triBudget": {
-  "figure": 700,
+  "figure": 1000,
   "marker": 420,
   "structure": 900
  },
@@ -570,6 +630,8 @@
    "8": "#44473E"
   },
   "wallTop": "#2A3040",
+  "pier": "#465067", "lane": "#6E6C60",
+  "shape": { "slab": 0.62, "deck": 7.5, "pier": 0.09, "pierOut": 0.024, "ledgeOut": 0.035 },
   "crate": "#4A4636",
   "crateEdge": "#2E2C26",
   "crateSmall": "#5A5444",

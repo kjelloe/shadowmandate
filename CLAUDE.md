@@ -4,10 +4,10 @@ Drop-in/drop-out covert-ops game. Sibling of Fireline Command
 (`~/GIT/firepower` — the fork source, never modified from here).
 
 **Status (2026-12-29): M0–M6 and M8 complete, M7 done but for the deploy (7e) and native GPU perf (7f),
-which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1653 green, era
+which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1712 green, era
 `sm-era-19`**, plus four browser gates (`smoke`, `ui`, `mobile`, `gallery`). **What is next, in which order,
 and what a public server still needs: `specs/10`, section 14 (the plan) and 12.3 (the deploy).** What was built when, and why: `dev-log.md`;
-which ruling is which: `specs/01` (D1–D98).
+which ruling is which: `specs/01` (D1–D99).
 
 **All battery baselines before era 12 are void.** The last battery ran on era 3; `0006-pacing` was withdrawn
 (D90), and the same instrument ran here for eras 12 to 19, several runs of 300 (HS-1, S14). The 36% that never
@@ -88,6 +88,8 @@ players, not only to baselines.
 - **Nothing unseen is heard.** A new cue goes through `soundcues.js` and must pass `test/sound_fog.test.js` (hidden
   rival = no rival; person = AI). Sound is on for a first visit (Q136). Playwright's `evaluate()` counts as a user
   gesture, so a probe cannot prove the gesture rule.
+- **A new thing on a wall goes into `hungOn` (`relief.js`), on a roof into `SPANS` (`dressing.js`), in a yard into `YARD_SPANS` (`yards.js`)**, or
+  piers, plates and tanks go through it. Tall things stand in yards only (D99): cover is what the engine gives.
 - **A roof sign may hide no street** (`hidesStreet`, all four views). **A view holds at most about 3% strong colour, a
   district 1–1.5% on average** (Q142, `loudness.js`): after a change to signs `INSIDE=8 ONLY=colour` and `LOUDEST=20
   node debugging/dbg_feel.mjs`, thin lines `dbg_tubes.mjs`. A place on a district border shows two districts.
@@ -105,7 +107,7 @@ once, and bought the same man out 26 times into the same patrol.
 
 ## Read first
 
-1. `specs/00_document_index.md` — document map, rulings D1–D98
+1. `specs/00_document_index.md` — document map, rulings D1–D99
 2. `plan-version1.md` — the operational plan (milestones M0–M7, gates)
 3. `plan-implementation-order.md` — slice-by-slice execution order, per-milestone
    STATUS markers (battery lane: `batch/README.md`)
@@ -450,7 +452,7 @@ what) · `admit`, `socket`, `session`, `population` (seats, tabs, the band) ·
 `feel_probe` (the probe's own arithmetic) · `money`, `before_he_lands`, `silent_line`, `line`, `kept_a_week`,
 `clock`, `one_server`, `hostile` (SV-3) · `copies`, `requests`, `preflight`, `deploy` (OP-1a) · `keyboard` (CF-9, CF-10) · `upgrades`,
 `hands`, `aim_by_name`, `engage`, `debts`, `page_era14` (era 14) · `kept_upgrades` (SV-4) · `hands_who_is_who` (D68 with a man on the ground),
-`rulings_era14` · `nobody_stands_still`, `ai_lets_go`, `refusals_say_no_more` (era 15) · `street_pace` (era 16: pace, rounds, a patrol's back, how it is drawn) · `page_cf11`, `page_cf12`, `page_cf13`, `page_cf15`, `page_nv7`, `crowd` (passers-by as instances), `marks_win` (every mark against every ground), `wet_ground`, `glow_pass`, `neon`, `moments`, `mist` (D97), `gates` (the harness of `ui` and `mobile`) · `docs_current` (ruling ranges and eras in the documents)
+`rulings_era14` · `nobody_stands_still`, `ai_lets_go`, `refusals_say_no_more` (era 15) · `street_pace` (era 16: pace, rounds, a patrol's back, how it is drawn) · `page_cf11`, `page_cf12`, `page_cf13`, `page_cf15`, `page_nv7`, `crowd` (passers-by as instances), `marks_win` (every mark against every ground), `wet_ground`, `glow_pass`, `neon`, `moments`, `mist` (D97) · `relief`, `roadwork`, `landmarks`, `yards`, `areashape` (houses and streets), `figures`, `cloth` (people; D99), `gates` (the harness of `ui` and `mobile`) · `docs_current` (ruling ranges and eras in the documents)
 · `ai_upgrades` (era 17: AI Firms at the market, what a rival could notice, `carried.ai`; a stunned patrol and a charge), `disruptor_charge`, `sight_count` (S03: in sight and out of it) · `honest_lines` (era 18: lines clear both ways, water, the page's mark against the shot) · `ai_disruptor`, `ai_habits` (era 19).
 
 ## Workflow

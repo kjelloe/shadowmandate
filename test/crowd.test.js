@@ -164,8 +164,12 @@ test("SCENE: his coat has his colour and his face has not", async () => {
     assert.deepEqual(dyes(sleeves), walkers.map(({ id }) => body.streetwear[lookOf(id).coat]), arm);
     const lowest = (is) => Math.min(...sleeve.array.reduce((ys, w, i) => (w === is ? [...ys, position.getY(i)] : ys), []));
     assert.ok(lowest(0) < lowest(1) - 0.02, "his hand stays a hand");
-    assert.equal([...sleeve.array].filter((w) => !w).length, 36, "one box, the hand");
-    assert.ok(sleeve.array.every((w, i) => !w || color.getX(i) === 1 && color.getY(i) === 1 && color.getZ(i) === 1), "the coat's colour and no darker");
+    // What is not dyed is the box of his hand and the dark rim (FD-2). The folds are the coat's colour, on average.
+    const rim = new THREE.Color(body.rim), plain = Array.from({ length: color.count }, (_, i) => i).filter((i) => !sleeve.array[i]), dyed = Array.from({ length: color.count }, (_, i) => i).filter((i) => sleeve.array[i]);
+    assert.equal(plain.filter((i) => Math.abs(color.getX(i) - rim.r) > 1e-4).length, 36, "one box, the hand");
+    assert.ok(dyed.every((i) => color.getX(i) === color.getY(i) && color.getY(i) === color.getZ(i)), "a fold has a colour of its own");
+    const share = dyed.reduce((sum, i) => sum + color.getX(i), 0) / dyed.length;
+    assert.ok(share > 0.88 && share < 1.12, `his sleeve is ${share.toFixed(2)} of his coat's colour`);
   }
   for (const part of ["skirt", "leg"]) assert.ok(byPart(part).every((o) => !o.instanceColor), part);
   const shader = { vertexShader: "#include <common>\n#include <color_vertex>" };

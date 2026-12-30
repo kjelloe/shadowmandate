@@ -334,8 +334,8 @@ test("SCENE: a shot is seen for its moment, lights the street, and is gone", asy
   assert.equal(count().meshes, 4, "line, its falloff, flash and spark");
   assert.ok(count().light > 0);
   assert.equal(stage.client.overlay().words[0].key, "shot.hit");
-  stage.draw(view, 0.15);
-  assert.ok(stage.people("rival")[0].getObjectByName("upper").rotation.x < -0.1, "whoever is hit leans back");
+  stage.draw(view, 0.1);
+  assert.ok(stage.people("rival")[0].getObjectByName("upper").rotation.x > 0.1, "he had his back to it, and is thrown forward (figures.test.js)");
   assert.equal(count().meshes, 1, "only the spark is left");
   for (let i = 0; i < 10; i++) stage.draw(view, 0.2);
   assert.deepEqual(count(), { meshes: 0, light: 0 });

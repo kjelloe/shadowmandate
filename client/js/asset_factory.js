@@ -106,41 +106,79 @@ function joint(name, x, y, z, ...parts) {
   return g;
 }
 
-function leg(name, x) {
-  const C = body();
-  return joint(name, x, FIGURE_HIP, 0,
-    place(box(0.105, 0.075, 0.17, C.visor), x, 0.0375, 0.015),
-    place(box(0.09, 0.17, 0.115, C.trouser), x, 0.155, 0),
-    place(box(0.105, 0.21, 0.135, C.trouser), x, 0.335, 0));
+// Rounder than a box and cheaper than a sphere: a ring of eight sides, flat front to back.
+// `open`: without its two lids, where another part covers them.
+function drum(rTop, rBottom, h, flat, hex, token, { sides = 8, open = false } = {}) {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBottom, h, sides, 1, open), mat(hex, token));
+  m.geometry.rotateY(Math.PI / sides).scale(1, 1, flat);
+  return m;
 }
 
-// Rounder than a box and cheaper than a sphere: a ring of eight sides, flat front to back.
-function drum(rTop, rBottom, h, flat, hex, token) {
-  const m = cyl(rTop, rBottom, h, 8, hex, token);
-  m.geometry.rotateY(Math.PI / 8).scale(1, 1, flat);
-  return m;
+// CLOTH IS DRAWN, NOT TEXTURED (FD-2, specs/12). A part in one colour is a flat patch at street size,
+// whatever the lamps do. So its corners are painted: the sides of it by turns deep and high, as folds
+// lie; lighter above than at its foot; darker behind than in front. No triangle and no call.
+function folded(mesh, { deep, high, top, foot, behind } = body().folds.coat) {
+  const geo = mesh.geometry = mesh.geometry.toNonIndexed(), p = geo.attributes.position, n = geo.attributes.normal, shade = [];
+  geo.computeBoundingBox();
+  const { min, max } = geo.boundingBox;
+  for (let i = 0; i < p.count; i += 3) {
+    const [x, z] = [0, 1].map((k) => [n.getX(i) + n.getX(i + 1) + n.getX(i + 2), n.getZ(i) + n.getZ(i + 1) + n.getZ(i + 2)][k]);
+    const side = Math.round((Math.atan2(z, x) / Math.PI) * 4 + 8) % 2, own = (side ? high : deep) * (z < -0.5 ? behind : 1);
+    for (let k = i; k < i + 3; k++) { const up = (p.getY(k) - min.y) / (max.y - min.y), f = own * (foot + (top - foot) * up); shade.push(f, f, f); }
+  }
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(shade, 3));
+  return mesh;
+}
+
+// A DARK RIM, so that a figure stands off any ground: the part once more, a little larger and inside
+// out, so that only its far side is ever drawn, round the edge. It is poured into the mesh of its joint.
+// The outline behind walls is made of these alone (buildOutline).
+const RIM = 0.017, FINE = 0.011;
+function rimmed(mesh, thick = RIM) {
+  const geo = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone(), p = geo.attributes.position, size = new THREE.Vector3(), mid = new THREE.Vector3();
+  geo.deleteAttribute("color");
+  geo.computeBoundingBox();
+  geo.boundingBox.getSize(size); geo.boundingBox.getCenter(mid);
+  const grow = ["x", "y", "z"].map((k) => 1 + (2 * thick) / size[k]);
+  geo.translate(-mid.x, -mid.y, -mid.z).scale(...grow).translate(mid.x, mid.y, mid.z);
+  for (let i = 0; i < p.count; i += 3) for (const k of ["X", "Y", "Z"]) { const was = p[`get${k}`](i + 1); p[`set${k}`](i + 1, p[`get${k}`](i + 2)); p[`set${k}`](i + 2, was); }
+  const rim = new THREE.Mesh(geo, mat(body().rim));
+  rim.position.copy(mesh.position); rim.rotation.copy(mesh.rotation);
+  rim.userData.rim = true; mesh.userData.rimmed = true;
+  return [mesh, rim];
+}
+// Lies on another part: a figure's outline does without it.
+function on(mesh) { mesh.userData.rimmed = true; return mesh; }
+
+function leg(name, x) {
+  const C = body(), boot = rimmed(place(box(0.095, 0.07, 0.16, C.visor), x, 0.035, 0.015), FINE);
+  boot[1].position.y += FINE;                                    // nothing of him is under the ground
+  return joint(name, x, FIGURE_HIP, 0, ...boot,
+    ...rimmed(place(folded(drum(0.062, 0.05, 0.38, 1.15, C.trouser, "paintedMatte", { sides: 6, open: true }), C.folds.legs), x, 0.255, 0), FINE));
 }
 
 // `long`: the operatives' coat. Everybody else wears a jacket, so the coat stays their mark.
 // `dyed`: sleeves that take the tint, a passer-by's (Q184).
 function personCore(coatHex, { long = true, dyed = false } = {}) {
-  const g = new THREE.Group(), C = body();
+  const g = new THREE.Group(), C = body(), folds = dyed ? C.folds.street : C.folds.coat, OPEN = { open: true };
   g.add(leg("legL", -0.075), leg("legR", 0.075));
   const skirt = long
     ? joint("skirt", 0, WAIST, 0,
-      place(drum(0.155, 0.212, 0.44, 0.76, coatHex), 0, 0.5, 0),
-      place(box(0.012, 0.40, 0.02, C.trouser), 0, 0.49, 0.158),
-      place(box(0.05, 0.05, 0.02, C.coatDark), 0, WAIST, 0.118))
-    : joint("skirt", 0, WAIST, 0, place(drum(0.155, 0.165, 0.18, 0.74, coatHex), 0, 0.64, 0));
-  const sleeve = (...size) => (dyed ? tintable(box(...size, "#ffffff")) : box(...size, coatHex));
+      ...rimmed(place(folded(drum(0.152, 0.212, 0.44, 0.76, coatHex, "paintedMatte", OPEN)), 0, 0.5, 0)),
+      on(place(drum(0.211, 0.216, 0.03, 0.76, C.trim, "paintedMatte", OPEN), 0, 0.297, 0)),
+      // In front the edge of the coat that lies over, behind the slit it walks with.
+      on(place(tilt(box(0.02, 0.42, 0.016, C.trim), -0.105), 0.022, 0.5, 0.141)),
+      on(place(tilt(box(0.034, 0.27, 0.016, C.rim), 0.105), 0, 0.42, -0.151)))
+    : joint("skirt", 0, WAIST, 0, ...rimmed(place(folded(drum(0.152, 0.163, 0.18, 0.74, coatHex, "paintedMatte", OPEN), folds), 0, 0.64, 0)));
+  const sleeve = (top, foot, h, lids) => { const m = folded(drum(top, foot, h, 1.1, dyed ? "#ffffff" : coatHex, "paintedMatte", { sides: 6, open: !lids }), folds); return dyed ? tintable(m) : m; };
   const arm = (name, x) => joint(name, x, SHOULDER, 0,
-    place(tilt(sleeve(0.088, 0.24, 0.115), 0, 0, x < 0 ? 0.05 : -0.05), x * 1.0, 0.95, 0),
-    place(tilt(sleeve(0.078, 0.22, 0.10), -0.16, 0, 0), x * 1.04, 0.745, 0.016),
-    place(box(0.062, 0.075, 0.08, C.skin), x * 1.04, 0.605, 0.036));
+    ...rimmed(place(tilt(sleeve(0.04, 0.047, 0.25, true), 0, 0, x < 0 ? -0.06 : 0.06), x * 0.95, 0.95, 0), FINE),
+    ...rimmed(place(tilt(sleeve(0.043, 0.037, 0.22), -0.16, 0, 0), x * 0.965, 0.745, 0.016), FINE),
+    place(box(0.05, 0.07, 0.065, C.skin), x * 0.97, 0.605, 0.036));
   const upper = joint("upper", 0, WAIST, 0,
     skirt,
-    place(drum(0.17, 0.148, 0.34, 0.68, coatHex), 0, 0.87, 0),
-    place(drum(0.156, 0.156, 0.035, 0.74, C.trouser), 0, WAIST + 0.005, 0),        // belt
+    ...rimmed(place(folded(drum(0.166, 0.146, 0.34, 0.68, coatHex, "paintedMatte", OPEN), folds), 0, 0.87, 0)),
+    on(place(drum(0.156, 0.156, 0.035, 0.74, C.trouser, "paintedMatte", OPEN), 0, WAIST + 0.005, 0)),        // belt
     arm("armL", 0.185),
     // His right arm goes away when a drawn weapon raises the other one (holding, below).
     arm("armDown", -0.185));
@@ -155,8 +193,8 @@ function wear(upper, ...parts) {
 function headOf(...parts) {
   const C = body();
   return joint("head", 0, NECK, 0,
-    place(cyl(0.045, 0.05, 0.08, 3, C.skin), 0, 1.21, 0),
-    place(sphere(0.1, 8, 6, C.skin), 0, 1.318, 0.006), ...parts);
+    on(place(cyl(0.045, 0.05, 0.08, 3, C.skin), 0, 1.21, 0)),
+    ...rimmed(place(sphere(0.1, 7, 5, C.skin), 0, 1.318, 0.006), FINE), ...parts);
 }
 
 // The same arm raised, with each item that can be in the hand (WH-1). A hand's
@@ -167,7 +205,7 @@ const HELD = {
   2: (C) => [
     place(box(0.10, 0.12, 0.26, C.disruptor, "wornMetal"), -0.17, 0.98, 0.54),
     place(box(0.05, 0.05, 0.16, C.visor), -0.17, 1.06, 0.52),
-    place(tilt(torus(0.075, 0.018, 5, 8, C.disruptorTip, "signal"), 0, 0, 0), -0.17, 0.98, 0.68),
+    place(tilt(torus(0.075, 0.018, 3, 6, C.disruptorTip, "signal"), 0, 0, 0), -0.17, 0.98, 0.68),
     place(box(0.13, 0.15, 0.05, C.disruptorTip, "signal"), -0.17, 0.98, 0.75),
   ],
   3: (C) => [
@@ -179,8 +217,8 @@ const HELD = {
 function holding({ figure, upper }, coatHex) {
   const C = body();
   const raised = joint("armRaised", 0, WAIST, 0,
-    place(tilt(box(0.09, 0.10, 0.22, coatHex), 0.12), -0.175, 1.0, 0.13),
-    place(box(0.085, 0.09, 0.18, coatHex), -0.17, 0.98, 0.31),
+    ...rimmed(place(tilt(box(0.08, 0.09, 0.22, coatHex), 0.12), -0.175, 1.0, 0.13), FINE),
+    ...rimmed(place(box(0.075, 0.08, 0.18, coatHex), -0.17, 0.98, 0.31), FINE),
     place(box(0.08, 0.08, 0.08, C.skin), -0.17, 0.97, 0.43));
   raised.position.y = 0;
   raised.visible = false;
@@ -208,20 +246,24 @@ export function setHeld(figure, drawn) {
 // The tintable band sits at the shoulders where it reads from a 45-degree camera
 // without being the whole figure: a full yoke, not a pinstripe, because it is the
 // detection readout.
-const yoke = (y = 1.085) => place(tintable(drum(0.16, 0.203, 0.17, 0.74, "#ffffff", "firmPanel")), 0, y, 0);
+const yoke = (y = 1.085) => rimmed(place(tintable(drum(0.155, 0.196, 0.17, 0.74, "#ffffff", "firmPanel")), 0, y, 0));
 
 // An upright person in a long coat with a POPPED collar: on a long coat this is the
 // single detail that says trench rather than overcoat.
 function operative(coatHex, collarHex) {
   const C = body(), core = personCore(coatHex);
-  wear(core.upper, yoke(),
-    place(tilt(box(0.03, 0.10, 0.12, collarHex), 0, 0, 0.18), -0.082, 1.2, 0),
-    place(tilt(box(0.03, 0.10, 0.12, collarHex), 0, 0, -0.18), 0.082, 1.2, 0),
-    place(box(0.15, 0.10, 0.03, collarHex), 0, 1.2, -0.062),
+  wear(core.upper, ...yoke(),
+    on(place(tilt(box(0.03, 0.10, 0.12, collarHex), 0, 0, 0.18), -0.082, 1.2, 0)),
+    on(place(tilt(box(0.03, 0.10, 0.12, collarHex), 0, 0, -0.18), 0.082, 1.2, 0)),
+    on(place(box(0.15, 0.10, 0.03, collarHex), 0, 1.2, -0.062)),
+    // Before him the coat is open at the neck; behind him a seam runs down from the collar.
+    ...[-1, 1].map((s) => on(place(tilt(box(0.034, 0.17, 0.014, collarHex), -0.24, 0, s * -0.42), s * 0.036, 1.09, 0.139))),
+    on(place(box(0.05, 0.05, 0.014, C.trim), 0, WAIST + 0.012, 0.122)),
+    on(place(tilt(box(0.016, 0.19, 0.014, collarHex), 0.23), 0, 1.075, -0.139)),
     // The state again on belt and hem: from behind and above, the head covers half the yoke.
-    place(tintable(drum(0.16, 0.16, 0.03, 0.76, "#ffffff", "firmPanel")), 0, WAIST + 0.015, 0),
-    headOf(place(sphere(0.108, 7, 4, C.visor), 0, 1.338, -0.02),                   // hair
-      place(box(0.17, 0.035, 0.05, C.visor), 0, 1.325, 0.09)));                    // glasses
+    on(place(tintable(drum(0.16, 0.16, 0.03, 0.76, "#ffffff", "firmPanel", { open: true })), 0, WAIST + 0.015, 0)),
+    headOf(...rimmed(place(sphere(0.105, 7, 4, C.visor), 0, 1.34, -0.024), FINE),       // hair
+      on(place(box(0.16, 0.03, 0.05, C.visor), 0, 1.325, 0.086))));                // glasses
   return holding(core, coatHex);
 }
 function buildAgent() { const C = body(); return operative(C.coat, C.coatDark); }
@@ -236,13 +278,14 @@ function buildPatrol() {
   const C = body(), core = personCore(C.coatDark, { long: false });
   // Tinted torso AND cap: an alerted patrol has to be unmissable across a
   // street, which a hat brim alone is not.
-  wear(core.upper, yoke(1.06),
-    place(box(0.2, 0.2, 0.05, C.visor), 0, 0.92, 0.1),                             // vest
-    place(tintable(box(0.2, 0.03, 0.02, "#ffffff", "firmPanel")), 0, 0.9, 0.128),
+  wear(core.upper, ...yoke(1.06),
+    on(place(box(0.2, 0.2, 0.05, C.visor), 0, 0.92, 0.1)),                         // vest
+    on(place(tintable(box(0.2, 0.03, 0.02, "#ffffff", "firmPanel")), 0, 0.9, 0.128)),
+    on(place(tintable(box(0.21, 0.075, 0.02, "#ffffff", "firmPanel")), 0, 0.88, -0.118)),   // and a broad bar on his back
     place(box(0.07, 0.06, 0.07, C.bars), -0.16, 1.16, 0.05),                       // shoulder lamp
     place(cyl(0.02, 0.02, 0.05, 6, C.visor), -0.16, 1.2, 0.05),
     place(box(0.05, 0.12, 0.06, C.bars), 0.16, 0.76, 0.02),                        // radio
-    headOf(place(tintable(cyl(0.15, 0.115, 0.085, 10, "#ffffff", "firmPanel")), 0, 1.405, 0),
+    headOf(...rimmed(place(tintable(cyl(0.145, 0.112, 0.085, 10, "#ffffff", "firmPanel")), 0, 1.405, 0), FINE),
       place(box(0.2, 0.022, 0.12, C.visor), 0, 1.362, 0.12)));
   return core.figure;
 }
@@ -253,23 +296,24 @@ function buildPatrol() {
 const carried = () => TOKENS?.marks?.civilian;
 function passerby(extra) {
   const C = body(), core = personCore(C.coatDark, { long: false, dyed: true });
-  const jacket = tintable(drum(0.178, 0.17, 0.37, 0.72, "#ffffff"));
-  wear(core.upper, place(jacket, 0, 0.93, 0), ...extra(C));
+  const jacket = folded(tintable(drum(0.174, 0.166, 0.37, 0.72, "#ffffff")), C.folds.street);
+  // Before him it is open on a paler shirt.
+  wear(core.upper, ...rimmed(place(jacket, 0, 0.93, 0)), on(place(tilt(box(0.045, 0.32, 0.014, C.shirt), 0.02), 0, 0.94, 0.122)), ...extra(C));
   return core.figure;
 }
 function buildCivilian() {
-  return passerby((C) => [place(drum(0.10, 0.15, 0.06, 0.8, C.trouser), 0, 1.14, 0),
+  return passerby((C) => [on(place(drum(0.10, 0.15, 0.06, 0.8, C.trouser), 0, 1.14, 0)),
     place(box(0.07, 0.13, 0.05, carried()), 0.19, 0.66, 0.06),                       // a bag
-    headOf(place(sphere(0.117, 9, 6, C.hair), 0, 1.34, -0.024))]);
+    headOf(...rimmed(place(sphere(0.112, 8, 5, C.hair), 0, 1.34, -0.028), FINE))]);
 }
 function buildCivilianHood() {
-  return passerby((C) => [place(tintable(sphere(0.135, 9, 7, "#ffffff")), 0, 1.33, -0.03),
-    place(box(0.17, 0.2, 0.07, carried()), 0, 0.96, -0.14),                         // a rucksack
+  return passerby((C) => [...rimmed(place(tintable(sphere(0.13, 8, 6, "#ffffff")), 0, 1.33, -0.034), FINE),
+    ...rimmed(place(box(0.16, 0.19, 0.07, carried()), 0, 0.96, -0.14), FINE),                         // a rucksack
     headOf()]);
 }
 function buildCivilianHat() {
-  return passerby((C) => [place(tilt(drum(0.09, 0.14, 0.05, 0.8, C.skin), 0), 0, 1.13, 0),
-    headOf(place(cyl(0.09, 0.105, 0.09, 9, carried()), 0, 1.405, 0), place(cyl(0.165, 0.165, 0.018, 10, carried()), 0, 1.365, 0.004))]);
+  return passerby((C) => [on(place(drum(0.09, 0.14, 0.05, 0.8, C.shirt), 0, 1.13, 0)),
+    headOf(place(cyl(0.09, 0.105, 0.105, 9, carried()), 0, 1.4125, 0), ...rimmed(place(cyl(0.16, 0.16, 0.018, 10, carried()), 0, 1.365, 0.004), FINE))]);
 }
 // Opened when it rains, over whoever carries one.
 function buildUmbrella() {
@@ -674,25 +718,40 @@ function compact(group) {
   for (const o of [...group.children]) if (o.isGroup) compact(o);
   const plain = group.children.filter((o) => o.isMesh && !o.children.length && o.material.isMeshStandardMaterial && !o.material.transparent);
   const parts = plain.filter((o) => !o.name), tints = plain.filter((o) => o.name === "tint");
+  if (parts.some((o) => o.userData.rim)) group.userData.outline = outlineOf(plain);
+  for (const o of tints) o.material.vertexColors = !!o.geometry.attributes.color;
   if (parts.length > 1) group.add(new THREE.Mesh(pourTogether(group, parts), paintFor(parts[0].material)));
   if (tints.length > 1 && tints.every((o) => sameMaterial(o.material, tints[0].material))) {
-    const mesh = new THREE.Mesh(pourTogether(group, tints, false), tints[0].material);
+    const shaded = tints.some((o) => o.geometry.attributes.color), mesh = new THREE.Mesh(pourTogether(group, tints, shaded ? "shade" : false), tints[0].material);
+    mesh.material.vertexColors = shaded;
     mesh.name = "tint";
     group.add(mesh);
   }
   return group;
 }
 const sameMaterial = (a, b) => a.color.equals(b.color) && a.emissive.equals(b.emissive) && a.emissiveIntensity === b.emissiveIntensity && a.roughness === b.roughness && a.metalness === b.metalness;
+const WHITE = new THREE.Color(1, 1, 1);
+// A joint as its outline needs it: rims the right way out, and what has none and lies on nothing.
+function outlineOf(meshes) {
+  const out = [], v = new THREE.Vector3();
+  for (const o of meshes) {
+    if (o.userData.rimmed) continue;
+    o.updateMatrix();
+    const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, p = geo.attributes.position;
+    for (let i = 0; i < p.count; i += 3) for (const k of o.userData.rim ? [0, 2, 1] : [0, 1, 2]) out.push(...v.fromBufferAttribute(p, i + k).applyMatrix4(o.matrix));
+  }
+  return out;
+}
 function pourTogether(group, parts, colours = true) {
   const position = [], normal = [], color = [], v = new THREE.Vector3(), turn = new THREE.Matrix3();
   for (const o of parts) {
     o.updateMatrix();
     turn.getNormalMatrix(o.matrix);
-    const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, { r, g, b } = o.material.color;
+    const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, own = geo.attributes.color, { r, g, b } = colours === "shade" ? WHITE : o.material.color;
     for (let i = 0; i < geo.attributes.position.count; i++) {
       v.fromBufferAttribute(geo.attributes.position, i).applyMatrix4(o.matrix); position.push(v.x, v.y, v.z);
       v.fromBufferAttribute(geo.attributes.normal, i).applyMatrix3(turn).normalize(); normal.push(v.x, v.y, v.z);
-      color.push(r, g, b);
+      if (own) color.push(r * own.getX(i), g * own.getY(i), b * own.getZ(i)); else color.push(r, g, b);
     }
     group.remove(o);
   }
@@ -741,8 +800,10 @@ export function buildOutline(figure) {
     const inverse = part.matrixWorld.clone().invert(), positions = [];
     const collect = (o) => {
       if (o !== part && own(o)) return;
-      if (o.isMesh) {
-        o.renderOrder = 4;
+      if (o.isMesh) o.renderOrder = 4;
+      const drawn = o.userData.outline;
+      if (drawn) { const v = new THREE.Vector3(); for (let i = 0; i < drawn.length; i += 3) positions.push(...v.fromArray(drawn, i).applyMatrix4(o.matrixWorld).applyMatrix4(inverse)); }
+      if (o.isMesh && !o.parent.userData.outline) {
         const geo = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone())
           .applyMatrix4(o.matrixWorld).applyMatrix4(inverse);
         for (const v of geo.attributes.position.array) positions.push(v);

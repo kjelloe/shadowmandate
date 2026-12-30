@@ -151,10 +151,12 @@ export function createCityLook(look) {
     cityFine: { value: 1 },                          // 1: a course of bricks can be seen, 0: it would shimmer
     cityFocus: { value: new THREE.Vector4(0, 0, 0, 1) },   // where the camera looks, and which way (x, z, dx, dz)
     citySpan: { value: 4 },                          // cells across the picture
+    cityPixel: { value: 0.003 },                     // cells to a pixel of the page
     cityHaze: { value: new THREE.Vector4(0, 0, 0, 0) },
     citySky: { value: new THREE.Vector3() },
     cityStreet: { value: raw(look.streetGlow.color).multiplyScalar(look.streetGlow.strength) },
     cityStrength: { value: new THREE.Vector4(look.grain, look.courses, look.grime, look.foot) },
+    cityEdge: { value: look.edges },
     cityWater: { value: new THREE.Vector4(look.wet.darker, look.wet.puddles, look.wet.sheen, look.wet.ripples) },
     cityLife: { value: new THREE.Vector2(look.windowLife.share, look.windowLife.seconds) },
     cityRooms: { value: new THREE.Vector3(look.windowLife.bright, look.windowLife.brighter, look.windowLife.others) },
@@ -187,7 +189,7 @@ export function createCityLook(look) {
       uniforms.cityWet.value = wet;
       uniforms.cityRain.value = rain;
       uniforms.cityFocus.value.set(focus.x, focus.z, toward.x, toward.z);
-      uniforms.citySpan.value = span;
+      uniforms.citySpan.value = span; uniforms.cityPixel.value = pixel;
       // Courses are 0.022 cell high: gone before they are two pixels.
       uniforms.cityFine.value = Math.max(0, Math.min(1, (0.022 / pixel - 2.2) / 2.5));
       mixed.copy(day).lerp(night, dark);
@@ -210,6 +212,7 @@ export function createCityLook(look) {
             varying vec3 vCityAt, vCityUp;
             ${surface === "thing" ? SWAY : ""}${mist ? MIST_AT : ""}
             ${surface === "ground" ? "attribute float paving; varying float vPaving;" : ""}
+            ${surface === "mass" ? "attribute float deck; flat varying float vDeck;" : ""}
             ${surface === "thing" ? "attribute float pale; varying float vPale;" : ""}`)
           .replace("#include <project_vertex>", `${surface === "thing" ? "#ifndef USE_INSTANCING\n transformed.xz += citySway(transformed, pale);\n#endif" : ""}
             #include <project_vertex>
@@ -221,9 +224,10 @@ export function createCityLook(look) {
             vCityAt = (modelMatrix * cityAt).xyz;
             ${!mist ? "" : "vMist = cityMistTone.w > 0.0 ? textureLod(cityMist, (vCityAt.xz - cityLampAt.xy) * cityLampAt.zw, 0.0).r * cityMistTone.w : 0.0;"}
             ${surface === "ground" ? "vPaving = paving;" : ""}
+            ${surface === "mass" ? "vDeck = deck;" : ""}
             ${surface === "thing" ? "vPale = pale;" : ""}`);
         shader.fragmentShader = shader.fragmentShader
-          .replace("#include <common>", `#include <common>\n${!mist ? "" : "uniform vec4 cityMistTone; uniform vec3 cityWind; varying float vMist;\n"}${COMMON}${surface === "ground" ? "varying float vPaving; vec3 cityLampHere = vec3(0.0);" : surface === "thing" ? "varying float vPale;" : ""}`)
+          .replace("#include <common>", `#include <common>\n${!mist ? "" : "uniform vec4 cityMistTone; uniform vec3 cityWind; varying float vMist;\n"}${COMMON}${surface === "ground" ? "varying float vPaving; vec3 cityLampHere = vec3(0.0);" : surface === "thing" ? "varying float vPale;" : "flat varying float vDeck;"}`)
           .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\n${DETAIL[surface]}`)
           .replace("#include <opaque_fragment>", `${mist ? MIST[surface] : ""}${HAZE}\n#include <opaque_fragment>`);
       };
@@ -248,7 +252,7 @@ export const roomLight = ({ share, seconds, bright, brighter, others }) => `
 const COMMON = `
   varying vec3 vCityAt, vCityUp;
     uniform sampler2D cityNoise;
-  uniform float cityRich, cityTime, cityFlow, cityNight, cityWet, cityRain, cityFine, citySpan, cityKind, cityPale, cityDaylight;
+  uniform float cityRich, cityTime, cityFlow, cityNight, cityWet, cityRain, cityFine, citySpan, cityPixel, cityEdge, cityKind, cityPale, cityDaylight;
   uniform vec4 cityFocus, cityHaze, cityStrength, cityWater;
   uniform vec3 citySky, cityStreet;
   uniform vec2 cityLife;
@@ -267,6 +271,8 @@ const COMMON = `
   vec3 cityByDay(vec3 c, float pale) { return mix(c, vec3(dot(c, vec3(${LIGHT.join()}))), max(pale, 0.0) * cityDaylight); }
   // 1 on a line at every whole number of v, "wide" as a share of the pitch.
   float cityLine(float v, float wide) { float d = abs(fract(v + 0.5) - 0.5); return 1.0 - smoothstep(wide * 0.5, wide, d); }
+  // A line on a roof, "half" of its width in cells: never thinner than a pixel, paler instead, so that it does not crawl.
+  float cityJoint(float d, float wide) { float e = max(wide, cityPixel * 0.7); return wide / e * (1.0 - smoothstep(e * 0.7, e * 1.3, abs(d))); }
   // Rings of falling drops: one drop per tile, each with a start of its own.
   float cityRipple(vec2 p, float t) {
     vec2 tile = floor(p); float h = cityHash(tile);
@@ -308,10 +314,38 @@ const DETAIL = {
       // Roofs: felt in sheets, stains, and water in the hollows.
       vec4 n = texture2D(cityNoise, vCityAt.xz * 0.31);
       vec2 sheet = vCityAt.xz * vec2(4.0, 1.25);
-      float seam = max(cityLine(sheet.x, 0.05), cityLine(sheet.y + 0.37 * floor(sheet.x), 0.016)) * cityFine;
+      float deck = floor(vDeck + 0.0001), pitch = max(vDeck - deck, 0.02), felt = 1.0 - step(0.5, deck);
+      float seam = max(cityLine(sheet.x, 0.05), cityLine(sheet.y + 0.37 * floor(sheet.x), 0.016)) * cityFine * felt;
       float tone = 1.0 + cityStrength.x * ((cityFineNoise.b - 0.5) * 0.9 + (n.g - 0.5) * 1.2) + cityStrength.z * (n.r - 0.5) * 1.6;
-      tone += (cityHash(floor(sheet) + 3.0) - 0.5) * 0.12 * cityFine;
+      tone += (cityHash(floor(sheet) + 3.0) - 0.5) * 0.12 * cityFine * felt;
       diffuseColor.rgb *= tone * (1.0 - 0.28 * seam);
+      // What relief.js laid there. A joint is dark, and the edge beside it that looks at the camera is pale.
+      float joint = 0.0, lip = 0.0, glint = 0.0;
+      vec2 toward = sign(cityFocus.zw + 0.0001);
+      if ((deck > 1.5 && deck < 2.5) || deck > 6.5) {        // plates: hard ones on works, quieter ones elsewhere, square or long
+        vec2 size = vec2(pitch), here = vCityAt.xz;
+        if (deck > 8.5) { size.y *= 3.0; here.y += size.y * 0.37 * floor(here.x / pitch); }
+        else if (deck > 7.5) { size.x *= 3.0; here.x += size.x * 0.37 * floor(here.y / pitch); }
+        vec2 at = here / size, d = (fract(at + 0.5) - 0.5) * size;
+        float quiet = step(6.5, deck);
+        joint = max(cityJoint(d.x, 0.008), cityJoint(d.y, 0.008));
+        lip = max(cityJoint(d.x * toward.x + 0.017, 0.006), cityJoint(d.y * toward.y + 0.017, 0.006)) * (1.0 - joint);
+        // Here and there one plain sheet lies over several of them.
+        float sheet = quiet * step(cityHash(floor(vCityAt.xz / 1.5) + 9.0), 0.1);
+        joint *= mix(1.0, 0.67 + 0.13 * cityNight, quiet) * (1.0 - sheet); lip *= mix(1.0, 0.9, quiet) * (1.0 - sheet); glint = 0.3 * lip;
+        diffuseColor.rgb *= mix(0.78 + 0.34 * cityHash(floor(at) + 5.0), 0.92, max(sheet, quiet * 0.25));
+      } else if (deck > 2.5 && deck < 4.5) {                 // standing seams, along x or along z of what they cross
+        bool x = deck < 3.5;
+        float d = (fract((x ? vCityAt.z : vCityAt.x) / pitch + 0.5) - 0.5) * pitch, way = x ? toward.y : toward.x;
+        joint = 0.75 * cityJoint(d * way + 0.009, 0.006); lip = cityJoint(d, 0.005) * (1.0 - joint); glint = 0.3 * lip;
+      } else if (deck > 4.5 && deck < 5.5) { lip = 0.6; glint = 1.0; }   // an upper edge, pale at night too
+      else if (deck > 5.5 && deck < 6.5) {                   // glass on the steep side of a tooth
+        vec2 d = (fract(vCityAt.xz / 0.0909) - 0.5) * 0.0909;
+        lip = cityJoint(abs(vCityUp.x) > abs(vCityUp.z) ? d.y : d.x, 0.006);
+        totalEmissiveRadiance += (1.0 - lip) * citySky * (0.10 + 0.10 * cityHash(floor(vCityAt.xz / 0.0909))) * (1.0 - 0.6 * cityNight);
+      }
+      diffuseColor.rgb *= (1.0 - 0.68 * joint) * (1.0 + 0.62 * lip);
+      totalEmissiveRadiance += diffuseColor.rgb * glint * cityNight * cityEdge;
       float pool = smoothstep(0.56, 0.585, n.r) * cityWet;
       diffuseColor.rgb *= (1.0 - 0.18 * cityWet) * (1.0 - 0.35 * pool);
       totalEmissiveRadiance += citySky * cityWater.z * 0.22 * pool * cityWet;
@@ -384,6 +418,10 @@ const DETAIL = {
         vec2 dig = floor(at * vec2(1.7, 2.3) + 0.31);
         float mended = step(0.9, cityHash(dig));
         tone *= 0.94 - 0.11 * mended;
+        // Poured in fields: a joint between two of them, here and there closed over.
+        vec2 field = at * 2.0, near2 = (fract(field + 0.5) - 0.5) * 0.5, on = floor(field + 0.5), along = floor(field);
+        float joint = max(cityJoint(near2.x, 0.005) * step(0.45, cityHash(vec2(on.x * 1.3, along.y))), cityJoint(near2.y, 0.005) * step(0.45, cityHash(vec2(along.x, on.y * 1.7 + 40.0))));
+        tone *= 1.0 - 0.38 * joint;
       } else if (vPaving < 0.5) {                            // large slabs
         tone += (cityHash(floor(at / 0.5)) - 0.5) * 0.06;
       } else if (vPaving < 1.5) {                            // brick, laid across

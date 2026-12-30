@@ -11,7 +11,9 @@ import { inStreet } from "./effects.js";
 
 // The end of the barrel, from the middle of the figure: he holds it in his right hand.
 const MUZZLE = { out: 0.105, up: 0.124, right: 0.021 }, BODY = 0.1;
+const BEHIND = 0.12;                       // cells from whoever is hit to the dust and the flash of it, away from the camera
 const DASH = 0.09;                         // cells from one dash to the next
+const smooth = (t) => t * t * (3 - 2 * t);
 const ANSWER_MS = 1000;                    // how long a shot of your own waits for the server's word
 
 // `light`: a batch of glow.js sprites; `effects`: effects.js, for the sparks.
@@ -98,12 +100,14 @@ export function createHandLayer(scene, tokens, { still = false, light = null, ef
       const to = placeOf(s.target) ?? s.spot;
       return Math.atan2(to.x - me.x, to.z - me.z);
     },
-    // How far someone who was just hit leans back, 0..1.
-    flinch(key, now) {
-      if (still) return 0;
-      const s = shots.findLast((x) => x.event.hit && x.target === key);
-      const age = s ? ageOf(s, now) : Infinity;
-      return age < cfg.flinchMs ? Math.sin((Math.PI * age) / cfg.flinchMs) : 0;
+    // Whoever was just hit: how far he is thrown, 0..1, and which way (from the shooter), or null.
+    thrown(key, now, placeOf) {
+      if (still) return null;
+      const s = shots.findLast((x) => x.event.hit && x.target === key), me = placeOf(key);
+      const t = s && me ? ageOf(s, now) / cfg.flinchMs : 1;
+      if (t >= 1) return null;
+      const by = placeOf(s.by) ?? s.from, x = me.x - by.x, z = me.z - by.z, far = Math.hypot(x, z) || 1;
+      return { by: smooth(Math.min(1, t / 0.18, (1 - t) / 0.5)), x: x / far, z: z / far };
     },
 
     // `aims`: [{ at: key, blocked }] for the operative `me`; `pixel` in cells.
@@ -151,14 +155,16 @@ export function createHandLayer(scene, tokens, { still = false, light = null, ef
         }
         if (!s.asked && !s.landed) {
           s.landed = true;
-          effects?.burst(s.event.hit ? "hit" : "miss", chest(to), now);
-          effects?.burst("puff", { x: to.x, y: to.y + 0.03, z: to.z }, now);
+          const back = { x: -ground.toward.x * BEHIND, z: -ground.toward.z * BEHIND };
+          effects?.burst(s.event.hit ? "hit" : "miss", { ...chest(to), back }, now);
+          effects?.burst("puff", { x: to.x + back.x, y: to.y + 0.03, z: to.z + back.z }, now);
           effects?.burst("mark", { x: to.x, y: to.y, z: to.z }, now);
         }
-        if (!s.asked && age < cfg.sparkMs) {
-          const share = age / cfg.sparkMs;
-          glow(chest(to), s.event.hit ? cfg.spark : tokens.marks.aimBlocked,
-            (s.event.hit ? 0.03 : 0.015) * (still ? 1 : 1 + share), 1 - share);
+        // Small and short, or it hides the man who is hit. Where nothing moves it is all there is, and stands longer.
+        const ballMs = still ? cfg.sparkMs : cfg.ballMs;
+        if (!s.asked && age < ballMs) {
+          const share = age / ballMs;
+          glow(chest(to), s.event.hit ? cfg.spark : tokens.marks.aimBlocked, cfg.ball[s.event.hit ? "hit" : "miss"] * (still ? 1 : 1 + 0.6 * share), 1 - share);
         }
       }
     },

@@ -17,6 +17,7 @@ import { createCityLook, lampMap, mistMap, WALL_KINDS, PAVING_KINDS } from "./ci
 import { createGlow } from "./glow.js";
 import { createPiles, pour } from "./bake.js";
 import { createSignPile, glyphTile, LETTER_WIDE } from "./signs.js";
+import { areaShape, buildAreaShape } from "./areashape.js";
 
 // Raw /255, deliberately NOT THREE.Color(hex): colour management would
 // sRGB-decode the palette and darken the floor about fivefold — the same
@@ -31,7 +32,7 @@ export function setAreaTokens(palette) { P = palette; }
 
 const AT_WALL = 4, AT_DOOR = 5, AT_COVER = 8, WALL_H = 1.1, CRATE_H = 0.5, CRATE_W = 0.72;
 const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-const BOX = new THREE.BoxGeometry(1, 1, 1);
+const BOX = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(1, 1, 1, 10);
 
 // The four plans (warehouse, office, works, transit) as floor and wall.
 const AREA_DRESS = [
@@ -45,9 +46,9 @@ export function buildArea(areaStatic, ox, oz, { look = null, patch = null } = {}
   const { tiles, width: w, height: h, template = 0 } = areaStatic, group = new THREE.Group();
   const dress = AREA_DRESS[template] ?? AREA_DRESS[0], at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? AT_WALL : tiles[y * w + x]);
   const floor = createPiles(64), walls = createPiles(64), things = createPiles(64), m = new THREE.Matrix4(), color = new THREE.Color(), emitters = [], lamps = [];
-  const box = (pile, x, y, z, sx, sy, sz, hex, k = 1) => {
+  const box = (pile, x, y, z, sx, sy, sz, hex, k = 1, extra = PAVING_KINDS[dress.floor]) => {
     const [r, g, b] = hexRgb(hex);
-    pour(pile, BOX, m.makeScale(sx, sy, sz).setPosition(ox + x, y, oz + z), color.setRGB(r * k, g * k, b * k), PAVING_KINDS[dress.floor]);
+    pour(pile, BOX, m.makeScale(sx, sy, sz).setPosition(ox + x, y, oz + z), color.setRGB(r * k, g * k, b * k), extra);
   };
   const signs = look ? createSignPile(look.signs) : null, clock = { glowTick: { value: 0 }, glowNight: { value: 1 } };
   // A big number, painted over two cells of wall, where the plan has such a wall: whose it is,
@@ -86,6 +87,14 @@ export function buildArea(areaStatic, ox, oz, { look = null, patch = null } = {}
     const cx = x + 0.5 + Math.abs(dy) * 0.5 + dx * 0.504, cz = y + 0.5 + Math.abs(dx) * 0.5 + dy * 0.504, size = 0.66;
     [...text].forEach((key, i) => { const along = (i - 0.5) * size * LETTER_WIDE; signs?.letter(ox + cx + dy * along, 0.6, oz + cz - dx * along, dx, dy, size, key, P.number, { k: 0.45, mode: "paint" }); });
   }
+  // What lies on the walls, stands before them and is painted on the floor (areashape.js).
+  const lying = { x: new THREE.Matrix4().makeRotationZ(Math.PI / 2), z: new THREE.Matrix4().makeRotationX(Math.PI / 2) }, piles = { floor, walls, things }, shape = areaShape(areaStatic, plain);
+  buildAreaShape(shape, { WALL_H, P,
+    put(pile, kind, x, y, z, sx, sy, sz, hex, k = 1, lean = null, extra = PAVING_KINDS[dress.floor]) {
+      const [r, g, b] = hexRgb(hex);
+      m.makeScale(sx, sy, sz); if (lean) m.premultiply(lying[lean]);
+      pour(piles[pile], kind === "cyl" ? CYL : BOX, m.setPosition(ox + x, y, oz + z), color.setRGB(Math.min(1, r * k), Math.min(1, g * k), Math.min(1, b * k)), extra);
+    } });
   const lamp = (x, y, z, nx, nz, hex, more) => emitters.push({ x: ox + x, y, z: oz + z, color: hex, radius: 0.17, strength: 0.75, floor: 0.012, wall: [nx, nz], ...more });
   if (panelAt) lamp(panelAt.x, 0.6, panelAt.z, panelAt.dx, panelAt.dy, P.panel, { width: panelAt.half, tall: 0.28, radius: 0.08, strength: 0.4 });
   for (let y = 0; y < h; y++) {
@@ -105,8 +114,8 @@ export function buildArea(areaStatic, ox, oz, { look = null, patch = null } = {}
         else box(things, cx, CRATE_H + 0.012, cz, 0.5, 0.024, 0.44, P.sheet);
       }
       if (t !== AT_WALL) continue;
-      box(walls, cx, WALL_H / 2, cz, 1, WALL_H, 1, P.wallTop);
-      box(walls, cx, WALL_H + 0.001, cz, 1, 0.004, 1, P.wallTop, P.topShade);      // nobody walks up there
+      box(walls, cx, WALL_H / 2, cz, 1, WALL_H, 1, P.wallTop, 1, 0);
+      box(walls, cx, WALL_H + 0.001, cz, 1, 0.004, 1, P.wallTop, P.topShade, 0);      // nobody walks up there
       for (const [dx, dy] of SIDES) {
         const next = at(x + dx, y + dy);
         if (next === AT_WALL) continue;
@@ -141,7 +150,7 @@ export function buildArea(areaStatic, ox, oz, { look = null, patch = null } = {}
     const material = new THREE.MeshLambertMaterial({ vertexColors: true });
     if (kind !== "ground") patch?.(material);
     surface?.patch(material, kind, { kind: WALL_KINDS[dress.wall] });
-    for (const geometry of pile.geometries({ extra: "paving" })) {
+    for (const geometry of pile.geometries({ extra: kind === "mass" ? "deck" : "paving" })) {
       const mesh = new THREE.Mesh(geometry, material);
       if (role) mesh.userData.role = role;
       group.add(mesh);

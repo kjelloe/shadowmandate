@@ -73,7 +73,9 @@ export function setTerrainTokens(terrain) {
   FACADE = terrain.facade ?? null;
 }
 
-// Purely cosmetic relief. Water sinks, yards and rough sit slightly proud.
+// Purely cosmetic relief. Water sinks, yards and rough sit slightly proud. Beside a road the ground stays under
+// the paving (0.036 up on a street): a yard's own height used to come through it at a corner, as a wedge.
+export const KERB_GROUND = 0.024;
 const RELIEF = { 0: 0, 1: 0.02, 2: 0, 3: 0.03, 4: 0, 5: 0.02, 6: 0.04, 7: 0.03, 8: 0.05, 9: 0.06, 10: -0.18 };
 const NOISE = { 0: 0.05, 1: 0, 2: 0.01, 3: 0, 5: 0, 6: 0, 7: 0, 8: 0.07, 9: 0.09, 10: 0.01, 4: 0 };
 
@@ -94,13 +96,15 @@ const tileAt = (tiles, size, x, y) =>
 // Height of a LATTICE point: the mean relief of its four touching cells, so
 // borders blend instead of stepping.
 function heightAt(tiles, size, seed, x, y) {
-  let rel = 0, amp = 0;
+  let rel = 0, amp = 0, road = false;
   for (const [dx, dy] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) {
     const t = tileAt(tiles, size, x + dx, y + dy);
+    road ||= t === STREET_TILE;
     rel += RELIEF[t] ?? 0;
     amp += NOISE[t] ?? 0;
   }
-  return rel / 4 + (hash2(seed, x, y) - 0.5) * (amp / 4);
+  const high = rel / 4 + (hash2(seed, x, y) - 0.5) * (amp / 4);
+  return road ? Math.min(high, KERB_GROUND) : high;
 }
 
 function blendedColour(tiles, size, x, y) {
@@ -182,6 +186,8 @@ export const DARK_UV = 0.5 / WIN_TEX;
 // room and not a yellow square: brightest under the ceiling, a frame across it,
 // here a blind half down, there somebody standing at it.
 const UNLIT = 128;
+// Where in its slot a window has its glass, in texels.
+const paneOf = (scale) => (scale > 1 ? { x: 3, y: 9, w: 26, h: 15 } : { x: 8, y: 9, w: 16, h: 15 });
 export function buildWindowData(seed, windows, scale = 1) {
   const data = new Uint8Array(WIN_TEX * WIN_TEX * 4);
   const warm = hexRgb(windows.lit).map((c) => c * 255);
@@ -189,7 +195,7 @@ export function buildWindowData(seed, windows, scale = 1) {
   const density = windows.density ?? 0.16;
   const warmShare = windows.warmShare ?? 0.72;
   const wideGlass = scale > 1;
-  const pane = wideGlass ? { x: 3, y: 9, w: 26, h: 15 } : { x: 8, y: 9, w: 16, h: 15 };
+  const pane = paneOf(scale);
   for (let wy = 0; wy < SHEET_SLOTS; wy++) {
     for (let wx = 0; wx < SHEET_SLOTS; wx++) {
       const h = (salt) => hash2(seed ^ salt, wx, wy);
@@ -607,10 +613,9 @@ function blockMaterialFor(seed, styleKey, styleIdx) {
     mat.emissive = new THREE.Color(1, 1, 1);
     mat.emissiveMap = tex;
   }
-  const walls = (styleCfg?.walls ?? WALLS).map(hexRgb);
   mat.userData.windows = !!WINDOWS;
   mat.userData.style = styleKey;
-  return { mat, walls, bay: FACADE.bay * (windows.scale ?? 1) };
+  return { mat, bay: FACADE.bay * (windows.scale ?? 1) };
 }
 
 // A pile of quads becoming one mesh.
@@ -654,6 +659,21 @@ function coveredBy(next, b, [dx]) {
   return spans ? next : null;
 }
 
+const tonesOf = (b, seed) => (FACADE.tones ? FACADE.tones[Math.floor(hash2(seed ^ 0x70e5, b.lot, 1) * FACADE.tones.length)] : [1, 1]);
+
+// What relief.js asks of a wall: how many windows stand side by side on it, and which part of a bay is glass.
+export function baysOn(b, [dx]) {
+  const scale = DISTRICT_STYLES?.[b.style]?.windows?.scale ?? WINDOWS?.scale ?? 1, { x, w } = paneOf(scale);
+  return { bays: Math.max(1, Math.round((dx ? b.z1 - b.z0 : b.x1 - b.x0) / (FACADE.bay * scale))), pane: { from: x / SLOT_TEX, to: (x + w) / SLOT_TEX } };
+}
+// The colour a house is painted in, a little weathered.
+export const paintOf = (b) => { const weather = 0.94 + b.tone * 0.12; return hexRgb(((b.style && DISTRICT_STYLES?.[b.style]?.walls) || WALLS)[b.paint]).map((c) => c * weather); };
+
+export function keptIn(b, x, z, half) {
+  const keep = (FACADE.roofKeep ?? 0) + half, within = (v, lo, hi) => (lo + keep > hi - keep ? (lo + hi) / 2 : Math.max(lo + keep, Math.min(hi - keep, v)));
+  return [within(x, b.x0, b.x1), within(z, b.z0, b.z1)];
+}
+
 // The facade kit (specs/10, 4.2). From below: a plinth without windows, storeys
 // of one window row each, a ledge under every third, a parapet. Windows are
 // whole and of one size on every building; no wall stretches them.
@@ -661,6 +681,8 @@ function buildFacade(pile, b, next, rgb, bay, seed) {
   const { storey, ledge, plinthShade, ledgeShade, parapetShade } = FACADE;
   const lift = b.lift ?? 0, dark = [DARK_UV, DARK_UV];
   const shaded = (k) => rgb.map((c) => Math.min(1, c * k));
+  // A house has a base and what stands on it, in two tones; which is the lighter one is its own.
+  const [base, upper] = b.sub ? [1, 1] : tonesOf(b, seed);
   const offU = Math.floor(hash2(seed ^ 0x2b5f, b.x, b.y) * SHEET_SLOTS);
   const offV = Math.floor(hash2(seed ^ 0x2b60, b.x, b.y) * SHEET_SLOTS);
   FACES.forEach((dir, side) => {
@@ -676,10 +698,10 @@ function buildFacade(pile, b, next, rgb, bay, seed) {
     const first = cover ? Math.min(b.storeys, cover.storeys) : 0;
     for (let s = first; s < b.storeys; s++) {
       const y = lift + s * storey, row = offV + s;
-      if (s === 0 && !b.sub) { strip(y, y + storey, plinthShade); continue; }
+      if (s === 0 && !b.sub) { strip(y, y + storey, plinthShade * base); continue; }
       const cutIn = s % 3 === 0 ? ledge : 0;
       if (cutIn) strip(y, y + ledge, ledgeShade);
-      strip(y + cutIn, y + storey, 1, (row + cutIn / storey) / SHEET_SLOTS, (row + 1) / SHEET_SLOTS);
+      strip(y + cutIn, y + storey, upper, (row + cutIn / storey) / SHEET_SLOTS, (row + 1) / SHEET_SLOTS);
     }
     const eaves = lift + b.storeys * storey;
     if (lift + b.h > eaves + 1e-6 && !(cover && cover.h >= b.h)) strip(eaves, lift + b.h, parapetShade);
@@ -707,13 +729,12 @@ export function buildBlocks(tiles, size, seed, districts = null) {
   }
   let styleIdx = 0;
   for (const [styleKey, list] of byStyle) {
-    const { mat, walls, bay } = blockMaterialFor(seed, styleKey || null, styleIdx++);
+    const { mat, bay } = blockMaterialFor(seed, styleKey || null, styleIdx++);
     const pile = quadPile();
     for (const b of list) {
       const next = b.sub ? [] : FACES.map(([dx, dy]) =>
         (b.x + dx < 0 || b.x + dx >= size ? null : baseAt.get((b.y + dy) * size + b.x + dx)));
-      const weather = 0.94 + b.tone * 0.12;
-      buildFacade(pile, b, next, walls[b.paint].map((c) => c * weather), bay, seed);
+      buildFacade(pile, b, next, paintOf(b), bay, seed);
     }
     const mesh = new THREE.Mesh(pile.geometry(), mat);
     // Named, because the tests used to find building mass by the material's
@@ -730,6 +751,8 @@ export function buildBlocks(tiles, size, seed, districts = null) {
     if (!kinds.has(d.kind)) kinds.set(d.kind, []);
     kinds.get(d.kind).push(d);
   }
+  // What stands on a roof keeps clear of the band along its edges (relief.js), `half` of its own beside that.
+  const onRoof = (d, x, z, half) => keptIn(baseAt.get(d.y * size + d.x), d.x + x, d.y + z, half);
   // Balconies expand to one slab per floor before instancing.
   const balconies = [];
   for (const b of kinds.get("balcony") ?? []) {
@@ -751,8 +774,9 @@ export function buildBlocks(tiles, size, seed, districts = null) {
         masts.length);
       for (let i = 0; i < masts.length; i++) {
         const d = masts[i];
-        put(mast, i, d.x + 0.5 + 0.18, d.top + d.h / 2, d.y + 0.5 - 0.14, 1, d.h, 1);
-        put(tip, i, d.x + 0.5 + 0.18, d.top + d.h + 0.02, d.y + 0.5 - 0.14);
+        const [mx, mz] = onRoof(d, 0.68, 0.36, 0);
+        put(mast, i, mx, d.top + d.h / 2, mz, 1, d.h, 1);
+        put(tip, i, mx, d.top + d.h + 0.02, mz);
       }
       mast.instanceMatrix.needsUpdate = true; tip.instanceMatrix.needsUpdate = true;
       group.add(mast, tip);
@@ -763,7 +787,8 @@ export function buildBlocks(tiles, size, seed, districts = null) {
         new THREE.CylinderGeometry(0.09, 0.09, 0.14, 7), lambert(ROOF_DECOR.tank), tanks.length);
       for (let i = 0; i < tanks.length; i++) {
         const d = tanks[i];
-        put(tank, i, d.x + 0.5 - 0.2, d.top + 0.07, d.y + 0.5 + 0.16);
+        const [tx, tz] = onRoof(d, 0.3, 0.66, 0.09);
+        put(tank, i, tx, d.top + 0.07, tz);
       }
       tank.instanceMatrix.needsUpdate = true;
       group.add(tank);
@@ -778,7 +803,8 @@ export function buildBlocks(tiles, size, seed, districts = null) {
         new THREE.BoxGeometry(0.58, 0.05, 0.58), lambert(hex), gardens.length);
       for (let i = 0; i < gardens.length; i++) {
         const d = gardens[i];
-        put(garden, i, d.x + 0.5, d.top + 0.025, d.y + 0.5);
+        const b = baseAt.get(d.y * size + d.x), wide = (lo, hi) => Math.min(1, (hi - lo - 2 * (FACADE.roofKeep ?? 0)) / 0.58);
+        put(garden, i, (b.x0 + b.x1) / 2, d.top + 0.025, (b.z0 + b.z1) / 2, wide(b.x0, b.x1), 1, wide(b.z0, b.z1));
       }
       garden.instanceMatrix.needsUpdate = true;
       group.add(garden);
@@ -907,6 +933,10 @@ export const CLUTTER_CLEARANCE = 0.2;
 // inspecting instance matrices. Offsets are drawn from [CLEARANCE+0.06, 0.38]
 // and pushed to one side per axis, so every prop keeps the clearance ring by
 // construction rather than by luck.
+export function looseIn(tiles, size, seed, density, built) {
+  const quarter = (x, z) => `${Math.floor(x * 2)},${Math.floor(z * 2)}`, taken = new Set(built.flatMap((t) => t.quarters.map(([x, z]) => quarter(x, z))));
+  return clutterPlacements(tiles, size, seed, density).filter((c) => !taken.has(quarter(c.x + 0.5 + c.dx, c.y + 0.5 + c.dz)));
+}
 export function clutterPlacements(tiles, size, seed, density) {
   const out = [];
   for (let y = 0; y < size; y++) {
@@ -1090,9 +1120,10 @@ export function buildParks(tiles, size, seed, districts = null) {
   return group;
 }
 
-export function buildClutter(tiles, size, seed) {
+// `built`: what stands in yards (yards.js); a crate gives way to it.
+export function buildClutter(tiles, size, seed, built = []) {
   if (!CLUTTER) return null;
-  const placements = clutterPlacements(tiles, size, seed, CLUTTER.density ?? 0.55);
+  const placements = looseIn(tiles, size, seed, CLUTTER.density ?? 0.55, built);
   if (!placements.length) return null;
   const byKind = {};
   for (const p of placements) (byKind[p.kind] ??= []).push(p);

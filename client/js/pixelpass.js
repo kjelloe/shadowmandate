@@ -10,7 +10,7 @@ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
 export function createPixelPass(renderer, cfg) {
   const target = new THREE.WebGLRenderTarget(1, 1, {
-    minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, type: THREE.HalfFloatType,
+    minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, type: THREE.HalfFloatType, stencilBuffer: true,
   });
   const material = new THREE.ShaderMaterial({
     depthTest: false, depthWrite: false,

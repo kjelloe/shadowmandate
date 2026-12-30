@@ -179,6 +179,19 @@ function buildTrain(cfg, most) {
   mesh.frustumCulled = false; mesh.count = 0;
   return mesh;
 }
+// A post of four legs with braces between them; it stands on the kerb line, outside the 0.2 ring.
+export const RAIL_HALF = 0.055, POST_HALF = 0.03;
+function lattice(group, box, cfg, x, z) {
+  const h = POST_HALF, floors = 5, up = TRAIN.high / floors;
+  for (const sx of [-h, h]) for (const sz of [-h, h]) add(group, box(0.01, TRAIN.high, 0.01), cfg.beam, x + sx, TRAIN.high / 2, z + sz);
+  add(group, box(2 * h + 0.02, 0.03, 2 * h + 0.02), cfg.beam, x, 0.05, z);
+  const long = Math.hypot(up, 2 * h), lean = Math.atan2(2 * h, up);
+  for (let i = 0; i < floors; i++) for (const s of [-1, 1]) {
+    const a = box(0.007, long, 0.007), b = box(0.007, long, 0.007), way = i % 2 ? 1 : -1;
+    a.rotateZ(way * lean); b.rotateX(way * lean);
+    add(group, a, cfg.tie, x, (i + 0.5) * up, z + s * h); add(group, b, cfg.tie, x + s * h, (i + 0.5) * up, z);
+  }
+}
 // The beam and what carries it: a post on the kerb every other cell with an arm over
 // the road, never on a cell's middle and never on a junction.
 function buildRail(lanes, cfg, tiles, size) {
@@ -188,10 +201,13 @@ function buildRail(lanes, cfg, tiles, size) {
     const { dx, dy, len } = lane;
     for (let i = 0; i < len; i++) {
       const x = lane.x + dx * i, y = lane.y + dy * i;
-      add(group, box(dx || 0.045, 0.035, dy || 0.045), cfg.beam, x + 0.5, TRAIN.high - 0.02, y + 0.5);
+      // Two girders with ties between them, no wider than the train that runs on them.
+      for (const side of [-1, 1]) add(group, box(dx || 0.016, 0.042, dy || 0.016), cfg.beam, x + 0.5 + dy * side * RAIL_HALF, TRAIN.high - 0.022, y + 0.5 + dx * side * RAIL_HALF);
+      for (let k = 0; k < 5; k++) { const along = (k + 0.5) / 5 - 0.5; add(group, box(dx ? 0.022 : 2 * RAIL_HALF, 0.012, dy ? 0.022 : 2 * RAIL_HALF), k ? cfg.tie : cfg.band, x + 0.5 + dx * along, TRAIN.high - 0.012, y + 0.5 + dy * along); }
       if (i % 2 || road(x + dy, y + dx) || road(x - dy, y - dx)) continue;
-      add(group, box(0.03, TRAIN.high, 0.03), cfg.beam, x + 0.5 + dy * 0.36, TRAIN.high / 2, y + 0.5 + dx * 0.36);
-      add(group, box(dy ? 0.38 : 0.03, 0.025, dx ? 0.38 : 0.03), cfg.beam, x + 0.5 + dy * 0.18, TRAIN.high - 0.045, y + 0.5 + dx * 0.18);
+      lattice(group, box, cfg, x + 0.5 + dy * 0.36, y + 0.5 + dx * 0.36);
+      for (const up of [0.052, 0.1]) add(group, box(dy ? 0.38 : 0.02, 0.014, dx ? 0.38 : 0.02), cfg.beam, x + 0.5 + dy * 0.18, TRAIN.high - up, y + 0.5 + dx * 0.18);
+      for (const at of [0.1, 0.2]) add(group, box(0.012, 0.05, 0.012), cfg.tie, x + 0.5 + dy * at, TRAIN.high - 0.076, y + 0.5 + dx * at);
     }
   });
   return group;

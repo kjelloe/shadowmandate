@@ -20,17 +20,18 @@ export function inStreet({ x, z, up, floor }, hex, share, [wide, long], { wet, t
 
 export function createEffects(cfg, { still = false } = {}) {
   // A ring of bursts: { kind, x, y, z, at, seed }.
-  const bursts = Array.from({ length: 24 }, () => ({ kind: null, x: 0, y: 0, z: 0, at: -1e9, seed: 0 }));
+  const bursts = Array.from({ length: 24 }, () => ({ kind: null, x: 0, y: 0, z: 0, at: -1e9, seed: 0, back: null }));
   let next = 0, born = 0;
   const h = (seed, k) => hash2(0xeff, seed, k);
 
   return {
-    // kind: a key of tokens.effects.bursts. `now` in milliseconds.
-    burst(kind, { x, y, z }, now) {
+    // kind: a key of tokens.effects.bursts. `now` in milliseconds. `back`: how far behind the grains
+    // the flash is, so that it shines round whoever stands there and not over his legs.
+    burst(kind, { x, y, z, back = null }, now) {
       if (still && !cfg.bursts[kind].mark) return;
       const b = bursts[next];
       next = (next + 1) % bursts.length;
-      b.kind = kind; b.x = x; b.y = y; b.z = z; b.at = now; b.seed = born++ % 4096;
+      b.kind = kind; b.x = x; b.y = y; b.z = z; b.at = now; b.back = back; b.seed = born++ % 4096;
     },
     draw(now, light, dust) {
       for (const b of bursts) {
@@ -45,7 +46,7 @@ export function createEffects(cfg, { still = false } = {}) {
           const y = Math.max(0.05, b.y + up * age - (c.dust ? 0 : GRAVITY * age * age));
           batch.push(x, y, z, c.color, left * c.opacity, c.size * (c.dust ? 1 + 2.5 * (1 - left) : left), undefined, 0, { hard: !c.dust });
         }
-        if (c.flash) light.push(b.x, b.y, b.z, c.color, Math.max(0, left * 2 - 1) * c.flash, 0.16);
+        if (c.flash) light.push(b.x + (b.back?.x ?? 0), b.y, b.z + (b.back?.z ?? 0), c.color, Math.max(0, left * 2 - 1) * c.flash, 0.16);
       }
     },
     // Crooked little lines that jump about a body, for as long as it is out of action.

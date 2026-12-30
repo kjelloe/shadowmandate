@@ -661,3 +661,84 @@ fewer looks into textures on wet ground (`setRich`), so that they cost no more t
   between two cells of a park. Nothing in the engine knows them, so nothing about them may look like cover. Baked with the park.
 - **Leaves sway** (`SWAY`, `look.mist.sway`): corners that carry -1 in the attribute `pale`. A few pixels; the city's clock, still under reduced motion.
 - **Shade under what stands about**, bins, barrels, stalls, benches, trees on pavements, is part of the one mesh that darkens the feet of walls (`buildFoot`, `STANDS`).
+
+## The built shape of houses (BD-1, BD-2, 2026-12-30; specs/12)
+
+`relief.js`, values in `terrain.relief`; `test/relief.test.js` holds the rules in four cities.
+
+- **It is part of the house's own mesh**, behind its other triangles. So it costs no draw call, it opens round the operative with its house, and the
+  lowest level of quality leaves it out by drawing fewer triangles (`showRelief`); there roofs and walls are flat as before, and only the plinths under things on roofs are drawn. It is added after `dressing.js` has said what
+  hangs on the walls and stands on the roofs, because it gives way to both.
+- **Roofs.** A house (a `lot`) is of one kind, by the shares of its district: `ridges` along the whole house, `teeth` with a steep side of glass, `plates`, `broad` (a wide sloping
+  border) or `frame` (a second, lower frame round a sunk middle). Pitch, height, plates and seams are the house's own. Every edge has a sloping band inside its rim. On works these are hard square plates; elsewhere they are quieter, larger or laid long, and here and there one plain sheet (`covers`), so that roofs do not draw the eye from the street. Joints and seams are drawn in
+  the shader (`DECK`, attribute `deck`), the rest is geometry.
+- **Nothing in the relief is higher than its distance from the edge**, so at 45 degrees it hides its own roof and no street. The eaves end so that one sees the kerb behind a house where
+  one saw it before.
+- **What stands on a roof** stands clear of the band (`SPANS` in `dressing.js` says how much room each thing takes). On ridges it has a plinth, and is as much further in as it is lifted. Signs, tanks, towers and flags want
+  a flat cell (`pads`). A thing for which a roof has no room is left out. The light of a roof sign lies on top of the relief.
+- **Walls.** Eaves with shade under them, a ledge over the ground floor, courses and piers by district (`relief.walls`; government has both at every storey and window), and houses in two tones
+  (`facade.tones`). At most 0.03 cell before the wall, over the strip nobody walks on. **Piers stand on the masonry between two windows** (`baysOn`), and `hungOn` keeps the room of
+  doors, shop windows, signs, tubes, balconies, pipes, boxes and fire escapes free: **a new thing on a wall goes in there.**
+- **By day a roof is on average no brighter than a flat one was**, and always darker than its walls. At night its upper edges have a little light of their own (`look.edges`); above 0.15 they shine like lamps.
+- **The ground beside a street stays under the paving** (`KERB_GROUND`): beside a yard it used to come through as a wedge.
+- Mended with it: pipes on roofs that hung beside their house, and boxes on walls that hung past its corner.
+
+## Paint and iron in the street (BD-4, 2026-12-30; specs/12)
+
+`roadwork.js`, values in `terrain.roadwork`, tests in `test/roadwork.test.js`. A dark kerb stone with pale dashes along every pavement; a line before each crossing on the side of whoever drives toward it; slanted
+bars there in works and port; a square grating in the middle of each junction; and joints in the asphalt, drawn by the shader of the ground.
+
+- **Nothing in it is round and nothing is amber**: our marks are rings, and amber is NOTICED. Every ring is held against each of its colours.
+- **It lies 0.003 over its ground** and not at the height of the older lines, so it covers nobody's feet. Poured into the mesh of the paint: no draw call.
+
+## Large things, lamps on walls, rails (BD-5, 2026-12-30; specs/12)
+
+`landmarks.js` says what stands where, `dressing.js` draws it; values in `dressing.landmarks`, `displays`, `hoods`, `rails`; `test/landmarks.test.js`.
+
+- **On roofs**: groups of tanks on works and port, small lit rooms of glass on shops, offices and research, and one large dish or dome to a block of research. Each has a flat cell to itself, clear of the band, and only where it hides no street (`hidesStreet`).
+- **On walls**: lit shop windows without a sign, and pairs of hooded lamps on the masonry. They go where nothing hangs, after `loudness.js` has weighed the signs, so they change no sign. The windows and the rooms of glass are pale, for an orange square would pass for NOTICED; the lamps have the colour of street lamps. Their light counts toward D97's limit for light, and goes first on a slow machine.
+- **Rails** on the crest of some roofs, no higher than they are in from the edge, and along quays, in the water's own cell. **None on ground**: a rail says there is no way, and there is one. Fences are for CE-3.
+- **The rail over the avenue** has two girders with ties, no wider than its train, and lattice posts of 0.08 cell on the kerb line.
+
+## Compounds and yards (BD-3, 2026-12-30; specs/12, Q195)
+
+- **Compounds** (`areashape.js`, `areaPalette.shape`, `test/areashape.test.js`): plates, trays, ducts and hatches on the tops of walls, piers, a ledge, posts at doors, and on the floor joints of slabs, gratings lying flat, a painted lane from the gate, a line round each group of crates. Each plan has
+  one long thing of its own on its walls: steel boxes (warehouse), coolers (office), a boiler (works), a belt (transit). **Crates stay the only thing that reads as cover**: everything else lies on walls, is flat, or is paint, and has none of a crate's colours. Nothing on a wall is higher than its distance from
+  the edge. Nothing shines or looks anywhere (D83).
+- **Yards** (`yards.js`, `dressing.yards`, `test/yards.test.js`) hold tanks, pipes, steel boxes, frames and reels up to 0.3 cell, higher than the knee (Q195), **because the engine gives a yard strong cover and slow ground, and on no other ground**. They stand in the corners of a cell and along walls, 0.24 from every line people walk along, so
+  at 45 degrees they hide nobody who walks there. They open round the operative like everything that stands about. Loose crates give way to them (`looseIn`).
+
+## Nothing of our own hides a figure (FD-1, 2026-12-30; specs/12)
+
+Page only. No draw call and no triangle more.
+
+- **A figure stands before the rings round people.** Every figure that has a ring leaves a mark in the picture's stencil where he is seen (his body, or his
+  outline behind a house), and rings keep off it. So the picture, the glow pass and the pixel look are asked for a stencil. Rings are still
+  drawn last and ignore depth: a wall hides none. **Passers-by leave no mark**, or a crowd would hide a patrol's ring.
+- **The point of a patrol's ring** lies at the ring, unless he would stand on it: looking up the picture it moves out past his cap (`pointFoot`).
+  It is never behind him, in any direction, view or zoom. Ring and point are one mesh, one shape for each step of the way.
+- **A hit shows the man.** The ball of light is smaller than his trunk and stands for 0.15 s (`shot.ball`, `shot.ballMs`); its dust and its flash are behind him as the camera
+  sees it (a sprite leans toward the camera at its foot, so one at his place washed out his legs). He is thrown
+  away from the shooter, from whichever side, arms up and head back, for 0.45 s (`flinchMs`, before 0.3), by at most 0.02 cell (`shot.step`). It is
+  drawing alone: his ring stays where the engine has him. Under reduced motion there is none of it, and the ball stands for 0.5 s as before.
+- **Whoever lies has ring, shade and arcs round the middle of him**, not round his boots.
+- **No feet in the road paint.** Stripes and kerbs are drawn up to 0.046 cell above the road. Whoever has a road close before him, as the camera looks,
+  stands as high as its paint (`onStreet`). So he goes level over a crossing as well.
+- Guarded by `test/figures.test.js`.
+
+## Drawn cloth (FD-2, 2026-12-30; specs/12)
+
+Page only. Operatives, rivals, patrols, guards in compounds and passers-by. No draw call more.
+
+- **Cloth is painted on the corners of its parts** (`folded`, `body.folds`): the sides of a coat, a sleeve, a leg by turns deep and high, lighter above than at
+  the foot, darker behind. No texture. `look_order` holds the palest fold under the paving and the deepest above the rim at night: the coat is never black.
+- **Everybody has a dark rim** (`rimmed`, `body.rim`): each large part once more, a little larger and inside out, poured into the mesh of its joint. About a pixel at
+  street zoom, thinner on head, arms, legs and boots, and gone by itself on a phone. No pass, no call, about 240 triangles.
+- **The outline behind walls is made of the rims alone** (`joint.userData.outline`), so a figure of 936 triangles draws an outline of 450. In a view
+  he costs as many triangles as before.
+- **Before and behind differ.** Operative and rival: open collar and a pale edge down the front, a seam and the slit of the coat behind; pale hem. Patrol and guard: a broad bar
+  of their state on the back. Passers-by: a jacket open on a pale shirt.
+- **The band of a state is never shaded**, or it would say it in two colours. A passer-by's jacket and sleeves are, and come to his coat's colour on average.
+- `triBudget.figure` is 1,000 (before 700): operative and rival 936, patrol and guard 708, passers-by 692 to 728. A passer-by is not the 150 of `specs/10`,
+  7.3: forty of them are about a tenth of a view's triangles. That waits for a measurement that asks for it (14, 3d).
+- Guarded by `test/cloth.test.js`, `crowd.test.js`, `look_order.test.js`.

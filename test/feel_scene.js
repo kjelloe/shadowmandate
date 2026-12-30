@@ -43,7 +43,7 @@ export async function openScene({ tiles, size, seed = 4711, districts = null, wi
   const context = standInContext();
   const canvas = {
     width, height, clientWidth: width, clientHeight: height, style: {},
-    getContext: () => context, addEventListener() {}, removeEventListener() {},
+    getContext: (_, asked) => { canvas.asked = asked; return context; }, addEventListener() {}, removeEventListener() {},
   };
   const client = createScene(canvas);
   client.setTerrain(tiles, size, seed, districts);

@@ -114,6 +114,21 @@ test("everybody's clothes are as dark as a coat, by day and night", () => {
   }
 });
 
+test("the folds keep it so: the palest is 40 steps darker than the paving, and the deepest is no black hole at night (FD-2)", () => {
+  for (const view of VIEWS) {
+    for (const [name, style] of districts) {
+      const { paving } = shades(view, style), v = graded(view, name), as = (hex, k) => facing(view).map((n) => brightnessOf(shownColour(paintColour(hex).map((c) => c * k), n, v)));
+      const rim = Math.max(...as(body.rim, 1));
+      for (const [hex, cloth] of [[body.coat, "coat"], [body.coatDark, "coat"], ...body.streetwear.map((h) => [h, "street"])]) {
+        const { deep, high, top, foot, behind } = body.folds[cloth], half = (top + foot) / 2;
+        const pale = Math.max(...as(hex, high * half)), dark = Math.max(...as(hex, deep * foot * behind));
+        assert.ok(paving - pale >= 40, `${hex}: folds ${pale.toFixed(0)}, on ${paving.toFixed(0)}, ${name}, ${view.name}`);
+        assert.ok(dark > rim + 1.5, `${hex}: the depth of a fold is ${dark.toFixed(1)}, its rim ${rim.toFixed(1)}, ${name}, ${view.name}`);
+      }
+    }
+  }
+});
+
 test("the plan's night values hold, and the two visible walls differ by about a sixth", () => {
   const night = VIEWS[0];
   for (const [name, style] of districts) {

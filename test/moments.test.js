@@ -94,6 +94,17 @@ test("where it lands: a puff for a hit as well, and a mark that is gone in secon
     const { burst } = fire({ hit }, { ages: [10, 100, 400] });
     assert.deepEqual(burst.map((b) => b.kind).sort(), [hit ? "hit" : "miss", "mark", "puff"].sort(), "once each");
     assert.ok(burst.find((b) => b.kind === "mark").y < 0.05, "a mark lies on the ground");
+    const [puff, mark] = ["puff", "mark"].map((k) => burst.find((b) => b.kind === k));
+    // A sprite faces the camera, so its lower half leans toward it: at its widest it must still be behind his legs.
+    const leans = (size) => size * Math.SQRT1_2;
+    assert.ok(mark.z - puff.z > leans(bursts.puff.size * 3.5) && Math.abs(mark.x - puff.x) < 1e-6, "its dust stands before his legs");
+    if (hit) {
+      const effects = createEffects(tokens.effects), light = batch(), b = burst.find((o) => o.kind === "hit");
+      effects.burst("hit", b, 1000); effects.draw(1010, light, batch());
+      const [flash] = light.all.filter((p) => !p.hard), sparks = light.all.filter((p) => p.hard);
+      assert.ok(mark.z - flash.z > leans(flash.wide), "the flash of a hit washes out his legs");
+      assert.ok(sparks.length > 5 && sparks.every((p) => Math.abs(p.z - mark.z) < 0.03), "the sparks fly from him");
+    }
   }
   assert.ok(bursts.mark.seconds >= 2 && bursts.mark.seconds <= 6);
   for (const still of [false, true]) {

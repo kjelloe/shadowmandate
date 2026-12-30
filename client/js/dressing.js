@@ -10,13 +10,16 @@
 // operative. Overhead things begin 0.55 cell up (Q71).
 
 import * as THREE from "three";
-import { hash2, hexRgb, TRAIT_STYLES, SETBACK, LAMP_H, lampReach, fadeTexture } from "./terrain3d.js";
+import { hash2, hexRgb, TRAIT_STYLES, SETBACK, LAMP_H, lampReach, fadeTexture, keptIn } from "./terrain3d.js";
 import { CHUNK, createPiles, pour } from "./bake.js";
 import { createSignPile, glyphTile, pictureTile, LETTER_WIDE, TUBE_WIDE } from "./signs.js";
 import { grandSigns, layBoard } from "./grand.js";
 import { signagePlan, hidesStreet, PYLON_FOOT, CROWN_FOOT } from "./signage.js";
 import { balanceSigns } from "./loudness.js";
 import { massIndex } from "./cutaway.js";
+import { roofPlan, deckOver } from "./relief.js";
+import { yardPlan, YARD_SPANS } from "./yards.js";
+import { landmarkPlan, displayPlan, hoodPlan, railPlan } from "./landmarks.js";
 
 const FACES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const STREET = 1, TRANSIT = 6, BLOCK = 4;
@@ -53,6 +56,12 @@ const draw = (table, h) => {
   for (const [kind, share] of Object.entries(table ?? {})) if (h < (sum += share)) return kind;
   return null;
 };
+// Half the ground each of them takes on a roof, along its front and from front to back; the tall ones want it flat.
+export const SPANS = { ac: [0.165, 0.055], duct: [0.255, 0.18], vent: [0.08, 0.07], hatch: [0.045, 0.045], bigvent: [0.075, 0.075], stair: [0.09, 0.075], dish: [0.155, 0.07], tower: [0.1, 0.1], laundry: [0.155, 0.02],
+  skylight: [0.2, 0.125], crate: [0.145, 0.065], solar: [0.15, 0.14], dome: [0.13, 0.13], flag: [0.125, 0.01], boiler: [0.12, 0.06], fans: [0.15, 0.055], tanks: [0.17, 0.17], bigdish: [0.2, 0.2], bigdome: [0.21, 0.21], lantern: [0.13, 0.13] };
+const TALL = new Set(["tower", "flag"]);
+// Where a run of pipes may lie across two cells of one house, clear of their bands: [least, most].
+const laneOf = (cells, alongZ, roofs) => [Math.max(...cells.map((c) => (alongZ ? c.x0 : c.z0) + (roofs?.at(c).inset[alongZ ? 1 : 3] ?? 0))) + 0.045, Math.min(...cells.map((c) => (alongZ ? c.x1 : c.z1) - (roofs?.at(c).inset[alongZ ? 0 : 2] ?? 0))) - 0.045];
 // The pictures each district's signs show: its own language, whoever reads it.
 export const DISTRICT_PICTURES = {
   commercial: ["bowl", "ring"], residential: ["moon", "leaf"], industrial: ["gear", "bolt"],
@@ -65,7 +74,7 @@ export function dressingPlan({ tiles, size, seed, districts, blocks, roads, grou
   const tile = (x, y) => (x < 0 || y < 0 || x >= size || y >= size ? -1 : tiles[y * size + x]);
   const road = (x, y) => tile(x, y) === STREET || tile(x, y) === TRANSIT;
   const h = (salt, x, y) => hash2(seed ^ salt, x, y);
-  const out = { studs: [], air: [], roof: [], front: [], kerb: [], wall: [], road: [], parked: [], over: [], signs: [], vents: [], lamps: [] };
+  const out = { studs: [], air: [], roof: [], front: [], kerb: [], wall: [], road: [], parked: [], over: [], signs: [], vents: [], lamps: [], displays: [], hoods: [], rails: [], yard: [] };
 
   const base = new Map(), onTop = new Set(), index = massIndex(blocks.instances, size);
   for (const b of blocks.instances) if (b.sub) onTop.add(b.y * size + b.x); else base.set(b.y * size + b.x, b);
@@ -108,7 +117,8 @@ export function dressingPlan({ tiles, size, seed, districts, blocks, roads, grou
       out.signs.push({ kind: "shop", ...at(0.29, 0.012), nx: d.dirX, nz: d.dirZ, cell: 0.062, count: 4 + Math.floor(h(0x5a10, d.x, d.y) * 2), hex: cfg.styles[d.style].shopfront,
         picture: DISTRICT_PICTURES[d.style][Math.floor(h(0x5a11, d.x, d.y) * 2)], v: h(0x5a12, d.x, d.y), mode: h(0x5a13, d.x, d.y) < cfg.faulty / 2 ? "neon" : "steady" });
     } else if (d.kind === "mast") {
-      out.lamps.push({ x: d.x + 0.68, y: d.top + d.h + 0.02, z: d.y + 0.36, hex: cfg.beacon, radius: 0.09, strength: 0.8, mode: "beacon", phase: h(0x0a58, d.x, d.y), floor: 0 });
+      const [mx, mz] = keptIn(base.get(d.y * size + d.x), d.x + 0.68, d.y + 0.36, 0);
+      out.lamps.push({ x: mx, y: d.top + d.h + 0.02, z: mz, hex: cfg.beacon, radius: 0.09, strength: 0.8, mode: "beacon", phase: h(0x0a58, d.x, d.y), floor: 0 });
     }
   }
   for (const b of base.values()) {
@@ -117,12 +127,14 @@ export function dressingPlan({ tiles, size, seed, districts, blocks, roads, grou
       if (!road(b.x + dx, b.y + dy)) return;
       const wall = wallOf(b, dx, dy);
       const at = (up, off, along) => ({ x: b.x + 0.5 + dx * (wall + off) + (dx ? 0 : along), y: up, z: b.y + 0.5 + dy * (wall + off) + (dy ? 0 : along), nx: dx, nz: dy, style: b.style });
+      // Beside a street a wall is shorter than its cell.
+      const middle = dx ? b.y + 0.5 : b.x + 0.5, onWall = (along) => Math.max((dx ? b.z0 : b.x0) - middle + 0.05, Math.min((dx ? b.z1 : b.x1) - middle - 0.05, along));
       const r = h(0x3a11 + side, b.x, b.y);
       if (bare) { /* no fire escape and no box through a board */ } else if (["commercial", "residential"].includes(b.style) && b.storeys >= 3 && r < 0.13 && !taken.has(`${b.x},${b.y}`)) {
         out.wall.push({ kind: "escape", ...at(0, 0, 0.18), storeys: b.storeys });
       } else if (r < 0.62 && b.storeys >= 3 && b.style !== "government") {
         const n = 1 + Math.floor(h(0x3a12 + side, b.x, b.y) * 2);
-        for (let i = 0; i < n; i++) out.wall.push({ kind: "unit", ...at((1 + Math.floor(h(0x3a13 + i, b.x, b.y) * (b.storeys - 1)) + 0.14) * cfg.storey, 0.025, (h(0x3a15 + i, b.x, b.y) - 0.5) * 0.7) });
+        for (let i = 0; i < n; i++) out.wall.push({ kind: "unit", ...at((1 + Math.floor(h(0x3a13 + i, b.x, b.y) * (b.storeys - 1)) + 0.14) * cfg.storey, 0.025, onWall((h(0x3a15 + i, b.x, b.y) - 0.5) * 0.7)) });
       }
       // Works and port number their sheds; offices of state hang a badge.
       if (["industrial", "port"].includes(b.style) && h(0x3b11, b.x, b.y) < 0.3) {
@@ -163,32 +175,70 @@ export function dressingPlan({ tiles, size, seed, districts, blocks, roads, grou
   }
 
   // ── On the roofs ──
+  // Their relief (relief.js): a cell that carries a sign, a tank or a tower stays flat. What stands on ridges has
+  // a plinth, and everything keeps clear of the band along the edge.
+  const roofs = cfg.relief ? roofPlan(blocks.instances, size, seed, cfg.relief) : null, pads = new Set([...onTop, ...busy, ...lettered]);
+  out.roofs = roofs; out.pads = pads;
+  const over = (b) => (roofs ? deckOver(roofs.at(b), b, size, pads) : 0), crest = (b) => (roofs?.at(b).inset.some((v) => v > 0) ? Math.max(...roofs.at(b).band.map(([, up]) => up)) : 0);
+  const settle = (t, b) => {
+    if (!roofs) return t;
+    const { inset } = roofs.at(b), rise = over(b);
+    for (const turned of [0, Math.PI / 2]) {
+      const [w, d] = SPANS[t.kind], across = Math.abs(Math.sin(t.turn + turned)) > 0.5, [hx, hz] = across ? [d, w] : [w, d];
+      // As far in as it is lifted, or it would cover more of the street than before.
+      const edge = (side, half) => (inset[side] ? inset[side] + half + rise : 0), [lx, hix, lz, hiz] = [b.x0 + edge(1, hx), b.x1 - edge(0, hx), b.z0 + edge(3, hz), b.z1 - edge(2, hz)];
+      if (lx > hix || lz > hiz) continue;
+      const x = Math.max(lx, Math.min(hix, t.x)), z = Math.max(lz, Math.min(hiz, t.z));
+      return { ...t, x, z, y: t.y + rise, turn: t.turn + turned, ...(rise ? { plinth: [2 * w + 0.02, rise, 2 * d + 0.02], b } : {}) };
+    }
+    return null;                         // no room for it on this roof
+  };
+  // The few large ones first; their cell is flat and carries nothing else.
+  const large = new Set();
+  if (roofs && cfg.landmarks) for (const t of landmarkPlan({ seed, size, tile, base, roofs, index, free: (b) => !pads.has(b.y * size + b.x) }, cfg.landmarks)) {
+    out.roof.push({ kind: t.kind, style: t.b.style, x: t.x, y: t.y, z: t.z, turn: Math.floor(t.v * 4) * Math.PI / 2, v: t.v });
+    large.add(t.b.y * size + t.b.x); pads.add(t.b.y * size + t.b.x);
+  }
+  const first = (b) => draw(ROOFS[b.style] ?? ROOFS.commercial, h(0x40f1, b.x, b.y));
+  for (const b of base.values()) if (TALL.has(first(b))) pads.add(b.y * size + b.x);
+  const onTo = (b, t) => { const got = settle(t, b); if (got) out.roof.push(got); };
+  for (const s of out.signs) if (roofs && (s.pool || s.roof)) { const b = base.get(Math.floor(s.z) * size + Math.floor(s.x)); s.over = Math.max(crest(b), over(b)); }
   // What stands there leaves the signs their room.
   for (const b of base.values()) {
     FACES.forEach(([dx, dy], side) => {
       const next = base.get((b.y + dy) * size + b.x + dx);
       if ((b.x + dx < 0 || b.x + dx >= size) || !next || next.h < b.h - 0.03) out.roof.push({ kind: "rim", b, side, style: b.style });
     });
-    if (onTop.has(b.y * size + b.x) || lettered.has(b.y * size + b.x)) continue;
+    if (onTop.has(b.y * size + b.x) || lettered.has(b.y * size + b.x) || large.has(b.y * size + b.x)) continue;
     // Something small in one corner of every third roof.
     if (h(0x41f1, b.x, b.y) < 0.36) {
       const [cx, cz] = [h(0x41f2, b.x, b.y) < 0.5 ? b.x0 + 0.13 : b.x1 - 0.13, h(0x41f3, b.x, b.y) < 0.5 ? b.z0 + 0.13 : b.z1 - 0.13];
-      out.roof.push({ kind: h(0x41f4, b.x, b.y) < 0.5 ? "hatch" : "vent", style: b.style, y: b.h, turn: 0, v: h(0x41f5, b.x, b.y), x: cx, z: cz });
+      onTo(b, { kind: h(0x41f4, b.x, b.y) < 0.5 ? "hatch" : "vent", style: b.style, y: b.h, turn: 0, v: h(0x41f5, b.x, b.y), x: cx, z: cz });
     }
     // Works and sheds have the widest roofs: pipes from cell to cell, and a second thing at the edge.
     const [ax, az] = h(0x42f1, b.lot, 0) < 0.5 ? [1, 0] : [0, 1], next = base.get((b.y + az) * size + b.x + ax), row = az ? b.x : b.y;
-    if (next?.lot === b.lot && Math.abs(next.h - b.h) < 0.03 && h(0x42f2, b.lot, row) < (cfg.runs[b.style] ?? 0) && ![b, next].some((c) => onTop.has(c.y * size + c.x) || lettered.has(c.y * size + c.x) || busy.has(c.y * size + c.x))) {
-      const off = h(0x42f3, b.lot, row) < 0.5 ? -0.36 : 0.36;
-      out.roof.push({ kind: "run", style: b.style, x: b.x + 0.5 + ax * 0.5 + az * off, y: Math.max(b.h, next.h), z: b.y + 0.5 + az * 0.5 + ax * off, turn: az ? Math.PI / 2 : 0, v: h(0x42f4, b.x, b.y) });
+    if (next?.lot === b.lot && Math.abs(next.h - b.h) < 0.03 && h(0x42f2, b.lot, row) < (cfg.runs[b.style] ?? 0) && ![b, next].some((c) => large.has(c.y * size + c.x) || onTop.has(c.y * size + c.x) || lettered.has(c.y * size + c.x) || busy.has(c.y * size + c.x))) {
+      const wanted = h(0x42f3, b.lot, row) < 0.5 ? -0.36 : 0.36, middle = az ? b.x + 0.5 : b.y + 0.5, [least, most] = laneOf([b, next], az, roofs);
+      const off = Math.max(least, Math.min(most, middle + wanted)) - middle, rise = Math.max(over(b), over(next));
+      if (least <= most) out.roof.push({ kind: "run", style: b.style, rise, b, x: b.x + 0.5 + ax * 0.5 + az * off, y: Math.max(b.h, next.h) + rise, z: b.y + 0.5 + az * 0.5 + ax * off, turn: az ? Math.PI / 2 : 0, v: h(0x42f4, b.x, b.y) });
     }
     const second = busy.has(b.y * size + b.x) ? null : draw(cfg.more[b.style], h(0x42f5, b.x, b.y));
-    if (second) out.roof.push({ kind: second, style: b.style, y: b.h, turn: Math.floor(h(0x42f6, b.x, b.y) * 2) * Math.PI / 2, v: h(0x42f7, b.x, b.y), x: (b.x0 + b.x1) / 2 + (h(0x42f8, b.x, b.y) < 0.5 ? -0.24 : 0.24), z: (b.z0 + b.z1) / 2 + (h(0x42f9, b.x, b.y) < 0.5 ? -0.2 : 0.2) });
-    const kind = draw(ROOFS[b.style] ?? ROOFS.commercial, h(0x40f1, b.x, b.y));
+    if (second) onTo(b, { kind: second, style: b.style, y: b.h, turn: Math.floor(h(0x42f6, b.x, b.y) * 2) * Math.PI / 2, v: h(0x42f7, b.x, b.y), x: (b.x0 + b.x1) / 2 + (h(0x42f8, b.x, b.y) < 0.5 ? -0.24 : 0.24), z: (b.z0 + b.z1) / 2 + (h(0x42f9, b.x, b.y) < 0.5 ? -0.2 : 0.2) });
+    const kind = first(b);
     if (!kind) continue;
     const spanX = Math.max(0, (b.x1 - b.x0) / 2 - 0.2), spanZ = Math.max(0, (b.z1 - b.z0) / 2 - 0.2);
-    out.roof.push({ kind, style: b.style, y: b.h, turn: Math.floor(h(0x40f4, b.x, b.y) * 4) * Math.PI / 2, v: h(0x40f5, b.x, b.y),
+    onTo(b, { kind, style: b.style, y: b.h, turn: Math.floor(h(0x40f4, b.x, b.y) * 4) * Math.PI / 2, v: h(0x40f5, b.x, b.y),
       x: (b.x0 + b.x1) / 2 + (h(0x40f2, b.x, b.y) - 0.5) * 2 * spanX, z: (b.z0 + b.z1) / 2 + (h(0x40f3, b.x, b.y) - 0.5) * 2 * spanZ });
   }
+
+  const facade = { storey: cfg.storey, door: cfg.door };
+  if (roofs && cfg.displays) out.displays = displayPlan({ seed, base, road, plan: out, decor: blocks.decor, facade }, cfg.displays);
+  if (roofs && cfg.hoods) out.hoods = hoodPlan({ seed, base, road, plan: out, decor: blocks.decor, facade }, cfg.hoods);
+  if (roofs && cfg.rails) out.rails = railPlan({ seed, size, tile, base, roofs, groundAt }, cfg.rails);
+
+  // ── In yards, where the engine gives cover (Q195) ──
+  // A loose crate gives way (looseIn in terrain3d.js).
+  if (cfg.yards) out.yard = yardPlan({ tiles, size, seed }, cfg.yards).map((t) => ({ ...t, y: groundAt(t.x, t.z) - 0.012 }));
 
   // ── Along the streets ──
   const lampAt = new Set(roads.lamps.map((l) => `${l.x},${l.y},${Math.sign(Math.round(l.dx / 0.38))},${Math.sign(Math.round(l.dz / 0.38))}`));
@@ -218,7 +268,8 @@ export function dressingPlan({ tiles, size, seed, districts, blocks, roads, grou
     for (let x = 0; x < size; x++) {
       if (!road(x, y)) continue;
       const ew = road(x - 1, y) || road(x + 1, y), ns = road(x, y - 1) || road(x, y + 1), style = styleAt(x, y) ?? "commercial";
-      if (h(0x9a01, x, y) < 0.16) { const cx = x + 0.5 + (h(0x9a02, x, y) - 0.5) * 0.3, cz = y + 0.5 + (h(0x9a03, x, y) - 0.5) * 0.3; out.road.push({ kind: "manhole", x: cx, z: cz, y: groundAt(cx, cz) }); }
+      // In the middle of a junction lies a grating already (roadwork.js).
+      if (!(ew && ns) && h(0x9a01, x, y) < 0.16) { const cx = x + 0.5 + (h(0x9a02, x, y) - 0.5) * 0.3, cz = y + 0.5 + (h(0x9a03, x, y) - 0.5) * 0.3; out.road.push({ kind: "manhole", x: cx, z: cz, y: groundAt(cx, cz) }); }
       if (ew === ns) continue;
       const crossing = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => road(x + dx, y + dy) && (ew ? dx : dy) && (ew ? road(x + dx, y + 1) || road(x + dx, y - 1) : road(x + 1, y + dy) || road(x - 1, y + dy)));
       const side = h(0x9b01, x, y) < 0.5 ? -1 : 1, place = (off, along) => (ew ? { x: x + 0.5 + along, z: y + 0.5 + off } : { x: x + 0.5 + off, z: y + 0.5 + along });
@@ -295,6 +346,39 @@ const THINGS = {
   run: (k, C, t) => { for (const [z, r] of [[-0.028, 0.014], [0.012, 0.02]]) k.cyl(0, 0.055, z, r, 1.0, C.roofPale, { rz: Math.PI / 2 }); for (const x of [-0.42, -0.14, 0.14, 0.42]) k.box(x, 0.02, -0.006, 0.014, 0.04, 0.085, C.dark); for (const x of [-0.28, 0.28]) k.cyl(x, 0.055, 0.012, 0.025, 0.02, C.roofSteel, { rz: Math.PI / 2 }); if (t.v < 0.4) { k.cyl(0.05, 0.09, 0.012, 0.005, 0.05, C.dark); k.cyl(0.05, 0.115, 0.012, 0.024, 0.006, C.rust); } },
   boiler: (k, C) => { k.cyl(0, 0.07, 0, 0.055, 0.24, C.roofPale, { rz: Math.PI / 2 }); for (const x of [-0.08, 0.08]) { k.box(x, 0.02, 0, 0.02, 0.04, 0.09, C.dark); k.cyl(x, 0.07, 0, 0.0575, 0.012, C.roofSteel, { rz: Math.PI / 2 }); } k.cyl(0.03, 0.135, 0, 0.01, 0.04, C.rust); },
   fans: (k, C) => { k.box(0, 0.025, 0, 0.3, 0.05, 0.11, C.roofSteel); for (const x of [-0.095, 0, 0.095]) { k.cyl(x, 0.053, 0, 0.04, 0.008, C.dark); k.box(x, 0.058, 0, 0.07, 0.004, 0.01, C.roofPale, { ry: x * 9 }); } },
+  // A group of tanks on one foot, with a ladder and a pipe from one to the next.
+  tanks: (k, C, t) => {
+    k.box(0, 0.012, 0, 0.32, 0.024, 0.32, C.dark);
+    const all = [[-0.075, -0.075], [0.075, -0.075], [-0.075, 0.075], [0.075, 0.075]].slice(0, t.v < 0.5 ? 4 : 3), high = 0.13 + 0.02 * Math.floor(t.v * 3);
+    for (const [x, z] of all) { k.cyl(x, 0.024 + high / 2, z, 0.062, high, C.roofPale); k.cyl(x, 0.024 + high * 0.7, z, 0.0645, 0.012, C.roofSteel); k.dome(x, 0.024 + high, z, 0.058, C.roofPale, { ry: 0.3 }); k.box(x, high + 0.045, z, 0.014, 0.07, 0.014, C.rust); }
+    k.box(0, high + 0.086, -0.075, 0.15, 0.012, 0.012, C.rust); k.box(-0.075, high + 0.086, 0, 0.012, 0.012, 0.15, C.rust);
+    for (const x of [-0.012, 0.012]) k.box(-0.075 + x, 0.024 + high / 2, 0.142, 0.004, high, 0.004, C.dark);
+    for (let i = 0; i < 5; i++) k.box(-0.075, 0.04 + (i * high) / 5, 0.142, 0.024, 0.004, 0.004, C.dark);
+  },
+  bigdish: (k, C) => {
+    k.cyl(0, 0.015, 0, 0.09, 0.03, C.roofSteel); k.cyl(0, 0.08, 0, 0.03, 0.12, C.roofPale); k.box(0, 0.14, 0, 0.09, 0.03, 0.05, C.roofSteel);
+    // Two cones, one in the other: the hollow of it is dark, its rim pale.
+    k.cone(0, 0.185, 0.0, 0.19, 0.075, C.roofPale, { rx: Math.PI - 0.6 }); k.cone(0, 0.195, 0.007, 0.165, 0.06, C.dark, { rx: Math.PI - 0.6 });
+    for (const x of [-0.08, 0.08]) k.box(x * 0.5, 0.235, 0.03, 0.006, 0.1, 0.006, C.pale, { rx: 0.6, rz: x * 5 });
+    k.box(0, 0.275, 0.055, 0.022, 0.022, 0.022, C.pale);
+  },
+  bigdome: (k, C) => {
+    k.cyl(0, 0.02, 0, 0.2, 0.04, C.roofSteel); k.cyl(0, 0.044, 0, 0.205, 0.008, C.pale); k.dome(0, 0.045, 0, 0.18, C.roofPale);
+    // The slit of an observatory, and a walk round its foot.
+    for (let i = 0; i < 5; i++) { const a = 0.25 + i * 0.29; k.box(0, 0.045 + Math.sin(a) * 0.183, Math.cos(a) * 0.183, 0.04, 0.008, 0.055, C.dark, { rx: Math.PI / 2 - a }); }
+  },
+  // A small lit room of glass on the roof: its panes are signs' stuff, drawn below.
+  lantern: (k, C) => {
+    k.box(0, 0.012, 0, 0.24, 0.024, 0.24, C.roofSteel); k.box(0, 0.05, 0, 0.18, 0.052, 0.18, C.roofPale);
+    for (const x of [-0.09, 0, 0.09]) { k.box(x, 0.08, 0, 0.012, 0.012, 0.19, C.roofSteel); k.box(0, 0.08, x, 0.19, 0.012, 0.012, C.roofSteel); }
+  },
+  // yards: half the ground each has is YARD_SPANS'; a little of its foot is in the ground, which is not even
+  yardTank: (k, C) => { k.box(0, 0.015, 0, 0.23, 0.03, 0.23, C.concrete); k.cyl(0, 0.125, 0, 0.098, 0.2, C.steel); for (const y of [0.07, 0.18]) k.cyl(0, y, 0, 0.101, 0.01, C.dark); k.cyl(0, 0.232, 0, 0.07, 0.016, C.steel); k.cyl(0.03, 0.25, 0.02, 0.013, 0.03, C.rust); k.box(0.1, 0.09, 0, 0.02, 0.03, 0.03, C.rust); },
+  yardPipes: (k, C) => { for (const x of [-0.17, 0.17]) k.box(x, 0.015, 0, 0.03, 0.03, 0.23, C.wood); for (const [z, y] of [[-0.076, 0.058], [0, 0.058], [0.076, 0.058], [-0.038, 0.122], [0.038, 0.122]]) k.cyl(0, y, z, 0.036, 0.46, y > 0.1 ? C.concrete : C.steel, { rz: Math.PI / 2 }); for (const x of [-0.13, 0.13]) for (const z of [-0.115, 0.115]) k.box(x, 0.06, z, 0.012, 0.12, 0.012, C.dark); },
+  yardBoiler: (k, C) => { for (const x of [-0.14, 0.14]) k.box(x, 0.04, 0, 0.04, 0.08, 0.2, C.concrete); k.cyl(0, 0.13, 0, 0.095, 0.44, C.wallUnit, { rz: Math.PI / 2 }); for (const x of [-0.21, 0, 0.21]) k.cyl(x, 0.13, 0, 0.099, 0.014, C.dark, { rz: Math.PI / 2 }); k.box(-0.08, 0.23, 0, 0.05, 0.016, 0.05, C.steel); k.box(0.1, 0.05, 0.1, 0.18, 0.012, 0.012, C.rust); },
+  yardSteelRow: (k, C, t) => { const hex = [C.crate, C.crate2, C.crate3][Math.floor(t.v * 3)]; k.box(0, 0.118, 0, 0.46, 0.21, 0.22, hex); for (let i = 0; i < 7; i++) k.box(-0.2 + i * 0.0667, 0.118, 0, 0.012, 0.214, 0.232, hex, { k: 0.6 }); k.box(0, 0.228, 0, 0.47, 0.012, 0.23, C.dark); k.box(0.233, 0.118, 0, 0.004, 0.19, 0.19, C.dark); },
+  yardFrame: (k, C, t) => { for (const x of [-0.105, 0.105]) for (const z of [-0.105, 0.105]) k.box(x, 0.145, z, 0.012, 0.29, 0.012, C.steel); for (const y of [0.03, 0.15, 0.26]) k.box(0, y, 0, 0.23, 0.012, 0.23, C.wood); k.box(-0.03, 0.075, 0.02, 0.12, 0.08, 0.13, C.crate2); k.box(0.02, 0.19, -0.01, 0.15, 0.07, 0.14, t.v < 0.5 ? C.wood : C.crate3); },
+  yardReel: (k, C) => { for (const x of [-0.075, 0.075]) { k.cyl(x, 0.1, 0, 0.098, 0.016, C.wood, { rz: Math.PI / 2 }); k.cyl(x, 0.1, 0, 0.03, 0.02, C.dark, { rz: Math.PI / 2 }); } k.cyl(0, 0.1, 0, 0.07, 0.14, C.dark, { rz: Math.PI / 2 }); },
   // fronts
   stall: (k, C, t) => { k.box(0, 0.045, 0, 0.26, 0.09, 0.1, C.wood); k.box(0, 0.094, 0.005, 0.28, 0.008, 0.12, C.pale); for (const x of [-0.13, 0.13]) k.box(x, 0.11, 0.05, 0.008, 0.22, 0.008, C.dark); for (let i = 0; i < 5; i++) k.box(-0.112 + i * 0.056, 0.214, 0.02, 0.056, 0.008, 0.15, i % 2 ? C.cloth2 : [C.cloth, C.cloth3][Math.floor(t.v * 2)], { rx: 0.22 }); for (let i = 0; i < 4; i++) k.box(-0.09 + i * 0.06, 0.106, 0.01, 0.04, 0.018, 0.05, [C.cloth, C.green, C.cloth3, C.wood][i]); },
   vending: (k, C) => { k.box(0, 0.09, -0.02, 0.1, 0.18, 0.07, C.steel); k.box(0, 0.03, 0.017, 0.07, 0.02, 0.006, C.dark); },
@@ -345,6 +429,37 @@ export function buildDressing(plan, cfg, { storey, uniforms, look, patchThing, p
     }
     kit.at(t.x, t.y, t.z, t.turn);
     THINGS[t.kind](kit, C, t);
+    if (t.kind !== "lantern") continue;
+    const hex = t.v < 0.6 ? cfg.stallLight : cfg.lampCool;
+    for (const [nx, nz] of FACES) for (const along of [-0.045, 0.045]) signs.solid(t.x + nx * 0.0915 + nz * along, t.y + 0.052, t.z + nz * 0.0915 + nx * along, nx, nz, 0.076, 0.034, hex, { k: 0.7 });
+    for (const px of [-0.045, 0.045]) for (const pz of [-0.045, 0.045]) signs.plate(t.x + px, t.y + 0.0785, t.z + pz, 1, 0, 0.074, 0.074, hex, { k: 0.34 + 0.2 * ((t.v * 5 + px * 9 + pz * 31 + 2) % 1) });
+    emitters.push({ x: t.x, y: t.y + 0.045, z: t.z, color: hex, strength: 0.28, radius: 0, floor: t.y + 0.004, pool: [0.22, 0.22], far: true });
+  }
+  // Lit shop windows: glass in three panes, a frame, and an awning over it.
+  for (const t of plan.displays ?? []) {
+    const { wide, low, high, k, strength } = cfg.displays, tall = high - low, y = (low + high) / 2, hex = t.v < 0.7 ? cfg.stallLight : cfg.lampCool, ax = t.nz, az = -t.nx;
+    kit.at(t.x, 0, t.z, Math.atan2(t.nx, t.nz));
+    kit.box(0, y, 0.004, wide + 0.03, tall + 0.024, 0.012, C.dark); kit.box(0, low - 0.012, 0.014, wide + 0.04, 0.012, 0.03, C.concrete);
+    kit.box(0, high + 0.024, 0.05, wide + 0.06, 0.008, 0.105, cfg.styles?.[t.style]?.accent ?? C.cloth, { rx: 0.22 });
+    for (const i of [-1, 0, 1]) signs.solid(t.x + t.nx * 0.0115 + (ax * i * wide) / 3, y, t.z + t.nz * 0.0115 + (az * i * wide) / 3, t.nx, t.nz, wide / 3 - 0.012, tall, hex, { k: k * (0.8 + 0.4 * ((t.v * 7 + i * 0.37 + 1) % 1)) });
+    // What stands in it.
+    for (const [x, w, h] of [[-0.3, 0.05, 0.6], [0.02, 0.09, 0.35], [0.33, 0.04, 0.75]]) kit.box(x * wide, low + (h * tall) / 2, 0.0125, w, h * tall, 0.002, C.dark);
+    shine(t.x + t.nx * 0.02, y, t.z + t.nz * 0.02, hex, { tall: tall / 2, width: wide / 2, radius: 0.06, strength, wall: [t.nx, t.nz], far: true });
+  }
+  for (const t of plan.yard ?? []) { kit.at(t.x, t.y, t.z, t.turn); THINGS[t.kind](kit, C, t); }
+  // Hooded lamps on walls: they light the wall under them and the pavement at its foot.
+  for (const t of plan.hoods ?? []) {
+    kit.at(t.x, t.y, t.z, Math.atan2(t.nx, t.nz));
+    kit.box(0, 0, 0.012, 0.022, 0.03, 0.024, C.dark); kit.box(0, 0.012, 0.03, 0.06, 0.008, 0.055, C.roofPale, { rx: 0.25 });
+    signs.solid(t.x + t.nx * 0.05, t.y + 0.001, t.z + t.nz * 0.05, t.nx, t.nz, 0.045, 0.007, cfg.lampWarm);
+    shine(t.x + t.nx * 0.03, t.y - 0.03, t.z + t.nz * 0.03, cfg.lampWarm, { tall: 0.03, width: 0.012, radius: cfg.hoods.radius, strength: cfg.hoods.strength, wall: [t.nx, t.nz], far: true });
+  }
+  // Rails: posts and one bar on a roof, two bars at a quay.
+  for (const t of plan.rails ?? []) {
+    const n = Math.max(1, Math.round(t.long / 0.5)), bars = t.kind === "quay" ? [1, 0.5] : [1];
+    kit.at(t.x, t.y, t.z, t.alongX ? 0 : Math.PI / 2);
+    for (const up of bars) kit.box(0, t.high * up - 0.003, 0, t.long, 0.006, 0.006, C.steel);
+    for (let i = 0; i < n; i++) kit.box(-t.long / 2 + ((i + 0.5) * t.long) / n, t.high / 2 - 0.003, 0, 0.007, t.high, 0.007, C.steel);
   }
   for (const t of [...plan.front, ...plan.kerb]) {
     kit.at(t.x, t.y, t.z, t.turn);
@@ -395,7 +510,7 @@ export function buildDressing(plan, cfg, { storey, uniforms, look, patchThing, p
   // What stands on a roof lights the roof. Its reflection lies in the street, if anywhere.
   const onRoof = (s, tall, width, strength) => {
     shine(s.x, s.y, s.z, s.hex, { tall, width, radius: 0.13, strength, mode: s.mode, phase: s.v, far: true });
-    emitters.push({ x: s.x, y: s.y, z: s.z, color: s.hex, strength: 0.55, radius: 0, floor: s.foot + 0.002, mode: s.mode, phase: s.v, pool: s.pool, far: true });
+    emitters.push({ x: s.x, y: s.y, z: s.z, color: s.hex, strength: 0.55, radius: 0, floor: s.foot + (s.over ?? 0) + 0.004, mode: s.mode, phase: s.v, pool: s.pool.map((half) => half - (s.over ?? 0)), far: true });
   };
   for (const s of plan.signs) {
     const ax = s.nz, az = -s.nx, turn = Math.atan2(s.nx, s.nz), more = { mode: s.mode, phase: s.v };
@@ -433,7 +548,7 @@ export function buildDressing(plan, cfg, { storey, uniforms, look, patchThing, p
       for (const way of s.roof ? [1, -1] : [1]) signs.solid(s.x + s.nx * way * w / 2, s.y - 0.007, s.z + s.nz * way * w / 2, s.nx * way, s.nz * way, s.long, w, s.hex, more);
       // Its light lies along the wall under it, and along the roof behind it.
       emitters.push({ x: s.x, y: s.y, z: s.z, color: s.hex, radius: 0.075, width: s.long / 2 - 0.06, strength: 0.6, wall: [s.nx, s.nz], floor: 0.045, tube: true, far: true, ...more });
-      if (s.roof) emitters.push({ x: s.x - s.nx * 0.09, y: s.y, z: s.z - s.nz * 0.09, color: s.hex, radius: 0, strength: 0.6, floor: s.foot + 0.002, pool: [along[0] ? s.long * 0.6 : 0.16, along[1] ? s.long * 0.6 : 0.16], far: true, ...more });
+      if (s.roof) emitters.push({ x: s.x - s.nx * (0.09 + (s.over ?? 0)), y: s.y, z: s.z - s.nz * (0.09 + (s.over ?? 0)), color: s.hex, radius: 0, strength: 0.6, floor: s.foot + (s.over ?? 0) + 0.004, pool: [along[0] ? s.long * 0.6 : 0.16, along[1] ? s.long * 0.6 : 0.16], far: true, ...more });
     } else if (s.kind === "grand") {
       // A dark box, a plate that glows from below, a thin frame, a picture and a name.
       const { grand } = cfg, laid = layBoard(s, grand), face = (x, y, out) => [s.x + ax * x + s.nx * out, s.y + y, s.z + az * x + s.nz * out, s.nx, s.nz];
@@ -513,7 +628,7 @@ export function buildDressing(plan, cfg, { storey, uniforms, look, patchThing, p
 // Where a wall meets the ground it is darker, outside too. One quad per open side.
 // And of what stands about: a soft patch under it, as under a car. How wide and deep each kind stands on the ground.
 const STANDS = { bin: [0.065, 0.055], box: [0.05, 0.03], drums: [0.15, 0.07], stall: [0.27, 0.12], boxes: [0.13, 0.08], vending: [0.1, 0.08], planter: [0.16, 0.075], crates: [0.2, 0.1], pallets: [0.17, 0.12],
-  hedge: [0.3, 0.09], tree: [0.12, 0.12], bench: [0.2, 0.05], barrel: [0.07, 0.07], crate: [0.1, 0.1] };
+  hedge: [0.3, 0.09], tree: [0.12, 0.12], bench: [0.2, 0.05], barrel: [0.07, 0.07], crate: [0.1, 0.1], ...Object.fromEntries(Object.entries(YARD_SPANS).map(([kind, [w, d]]) => [kind, [2 * w - 0.02, 2 * d - 0.02]])) };
 export function buildFoot(instances, tiles, size, groundAt, { reach, opacity, color, under }, things = []) {
   const position = [], uv = [], index = [];
   const cells = new Set(instances.filter((b) => !b.sub).map((b) => b.y * size + b.x));

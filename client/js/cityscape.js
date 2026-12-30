@@ -7,7 +7,7 @@
 // drawn them (`people`), so that cars climb over them.
 
 import * as THREE from "three";
-import { buildGround, buildBlocks, buildClutter, buildRoads, buildParks, createSurface, surfaceHeightAt, roadFeatures, lampReach, parkPlacements, clutterPlacements, TRAIT_STYLES, SHEET_SLOTS, SLOT_TEX, WIN_TEX } from "./terrain3d.js";
+import { buildGround, buildBlocks, buildClutter, buildRoads, buildParks, createSurface, surfaceHeightAt, roadFeatures, lampReach, parkPlacements, looseIn, TRAIT_STYLES, SHEET_SLOTS, SLOT_TEX, WIN_TEX, DARK_UV, baysOn, paintOf } from "./terrain3d.js";
 import { bakeStill, splitMesh } from "./bake.js";
 import { createCityLook, lampMap, mistMap, WALL_KINDS } from "./citylook.js";
 import { dressingPlan, buildDressing, buildFoot } from "./dressing.js";
@@ -15,6 +15,8 @@ import { createGlow, createSprites } from "./glow.js";
 import { createAtmosphere } from "./atmosphere.js";
 import { createTrafficView, vehicleGeometry, VEHICLES } from "./trafficview.js";
 import { massIndex } from "./cutaway.js";
+import { roadworkPlan, buildRoadwork } from "./roadwork.js";
+import { FACES as SIDES, addRelief, hungOn, showRelief } from "./relief.js";
 
 const painted = (geometry, hex) => {
   const c = new THREE.Color(hex), g = geometry.clone(), { color, coach } = g.attributes;
@@ -80,7 +82,7 @@ const standingBins = (decor) => decor.filter((d) => d.kind === "bin").map((d) =>
 
 // What dressing.js needs of the tokens, in one place.
 function dressingTokens({ terrain, dressing, traffic, look }) {
-  return { ...dressing, styles: terrain.districtStyles, walls: terrain.walls, beacon: terrain.roofDecor.beacon,
+  return { ...dressing, relief: terrain.relief, door: terrain.facade.door, styles: terrain.districtStyles, walls: terrain.walls, beacon: terrain.roofDecor.beacon,
     lampWarm: look.lamps.warm.glow, lampCool: look.lamps.cool.glow, storey: terrain.facade.storey, paints: traffic.paints };
 }
 
@@ -90,7 +92,7 @@ export function buildCity({ tiles, size, seed, districts = null, tokens, manifes
   const { terrain } = tokens, look = createCityLook(tokens.look), noise = look.uniforms.cityNoise.value;
   const group = new THREE.Group(), surface = createSurface(tiles, size, seed, districts);
   const groundAt = (x, z) => surfaceHeightAt(surface, x, z);
-  const windowed = [];
+  const windowed = [], houses = [];
 
   const thing = (material, more) => { cutThings?.patch(material); return look.patch(material, "thing", more); };
   const surfaceOf = { paint: "ground", park: "thing" };
@@ -118,22 +120,27 @@ export function buildCity({ tiles, size, seed, districts = null, tokens, manifes
       cutWalls?.patch(material);
       look.patch(material, "mass", { kind: WALL_KINDS[terrain.districtStyles[style]?.facade] ?? 0, pale: 1 - (terrain.districtStyles[style]?.dayChroma ?? 1) });
       if (material.userData.windows) windowed.push(material);
-      splitMesh(mesh);
+      houses.push(...splitMesh(mesh));
     }
   }
-  const parks = buildParks(tiles, size, seed, districts), clutter = buildClutter(tiles, size, seed);
+  const parks = buildParks(tiles, size, seed, districts);
   if (parks) standing.add(parks);
-  if (clutter) standing.add(clutter);
   const roads = buildRoads(tiles, size, seed, districts);
   if (roads) {
     standing.add(roads);
     for (const mesh of roads.children.filter((o) => ["pavement", "frontage"].includes(o.userData.role))) { look.patch(mesh.material, "ground"); splitMesh(mesh); }
   }
+  const features = roadFeatures(tiles, size, seed, terrain.road);
+  if (terrain.roadwork) standing.add(buildRoadwork(roadworkPlan({ tiles, size, districts }, features, terrain.roadwork), groundAt, terrain.roadwork.colors));
+  const cfg = dressingTokens(tokens);
+  const plan = dressingPlan({ tiles, size, seed, districts, blocks: { instances: boxes, decor }, roads: features, groundAt }, cfg);
+  const clutter = buildClutter(tiles, size, seed, plan.yard);
+  if (clutter) standing.add(clutter);
   bake(standing);
 
-  const cfg = dressingTokens(tokens);
-  const features = roadFeatures(tiles, size, seed, terrain.road);
-  const plan = dressingPlan({ tiles, size, seed, districts, blocks: { instances: boxes, decor }, roads: features, groundAt }, cfg);
+  // The shape of the houses, once it is known what hangs on them and stands on them.
+  addRelief(houses, { instances: boxes, size, plan: plan.roofs, pads: plan.pads, things: plan.roof, hung: hungOn(plan, decor, terrain.facade, terrain.facade.storey), storey: terrain.facade.storey, darkUv: DARK_UV,
+    colourOf: paintOf, facadeOf: (b, side) => baysOn(b, SIDES[side]) }, terrain.relief);
   const windows = uncovered(lit, plan.signs);
   look.lampsOf(lampMap(...lightsOf(features.lamps, windows, tokens), 0, 0, size, size));
   // Low mist lies in parks and in the port, on open ground and in the streets alike.
@@ -143,7 +150,7 @@ export function buildCity({ tiles, size, seed, districts = null, tokens, manifes
   const dressed = buildDressing(plan, cfg, { storey: terrain.facade.storey, uniforms: glowClock, look: tokens.look,
     patchThing: thing, patchSign: (m) => cutThings?.patch(m), vehicle: (shape, hex) => painted(vehicleGeometry(manifest, VEHICLES[shape]), hex) });
   group.add(dressed.group);
-  const foot = buildFoot(boxes, tiles, size, groundAt, tokens.look.foot_shade, [...plan.front, ...plan.kerb, ...standingBins(decor), ...clutterPlacements(tiles, size, seed, terrain.clutter?.density ?? 0.55).map((c) => ({ kind: c.kind, x: c.x + 0.5 + c.dx, z: c.y + 0.5 + c.dz, turn: c.rot }))]);
+  const foot = buildFoot(boxes, tiles, size, groundAt, tokens.look.foot_shade, [...plan.front, ...plan.kerb, ...plan.yard, ...standingBins(decor), ...looseIn(tiles, size, seed, terrain.clutter?.density ?? 0.55, plan.yard).map((c) => ({ kind: c.kind, x: c.x + 0.5 + c.dx, z: c.y + 0.5 + c.dz, turn: c.rot }))]);
   if (foot) group.add(foot);
 
   const glow = createGlow([...dressed.emitters, ...inWater(windows, tokens)], { ...tokens.look.glow, life: tokens.look.windowLife }, noise, { things: cutThings, posts: cutPosts });
@@ -169,6 +176,7 @@ export function buildCity({ tiles, size, seed, districts = null, tokens, manifes
       level = { lamps: l > 0 };
       // The signs stand still and the light of roofs and ledges goes before anything else does.
       look.setRich(l > 1);
+      showRelief(houses, l > 0);
       look.showMist(l > 0);
       glow.show({ halos: l > 0, mirrors: l > 0, far: l > 1, wide: l < 2, rich: l > 1 });
       glowClock.glowStill.value = still || l < 2 ? 1 : 0;

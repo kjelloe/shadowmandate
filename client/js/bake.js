@@ -120,8 +120,8 @@ export function splitMesh(mesh, chunk = CHUNK) {
     if (!parts.has(key)) parts.set(key, []);
     parts.get(key).push(a, b, c);
   }
-  if (parts.size < 2) return [mesh];
-  const out = [...parts.values()].map((list) => {
+  if (parts.size < 2) { mesh.userData.chunk = [...parts.keys()][0]; return [mesh]; }
+  const out = [...parts].map(([key, list]) => {
     const renamed = new Map(), order = [];
     const next = list.map((k) => {
       if (!renamed.has(k)) { renamed.set(k, order.length); order.push(k); }
@@ -136,7 +136,7 @@ export function splitMesh(mesh, chunk = CHUNK) {
     geo.setIndex(next);
     geo.computeBoundingSphere();
     const part = new THREE.Mesh(geo, mesh.material);
-    part.userData = { ...mesh.userData };
+    part.userData = { ...mesh.userData, chunk: key };
     return part;
   });
   mesh.parent?.add(...out);

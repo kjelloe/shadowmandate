@@ -24,7 +24,7 @@
 // second under a figure that was smooth.
 
 import * as THREE from "three";
-import { setTerrainTokens, surfaceHeightAt, softDisc, hash2, TRAIT_STYLES } from "./terrain3d.js";
+import { setTerrainTokens, surfaceHeightAt, roadFeatures, softDisc, hash2, TRAIT_STYLES } from "./terrain3d.js";
 import { buildCity } from "./cityscape.js";
 import { weatherAt, hourAt } from "./atmosphere.js";
 import { createQuality, startLevel, LEVELS } from "./quality.js";
@@ -164,11 +164,23 @@ const sameList = (a, b) => a === b || (a?.length === b?.length && !!a && a.every
 export const DOORWAY = { back: 0.03, wide: 0.22, high: 0.23, edge: 0.022, least: 22 };
 export const RING_RADIUS = 0.62, RING_TUBE = 0.07, RING_EDGE = 0.045, RING_DARK = 0.012;
 
-const FLINCH = 0.45;               // radians a figure leans back when it is hit
+// How far out the point of a patrol's ring lies: at the ring, unless he would stand on it. On the
+// screen he covers a strip of ground behind him, as wide as he is and, from 45 degrees above, as long
+// as he is tall. `away`: the angle between his look and straight up the picture; all in cells.
+const STRIP = { wide: 0.032, long: 0.2 };
+export function pointFoot(away, radius) {
+  const s = Math.abs(Math.sin(away)), c = Math.cos(away), half = 0.57 * radius + 1.9 * RING_EDGE * (radius / RING_RADIUS);
+  const past = STRIP.wide * s + STRIP.long * Math.max(0, c), beside = s > 0.02 ? (STRIP.wide + half * Math.max(0, c)) / s : Infinity;
+  return Math.max(1.17 * radius, Math.min(past, beside));
+}
+// Who stands in a ring is drawn over it: every figure that has one leaves this in the picture where he
+// is seen, and rings keep off it. Passers-by do not, or a crowd would hide a patrol's ring.
+const STOOD_ON = 1;
+const standsOut = (m) => Object.assign(m, { stencilWrite: true, stencilRef: STOOD_ON, stencilZPass: THREE.ReplaceStencilOp });
 const POSTURE = ["sneak", null, "hurry"];
 
 export function createScene(canvas) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true });
   renderer.toneMapping = THREE.CustomToneMapping;              // grade.js
   const { tokens, manifest } = art();
   renderer.setClearColor(new THREE.Color(tokens.lighting.clear));
@@ -290,13 +302,13 @@ export function createScene(canvas) {
   const squareOf = (inner) => new THREE.RingGeometry(inner * Math.SQRT1_2, Math.SQRT1_2, 4, 1, Math.PI / 4), squareGeo = squareOf(0.8), squareFarGeo = squareOf(0.68);
   // EVERY RING ON THE GROUND HAS A DARK EDGE (NV-1), drawn first: whatever light it lies in, its own colour
   // stands against that. test/marks_win.test.js.
-  const edged = (geo, { radius, tube, beak = false }) => {
+  const edged = (geo, { radius, tube, beak = false, out: pushed = 0 }) => {
     const { position, normal, uv } = geo.attributes, n = position.count, R = radius;
     const point = ([side, foot, tip]) => [0, tip, 0, -side, foot, 0, side, foot, 0];
     const rim = new THREE.RingGeometry(R - tube - RING_EDGE, R + tube + RING_EDGE, 32), r = rim.attributes.position.count, tips = beak ? 3 : 0, m = n + tips;
-    const dark = [...rim.attributes.position.array, ...(beak ? point([0.57 * R + 1.9 * RING_EDGE, 1.17 * R - RING_EDGE, 2.16 * R + 2.1 * RING_EDGE]) : [])], more = r + 2 * tips;
+    const dark = [...rim.attributes.position.array, ...(beak ? point([0.57 * R + 1.9 * RING_EDGE, 1.17 * R - RING_EDGE + pushed, 2.16 * R + 2.1 * RING_EDGE + pushed]) : [])], more = r + 2 * tips;
     const add = (old, list, size) => new THREE.BufferAttribute(new Float32Array([...old.array, ...list]), size), out = geo.clone();
-    out.setAttribute("position", add(position, [...(beak ? point([0.57 * R, 1.17 * R, 2.16 * R]) : []), ...dark], 3));
+    out.setAttribute("position", add(position, [...(beak ? point([0.57 * R, 1.17 * R + pushed, 2.16 * R + pushed]) : []), ...dark], 3));
     out.setAttribute("normal", add(normal, Array.from({ length: 3 * more }, (_, i) => (i % 3 === 2 ? 1 : 0)), 3));
     out.setAttribute("uv", add(uv, new Array(2 * more).fill(0), 2));
     out.setAttribute("color", new THREE.BufferAttribute(new Float32Array(3 * (m + r + tips)).fill(1, 0, 3 * m).fill(RING_DARK, 3 * m), 3));
@@ -305,7 +317,10 @@ export function createScene(canvas) {
   };
   // The ring of a patrol has a point: which way he looks (Q80). A figure this small does not say
   // it. One mesh, so that a full street costs no more to draw.
-  const ringBeakGeo = edged(ringGeo, { radius: RING_RADIUS, tube: RING_TUBE, beak: true }), ringEdgedGeo = edged(ringGeo, { radius: RING_RADIUS, tube: RING_TUBE });
+  // The point lies farther out where he would stand on it (pointFoot): one shape for each step of the way.
+  const beaks = [], BEAK_STEP = 0.05;
+  const beakGeo = (pushed) => { const k = Math.ceil(pushed / BEAK_STEP - 1e-6); return (beaks[k] ??= edged(ringGeo, { radius: RING_RADIUS, tube: RING_TUBE, beak: true, out: k * BEAK_STEP })); };
+  const ringEdgedGeo = edged(ringGeo, { radius: RING_RADIUS, tube: RING_TUBE });
   const ringSlimGeo = edged(new THREE.TorusGeometry(RING_RADIUS, 0.03, 6, 18), { radius: RING_RADIUS, tube: 0.03 });
   const haloGeo = edged(new THREE.TorusGeometry(1.25, 0.04, 6, 24), { radius: 1.25, tube: 0.04 });
   let beacon = null, halo = null;
@@ -337,6 +352,7 @@ export function createScene(canvas) {
       group.userData.role = role;
       if (resolved.entry.opens) opened(group);
       if (resolved.entry.outline) group.userData.outline = buildOutline(group);
+      if (resolved.entry.class === "figure") stoodOn(group);
       m = { role, group, inUse: false, baseScale, tint: null };
       pool.push(m);
       markers.add(group);
@@ -349,6 +365,17 @@ export function createScene(canvas) {
     const tint = tintFor(tokens, resolved.entry, stateMark);
     if (tint && tint !== m.tint) { applyTint(m.group, tint); m.tint = tint; }
     return m.group;
+  }
+
+  // Its paint is shared with everything built (asset_factory.js), so a figure gets his own, the same for all of them.
+  const ownPaint = new Map();
+  function stoodOn(group) {
+    group.traverse((o) => {
+      if (!o.isMesh) return;
+      if (o.name === "tint" || o.userData.role === "outline") { standsOut(o.material); return; }
+      if (!ownPaint.has(o.material)) ownPaint.set(o.material, standsOut(o.material.clone()));
+      o.material = ownPaint.get(o.material);
+    });
   }
 
   // A model that may stand between him and the camera. Its paint is shared with every
@@ -392,24 +419,27 @@ export function createScene(canvas) {
     const fell = before?.fallen ?? (down ? 1 : 0), step = stillLegs ? 1 : frameDt / walk.fallSeconds;
     gait.fallen = down ? Math.min(1, fell + step) : Math.max(0, fell - step);
     gaits.set(key, gait);
-    placed.set(key, { x: p.x, y: gait.level, z: p.z });
-    if (look && !crowd.seen(p.x, gait.level, p.z)) return { ...p, y: gait.level };
+    // Whoever lies has his boots where he stood; `mid` is under the middle of him, as he goes down.
+    const fall = 1 - (1 - gait.fallen) ** 2, back = (fall * FIGURE_HEIGHT * figureScale) / 2, mid = { x: p.x - Math.sin(gait.heading) * back, z: p.z - Math.cos(gait.heading) * back };
+    placed.set(key, { x: p.x, y: gait.level, z: p.z, mid });
+    if (look && !crowd.seen(p.x, gait.level, p.z)) return { ...p, y: gait.level, mid };
     const g = look ? crowd.puppet(look) : takeVisual(role, mark);
-    if (!g) return { ...p, y: gait.level };
+    if (!g) return { ...p, y: gait.level, mid };
     setHeld(g, down ? 0 : drawn);
     const legs = stillLegs ? NO_LEGS : gaitPose(gait, walk, FIGURE_HIP * figureScale);
-    const fall = 1 - (1 - gait.fallen) ** 2, hit = FLINCH * hand.flinch(key, frameAt);
+    const hit = hand.thrown(key, frameAt, placeOf), s = Math.sin(gait.heading), c = Math.cos(gait.heading);
     const pose = bodyPose({ going: gait.going, crouch: gait.crouch, hurry: gait.hurry, swing: legs.leg, phase: gait.phase, fall,
-      time: clockSeconds, seed: seed || hashOf(key), cfg: walk, still: stillLegs, looks, armed: drawn > 0 }, poseNow);
-    pose.lean -= hit;
-    g.position.set(p.x, gait.level + (1 - fall) * legs.lift + fall * 0.012, p.z);
+      time: clockSeconds, seed: seed || hashOf(key), cfg: walk, still: stillLegs, looks, armed: drawn > 0,
+      thrown: hit?.by ?? 0, push: hit && { ahead: hit.x * s + hit.z * c, side: hit.x * c - hit.z * s } }, poseNow);
+    const thrown = hit ? tokens.shot.step * hit.by * (1 - fall) : 0;
+    g.position.set(p.x + thrown * (hit?.x ?? 0), gait.level + (1 - fall) * legs.lift + fall * 0.012, p.z + thrown * (hit?.z ?? 0));
     g.rotation.order = "YXZ";
     g.rotation.set(fall ? -fall * Math.PI / 2 : 0, gait.heading, 0);
     g.scale.y *= 1 - (1 - walk.sneakHeight) * gait.crouch;
     applyPose(g, pose, legs.leg, fall);
     if (g.userData.outline) g.userData.outline.color.set(tokens.marks[mark ?? role]);
-    if (look) crowd.add(look, p.x, gait.level, p.z); else takeDisc(tokens.ground.shade, p.x, gait.level, p.z);
-    return { ...p, y: gait.level, heading: gait.heading };
+    if (look) crowd.add(look, p.x, gait.level, p.z); else takeDisc(tokens.ground.shade, mid.x, gait.level, mid.z);
+    return { ...p, y: gait.level, heading: gait.heading, mid };
   }
   const NO_LEGS = { leg: 0, lift: 0 }, poseNow = {};
   let clockSeconds = 0;            // for what moves by itself; stands still in a frozen picture
@@ -418,7 +448,13 @@ export function createScene(canvas) {
     if (!seeds.has(key)) { let h = 7; for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0; seeds.set(key, 1 + (h % 9973)); }
     return seeds.get(key);
   }
-  const onStreet = (x, z) => (city ? surfaceHeightAt(city.surface, x, z) : 0);
+  // What a foot stands on. Paint and kerbs are drawn above the road, by up to a quarter of a man, so whoever
+  // stood behind one was in it to the knees. Whoever has a road close
+  // before him, as the camera looks, goes as high as its paint: that height cannot be seen, legs cut off can.
+  let roadTop = {};
+  const roadAt = (x, z) => roadTop[terrainTiles[Math.floor(z) * mapSize + Math.floor(x)]] ?? 0;
+  const BEFORE_HIM = 0.048;
+  const onStreet = (x, z) => (city ? Math.max(surfaceHeightAt(city.surface, x, z), roadAt(x + Math.sin(drawnAzimuth) * BEFORE_HIM, z + Math.cos(drawnAzimuth) * BEFORE_HIM)) : 0);
 
   const spotOf = (cellX, cellY) => {
     const x = cellX + 0.5, z = cellY + 0.5;
@@ -481,10 +517,11 @@ export function createScene(canvas) {
       // camera lets a tower stand between you and your own operative. A HUD
       // marker a building can hide is not a HUD marker, so rings ignore depth
       // and draw after the world.
-      const mesh = new THREE.Mesh(slim === "beak" ? ringBeakGeo : slim ? ringSlimGeo : ringEdgedGeo, new THREE.MeshBasicMaterial({
+      const mesh = new THREE.Mesh(slim === "beak" ? beakGeo(0) : slim ? ringSlimGeo : ringEdgedGeo, new THREE.MeshBasicMaterial({
         // In its own colour at every hour: a mark that the night dims is no mark. Transparent, so that it is
         // drawn after the light that lies on the ground and not under it.
         color: colour, depthTest: false, depthWrite: false, vertexColors: true, transparent: true,
+        stencilWrite: true, stencilWriteMask: 0, stencilFunc: THREE.NotEqualStencilFunc, stencilRef: STOOD_ON,
       }));
       mesh.renderOrder = 5;
       mesh.rotation.x = -Math.PI / 2;
@@ -727,6 +764,9 @@ export function createScene(canvas) {
     tracks.clear(); gaits.clear(); follow.restart(); lying.clear(); goingIn.clear(); doorsOpen.clear(); ownPlaces.length = 0;
     mapSize = size;
     terrainTiles = tiles;
+    // By the kind of road: as high as its paint, which lies level with its kerbs.
+    roadTop = {};
+    for (const m of roadFeatures(tiles, size, seed, tokens.terrain.road).markings) roadTop[tiles[m.y * size + m.x]] = m.h;
     city = buildCity({ tiles, size, seed, districts, tokens, manifest, cutWalls: cutaway, cutThings: thingCut, cutPosts: postCut, cutSmoke: smokeCut, still: stillLegs });
     scene.add(city.group);
     dressLevel();
@@ -1069,7 +1109,9 @@ export function createScene(canvas) {
       const ring = p.alerted
         ? npcRing * 1.55 * (1 + 0.14 * Math.sin(tick / 2))
         : npcRing;
-      at(takeRing(tokens.marks[role], ring, p.disabled ? false : "beak"), sp.x, sp.z, sp.y).rotation.z = p.disabled ? 0 : Math.PI + sp.heading;
+      const mark = at(takeRing(tokens.marks[role], ring, p.disabled ? false : "beak"), sp.mid.x, sp.mid.z, sp.y);
+      mark.rotation.z = p.disabled ? 0 : Math.PI + sp.heading;
+      if (!p.disabled) mark.geometry = beakGeo(pointFoot(sp.heading - drawnAzimuth - Math.PI, RING_RADIUS * ring) / ring - 1.17 * RING_RADIUS);
     }
     // Sensor beams (S16 8c). Drawn low and thin, spanning both endpoints, so
     // the line you must not be standing in is unambiguous.
@@ -1102,8 +1144,8 @@ export function createScene(canvas) {
       const seen = smoothPos(`rival:${r.id}`, r.x / CELL, r.y / CELL);
       const sr = drawPerson(`rival:${r.id}`, "rival", seen.x, seen.z,
         { posture: r.atHands ? "sneak" : null, heading: octantToRadians(r.facing), ground: onStreet, drawn: r.drawn, down: r.state === 2 });
-      at(takeRing(tokens.marks.rival, npcRing), sr.x, sr.z, sr.y);
-      if (r.protected) at(takeRing(tokens.marks.protected, npcRing * 1.45, true), sr.x, sr.z, sr.y);
+      at(takeRing(tokens.marks.rival, npcRing), sr.mid.x, sr.mid.z, sr.y);
+      if (r.protected) at(takeRing(tokens.marks.protected, npcRing * 1.45, true), sr.mid.x, sr.mid.z, sr.y);
     }
     // S17 ambient life: the crowd. No rings — rings are for things that
     // matter, and a bystander's whole message is that they do not.
@@ -1136,11 +1178,11 @@ export function createScene(canvas) {
         { mark: stateMark, posture: a.hands ? "sneak" : POSTURE[a.stance], heading: octantToRadians(a.facing), ground: onStreet,
           facing: a === own ? facingAim(`agent:${a.id}`, aims) : null, drawn: a.drawn, down: a.state === 2 });
       if (a === own) hero = p;
-      if (a.protectedTicks > 0) put(takeRing(tokens.marks.protected, figureRing * 1.35, true), p.x, p.z, p.y);
+      if (a.protectedTicks > 0) put(takeRing(tokens.marks.protected, figureRing * 1.35, true), p.mid.x, p.mid.z, p.y);
       // The ring is how you find your own operative in a busy street. It is a
       // HUD affordance rather than a thing in the world, so it is not a
       // manifest visual.
-      put(takeRing(tokens.marks[stateMark], figureRing), p.x, p.z, p.y);
+      put(takeRing(tokens.marks[stateMark], figureRing), p.mid.x, p.mid.z, p.y);
     }
     drawCutaway(hero);
     for (const a of aims) {
@@ -1255,7 +1297,7 @@ export function createScene(canvas) {
     for (const a of view.agents) { const at = placeOf(`agent:${a.id}`); if (at) ownPlaces.push(at); }
     for (const p of view.patrols) {
       const at = p.disabled && placeOf(`patrol:${p.id}`);
-      if (at) effects.arcs(at, now, fx);
+      if (at) effects.arcs({ ...at.mid, y: at.y }, now, fx);
     }
     // Taken away from under his eyes: he lay there a frame ago, beside one of yours, and is gone.
     const near = (a) => view.agents.some((o) => { const p = o.state === 1 && placeOf(`agent:${o.id}`); return p && Math.hypot(p.x - a.x, p.z - a.z) < 1.3; });
@@ -1263,7 +1305,7 @@ export function createScene(canvas) {
       if (!view.rivals.some((r) => r.id === id) && near(at)) { effects.burst("taken", { x: at.x, y: at.y + 0.06, z: at.z }, now); effects.burst("puff", at, now); }
     }
     lying.clear();
-    for (const r of view.rivals) { const at = r.state === 2 && placeOf(`rival:${r.id}`); if (at) lying.set(r.id, at); }
+    for (const r of view.rivals) { const at = r.state === 2 && placeOf(`rival:${r.id}`); if (at) lying.set(r.id, { ...at.mid, y: at.y }); }
     const evac = evacDisplay(view);
     if (evac) {
       const x = view.hq.cellX + 0.5, z = view.hq.cellY + 0.5;
@@ -1346,7 +1388,7 @@ export function createScene(canvas) {
       return obj;
     };
 
-    const ring = (colour, scale, p) => takeRing(colour, scale).position.set(p.x, 0.04, p.z);
+    const ring = (colour, scale, p) => takeRing(colour, scale).position.set(p.mid.x, 0.04, p.mid.z);
 
     // Guards: role carries the state (manifest tints), ring matches the radarless
     // indoor read — same mark vocabulary as street patrols. Positions are eased

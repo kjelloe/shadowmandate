@@ -22,10 +22,12 @@ export function glance(time, seed, every = 3.4) {
   return at(i - 1) + (at(i) - at(i - 1)) * smooth(share);
 }
 
-const POSE = { lean: 0, leg: 0, sway: 0, breathe: 0, arm: 0, armOut: 0, elbow: 0, skirt: 0, skirtSide: 0, look: 0, nod: 0 };
+const POSE = { lean: 0, leg: 0, sway: 0, breathe: 0, arm: 0, armOut: 0, elbow: 0, skirt: 0, skirtSide: 0, look: 0, nod: 0, throwArms: 0 };
+const THROWN = { lean: 0.45, arms: 2.8, head: 0.35 };     // radians at the height of it
 // `going` 0..1 walking, `crouch` 0..1 sneaking, `swing` the legs' angle now,
-// `hurry` 0..1, `fall` 0..1 lying. Angles in radians, into `out`.
-export function bodyPose({ going, crouch, hurry, swing, phase, fall, time, seed, cfg, still, looks = true, armed = false }, out = { ...POSE }) {
+// `hurry` 0..1, `fall` 0..1 lying; `thrown` 0..1 by a hit, `push` the way it goes, in his
+// own terms. Angles in radians, into `out`.
+export function bodyPose({ going, crouch, hurry, swing, phase, fall, time, seed, cfg, still, looks = true, armed = false, thrown = 0, push = null }, out = { ...POSE }) {
   const rest = still ? 0 : 1 - going, DEG = Math.PI / 180, own = (seed % 13) * 0.7;
   out.lean = (cfg.leanSneak * crouch * (0.35 + 0.65 * going) + cfg.leanHurry * hurry * going) * DEG;
   // Weight from one leg to the other, and the chest.
@@ -40,9 +42,16 @@ export function bodyPose({ going, crouch, hurry, swing, phase, fall, time, seed,
   out.skirtSide = (still ? 0 : 1) * (going * 0.05 * Math.sin(Math.PI * phase) + rest * 0.018 * Math.sin(time * 1.3 + own));
   out.look = still || !looks || armed ? 0 : (0.25 + 0.75 * rest) * cfg.glance * glance(time, seed);
   out.nod = -out.lean * 0.8;             // he looks where he goes, not at his feet
+  out.throwArms = THROWN.arms * thrown;
+  if (thrown > 0) {
+    out.lean += THROWN.lean * thrown * push.ahead;
+    out.sway -= THROWN.lean * thrown * push.side;
+    out.armOut += 0.45 * thrown;
+    out.nod -= THROWN.head * thrown;
+  }
   if (fall > 0) {
     const k = 1 - fall;
-    for (const n of ["lean", "sway", "breathe", "arm", "elbow", "skirt", "skirtSide", "nod"]) out[n] *= k;
+    for (const n of ["lean", "sway", "breathe", "arm", "elbow", "skirt", "skirtSide", "nod", "throwArms"]) out[n] *= k;
     out.look = out.look * k + fall * 0.7;
     out.armOut = out.armOut * k + fall * 0.75;
   }
@@ -57,8 +66,8 @@ export function applyPose(figure, pose, swing, fall) {
   if (!j.upper) return;
   j.upper.rotation.set(pose.lean + pose.breathe * 0.4, 0, pose.sway);
   if (j.skirt) j.skirt.rotation.set(pose.skirt - pose.lean, 0, pose.skirtSide - pose.sway);
-  if (j.armL) j.armL.rotation.set(pose.arm + pose.elbow, 0, pose.armOut);
-  if (j.armDown) j.armDown.rotation.set(-pose.arm + pose.elbow, 0, -pose.armOut);
-  if (j.armRaised) j.armRaised.rotation.set(-pose.lean, 0, 0);
+  if (j.armL) j.armL.rotation.set(pose.arm + pose.elbow - pose.throwArms, 0, pose.armOut);
+  if (j.armDown) j.armDown.rotation.set(-pose.arm + pose.elbow - pose.throwArms, 0, -pose.armOut);
+  if (j.armRaised) j.armRaised.rotation.set(-pose.lean - 0.35 * pose.throwArms, 0, 0);
   if (j.head) j.head.rotation.set(pose.nod, pose.look, 0);
 }

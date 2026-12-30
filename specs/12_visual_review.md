@@ -92,7 +92,7 @@ Seams, courses and ribs are in our shader, but too faint to be seen; stronger li
 - **Fault found:** beside a yard the ground can rise above the paving and swallow a wedge of it.
 
 **Trial of relief on roofs and walls**, 24 places: roofs 11 to 45 by day and 15 to 24 at night, walls 41 to 78 by day; 0.2 calls and 112,000 triangles more a view. Open: frame time was
-not measured; pieces of roof stay standing at the rim of the hole round the operative; some piers cover windows; at night the edges need a paler line.
+not measured; some piers cover windows; at night the edges need a paler line. (The trial also showed plates over the street; that was a wrong depth in the trial, not the cut-away.)
 
 ## 4. First impressions that were wrong
 
@@ -105,15 +105,15 @@ All of them page only, no era. Order within a line; the two lines run side by si
 
 | # | Slice | What | Size | Done when |
 |---|---|---|---|---|
-| **FD-1** | Free the figure | Drawn before his ring (a patrol's point moves outward); a smaller, shorter ball of light and arms thrown up at a hit; ring round the middle of whoever lies; feet not swallowed by road paint | S | Ring covers at most 2%; `marks_win` green; 0 calls |
-| **FD-2** | Drawn cloth | Folds, light upper side, dark hem, pale edging, dark rim in the same mesh; front and back different | M | Largest tone at most 45%; rim −0.2 by day, −0.15 at night; no call more. The limit of 700 triangles becomes 1,000 |
+| **FD-1** | Free the figure (**built 2026-12-30**) | Drawn before his ring (a patrol's point moves outward); a smaller, shorter ball of light and arms thrown up at a hit; ring round the middle of whoever lies; feet not swallowed by road paint | S | Ring covers at most 2%; `marks_win` green; 0 calls |
+| **FD-2** | Drawn cloth (**built 2026-12-30**) | Folds, light upper side, dark hem, pale edging, dark rim in the same mesh; front and back different | M | Largest tone at most 45%; rim −0.2 by day, −0.15 at night; no call more. The limit of 700 triangles becomes 1,000 |
 | **FD-3** | A shape for each kind | Hem to the calf and narrow waist; broad shoulders, belt and boots for patrols; heights and two more cuts for passers-by | M | Patrol against passer-by at least 0.25 by outline; at most 2 calls for the crowd |
 | **FD-4** | Poses | Kneeling at work, three ways to lie, a real crawl, a case while he carries | M | Each state told by its outline |
-| **BD-1** | Relief on roofs | Ribs, plates, raised edges, one kind to a house; opens with its house; nothing higher than its distance from the edge | M | Roof shapes at least 40 by day, 30 at night |
-| **BD-2** | Relief on walls | Ledge, eaves, piers between windows, two tones; at most 0.035 cell out | M | Wall shapes at least 75 by day; no window covered |
-| **BD-3** | Compounds, and yards that look like cover | Wall tops as roofs, piers, lanes, one large thing for each plan. Yards: tanks, pipes, frames in groups (Q195) | M | Plain under 35%; nothing seems to watch; crates stay the only cover in compounds |
-| **BD-4** | Kerbs and junctions | Dashes, joints, plates, hatched panels in industry and port; the wedge at yards mended | S | No round shape, no amber |
-| **BD-5** | Rail, roof groups, wall lamps, shop fronts, rails | Girders and lattice posts; tank clusters, a large dish, small lit domes | M | Light inside the limits of D97 |
+| **BD-1** | Relief on roofs (**built 2026-12-30**) | Ribs, plates, raised edges, one kind to a house; part of its mesh, so that it opens with it; nothing higher than its distance from the edge | M | Roof shapes at least 40 by day, 30 at night |
+| **BD-2** | Relief on walls (**built 2026-12-30**) | Ledge, eaves, piers between windows, two tones; at most 0.035 cell out | M | Wall shapes at least 75 by day; no window covered |
+| **BD-3** | Compounds, and yards that look like cover (**built 2026-12-30**) | Wall tops as roofs, piers, lanes, one large thing for each plan. Yards: tanks, pipes, frames in groups (Q195) | M | Plain under 35%; nothing seems to watch; crates stay the only cover in compounds |
+| **BD-4** | Kerbs and junctions (**built 2026-12-30**) | Dashes, joints, plates, hatched panels in industry and port; the wedge at yards mended | S | No round shape, no amber |
+| **BD-5** | Rail, roof groups, wall lamps, shop fronts, rails (**built 2026-12-30**) | Girders and lattice posts; tank clusters, a large dish, small lit domes | M | Light inside the limits of D97 |
 
 **First FD-1 with BD-1 and BD-2**, then FD-2 with BD-3, then the rest. The owner sees before and after, day and night, before the look is pinned again.
 
@@ -125,9 +125,24 @@ opens everything that belongs to a house. The scripts of both reviews are run ag
 **Not to do:** textures or sprites; an outline pass over the whole picture; black coats (we have a night); gold coats or red heads (our state colours, and its figure); strong colours on
 passers-by; blood; grain as dense as the reference's, which hides small people.
 
-## 6. For the owner
+### What it came to (2026-12-30)
 
-| | Question | Proposal |
+| | Before | After | Goal |
+|---|---|---|---|
+| Shape edges, roofs, day / night | 11.5 / 14 | 42.4 / 58 | 40 / 30 |
+| Walls | 36 / 41 | 83 / 86 | 75 by day |
+| Ground | 30 / 48 | 35 / 50 | 41 is fair |
+| Plain, whole view | 41 / 37% | 22 / 18% | |
+| Plain, compounds | 81% (24 pictures) | 67% | **35%, not reached**: more would have to stand on the floor and would read as cover |
+| Largest tone of the operative's cloth, day | 80% | 44% | 45% |
+| Rim against the ground, day / night | −0.12 / −0.08 | −0.21 / −0.15 | −0.2 / −0.15 |
+| Covered by his own ring; alarmed patrol | 17%; 26% | 1%; 1% | 2% |
+
+Roofs were 59 by day at first; the owner's choice was the calmer state. On a tall phone two of 16 views take one or two draw calls more, the most is 90 as before.
+
+## 6. Ruled by the owner (D99, 2026-12-30)
+
+| | Question | Ruling, as proposed |
 |---|---|---|
 | Q194 | On an upright phone a person is 16 px high. Start nearer? | Yes, at 2.5 cells instead of 3.5: 22 px. It shows less street; he can still zoom out |
 | Q195 | May yards hold things higher than the knee? S15 keeps clutter low, so that it promises no cover | Yes, in yards only, because the engine gives cover exactly there |
