@@ -1238,6 +1238,7 @@ people.** What could be built without his answer is built. What is built, with i
 |---|---|---|---|---|---|
 | 1 | **A fifth audit**, of eras 17 to 19 and of the new look, by two who built none of it | audit | — | engine **done 2026-12-30**, page **running** | Every finding reproduced; faults of the page repaired at once |
 | 1b | **RL-2** A full city: at most four men to a Firm (Q196, D100), five jobs for everybody who is there (D18), a building ends the count towards a burn (Q197); AI-4 and what else the audit found | engine | `sm-era-20` | **running**, ahead of the playtest: a public server must not start without it | 14.4; a city awake for 28 hours in which everybody can land |
+| 1c | **IN-0 to IN-7** Interiors that are places (owner's order, 2026-12-30) | page; IN-6 engine | IN-6: bump | trial **running** | `13_interiors_plan.md`. It holds up neither the playtest nor the deploy |
 | 2 | **The playtest** | owner | — | **now**: nothing stands before it | 14.3 |
 | 3 | **What the playtest asks for**, in one era: pace (Q173), rounds (Q174), prices | engine, page | one bump | after 1b and 2 | 14.4 |
 | 4 | **The first public city** (Q186): the script of a first evening in many cities on the era of step 3 | engine | no | after 3 | Home with pay in most runs; walked by the owner |
@@ -1304,7 +1305,7 @@ figure (150 triangles, about 700 now) only if a phone asks for it.
 |---|---|
 | Defend is the one kind of job that got harder in era 16: 5.4 done a world on era 15, 4.6 on 16, 5.0 on 19. The cause is not found | Closed, unless a person feels it |
 | At 24 of 317 sites with a charge to plant a round never leaves | The disruptor helps; the rest is Q174 |
-| Compounds are 67% plain (goal 35%); more would have to stand on the floor and would read as cover | Left; the engine would have to give cover there |
+| Compounds are 67% plain (goal 35%), and whoever takes cover stands inside a solid crate | `13_interiors_plan.md` |
 | Whoever lies with his feet to the camera shows a black hem | The next slice of the page |
 | No large signs in residential streets: every wall that could carry one has balconies | Asked in passing, not wished for so far |
 | Fences round yards that stop walking and let sight pass; more grass | CE-3 (`12`, section 5) |

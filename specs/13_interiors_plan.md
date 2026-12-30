@@ -1,0 +1,130 @@
+# 13 — Plan: interiors that are places
+
+*Design plan, 2026-12-30, **not ruled**; the trial (IN-0) comes first, with pictures. The owner's order: update the insides of buildings with "more relevant
+and interesting interiors that make sense for what kind of missions and location it is", offices, restaurant, disco, warehouse, shop front and
+others, "and keep the style". Pictures of today: `reports/interiors/` (private). Rules it builds on: S17, S15, D23, D59, D64, D83, D97, D99.*
+
+## 1. What is there today
+
+- **More than half of the work is done indoors.** Of 27 jobs done in a world's 100 minutes 8.7 are surveillance and 6.4 extraction; both are played inside a compound.
+- **A city has about 16 sites**, of six types (cache, vault, lab, relay, transit, warehouse) in six kinds of district, spread evenly: 36 combinations.
+  They lead into **four** floor plans in one dress: the same blue walls, the same crates, the same mist.
+- **A cell is ten metres.** A person is 0.18 cell high. So the compound of 24x16 cells is a hall, and a room of three by three cells is thirty metres wide. That is no fault: it
+  is room for furniture, which is not used. 67% of the picture is plain (`12`).
+- **The crate is a house.** One crate is 0.5 cell high and 0.72 wide: nearly three men high and four wide. Nothing in the room has the size of a man, so he looks
+  like a beetle.
+- **He stands in the crate.** A crate cell is ground one can walk on: slow, with strong cover (`terrain.json`, yard). The page fills its middle with a solid box, so whoever takes
+  cover stands inside it, and the page has to cut the box open.
+- **Nothing says where one is.** A vault in a residential street and one in the port are the same room. The board says "Extraction", the marker outside says "vault", the inside says neither.
+- **Shops, safehouses and cover shops have no inside at all**: a pane over the street. They are also the plainest houses in it (fifth audit).
+
+## 2. What a good interior does here
+
+1. **One look tells what it is**, at play zoom, from its largest shapes and its light: a bar and a lit floor, rows of tables, racks, a platform with a train.
+2. **It has the size of people.** Chairs, desks, counters, doors at 0.06 to 0.25 cell, against walls of 1.1.
+3. **It tells the truth of the engine.** The engine knows wall, door, floor and cover, and nothing else:
+
+| Cell | What it may hold |
+|---|---|
+| Wall | Anything that stands against or on it: shelves, windows, screens, a stage, machines, a train |
+| Cover | **An island of furniture one stands among**: up to 0.3 cell high, with the lines people walk along free (0.2 to each side, as in yards, D99). A man in cover is between desks, behind a bar, in a booth, and never inside a thing |
+| Floor | Flat things only: carpet, tiles, a lit dance floor, lines, a rug, a drain; and what is under the knee at the edge of the cell |
+| Door | A frame that fits the place: swing doors, shutters, ticket gates |
+
+4. **Nobody is there but guards.** The places are closed: chairs on tables, a sign switched off, lights left on for the cleaners. The engine knows no guests, and a painted witness would lie.
+5. **Nothing seems to watch or sweep** (D83). A dance floor may change its colours slowly, still under reduced motion; no beams.
+6. **The style stays**: the same walls, figures, marks and light, art in code, own glyphs, the names of the game's own Firms. A theme brings its own paint, floor, one accent and lamps, inside the
+   limits of D97. No gambling and no drugs (D23); a bar has bottles.
+7. **Marks win** on every new floor, a lit dance floor included (`marks_win`).
+
+## 3. The places
+
+Seventeen kits. Each has a floor, a wall, two to four islands for cover cells, things for walls, a large thing, lamps, and a room for the objective with a reason to be there.
+
+| Kit | Large thing | Islands (cover) | Floor and light | The objective is |
+|---|---|---|---|---|
+| **Office** | Glass meeting room, copier wall | Desks back to back, sofa group, plants in boxes | Carpet tiles; cold panels, a desk lamp left on | The safe in the director's room |
+| **Bank** | Counter hall with grilles | Counters, writing desks, rope posts (low) | Polished stone; warm lamps | The strong-room, round door |
+| **Archive** | Wall of card drawers | Shelves on rails, reading tables | Lino; sparse lamps | The locked cage |
+| **Shop** | Shop window to the street, shutters down | Shelves, tills, freezer chests | White tiles; blue strips, one flickers | The stockroom |
+| **Department store** | Escalator that stands still, a wall of screens | Racks of clothes, tables with goods, mannequins without faces | Pale stone; display lamps | The goods lift |
+| **Restaurant** | Long bar, kitchen pass with steel | Tables with chairs on top, booths, a serving station | Dark boards, tiles in the kitchen; warm lamps low over tables | The office behind the kitchen |
+| **Club** | Lit dance floor, a stage with the desk, a wall of speakers | Bar, round booths, high tables, cases for cables | Black floor; magenta, violet and cyan, slow | The back office over the till |
+| **Laboratory** | Glass clean-room, tanks | Benches with glassware, fume hoods | Pale grid; cold white | The sample fridge |
+| **Clinic** | Curtained row of beds, a scanner | Reception, waiting chairs, trolleys | Green lino; soft white | The records room |
+| **Studio** | A set with a painted city, cameras on stands, unlit | Desks for picture and sound, flight cases | Black floor, tape marks; one spot on the set | The tape room |
+| **Server hall** | Rows of racks with small lights | Racks, a cable drum, a desk on a trolley | Raised floor; cold blue from the racks | The cage in the middle |
+| **Control room** | A wall of screens in own glyphs | Rows of consoles in a curve | Carpet; amber is NOTICED, so green and blue | The glass box behind |
+| **Power station** | Two turbines, pipes along the walls | Pumps, valves, switch cabinets | Chequer plate; warm lamps high up | The switch room |
+| **Metro station** | A platform with a standing train, ticket gates | Benches, kiosks, ticket machines, pillars | Slabs with a pale edge; long cold lamps | The master's office |
+| **Depot** | Trams or vans over a pit | Tool walls, tyres, lifts, a van | Oily concrete; work lamps | The dispatcher's room |
+| **Warehouse** | High racks along the walls, a gantry | Racks with pallets, a forklift, crates of the size of a man | Concrete with lanes; lamps in rows | The foreman's office |
+| **Cold store** | Hanging rails, ice doors | Fish boxes, tubs, stacked pallets in film | Wet concrete; cold, low mist: the only one that keeps it | The ice cell |
+
+### Which place stands where
+
+By the type of the site and its district; where two are named, one or the other by the site's own number, the same for everybody. No new state: it follows from what the page is sent already.
+
+| | Commercial | Residential | Industry | Port | Government | Research |
+|---|---|---|---|---|---|---|
+| **Cache** | Shop, restaurant | Shop, restaurant | Depot | Cold store | Archive | Laboratory |
+| **Vault** | Club, bank | Restaurant, bank | Office | Office | Bank, archive | Server hall |
+| **Lab** | Clinic | Clinic | Laboratory | Cold store | Clinic | Laboratory |
+| **Relay** | Studio, club | Studio | Power station | Control room | Control room | Server hall |
+| **Transit** | Metro | Metro | Depot | Depot | Metro | Metro |
+| **Warehouse** | Department store | Department store | Warehouse | Warehouse, cold store | Archive | Warehouse |
+
+A crossing table and a test hold: every kit occurs in 40 cities, no two neighbouring sites of a city are the same where another is possible.
+
+### The outside says the same
+
+The site's own marker stays (D59). The front beside it gets the kit's sign and door: a club has a round sign and a dark door, a restaurant an awning and a menu box, a metro station steps with rails that
+lead to a shut gate. **The board and the banner say it in words**: "Extraction, nightclub in Commercial"; both languages.
+
+### Small houses one goes into
+
+Safehouse, market, cover shop, cubby and the tent open a pane. Behind the pane the street gives way to **a room of its own**, seen as a compound is seen: he stands in it, whoever he talks to sits there. The informant's back room,
+the vendor's counter with the three upgrades to be seen on it, the wardrobe of the cover shop with its bad wigs, the cubby with a pipe and a light. No walking, no rule: a picture behind words, and the world goes on.
+
+## 4. Floor plans of their own
+
+The dress of section 3 fits today's four plans, because islands stand wherever the plan has cover. Some places want a plan of their own: a club has one large floor in the middle and booths round it, a restaurant two rooms with a kitchen
+between them, a metro station a long platform. **That changes routes, cover and sight, so it is the engine's**, an era of its own with S14's reading and the checks S17 names: every goal reachable by two doors, guard rounds that never
+park or watch the objective, cover on both ways in, the AI gets home. Six new plans: club, restaurant, shop, bank, metro, server hall.
+
+## 5. Slices
+
+| # | Slice | What | Era | Size | Done when |
+|---|---|---|---|---|---|
+| **IN-0** | The trial | Four kits roughly in the real page: club, restaurant, office, warehouse; before and after, whole and at play zoom | no | S | The owner has seen the pictures |
+| **IN-1** | Size and truth | Islands instead of solid crates in all four plans; nobody stands in a thing; mist only where it belongs; the kit chosen by type and district; a test for every rule of section 2 | no | M | No part of an island nearer than 0.2 to a walked line; plain share under 45% |
+| **IN-2** | First eight kits | Office, shop, restaurant, club, warehouse, laboratory, metro, power station | no | L | Told apart at a glance: eight people-free pictures named rightly by somebody who has not seen them |
+| **IN-3** | The other nine | Bank, archive, department store, clinic, studio, server hall, control room, depot, cold store | no | L | The same |
+| **IN-4** | Outside and words | Fronts, signs, names on the board and the banner | no | M | `ui`, `mobile`, Norwegian |
+| **IN-5** | Rooms behind panes | Safehouse, market, cover shop, cubby, tent; the houses themselves get relief (fifth audit) | no | M | The pane stays readable, one draw of a small scene |
+| **IN-6** | Plans of their own | Section 4 | bump | L | S14; never tier 3 no worse beyond chance |
+| **IN-7** | Sound | A bed for each kit: hum, dripping, a fridge, a bass through a wall | no | S | Nothing unseen is heard |
+
+**Order:** IN-0, then IN-1 and IN-2 as one picture, IN-3, IN-4, IN-5; IN-6 with another era of the engine; IN-7 at the end. None of it holds up the playtest or the deploy.
+
+**Budgets.** A compound takes 25 to 43 draw calls today and may take 60; at most 120,000 triangles; static things in three meshes as now, lit ones in the sign mesh. Built once on the way in: under 80 ms on
+a slow machine, during the fade.
+
+**Risks.**
+
+| Risk | Answer |
+|---|---|
+| Furniture hides guards | Nothing over 0.3 cell on a cover cell; whoever is behind it keeps ring and outline; the cut-away opens it |
+| Cover is not seen as cover any more | Every island has the same painted edge on the floor as the crates have now, and the legend shows it |
+| Lit floors swallow marks | `marks_win` on every floor; a dance floor is at most half as bright as a ring |
+| A place reads as open, with people to be expected | Chairs up, shutters down, a sign that is off |
+| Seventeen kits, all alike in the end | The test of IN-2 with somebody who has not seen them |
+
+## 6. For the owner, with the pictures of IN-0
+
+| | Question | Proposal |
+|---|---|---|
+| Q210 | Closed and empty but for guards, or with guests? | Closed. Guests would be witnesses, and the engine has none; perhaps later, as a rule of its own |
+| Q211 | Does the board name the place? | Yes: "nightclub in Commercial". It tells what one will meet inside, nothing about others |
+| Q212 | Floor plans of their own (IN-6), at the price of an era and a reading? | Yes, after the dress is in |
+| Q213 | Rooms behind the panes of shops and safehouses? | Yes, as a picture; walking about in them would be another game |
