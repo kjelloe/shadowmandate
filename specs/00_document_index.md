@@ -18,7 +18,8 @@ but for the deploy, the street plan (`10`) mostly built on the client's side; er
 | 7 | `07_spec_map.md` | The spec structure: how design docs, plans, and system specs relate; milestone → spec matrix |
 | `08_reference_mission_taxonomy.md` | Bullfrog mission corpus mapped to our contract types; the Eliminate-family collision with D6; funding/research/upgrade meta-layer | research note |
 | `09_reference_squad_city_lessons.md` | Look, play and scale lessons from the 1993 reference for a squad in one shared city; gap analysis; Q56–Q66 (ruled, D75) | ruled; look and street parts replaced by `10`, squad parts wait for M9 |
-| `11_neon_upgrade_plan.md` | The neon upgrade: a designer's painting of six places measured against the game, every point of the brief taken or refused with a reason, slices NV-0 to NV-7; the way it is built | ruled (D97), being built |
+| `11_neon_upgrade_plan.md` | The neon upgrade: a designer's painting of six places measured against the game, every point of the brief taken or refused with a reason, slices NV-0 to NV-7; the way it is built | ruled (D97), built |
+| `12_visual_review.md` | People and city measured beside the reference: what we have, lack and leave out on purpose; slices FD-1 to FD-4 (figures) and BD-1 to BD-5 (built detail); Q194, Q195 | review, plan |
 | `10_reference_city_feel_plan.md` | Change plan for the feel of the map and of walking in it: side-by-side measurements, scale, atmosphere, weapons handling under D6, slices CF-0 onward; Q67–Q74 (ruled, D75) | **ruled, partly built**: 8.4 is what was built, 12 the order of the rest and the list before a public deploy |
 | 8 | `systems/S01…S17` | **System specs (implementation contracts)** — state shapes, commands, ruleset keys, behaviour tables per system. S16 (opposition) and S17 (mission areas) are built; S04, S05, S08 and S10–S15 carry the work of 2026-12-25 to 27 |
 | — | `../dev-questions.md` | **Live question queue (Q22+)** — pending decisions with proposals; answers become rulings in `01`; the text stays private (gitignored) |
@@ -224,8 +225,9 @@ but for the deploy, the street plan (`10`) mostly built on the client's side; er
 | D95 | After the fourth audit (Q181–Q183) | Three charges in 120 seconds for the disruptor, with Q175: era 17. AI Firms use it too: a later era |
 | D96 | Before the playtest (Q180, Q184–Q186) | The looter's name leaves the wire: SL-1. Sleeves in the coat's colour: CF-15. At most one era a week once strangers play. Another first public city than 4711 |
 | D97 | The neon upgrade (Q187–Q190) | Half as strong as the painting, new limits of colour, damp nights, an overcast day, own glyphs and Firm names; the owner sees the pictures after NV-3 before the look is pinned |
+| D98 | After eras 18 and 19 (Q191–Q193) | The alarm names no Firm: era 19. A look into the market after one AI landing in four: next era of the AI. The rate of the disruptor stays until the playtest |
 
-**Open owner questions:** Q191 (other ways to learn who looted), Q173 (the pace) and Q174 (four patrols on one round), both for the playtest; Q54 (a band for time to tier 3) after the playtest. **No battery has been run since era 3**; the one
+**Open owner questions:** Q194 and Q195 (phone zoom, things in yards; `12`), Q173 (the pace) and Q174 (four patrols on one round), both for the playtest; Q54 (a band for time to tier 3) after the playtest. **No battery has been run since era 3**; the one
 for era 12 was withdrawn (D90), and local runs of the same instrument stand in for it (`systems/S14`).
 
 ## Sibling project references
