@@ -10,7 +10,7 @@
 // operative. Overhead things begin 0.55 cell up (Q71).
 
 import * as THREE from "three";
-import { hash2, hexRgb, TRAIT_STYLES, SETBACK, LAMP_H, lampReach, fadeTexture, keptIn } from "./terrain3d.js";
+import { hash2, hexRgb, TRAIT_STYLES, SETBACK, LAMP_H, lampReach, fadeTexture, roundOnRoof, gardenBox, GARDEN_H } from "./terrain3d.js";
 import { CHUNK, createPiles, pour } from "./bake.js";
 import { createSignPile, glyphTile, pictureTile, LETTER_WIDE, TUBE_WIDE } from "./signs.js";
 import { grandSigns, layBoard } from "./grand.js";
@@ -19,6 +19,7 @@ import { balanceSigns } from "./loudness.js";
 import { massIndex } from "./cutaway.js";
 import { roofPlan, deckOver } from "./relief.js";
 import { yardPlan, YARD_SPANS } from "./yards.js";
+import { createRoom, boxOfThing, boxOfRail, boxOfSign, boxOfDecor } from "./roofroom.js";
 import { landmarkPlan, displayPlan, hoodPlan, railPlan } from "./landmarks.js";
 
 const FACES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -57,8 +58,8 @@ const draw = (table, h) => {
   return null;
 };
 // Half the ground each of them takes on a roof, along its front and from front to back; the tall ones want it flat.
-export const SPANS = { ac: [0.165, 0.055], duct: [0.255, 0.18], vent: [0.08, 0.07], hatch: [0.045, 0.045], bigvent: [0.075, 0.075], stair: [0.09, 0.075], dish: [0.155, 0.07], tower: [0.1, 0.1], laundry: [0.155, 0.02],
-  skylight: [0.2, 0.125], crate: [0.145, 0.065], solar: [0.15, 0.14], dome: [0.13, 0.13], flag: [0.125, 0.01], boiler: [0.12, 0.06], fans: [0.15, 0.055], tanks: [0.17, 0.17], bigdish: [0.2, 0.2], bigdome: [0.21, 0.21], lantern: [0.13, 0.13] };
+export const SPANS = { ac: [0.165, 0.055], duct: [0.255, 0.18], vent: [0.082, 0.072], hatch: [0.045, 0.045], bigvent: [0.075, 0.075], stair: [0.09, 0.075], dish: [0.155, 0.07], tower: [0.1, 0.1], laundry: [0.155, 0.02],
+  skylight: [0.219, 0.125], crate: [0.145, 0.065], solar: [0.15, 0.14], dome: [0.13, 0.13], flag: [0.125, 0.01], run: [0.5, 0.05], boiler: [0.12, 0.06], fans: [0.15, 0.055], tanks: [0.17, 0.17], bigdish: [0.2, 0.2], bigdome: [0.21, 0.21], lantern: [0.13, 0.13] };
 const TALL = new Set(["tower", "flag"]);
 // Where a run of pipes may lie across two cells of one house, clear of their bands: [least, most].
 const laneOf = (cells, alongZ, roofs) => [Math.max(...cells.map((c) => (alongZ ? c.x0 : c.z0) + (roofs?.at(c).inset[alongZ ? 1 : 3] ?? 0))) + 0.045, Math.min(...cells.map((c) => (alongZ ? c.x1 : c.z1) - (roofs?.at(c).inset[alongZ ? 0 : 2] ?? 0))) - 0.045];
@@ -117,7 +118,7 @@ export function dressingPlan({ tiles, size, seed, districts, blocks, roads, grou
       out.signs.push({ kind: "shop", ...at(0.29, 0.012), nx: d.dirX, nz: d.dirZ, cell: 0.062, count: 4 + Math.floor(h(0x5a10, d.x, d.y) * 2), hex: cfg.styles[d.style].shopfront,
         picture: DISTRICT_PICTURES[d.style][Math.floor(h(0x5a11, d.x, d.y) * 2)], v: h(0x5a12, d.x, d.y), mode: h(0x5a13, d.x, d.y) < cfg.faulty / 2 ? "neon" : "steady" });
     } else if (d.kind === "mast") {
-      const [mx, mz] = keptIn(base.get(d.y * size + d.x), d.x + 0.68, d.y + 0.36, 0);
+      const [mx, mz] = roundOnRoof(d, base.get(d.y * size + d.x));
       out.lamps.push({ x: mx, y: d.top + d.h + 0.02, z: mz, hex: cfg.beacon, radius: 0.09, strength: 0.8, mode: "beacon", phase: h(0x0a58, d.x, d.y), floor: 0 });
     }
   }
@@ -180,61 +181,93 @@ export function dressingPlan({ tiles, size, seed, districts, blocks, roads, grou
   const roofs = cfg.relief ? roofPlan(blocks.instances, size, seed, cfg.relief) : null, pads = new Set([...onTop, ...busy, ...lettered]);
   out.roofs = roofs; out.pads = pads;
   const over = (b) => (roofs ? deckOver(roofs.at(b), b, size, pads) : 0), crest = (b) => (roofs?.at(b).inset.some((v) => v > 0) ? Math.max(...roofs.at(b).band.map(([, up]) => up)) : 0);
+  // No two things on a roof may touch (roofroom.js). What cannot move has its room first: masts, tanks and gardens, towers and
+  // stacks, higher houses, signs and landmarks; then rails, which end before them; then pipes and the small things.
+  const room = createRoom(size), gardens = new Map();
+  for (const d of blocks.decor) {
+    const box = base.has(d.y * size + d.x) ? boxOfDecor(d, base.get(d.y * size + d.x)) : null;
+    room.take(box); if (d.kind === "garden") gardens.set(d.y * size + d.x, box);
+  }
+  for (const b of blocks.instances) room.take(b.sub ? { kind: "tower", x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1 } : null);
+  for (const s of out.signs) room.take(boxOfSign(s));
   const settle = (t, b) => {
     if (!roofs) return t;
-    const { inset } = roofs.at(b), rise = over(b);
+    // In a garden one stands in the garden, and on top of it.
+    const garden = gardens.get(b.y * size + b.x), { inset } = roofs.at(b), rise = garden ? GARDEN_H : over(b), keep = (side) => (inset[side] ? inset[side] + rise : 0);
+    const within = garden ? { x0: Math.max(garden.x0, b.x0 + keep(1)), x1: Math.min(garden.x1, b.x1 - keep(0)), z0: Math.max(garden.z0, b.z0 + keep(3)), z1: Math.min(garden.z1, b.z1 - keep(2)) } : b;
     for (const turned of [0, Math.PI / 2]) {
       const [w, d] = SPANS[t.kind], across = Math.abs(Math.sin(t.turn + turned)) > 0.5, [hx, hz] = across ? [d, w] : [w, d];
       // As far in as it is lifted, or it would cover more of the street than before.
-      const edge = (side, half) => (inset[side] ? inset[side] + half + rise : 0), [lx, hix, lz, hiz] = [b.x0 + edge(1, hx), b.x1 - edge(0, hx), b.z0 + edge(3, hz), b.z1 - edge(2, hz)];
+      const edge = (side, half) => (garden ? half + 0.01 : inset[side] ? inset[side] + half + rise : 0), [lx, hix, lz, hiz] = [within.x0 + edge(1, hx), within.x1 - edge(0, hx), within.z0 + edge(3, hz), within.z1 - edge(2, hz)];
       if (lx > hix || lz > hiz) continue;
-      const x = Math.max(lx, Math.min(hix, t.x)), z = Math.max(lz, Math.min(hiz, t.z));
-      return { ...t, x, z, y: t.y + rise, turn: t.turn + turned, ...(rise ? { plinth: [2 * w + 0.02, rise, 2 * d + 0.02], b } : {}) };
+      // Where it wants to be, or the nearest place that is free, on its own cell.
+      const at = (x, z) => ({ ...t, x, z, y: t.y + rise, turn: t.turn + turned, ...(rise && !garden ? { plinth: [2 * w + 0.02, rise, 2 * d + 0.02], b } : {}) }), x = Math.max(lx, Math.min(hix, t.x)), z = Math.max(lz, Math.min(hiz, t.z));
+      const [ax, bx, az, bz] = [Math.max(lx, within.x0 + hx), Math.min(hix, within.x1 - hx), Math.max(lz, within.z0 + hz), Math.min(hiz, within.z1 - hz)], places = [];
+      if (ax <= bx && az <= bz) for (let i = 0; i <= 6; i++) for (let j = 0; j <= 6; j++) places.push([ax + ((bx - ax) * i) / 6, az + ((bz - az) * j) / 6]);
+      places.sort((p, q) => Math.hypot(p[0] - x, p[1] - z) - Math.hypot(q[0] - x, q[1] - z));
+      for (const [px, pz] of [[x, z], ...places]) {
+        const got = at(px, pz), box = boxOfThing(got, SPANS[t.kind]);
+        if (against(box, b) || !room.free(box, garden)) continue;
+        room.take(box);
+        return got;
+      }
     }
     return null;                         // no room for it on this roof
   };
   // The few large ones first; their cell is flat and carries nothing else.
   const large = new Set();
+  // Into the wall of a higher house next door.
+  const against = (box, b) => [[box.x0, box.z0], [box.x1, box.z0], [box.x0, box.z1], [box.x1, box.z1]].some(([x, z]) => { const n = base.get(Math.floor(z) * size + Math.floor(x)); return !n || Math.abs(n.h - b.h) > 0.03; });
   if (roofs && cfg.landmarks) for (const t of landmarkPlan({ seed, size, tile, base, roofs, index, free: (b) => !pads.has(b.y * size + b.x) }, cfg.landmarks)) {
     out.roof.push({ kind: t.kind, style: t.b.style, x: t.x, y: t.y, z: t.z, turn: Math.floor(t.v * 4) * Math.PI / 2, v: t.v });
+    room.take(boxOfThing(out.roof.at(-1), SPANS[t.kind]));
     large.add(t.b.y * size + t.b.x); pads.add(t.b.y * size + t.b.x);
+  }
+  if (roofs && cfg.rails) {
+    out.rails = railPlan({ seed, size, tile, base, roofs, groundAt }, cfg.rails).filter((t) => t.kind !== "roof" || room.free(boxOfRail(t)));
+    for (const t of out.rails) if (t.kind === "roof") room.take(boxOfRail(t));
   }
   const first = (b) => draw(ROOFS[b.style] ?? ROOFS.commercial, h(0x40f1, b.x, b.y));
   for (const b of base.values()) if (TALL.has(first(b))) pads.add(b.y * size + b.x);
   const onTo = (b, t) => { const got = settle(t, b); if (got) out.roof.push(got); };
   for (const s of out.signs) if (roofs && (s.pool || s.roof)) { const b = base.get(Math.floor(s.z) * size + Math.floor(s.x)); s.over = Math.max(crest(b), over(b)); }
-  // What stands there leaves the signs their room.
+  const open = [];
   for (const b of base.values()) {
     FACES.forEach(([dx, dy], side) => {
       const next = base.get((b.y + dy) * size + b.x + dx);
       if ((b.x + dx < 0 || b.x + dx >= size) || !next || next.h < b.h - 0.03) out.roof.push({ kind: "rim", b, side, style: b.style });
     });
     if (onTop.has(b.y * size + b.x) || lettered.has(b.y * size + b.x) || large.has(b.y * size + b.x)) continue;
-    // Something small in one corner of every third roof.
-    if (h(0x41f1, b.x, b.y) < 0.36) {
-      const [cx, cz] = [h(0x41f2, b.x, b.y) < 0.5 ? b.x0 + 0.13 : b.x1 - 0.13, h(0x41f3, b.x, b.y) < 0.5 ? b.z0 + 0.13 : b.z1 - 0.13];
-      onTo(b, { kind: h(0x41f4, b.x, b.y) < 0.5 ? "hatch" : "vent", style: b.style, y: b.h, turn: 0, v: h(0x41f5, b.x, b.y), x: cx, z: cz });
-    }
+    open.push(b);
     // Works and sheds have the widest roofs: pipes from cell to cell, and a second thing at the edge.
     const [ax, az] = h(0x42f1, b.lot, 0) < 0.5 ? [1, 0] : [0, 1], next = base.get((b.y + az) * size + b.x + ax), row = az ? b.x : b.y;
     if (next?.lot === b.lot && Math.abs(next.h - b.h) < 0.03 && h(0x42f2, b.lot, row) < (cfg.runs[b.style] ?? 0) && ![b, next].some((c) => large.has(c.y * size + c.x) || onTop.has(c.y * size + c.x) || lettered.has(c.y * size + c.x) || busy.has(c.y * size + c.x))) {
       const wanted = h(0x42f3, b.lot, row) < 0.5 ? -0.36 : 0.36, middle = az ? b.x + 0.5 : b.y + 0.5, [least, most] = laneOf([b, next], az, roofs);
       const off = Math.max(least, Math.min(most, middle + wanted)) - middle, rise = Math.max(over(b), over(next));
-      if (least <= most) out.roof.push({ kind: "run", style: b.style, rise, b, x: b.x + 0.5 + ax * 0.5 + az * off, y: Math.max(b.h, next.h) + rise, z: b.y + 0.5 + az * 0.5 + ax * off, turn: az ? Math.PI / 2 : 0, v: h(0x42f4, b.x, b.y) });
+      const pipe = { kind: "run", style: b.style, rise, b, x: b.x + 0.5 + ax * 0.5 + az * off, y: Math.max(b.h, next.h) + rise, z: b.y + 0.5 + az * 0.5 + ax * off, turn: az ? Math.PI / 2 : 0, v: h(0x42f4, b.x, b.y) }, line = `${b.lot},${row}`, box = { ...boxOfThing(pipe, SPANS.run), line };
+      if (least <= most && room.free(box, line)) { out.roof.push(pipe); room.take(box); }
     }
-    const second = busy.has(b.y * size + b.x) ? null : draw(cfg.more[b.style], h(0x42f5, b.x, b.y));
-    if (second) onTo(b, { kind: second, style: b.style, y: b.h, turn: Math.floor(h(0x42f6, b.x, b.y) * 2) * Math.PI / 2, v: h(0x42f7, b.x, b.y), x: (b.x0 + b.x1) / 2 + (h(0x42f8, b.x, b.y) < 0.5 ? -0.24 : 0.24), z: (b.z0 + b.z1) / 2 + (h(0x42f9, b.x, b.y) < 0.5 ? -0.2 : 0.2) });
+  }
+  for (const b of open) {
     const kind = first(b);
     if (!kind) continue;
     const spanX = Math.max(0, (b.x1 - b.x0) / 2 - 0.2), spanZ = Math.max(0, (b.z1 - b.z0) / 2 - 0.2);
     onTo(b, { kind, style: b.style, y: b.h, turn: Math.floor(h(0x40f4, b.x, b.y) * 4) * Math.PI / 2, v: h(0x40f5, b.x, b.y),
       x: (b.x0 + b.x1) / 2 + (h(0x40f2, b.x, b.y) - 0.5) * 2 * spanX, z: (b.z0 + b.z1) / 2 + (h(0x40f3, b.x, b.y) - 0.5) * 2 * spanZ });
   }
+  for (const b of open) {
+    const second = busy.has(b.y * size + b.x) ? null : draw(cfg.more[b.style], h(0x42f5, b.x, b.y));
+    if (second) onTo(b, { kind: second, style: b.style, y: b.h, turn: Math.floor(h(0x42f6, b.x, b.y) * 2) * Math.PI / 2, v: h(0x42f7, b.x, b.y), x: (b.x0 + b.x1) / 2 + (h(0x42f8, b.x, b.y) < 0.5 ? -0.24 : 0.24), z: (b.z0 + b.z1) / 2 + (h(0x42f9, b.x, b.y) < 0.5 ? -0.2 : 0.2) });
+  }
+  // Something small in one corner of every third roof.
+  for (const b of open) if (h(0x41f1, b.x, b.y) < 0.36) {
+    const [cx, cz] = [h(0x41f2, b.x, b.y) < 0.5 ? b.x0 + 0.13 : b.x1 - 0.13, h(0x41f3, b.x, b.y) < 0.5 ? b.z0 + 0.13 : b.z1 - 0.13];
+    onTo(b, { kind: h(0x41f4, b.x, b.y) < 0.5 ? "hatch" : "vent", style: b.style, y: b.h, turn: 0, v: h(0x41f5, b.x, b.y), x: cx, z: cz });
+  }
 
   const facade = { storey: cfg.storey, door: cfg.door };
   if (roofs && cfg.displays) out.displays = displayPlan({ seed, base, road, plan: out, decor: blocks.decor, facade }, cfg.displays);
   if (roofs && cfg.hoods) out.hoods = hoodPlan({ seed, base, road, plan: out, decor: blocks.decor, facade }, cfg.hoods);
-  if (roofs && cfg.rails) out.rails = railPlan({ seed, size, tile, base, roofs, groundAt }, cfg.rails);
 
   // ── In yards, where the engine gives cover (Q195) ──
   // A loose crate gives way (looseIn in terrain3d.js).
@@ -457,9 +490,10 @@ export function buildDressing(plan, cfg, { storey, uniforms, look, patchThing, p
   // Rails: posts and one bar on a roof, two bars at a quay.
   for (const t of plan.rails ?? []) {
     const n = Math.max(1, Math.round(t.long / 0.5)), bars = t.kind === "quay" ? [1, 0.5] : [1];
+    const foot = t.foot ?? 0;
     kit.at(t.x, t.y, t.z, t.alongX ? 0 : Math.PI / 2);
     for (const up of bars) kit.box(0, t.high * up - 0.003, 0, t.long, 0.006, 0.006, C.steel);
-    for (let i = 0; i < n; i++) kit.box(-t.long / 2 + ((i + 0.5) * t.long) / n, t.high / 2 - 0.003, 0, 0.007, t.high, 0.007, C.steel);
+    for (let i = 0; i < n; i++) kit.box(-t.long / 2 + ((i + 0.5) * t.long) / n, (t.high - 0.006 - foot) / 2, 0, 0.007, t.high - 0.006 + foot, 0.007, C.steel);
   }
   for (const t of [...plan.front, ...plan.kerb]) {
     kit.at(t.x, t.y, t.z, t.turn);

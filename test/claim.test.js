@@ -24,7 +24,7 @@ function page(t, { welcome = true } = {}) {
   let reloads = 0;
   Object.assign(globalThis, { WebSocket: FakeSocket, location: { reload: () => { reloads += 1; } },
     localStorage: { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; }, removeItem: (k) => { delete kept[k]; } } });
-  mock.timers.enable({ apis: ["setTimeout"] });
+  mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
   t.after(() => { mock.timers.reset(); Object.assign(globalThis, had); });
   const events = [];
   const session = createRemoteSession({ url: "ws://test" });

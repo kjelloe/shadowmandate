@@ -4,7 +4,7 @@ Drop-in/drop-out covert-ops game. Sibling of Fireline Command
 (`~/GIT/firepower` — the fork source, never modified from here).
 
 **Status (2026-12-30): M0–M6 and M8 complete, M7 done but for the deploy (7e) and native GPU perf (7f),
-which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1726 green, era
+which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1746 green, era
 `sm-era-19`**, plus four browser gates (`smoke`, `ui`, `mobile`, `gallery`). **What is next, in which order,
 and what a public server still needs: `specs/10`, section 14 (the plan) and 12.3 (the deploy).** What was built when, and why: `dev-log.md`;
 which ruling is which: `specs/01` (D1–D100).
@@ -178,7 +178,7 @@ node tools/repin_fixture.mjs "<reason>"     # deliberate fixture re-pin
 | `engine/` | pure reducer and subsystems: state, commands, reducer, snapshot, terrain, citygen, worldprobes, pathfind, agents, walk, detection, combat, protection, hq, contracts, jobs, goods, hands, upgrades, buildings, access, areas, civilians, raids, standoff, ai_firms, security, cameras, sensors, season, dormancy, view, mirror |
 | `server/` | all I/O: `ruleset.js` (loads `data/`), `ledger.js`, `identity.js`, `code_key.js`, `save.js` (the world on disk), `files.js`, `seating.js`, `limits.js`, `world.js` (pump, seats, event routing), `admit.js` (what a seat may send), `population.js`, `version.js`, `clock.js`, `ground.js` (what is told before landing), `homeward.js`, `line.js` (dead and slow connections), `lock.js`, `settings.js`, `paths.js`, `copies.js` + `restore.js`, `requests.js`, `preflight.js`, `index.js` (HTTP and socket) |
 | `data/` | every tuned number, 18 files + `buildings/` + the `ruleset.json` manifest with an era version |
-| `client/js/` | the browser client: `main.js`, `scene.js` (diorama), `minimap.js`, `terrain3d.js`, `models.js` (view-model decisions, unit-tested), `hand.js` + `handlayer.js` (weapons), `controls.js` (which button is there), `motion.js` + `smooth.js`, `cutaway.js`, `lighting.js`, `session.js` (the socket). The city: `cityscape.js`, `dressing.js`, `signs.js` + `signage.js` + `loudness.js`, `glow.js`, `citylook.js`, `bake.js`, `atmosphere.js`, `effects.js`, `traffic.js` + `trafficview.js`, `quality.js`. Interface: `zoom.js`, `toasts.js`, `keys.js`, `panes.js`, `keymark.js`, `keyhints.js`, `places.js`. Sound: `sound*.js` (S15) |
+| `client/js/` | the browser client: `main.js`, `scene.js` (diorama), `minimap.js`, `terrain3d.js`, `models.js` (view-model decisions, unit-tested), `hand.js` + `handlayer.js` (weapons), `controls.js` (which button is there), `motion.js` + `smooth.js`, `cutaway.js`, `lighting.js`, `session.js` (the socket). The city: `cityscape.js`, `dressing.js`, `signs.js` + `signage.js` + `loudness.js`, `glow.js`, `citylook.js`, `bake.js`, `atmosphere.js`, `effects.js`, `grade.js` + `glowpass.js` (curve, glow), `relief.js`, `yards.js`, `landmarks.js`, `roadwork.js`, `grand.js` (built detail and large signs), `areashape.js` (compounds), `crowd.js`, `traffic.js` + `trafficview.js`, `quality.js`. Interface: `zoom.js`, `toasts.js`, `keys.js`, `panes.js`, `keymark.js`, `keyhints.js`, `places.js`. Sound: `sound*.js` (S15) |
 | `client/assets/metadata/` | **all art direction**: `style_tokens.json` (materials, marks, body, Firm identity, tile palette, triangle budgets, lighting) + `asset_manifest.json` (role → builder) |
 | `client/i18n/` | `en.json` / `no.json`, key-parity enforced |
 | `test/` | suite + `helpers.js` + `fixture_hash.js` (the paired hash) + `fixtures/` |
@@ -461,7 +461,7 @@ what) · `admit`, `socket`, `session`, `population` (seats, tabs, the band) ·
   green, the layer gate for the change, then a `dev-log.md` entry recording
   gate numbers and any dead end with its measurement.
 - **Questions**: anything needing the owner's decision goes to
-  `./dev-questions.md` (Q176 is the last; go on after the highest) with context, a proposal, and a
+  `./dev-questions.md` (go on after the highest) with context, a proposal, and a
   blank `Answer:`. Implement the proposal so nothing blocks; answers become
   rulings in `specs/01_design_of_record.md` and are marked `ANSWERED (→ Dnn)`
   **in place**. They do NOT move to the `specs/06` archive: `dev-questions.md`
@@ -475,11 +475,11 @@ what) · `admit`, `socket`, `session`, `population` (seats, tabs, the band) ·
   before the start, specs included. Commit by path, never `git add -A`: the other's
   half-done work is in the tree. A red suite may be his; run your gates on a copy of
   the last commit plus your own files (`git archive` into `~/.cache/shadowmandate/`,
-  link `node_modules`). Give every gate its own port; `ui` and `mobile` take it and the 7 after it.
+  link `node_modules`). Give every gate its own port; `ui` takes it and the 7 after it, `mobile` the 8 after it.
 - **A gate is a set of independent walks (`tools/crew.mjs`)**: a walk needs nothing from another one. A new
   layout state goes into `walkThrough` and waits with `standsStill`, never a fixed time. A probe names no
   absolute path and honours `PROBE_PORT` (`test/gates.test.js`). A gate opens its pages in a context that went
-  through `watchErrors` (`tools/caught.mjs`), or it is green over the red error bar. Scenes only the page needs: `tools/stage_door.mjs`.
+  through `watchErrors` (`tools/caught.mjs`), or it is green over the red error bar and over a shader that the card refused, which is said on the console alone. Scenes only the page needs: `tools/stage_door.mjs`.
 - **Batch lane** (D25): shared with firepower, repo-tagged; setup in
   `batch/README.md`. **Git is the transport** (2026-08-30): the dev machine
   commits `batch/tasks/NNNN-kind.json` and pushes; the worker pulls, runs

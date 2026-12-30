@@ -5,6 +5,11 @@
 // STEPS FOLLOW DISTANCE, NEVER TIME. A walk cycle on a clock slides whenever
 // the speed changes, and stands marching on the spot when the figure stops.
 
+// Whether he has asked his system for less motion. What moves by itself then stands still or is left out: faulty
+// lamps, rain, rings in puddles, litter, steam, leaves, signs, legs. People and cars go on: they are the world, and
+// where they are is what he plays by (S15).
+export const lessMotion = () => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+
 // Frame-rate independent easing. A fixed per-frame factor was fine while
 // drawing happened only on a 10Hz snapshot; on rAF it would ease six times
 // faster on a 60Hz screen than a 10Hz one, making the smoothing itself a

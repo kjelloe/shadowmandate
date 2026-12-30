@@ -14,7 +14,7 @@ export const SHORTCUTS = [
   { textKey: "keys.mark", keys: [["ArrowUp", "\u2191", null, "mark"], ["ArrowDown", "\u2193", null, "mark"], ["ArrowLeft", "\u2190", null, "mark"], ["ArrowRight", "\u2192", null, "mark"]] },
   { textKey: "keys.goOn", keys: [["Enter", "Enter", "#step-ok, #drop-in, #zone-districts .recommended, #debrief-return, #take-over", "go"]] },
   { textKey: "keys.target", keys: [["Tab", "Tab", null, "target"]] },
-  { textKey: "keys.away", keys: [["Escape", "Esc", "#cityinfo .close, #claim-back, #building .close", "away"]] },
+  { textKey: "keys.away", keys: [["Escape", "Esc", "#cityinfo .close, #claim-back, #zone-back, #building .close", "away"]] },
   { textKey: "keys.stances", keys: [["Digit1", "1", "#stance button:nth-child(1)"], ["Digit2", "2", "#stance button:nth-child(2)"], ["Digit3", "3", "#stance button:nth-child(3)"]] },
   { textKey: "keys.hand", keys: [["Digit4", "4", "#hand button:nth-child(1)"], ["Digit5", "5", "#hand button:nth-child(2)"]] },
   { textKey: "keys.begin", keys: [["b", "B", "#begin-btn"]] },

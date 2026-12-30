@@ -25,6 +25,9 @@ function standInContext() {
     getParameter: (name) => (name === "VERSION" ? "WebGL 2.0" : name === "SHADING_LANGUAGE_VERSION" ? "WebGL GLSL ES 3.00"
       : name === "SCISSOR_BOX" || name === "VIEWPORT" ? [0, 0, 640, 360] : 16384),
   };
+  const shaders = [];                       // the source of each, as the card would get it
+  answers.shaders = shaders;
+  answers.shaderSource = (_, source) => { shaders.push(source); };
   return new Proxy({}, {
     get: (_, key) => answers[key] ?? (/^[A-Z0-9_]+$/.test(String(key)) ? String(key) : () => ({})),
   });
@@ -49,7 +52,7 @@ export async function openScene({ tiles, size, seed = 4711, districts = null, wi
   client.setTerrain(tiles, size, seed, districts);
   const { scene } = client.inspect();
   return {
-    client, scene, canvas,
+    client, scene, canvas, shaders: context.shaders,
     draw(view, seconds = 1 / 60) { clock += seconds * 1000; client.draw(view); },
     // Where every vehicle of this frame stands.
     cars() {

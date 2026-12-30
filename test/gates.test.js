@@ -8,6 +8,7 @@ import { createServer } from "node:http";
 import { execFile } from "node:child_process";
 import { crew, pick, serve, verdict, workersFor, reportOf } from "../tools/crew.mjs";
 import { ownWord, untilOurs } from "../tools/port.mjs";
+import { watchErrors } from "../tools/caught.mjs";
 
 const later = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -99,10 +100,22 @@ test("a walk talks to its own server or to none, and hears when that one ends", 
 
 test("the ports of the gates do not meet, so all of them can run at once", () => {
   const taken = new Map();
-  for (const [file, many] of [["client_smoke", 1], ["ui_acceptance", 8], ["mobile_check", 8], ["render_gallery", 1]]) {
+  for (const [file, many] of [["client_smoke", 1], ["ui_acceptance", 8], ["mobile_check", 9], ["render_gallery", 1]]) {
     const code = readFileSync(new URL(`../tools/${file}.mjs`, import.meta.url), "utf8"), first = Number(/_PORT \?\? (\d+)/.exec(code)[1]);
     const names = /const all = \[([\s\S]*?)\n\]/.exec(code)?.[1].match(/name: "/g)?.length ?? 1;
     assert.ok(names <= many, `${file} has more walks now: say so here`);
     for (let port = first; port < first + many; port++) { assert.ok(!taken.has(port), `${file} and ${taken.get(port)} on ${port}`); taken.set(port, file); }
   }
+});
+
+test("an error on the console is a failure, each once; a warning is none, nor a line that the gate cut itself", async () => {
+  const hears = {}, heard = [], says = (type, text) => hears.console({ type: () => type, text: () => text });
+  await watchErrors({ on: (what, f) => { hears[what] = f; }, exposeBinding: async () => {}, addInitScript: async () => {} }, (what) => heard.push(what));
+  const refused = "THREE.WebGLProgram: Shader Error 0 - VALIDATE_STATUS false\n\nERROR: 0:72: 'minn' : no matching overloaded function found\0";
+  says("warning", "GPU stall due to ReadPixels");
+  says("error", "WebSocket connection to 'ws://127.0.0.1:8621/ws' failed: Error in connection establishment: net::ERR_CONNECTION_REFUSED");
+  says("error", refused);
+  says("error", refused);
+  assert.equal(heard.length, 1, heard.join());
+  assert.match(heard[0], /^console: THREE\.WebGLProgram.*'minn'[^\0\n]*$/);
 });

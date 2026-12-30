@@ -42,6 +42,7 @@ export class Line {
     this.missed = [];                     // events of the pictures he was not sent
     this.pings = this.unanswered = 0;
     this.unheard = null;                  // a debrief nothing says he has got
+    this.owed = new Map();                // what he asked for while it was behind: kind -> how to answer now
     lines.add(address, this);
   }
 
@@ -62,7 +63,23 @@ export class Line {
     return !this.isCut;
   }
 
-  put(msg) { this.socket.send(JSON.stringify(msg)); }
+  // The answer to something he has asked for, which may be a large one. A line that is behind has no room
+  // for it; it is not forgotten but worked out when there is. Only what he asked last of each kind.
+  later(kind, answer) {
+    this.owed.delete(kind);
+    this.owed.set(kind, answer);
+    this.pay();
+  }
+
+  pay() {
+    while (this.owed.size && !this.isBehind && this.socket.readyState === this.socket.OPEN) {
+      const [[kind, answer]] = this.owed;
+      this.owed.delete(kind);
+      answer();
+    }
+  }
+
+  put(msg) { this.socket.send(JSON.stringify(msg), () => this.pay()); }
 
   look() {
     if (!this.isBehind) this.behindSince = null;
@@ -92,5 +109,6 @@ export class Line {
     this.pings += 1;
     if (this.socket.readyState === this.socket.OPEN) this.socket.ping(String(this.pings));
     this.look();
+    this.pay();
   }
 }

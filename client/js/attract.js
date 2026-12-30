@@ -13,14 +13,14 @@
 
 import * as THREE from "three";
 import { lightFrom } from "./lighting.js";
-import { setTerrainTokens, hash2 } from "./terrain3d.js";
+import { setTerrainTokens, withoutFaults, hash2 } from "./terrain3d.js";
 import { buildCity } from "./cityscape.js";
 import { createQuality, startLevel } from "./quality.js";
 import { bodyPose, applyPose } from "./figure.js";
 import { createSprites } from "./glow.js";
 import { gradeAt, setGrade } from "./grade.js";
 import { createSignPile, glyphTile, pictureTile } from "./signs.js";
-import { startGait, advanceGait, gaitPose } from "./motion.js";
+import { startGait, advanceGait, gaitPose, lessMotion } from "./motion.js";
 import { buildProcedural, applyTint, FIGURE_HIP } from "./asset_factory.js";
 import { art } from "./assets.js";
 
@@ -108,7 +108,7 @@ export function createAttract(canvas) {
 }
 
 function buildStage(canvas) {
-  const { tokens, manifest } = art();
+  const { tokens: given, manifest } = art(), still = lessMotion(), tokens = still ? withoutFaults(given) : given;
   setTerrainTokens(tokens.terrain);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.toneMapping = THREE.CustomToneMapping;              // grade.js
@@ -294,8 +294,7 @@ function buildStage(canvas) {
   camera.lookAt(4.6, 1.7, 0.0);
 
   // Accessibility: a reduced-motion browser gets one composed still of the
-  // city instead of the looping vignette.
-  const still = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+  // city (`still`) instead of the looping vignette.
   let raf = null, t0 = null, last = 0, width = 0, height = 0, restUntil = 0;
   const gaits = new Map(), pose = {};
   // Everybody on the stage walks with the game's own legs.

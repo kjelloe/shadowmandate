@@ -60,11 +60,11 @@ const finish = (geometry, material) => {
 };
 
 // Everything the air does, in three draw calls. All of it moves in the shader.
-export function createAtmosphere(look, noise) {
+// `still`: rain and drops are left out, and what lies or hangs in the air stays where it is.
+export function createAtmosphere(look, noise, { still = false } = {}) {
   const uniforms = {
     airTime: { value: 0 }, airRain: { value: 0 }, airWind: { value: new THREE.Vector2(look.wind[0], look.wind[1]) },
     airAt: { value: new THREE.Vector3() }, airSpan: { value: 4 }, airPixel: { value: 0.003 }, airLight: { value: new THREE.Color() },
-    
   };
   const group = new THREE.Group(), R = look.rain;
   const base = { uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide };
@@ -205,10 +205,10 @@ export function createAtmosphere(look, noise) {
     },
     get plumes() { return plumes; },
     frame({ time, rain: now, focus, span, pixel, light }) {
-      uniforms.airTime.value = time; uniforms.airRain.value = now;
+      uniforms.airTime.value = still ? 0 : time; uniforms.airRain.value = now;
       uniforms.airAt.value.set(focus.x, 0, focus.z); uniforms.airSpan.value = span; uniforms.airPixel.value = pixel;
       uniforms.airLight.value.copy(light);
-      rain.visible = splash.visible = now > 0.01 && showRain;
+      rain.visible = splash.visible = now > 0.01 && showRain && !still;
       litter.visible = showLitter && now < 0.95;
     },
     show({ rainShare, litters }) {

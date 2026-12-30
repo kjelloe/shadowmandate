@@ -168,16 +168,19 @@ function leg(name, side, { stance, leg: thick, boot: size }) {
 
 // What hangs from the waist. The long coat is the operatives' mark and ends at the calf; whoever lives
 // here has the hem of a jacket, a skirt to the knee or a coat that stands off, and nobody else a hem so low.
+// Its lining, across the hem: whoever lies with his feet to the camera would show a hole. Nobody who stands is seen from below.
+const lining = (radius, flat, y, hex) => { const m = new THREE.Mesh(new THREE.CircleGeometry(radius, 8), mat(hex, "paintedMatte")); m.geometry.rotateX(Math.PI / 2).rotateY(Math.PI / 8).scale(1, 1, flat); return on(place(m, 0, y, 0)); };
 const HEMS = {
   coat: (hex, { hips }) => { const C = body(); return [
     ...rimmed(place(folded(drum(hips, 0.224, 0.555, 0.76, hex, "paintedMatte", OPEN)), 0, 0.4425, 0)),
     on(place(drum(0.222, 0.227, 0.03, 0.76, C.trim, "paintedMatte", OPEN), 0, 0.183, 0)),
     // In front the edge of the coat that lies over, behind the slit it walks with.
     on(place(tilt(box(0.02, 0.535, 0.016, C.trim), -0.126), 0.022, 0.443, 0.137)),
-    on(place(tilt(box(0.036, 0.36, 0.016, C.rim), 0.126), 0, 0.355, -0.151))]; },
-  jacket: (hex, { hips }, folds) => rimmed(place(folded(drum(hips, hips * 1.07, 0.18, 0.74, hex, "paintedMatte", OPEN), folds), 0, 0.64, 0)),
-  skirt: (hex, { hips }, folds) => rimmed(place(folded(drum(hips, hips * 1.32, 0.33, 0.8, hex, "paintedMatte", OPEN), folds), 0, 0.565, 0)),
-  flared: (hex, { hips }, folds) => rimmed(place(folded(tintable(drum(hips * 1.1, 0.212, 0.29, 0.8, "#ffffff", "paintedMatte", OPEN)), folds), 0, 0.6, 0)),
+    on(place(tilt(box(0.036, 0.36, 0.016, C.rim), 0.126), 0, 0.355, -0.151)),
+    lining(0.222, 0.76, 0.185, hex)]; },
+  jacket: (hex, { hips }, folds) => [...rimmed(place(folded(drum(hips, hips * 1.07, 0.18, 0.74, hex, "paintedMatte", OPEN), folds), 0, 0.64, 0)), lining(hips * 1.06, 0.74, 0.56, hex)],
+  skirt: (hex, { hips }, folds) => [...rimmed(place(folded(drum(hips, hips * 1.32, 0.33, 0.8, hex, "paintedMatte", OPEN), folds), 0, 0.565, 0)), lining(hips * 1.3, 0.8, 0.41, hex)],
+  flared: (hex, { hips }, folds) => [...rimmed(place(folded(tintable(drum(hips * 1.1, 0.212, 0.29, 0.8, "#ffffff", "paintedMatte", OPEN)), folds), 0, 0.6, 0)), lining(0.209, 0.8, 0.465, hex)],
 };
 
 // `dyed`: sleeves that take the tint, a passer-by's (Q184).

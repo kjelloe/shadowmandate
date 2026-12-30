@@ -216,19 +216,23 @@ wss.on("connection", (socket, req) => {
     let frame;
     try { frame = JSON.parse(raw.toString()); } catch { return send({ type: "error", reason: "bad_json" }); }
     if (!frame || typeof frame !== "object") return send({ type: "error", reason: "bad_frame" });
+    // These two have large answers, and wait for a line that is behind (server/line.js).
+    if (frame.type === "hello" || frame.type === "dropZones") line.later(frame.type, () => attempt(frame)); else attempt(frame);
+  });
+
+  function attempt(frame) {
     try {
       answer(frame);
     } catch (err) {
       console.error(`a "${String(frame.type).slice(0, 20)}" frame failed:`, err);
       send({ type: "error", reason: "bad_frame" });
     }
-  });
+  }
 
   function answer(frame) {
     switch (frame.type) {
       case "hello": {
         if (frame.world !== undefined && frame.world !== WORLD_ID) return send({ type: "error", reason: "unknown_world" });
-        if (line.isBehind) return;
         const joined = getWorld(WORLD_ID);
         const { firmId, issued, error } = joined.join(frame.token, send, () => socket.close(),
           { room: () => newIdentities.room(address), count: () => newIdentities.count(address) });
@@ -263,8 +267,7 @@ wss.on("connection", (socket, req) => {
         if (!world) return send({ type: "error", reason: "not_seated" });
         const firmId = world.firmOf(send);
         if (firmId === null) return send({ type: "error", reason: "seat_taken" });
-        if (!line.isBehind) send(world.dropZoneReply(firmId));
-        return;
+        return send(world.dropZoneReply(firmId));
       }
       default:
         return send({ type: "error", reason: "unknown_frame" });

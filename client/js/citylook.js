@@ -10,6 +10,7 @@
 // Nothing here knows of a view: time, weather, hour and the camera are all it reads.
 
 import * as THREE from "three";
+import { lessMotion } from "./motion.js";
 import { hash2 } from "./terrain3d.js";
 
 // Four kinds of noise that tile, in one texture: coarse, middle, fine, and thin
@@ -161,13 +162,14 @@ export function createCityLook(look) {
     cityLife: { value: new THREE.Vector2(look.windowLife.share, look.windowLife.seconds) },
     cityRooms: { value: new THREE.Vector3(look.windowLife.bright, look.windowLife.brighter, look.windowLife.others) },
     cityLamps: { value: null }, cityLampAt: { value: new THREE.Vector4(0, 0, 1, 1) }, cityLampNow: { value: 0 }, cityRich: { value: 1 },
-    cityMist: { value: null }, cityMistAt: { value: new THREE.Vector4(0, 0, 1, 1) }, cityMistTone: { value: new THREE.Vector4(0, 0, 0, 0) },
+    cityMist: { value: null }, cityMistAt: { value: new THREE.Vector4(0, 0, 1, 1) }, cityMistTone: { value: new THREE.Vector4(0, 0, 0, 0) }, cityMistOwn: { value: 0 },
     cityWind: { value: new THREE.Vector3(look.wind[0], look.wind[1], look.mist.sway) },
     cityBlink: { value: null }, cityPhase: { value: new THREE.Vector2(1, 0) },
     cityTones: { value: [look.lamps.warm.core, look.lamps.warm.edge, look.lamps.cool.core, look.lamps.cool.edge].map((hex) => { const c = new THREE.Color(hex); return new THREE.Vector3(c.r, c.g, c.b); }) },
   };
   const night = raw(look.haze.night), day = raw(look.haze.day), skyNight = raw(look.wet.skyNight), skyDay = raw(look.wet.skyDay);
   let misty = true;
+  const calm = lessMotion();
   const mixed = new THREE.Vector3(), [mistNight, mistDay] = [look.mist.night, look.mist.day].map((hex) => { const c = new THREE.Color(hex); return new THREE.Vector3(c.r, c.g, c.b); });
   return {
     uniforms,
@@ -180,13 +182,13 @@ export function createCityLook(look) {
     // The lowest level goes without it, as without steam.
     showMist(on) { misty = on; },
     free() { for (const name of ["cityLamps", "cityBlink", "cityMist"]) uniforms[name].value?.dispose(); },
-    frame({ time, dark, dusk = 0, wet, rain, focus, toward, span, pixel, still = false }) {
+    frame({ time, dark, dusk = 0, wet, rain, focus, toward, span, pixel, still = calm, mistOwn = 0 }) {
       uniforms.cityTime.value = time; uniforms.cityFlow.value = still ? 0 : time;
       uniforms.cityPhase.value.set(...(Math.floor((time * 10) / 6) % 2 ? [0, 1] : [1, 0]));      // as the scene switches the heads
       uniforms.cityNight.value = dark;
       uniforms.cityLampNow.value = uniforms.cityLamps.value ? MOST * (look.lamps.day + (1 - look.lamps.day) * dark) : 0;
       uniforms.cityDaylight.value = (1 - dark) * (1 - dusk);
-      uniforms.cityWet.value = wet;
+      uniforms.cityWet.value = wet; uniforms.cityWater.value.w = still ? 0 : look.wet.ripples;      // no rings where nothing may move
       uniforms.cityRain.value = rain;
       uniforms.cityFocus.value.set(focus.x, focus.z, toward.x, toward.z);
       uniforms.citySpan.value = span; uniforms.cityPixel.value = pixel;
@@ -196,6 +198,7 @@ export function createCityLook(look) {
       uniforms.cityHaze.value.set(mixed.x, mixed.y, mixed.z, look.haze.most * (1 + (look.haze.inRain - 1) * rain));
       mixed.copy(mistDay).lerp(mistNight, dark);
       uniforms.cityMistTone.value.set(mixed.x, mixed.y, mixed.z, misty && uniforms.cityMist.value ? (look.mist.byDay + (1 - look.mist.byDay) * dark) * (1 + (look.mist.inRain - 1) * rain) : 0);
+      uniforms.cityMistOwn.value = mistOwn;
       uniforms.citySky.value.copy(skyDay).lerp(skyNight, dark);
     },
     // `surface`: "mass" (walls and roofs), "ground" (road, paving, open ground) or
@@ -227,7 +230,7 @@ export function createCityLook(look) {
             ${surface === "mass" ? "vDeck = deck;" : ""}
             ${surface === "thing" ? "vPale = pale;" : ""}`);
         shader.fragmentShader = shader.fragmentShader
-          .replace("#include <common>", `#include <common>\n${!mist ? "" : "uniform vec4 cityMistTone; uniform vec3 cityWind; varying float vMist;\n"}${COMMON}${surface === "ground" ? "varying float vPaving; vec3 cityLampHere = vec3(0.0);" : surface === "thing" ? "varying float vPale;" : "flat varying float vDeck;"}`)
+          .replace("#include <common>", `#include <common>\n${!mist ? "" : "uniform vec4 cityMistTone; uniform float cityMistOwn; uniform vec3 cityWind; varying float vMist;\n"}${COMMON}${surface === "ground" ? "varying float vPaving; vec3 cityLampHere = vec3(0.0);" : surface === "thing" ? "varying float vPale;" : "flat varying float vDeck;"}`)
           .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\n${DETAIL[surface]}`)
           .replace("#include <opaque_fragment>", `${mist ? MIST[surface] : ""}${HAZE}\n#include <opaque_fragment>`);
       };
@@ -291,12 +294,13 @@ const SWAY = `
     return cityWind.xy * cityWind.z * max(0.0, -leaf) * (sin(cityFlow * 1.3 + own) + 0.4 * sin(cityFlow * 3.1 + own * 1.7 + p.y * 9.0));
   }`;
 const MIST_AT = "uniform sampler2D cityMist; uniform vec4 cityLampAt, cityMistTone; varying float vMist;";
-// In slow banks, thicker near the ground, and lit by the lamps that stand in it.
-const mistOver = (lamp, up) => `
+// In slow banks, thicker near the ground, and lit by the lamps that stand in it. `cityMistOwn`: over 0, it has no colour of its own but that of
+// the ground as the hour lights it, so many times as light.
+const mistOver = (lamp, up, lit = "vec3(0.0)") => `
   if (vMist > 0.004) {
     vec2 drift = cityWind.xy * cityFlow * 0.018;
     float bank = texture2D(cityNoise, vCityAt.xz * 0.115 - drift).r * 0.62 + texture2D(cityNoise, vCityAt.xz * 0.31 - drift * 2.1).r * 0.38;
-    outgoingLight = mix(outgoingLight, cityMistTone.rgb + ${lamp} * 0.12, vMist * smoothstep(0.40, 0.62, bank) * ${up});
+    outgoingLight = mix(outgoingLight, (cityMistOwn > 0.0 ? max(outgoingLight - ${lit}, vec3(0.0)) * cityMistOwn : cityMistTone.rgb) + ${lamp} * 0.12, vMist * smoothstep(0.40, 0.62, bank) * ${up});
   }`;
 const HAZE = `
   {
@@ -470,4 +474,4 @@ const DETAIL = {
     if (vCityAt.y < 0.7) totalEmissiveRadiance += diffuseColor.rgb * cityLampLight(vCityAt.xz) * 0.5 * smoothstep(0.7, 0.1, vCityAt.y);
   }`,
 };
-const MIST = { ground: mistOver("cityLampHere", "1.0"), mass: mistOver("vec3(0.0)", "exp(-max(0.0, vCityAt.y - 0.03) * 9.0)"), thing: mistOver("vec3(0.0)", "exp(-max(0.0, vCityAt.y - 0.06) * 12.0)") };
+const MIST = { ground: mistOver("cityLampHere", "1.0", "diffuseColor.rgb * cityLampHere"), mass: mistOver("vec3(0.0)", "exp(-max(0.0, vCityAt.y - 0.03) * 9.0)"), thing: mistOver("vec3(0.0)", "exp(-max(0.0, vCityAt.y - 0.06) * 12.0)") };

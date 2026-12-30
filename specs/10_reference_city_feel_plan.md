@@ -1236,7 +1236,7 @@ people.** What could be built without his answer is built. What is built, with i
 
 | Step | Slice | Who | Era | Starts | Done when |
 |---|---|---|---|---|---|
-| 1 | **A fifth audit**, of eras 17 to 19 and of the new look, by two who built none of it | audit | — | engine **done 2026-12-30**, page **running** | Every finding reproduced; faults of the page repaired at once |
+| 1 | **A fifth audit**, of eras 17 to 19 and of the new look, by two who built none of it | audit | — | **done 2026-12-30**; eleven of twelve faults of the page repaired, the premises (taste) wait for the owner | Every finding reproduced; a phone still draws 128 calls in the fullest street staged (city 2025, 29,17; forty people), 114 without them: the patrols are 27 |
 | 1b | **RL-2** A full city: at most four men to a Firm (Q196, D100), five jobs for everybody who is there (D18), a building ends the count towards a burn (Q197); AI-4 and what else the audit found | engine | `sm-era-20` | **running**, ahead of the playtest: a public server must not start without it | 14.4; a city awake for 28 hours in which everybody can land |
 | 1c | **IN-0 to IN-7** Interiors that are places (owner's order, 2026-12-30) | page; IN-6 engine | IN-6: bump | trial **running** | `13_interiors_plan.md`. It holds up neither the playtest nor the deploy |
 | 2 | **The playtest** | owner | — | **now**: nothing stands before it | 14.3 |

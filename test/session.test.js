@@ -213,3 +213,60 @@ test("every view knows which cells are whose, from the welcome on, and forgets i
   say({ type: "seasonRotated", closed: { season: 1 }, opened: {} });
   assert.deepEqual(seen, [null, [0, 1], [0, 1], [1, 1], undefined]);
 });
+
+const asks = (socket, type = "dropZones") => socket.sent.filter((m) => m.type === type).length;
+test("the choice of a district is asked for until it comes, over a lost connection too, and no longer than he wants it", (t) => {
+  const { session, sockets, wait } = connected(t);
+  session.requestDropZones();
+  wait(7000);
+  assert.equal(asks(sockets[0]), 3, "at once, and every three seconds");
+  sockets[0].say({ type: "dropZones", zones: [] });
+  wait(9000);
+  assert.equal(asks(sockets[0]), 3, "it has come");
+  session.requestDropZones(); session.requestDropZones();
+  sockets[0].drop();
+  wait(500);
+  sockets[1].open();
+  wait(4000);
+  assert.equal(asks(sockets[1]), 0, "not before he has a seat");
+  sockets[1].say({ type: "welcome", firmId: 3, token: "mine", view: { tick: 9 } });
+  wait(3000);
+  assert.equal(asks(sockets[1]), 1);
+  session.forgetDropZones();
+  wait(9000);
+  assert.equal(asks(sockets[1]), 1, "he has gone back");
+  session.requestDropZones();
+  sockets[1].say({ type: "error", reason: "too_fast" });
+  wait(9000);
+  assert.equal(asks(sockets[1]), 2, "no is an answer");
+});
+
+test("a server that takes him in and says nothing is given up, one that says no is not", (t) => {
+  const { sockets, wait, silence } = connected(t);
+  sockets[0].drop();
+  wait(500);
+  sockets[1].open();
+  silence(28000);
+  assert.ok(sockets.length === 2 && !sockets[1].closing, "a slow line has its time");
+  silence(4000);
+  assert.ok(sockets[1].closing);
+  silence(1000);
+  assert.equal(sockets.length, 3);
+  sockets[2].open();
+  sockets[2].say({ type: "error", reason: "world_full" });
+  silence(60000);
+  assert.equal(sockets.length, 3, "he stands at the door and has read why");
+});
+
+test("a recovery code that gets no answer is given back to him", (t) => {
+  const { session, sockets, events, wait } = connected(t);
+  session.claim("one two");
+  wait(19000);
+  assert.ok(!events.includes("claimRefused"));
+  wait(2000);
+  assert.equal(events.filter((e) => e === "claimRefused").length, 1);
+  session.claim("one two");
+  sockets[0].say({ type: "error", reason: "unknown_code" });
+  wait(60000);
+  assert.equal(events.filter((e) => e === "claimRefused").length, 2, "told once");
+});

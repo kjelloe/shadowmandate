@@ -24,7 +24,7 @@
 // second under a figure that was smooth.
 
 import * as THREE from "three";
-import { setTerrainTokens, surfaceHeightAt, roadFeatures, softDisc, hash2, TRAIT_STYLES } from "./terrain3d.js";
+import { setTerrainTokens, withoutFaults, surfaceHeightAt, roadFeatures, softDisc, hash2, TRAIT_STYLES } from "./terrain3d.js";
 import { buildCity } from "./cityscape.js";
 import { weatherAt, hourAt } from "./atmosphere.js";
 import { createQuality, startLevel, LEVELS } from "./quality.js";
@@ -34,7 +34,7 @@ import { createEffects } from "./effects.js";
 import { buildArea, setAreaTokens } from "./area3d.js";
 import { siteRoles, objectiveCell, buildingRole, siteVisual, burnedGuidance, coverShops, pinnedCells, hqInBuilding, moveTarget, walkOffset, pavementOffset, doorFront, ARRIVE_CLAMP, areaView, evacDisplay } from "./models.js";
 import { buildProcedural, applyTint, buildOutline, setHeld, setCase, FIGURE_HIP, FIGURE_HEIGHT } from "./asset_factory.js";
-import { slewAlpha, smoothTo, easeAngle, startGait, advanceGait, gaitPose, onPavement } from "./motion.js";
+import { slewAlpha, smoothTo, easeAngle, startGait, advanceGait, gaitPose, onPavement, lessMotion } from "./motion.js";
 import { createPlayback, createFollow, springTo, startTrack, noteTrack, playTrack, startStrider, stride } from "./smooth.js";
 import { createPixelPass } from "./pixelpass.js";
 import { createGlowPass } from "./glowpass.js";
@@ -183,7 +183,7 @@ const CARRY_AGENT = 3;              // engine/agents.js; the page takes nothing 
 export function createScene(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true });
   renderer.toneMapping = THREE.CustomToneMapping;              // grade.js
-  const { tokens, manifest } = art();
+  const { tokens: given, manifest } = art(), stillLegs = lessMotion(), tokens = stillLegs ? withoutFaults(given) : given;
   renderer.setClearColor(new THREE.Color(tokens.lighting.clear));
   setTerrainTokens(tokens.terrain);
   setAreaTokens(tokens.areaPalette);
@@ -273,7 +273,6 @@ export function createScene(canvas) {
   const smokeCut = createCutaway(tokens.cutaway);   // smoke never covers him, building or not
   const thingCut = createCutaway(tokens.cutaway);   // nor do signs, cars and what stands about
   const postCut = createCutaway({ clear: tokens.cutaway.post * 0.7, dither: tokens.cutaway.post });
-  const stillLegs = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
   let terrainTiles = null;     // kept for the walking-position decision (D61)
   const lane = { x: 0, z: 0 }; // the slewed lateral walk offset (D61)
   let city = null;             // everything that stands, shines and drives (cityscape.js)
@@ -1533,6 +1532,11 @@ export function createScene(canvas) {
     figureOnScreen(key) {
       const p = placeOf(key);
       return p && { feet: onScreen(p), head: onScreen(p, FIGURE_HEIGHT * figureScale) };
+    },
+    // The ring round a figure of the player's, as a box in the picture's pixels.
+    ringOnScreen(key) {
+      const p = placeOf(key), r = p && (figureRings(figureScale, shownCells).own * (RING_RADIUS + RING_TUBE + RING_EDGE)) / pixelNow(), mid = p && onScreen(p);
+      return p && { left: mid.sx - r, right: mid.sx + r, top: mid.sy - r * Math.sin(PITCH), bottom: mid.sy + r * Math.sin(PITCH) };
     },
     groundOnScreen: (x, z) => onScreen({ x, y: 0, z }),
     // ── The camera controls (playtest 13, finding 3) ────────────────────────

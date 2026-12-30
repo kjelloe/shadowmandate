@@ -161,11 +161,12 @@ export function buildArea(areaStatic, ox, oz, { look = null, patch = null } = {}
   if (lit) group.add(lit);
   const glow = surface && emitters.length ? createGlow(emitters, look.glow, surface.uniforms.cityNoise.value, { flat: true }) : null;
   if (glow) { group.add(glow.group); glow.show({ halos: true, mirrors: true }); }
-  // Always the same evening in here: a damp floor, and lit by its own lamps.
+  // Always the same evening in here: a damp floor, and lit by its own lamps. But the scene lights its floor by the hour, so the
+  // mist has the floor's own colour: the blue of the night lay on a grey floor in blotches.
   group.userData.frame = ({ tick, focus, toward, span, pixel, tilt }) => {
     const time = (tick % 36000) / 10;
     clock.glowTick.value = Math.max(0, tick % 36000);
-    surface?.frame({ time, dark: 1, wet: look.wet.indoors, rain: 0, focus, toward, span, pixel });
+    surface?.frame({ time, dark: 1, wet: look.wet.indoors, rain: 0, focus, toward, span, pixel, mistOwn: look.mist.indoorsLift });
     glow?.frame({ tick: Math.max(0, tick % 36000), dark: 1, wet: look.wet.indoors, toward, tilt });
   };
   return group;

@@ -11,9 +11,11 @@ import { mistMap, createCityLook } from "../client/js/citylook.js";
 import { parkPlacements, setTerrainTokens, TRAIT_STYLES, HEDGE_H, SHRUB_H } from "../client/js/terrain3d.js";
 import { FIGURE_HEIGHT } from "../client/js/asset_factory.js";
 import { buildFoot } from "../client/js/dressing.js";
+import { buildArea, setAreaTokens } from "../client/js/area3d.js";
 import { json, openScene, operative, streetView } from "./feel_scene.js";
 
 const tokens = json("client/assets/metadata/style_tokens.json"), { marks, terrain, look, body, lighting, lightingDay } = tokens;
+setAreaTokens(tokens.areaPalette);
 const linear = (hex) => paintColour(hex), mostOf = (share, dark, rain) => share * (look.mist.byDay + (1 - look.mist.byDay) * dark) * (1 + (look.mist.inRain - 1) * rain);
 const GROUNDS = { port: [["paving", terrain.districtStyles.port.paving[0]], ["frontage", terrain.districtStyles.port.paving[1]], ["road", terrain.tiles["1"]], ["open", terrain.tiles["0"]]],
   residential: [["lawn", terrain.districtStyles.residential.park.lawn], ["path", terrain.districtStyles.residential.park.path], ["paving", terrain.districtStyles.residential.paving[0]], ["road", terrain.tiles["1"]]],
@@ -21,14 +23,14 @@ const GROUNDS = { port: [["paving", terrain.districtStyles.port.paving[0]], ["fr
 
 test("in the thickest mist a man stands out as much as without it, and every ring still stands out", () => {
   for (const [place, grounds] of Object.entries(GROUNDS)) for (const [hour, light, dark] of [["night", lighting, 1], ["day", lightingDay, 0]]) for (const rain of [0, 1]) {
-    if (place === "compound" && (hour === "day" || rain)) continue;
-    const share = mostOf(look.mist[{ port: "port", residential: "park", compound: "indoors" }[place]], dark, rain), grade = gradeAt(look.grade, { [place]: 1 }, dark), view = { light, angles: lighting, azimuth: azimuthFor(0), place: lightFrom };
+    if (place === "compound" && rain) continue;
+    const share = place === "compound" ? look.mist.indoors : mostOf(look.mist[{ port: "port", residential: "park" }[place]], dark, rain), grade = gradeAt(look.grade, { [place]: 1 }, dark), view = { light, angles: lighting, azimuth: azimuthFor(0), place: lightFrom };
     assert.ok(share < 0.85, `${place}: ${share}`);
     const wet = 1 - look.wet.darker * (rain ? 1 : look.wet.night * dark) * 0.75, coat = brightnessOf(shownColour(paintColour(body.coat), [1, 0, 0], { ...view, grade }));
     for (const [what, hex] of grounds) {
       // The ground as light, before the curve; then the mist over it, as in the shader.
       const lit = shownColour(rawColour(hex, wet), [0, 1, 0], view).map((v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
-      const tone = linear(dark ? look.mist.night : look.mist.day), clear = onScreen(lit, grade), misty = onScreen(lit.map((c, i) => c + (tone[i] - c) * share), grade), where = `${what}, ${place}, ${hour}, rain ${rain}`;
+      const tone = place === "compound" ? lit.map((c) => c * look.mist.indoorsLift) : linear(dark ? look.mist.night : look.mist.day), clear = onScreen(lit, grade), misty = onScreen(lit.map((c, i) => c + (tone[i] - c) * share), grade), where = `${what}, ${place}, ${hour}, rain ${rain}`;
       assert.ok(brightnessOf(misty) >= brightnessOf(clear) - 1 && brightnessOf(misty) - coat >= Math.min(40, brightnessOf(clear) - coat), `${where}: the ground goes from ${brightnessOf(clear).toFixed(0)} to ${brightnessOf(misty).toFixed(0)}, the coat has ${coat.toFixed(0)}`);
       // Never paler than dry paving, on which every mark has to stand out anyway: mist asks nothing new of a ring.
       const paving = brightnessOf(shownColour(rawColour((terrain.districtStyles[place] ?? terrain.districtStyles.research).paving[0]), [0, 1, 0], { ...view, grade }));
@@ -98,4 +100,17 @@ test("shade under what stands about is part of the one mesh under the walls, sof
   assert.ok(reach(8, 2) > reach(8, 0) * 1.5, "the stall was turned and its shade was not");
   for (let i = 4; i < 8; i++) assert.equal(uv.getY(i), 0, "it ends in nothing");
   assert.ok(reach(0, 0) < 0.2, "no wider than a bin and a little");
+});
+
+test("the mist of a compound has the colour of its floor by day and by night, and that of the street has its own", () => {
+  const set = [], group = buildArea({ id: 0, width: 3, height: 3, tiles: new Array(9).fill(0), template: 0 }, 0, 0, { look });
+  group.traverse((o) => { if (!o.isMesh || !o.material.vertexColors) return; const s = { ...THREE.ShaderLib.lambert, uniforms: {} }; o.material.onBeforeCompile(s); if (s.uniforms.cityMistOwn) set.push(s); });
+  assert.ok(set.length);
+  group.userData.frame({ tick: 40, focus: { x: 0, z: 0 }, toward: { x: 0, z: 1 }, span: 4, pixel: 0.01, tilt: 0.8 });
+  for (const s of set) assert.equal(s.uniforms.cityMistOwn.value, look.mist.indoorsLift);
+  // The scene lights the floor by the hour, the mist is so many times that light: it can be no other colour.
+  const ground = set.find((s) => /cityLampHere = cityLampLight/.test(s.fragmentShader));
+  assert.match(ground.fragmentShader, /cityMistOwn > 0\.0 \? max\(outgoingLight - diffuseColor\.rgb \* cityLampHere, vec3\(0\.0\)\) \* cityMistOwn : cityMistTone\.rgb/);
+  const street = createCityLook(look); street.frame({ time: 1, dark: 1, wet: 0, rain: 0, focus: { x: 0, z: 0 }, toward: { x: 0, z: 1 }, span: 4, pixel: 0.01 });
+  assert.equal(street.uniforms.cityMistOwn.value, 0);
 });

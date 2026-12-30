@@ -700,6 +700,15 @@ bars there in works and port; a square grating in the middle of each junction; a
 - **Rails** on the crest of some roofs, no higher than they are in from the edge, and along quays, in the water's own cell. **None on ground**: a rail says there is no way, and there is one. Fences are for CE-3.
 - **The rail over the avenue** has two girders with ties, no wider than its train, and lattice posts of 0.08 cell on the kerb line.
 
+## Repairs after the second page audit (2026-12-30)
+
+- **No two things on a roof touch** (`roofroom.js`, `test/roofs_apart.test.js`): tanks, masts, gardens, towers, signs, landmarks, rails, pipes and small things ask for their ground before they are placed. What cannot move comes first. A small thing goes to the
+  nearest free place on its cell, and is left out only where there is none; a piece of rail ends before a tank or a sign. In a garden a thing stands on the grass. A tank and a garden never share a cell, and a mast stands on the tower of its roof, not in it. A new kind of thing needs its size in `SPANS`.
+- **Posts of a rail go down to the roof** (`foot`), through the band where it is drawn: the lowest quality leaves the band out.
+- **Headlights lie on the lines of the road** (`paintTopAt`), which stand up to 0.037 cell over the road between them.
+- **The mist of a compound has no colour of its own** (`look.mist.indoorsLift`): the scene lights the floor by the hour, and the mist is that light a little stronger.
+- **Every hem has a lining**, so that nobody who lies shows a hole.
+
 ## Compounds and yards (BD-3, 2026-12-30; specs/12, Q195)
 
 - **Compounds** (`areashape.js`, `areaPalette.shape`, `test/areashape.test.js`): plates, trays, ducts and hatches on the tops of walls, piers, a ledge, posts at doors, and on the floor joints of slabs, gratings lying flat, a painted lane from the gate, a line round each group of crates. Each plan has
@@ -767,3 +776,12 @@ Page only, `figure.js` and `drawPerson`. Nothing here is told to the page that i
   a compound, where the view says so. **On the street it is not, because the page is not told** (D18), and must not be.
 - Under reduced motion he lies, kneels and turns over at once and his arms keep still.
 - Guarded by `test/poses.test.js`.
+
+### Reduced motion, and the pixel look (page audit, 2026-12-30)
+
+- **Under reduced motion what moves by itself stands still or is left out**: a faulty lamp is lit and stays lit, with its halo, its light on the street and its reflection (`withoutFaults`);
+  streaks of rain, drops and rings in puddles are not drawn, and the ground is as wet as before; litter, steam, mist, leaves and signs stand.
+- **People and cars go on moving.** They are the world, not its decoration: where they are is what he plays by. The title screen is one still picture.
+- It is asked once, when the scene is made (`lessMotion` in `motion.js`). Who changes it in his system loads the page again.
+- **A pass that runs the curve itself keeps the renderer's own out** (`toneMapped: false` in `pixelpass.js`, `NoToneMapping` while `glowpass.js` draws). Else three.js puts a second one into the program, the card refuses it, and the picture is one
+  colour. That is said on the console and nowhere else, so an error on the console turns every gate red (S14), and `npm run smoke` counts the colours at every level and in the pixel look.

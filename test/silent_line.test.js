@@ -58,6 +58,20 @@ test("somebody who asks for much and never reads: the server does not grow, and 
   await until("views for the others", () => other.got.slice(from).filter((m) => m.type === "view").length > 3);
 });
 
+test("asked while his line is behind, he has his answer when it has been read (a slow phone chose no district for good)", async (t) => {
+  const { port } = await hostedServer(t, { FRAMES_PER_SECOND: "0", IDENTITIES_PER_ADDRESS: "0" });
+  const he = await connect(port), { firmId } = he.welcome, welcomes = () => he.got.filter((m) => m.type === "welcome").length;
+  goSilent(he);
+  for (let i = 0; i < 900; i++) he.send({ type: "dropZones" });                  // more than any buffer between the two holds
+  he.send({ type: "hello", token: he.welcome.token });
+  await new Promise((r) => setTimeout(r, 3000));
+  const answered = () => he.got.filter((m) => m.type === "dropZones").length;
+  he.socket.resume();
+  await until("the answer to the last of it", () => welcomes() === 2);
+  assert.equal(he.got.findLast((m) => m.type === "welcome").firmId, firmId);
+  assert.ok(answered() > 0 && answered() < 900, `${answered()} answers: the line was never behind`);
+});
+
 test("a connection that has died: his seat is given up, his Firm gets its grace, and the city sleeps when it should", async (t) => {
   const { port, get } = await hostedServer(t, { PING_SECONDS: "1" });
   const he = await connect(port), rest = await connect(port);

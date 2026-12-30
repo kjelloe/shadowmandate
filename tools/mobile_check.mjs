@@ -319,6 +319,78 @@ async function laterVisit(tools) {
   await everywhere("the end of a season", () => /HAS ENDED/.test(document.getElementById("debrief-terminal").textContent) && !document.getElementById("debrief").hidden);
 }
 
+// What the page audit found (2026-12-30). On a line that stands still the choice of a district does not come: the
+// page says so, asks again and has a way back. A phone that is turned keeps its advice off him and his ring, and
+// what a weapon has to say fits on its button, in both languages. And every shader is compiled, the glow's of the
+// highest level too, where a phone does not begin: a program that the card refuses is on the console (caught.mjs).
+const LOW = [{ width: 844, height: 390 }, { width: 800, height: 450 }];
+async function turnedAndSlow(tools) {
+  const { check } = tools, { server: { proc }, url, newPhone } = await phones(tools);
+  for (const locale of ["en-GB", "nb-NO"]) {
+    const { page, ctx } = await newPhone({ width: 390, height: 844 }, { locale }), fits = async (what) => {
+      const got = await readLayout(page, { tap: TAP_MIN }), wrong = FAULTS.flatMap((k) => got[k].map((x) => `${k}: ${x}`));
+      check(`${what} fits (${locale})`, !wrong.length && !got.sideways, JSON.stringify(wrong));
+    };
+    let held = true, asked = 0;
+    await page.routeWebSocket(/\/ws$/, (line) => {
+      const server = line.connectToServer();
+      line.onMessage((raw) => { if (/"type":"dropZones"/.test(raw)) asked++; server.send(raw); });
+      server.onMessage((raw) => { if (!(held && /^\{"type":"dropZones"/.test(raw))) line.send(raw); });
+    });
+    await page.goto(url, { waitUntil: "networkidle" });
+    await page.waitForFunction(() => window.__smDebug?.firmId !== undefined);
+    await page.tap("#drop-in");
+    const hint = () => page.evaluate(() => document.getElementById("zone-hint").textContent), texts = await page.evaluate(async (l) => (await fetch(`i18n/${l}.json`)).json(), locale === "nb-NO" ? "no" : "en");
+    check(`he is told that the server has been asked (${locale})`, await hint() === texts["dropzone.asking"], await hint());
+    await page.waitForFunction((late) => document.getElementById("zone-hint").textContent === late, texts["dropzone.late"], { timeout: 15000 }).catch(() => {});
+    check(`and that there is no answer yet, while it is asked again (${locale})`, await hint() === texts["dropzone.late"] && asked >= 2, `${await hint()}, asked ${asked} times`);
+    await fits("the choice that does not come");
+    await page.setViewportSize(LOW[0]);
+    await standsStill(page);
+    await fits("the same on its side");
+    await page.tap("#zone-back");
+    check(`there is a way back (${locale})`, await page.isVisible("#splash") && !(await page.isVisible("#dropzone")));
+    await page.tap("#drop-in");
+    held = false;
+    await page.waitForSelector("#zone-districts li", { timeout: 15000 });
+    await fits("the choice that came late");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.tap("#zone-districts li");
+    await page.waitForFunction(() => window.__smDebug.step === "walk", null, { timeout: 60000 });
+
+    const firm = await page.evaluate(() => window.__smDebug.firmId), over = () => page.evaluate(() => {
+      const step = document.getElementById("step"), a = step.getBoundingClientRect(), meets = (b) => b && a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom;
+      return { shown: step.checkVisibility({ visibilityProperty: true }), him: meets(window.__smFigure()), ring: meets(window.__smRing()), at: step.dataset.at };
+    });
+    for (const id of ["walk", "job", "patrol", "compound"]) {
+      await page.evaluate((id) => window.__smAdvise(id), id);
+      const seen = [];
+      for (const size of [...LOW, { width: 844, height: 372 }, { width: 844, height: 366 }, { width: 390, height: 844 }, { width: 640, height: 360 }]) {
+        await page.setViewportSize(size);
+        await standsStill(page);
+        seen.push({ ...size, ...await over() });
+      }
+      check(`turned this way and that, the advice "${id}" lies neither on him nor on his ring (${locale})`, seen.every((s) => !s.shown || (!s.him && !s.ring)) && seen.some((s) => s.shown), JSON.stringify(seen));
+    }
+    await page.evaluate(() => window.__smAdvise(null));
+
+    // One line for its name and one for its state, whatever that is.
+    const linesOf = () => page.evaluate(() => [...document.querySelectorAll("#hand button")].map((b) => { const r = (el) => { const range = document.createRange(); range.selectNodeContents(el); return new Set([...range.getClientRects()].map((q) => Math.round(q.top))).size; }; return { name: b.querySelector(".name").textContent, state: b.querySelector(".state").textContent, lines: r(b.querySelector(".name")) + r(b.querySelector(".state")) }; }));
+    for (const size of LOW) {
+      const all = [];
+      await page.setViewportSize(size);
+      for (const scene of [null, "noCharge", "lastCharge"]) {
+        if (scene) await askFor(proc, scene, firm);
+        await sleep(700);
+        all.push(...await linesOf());
+      }
+      check(`a weapon says its name and its state in two lines at ${size.width}x${size.height} (${locale})`, all.length === 6 && all.every((b) => b.lines === 2), JSON.stringify(all));
+    }
+    if (locale === "en-GB") for (const [level, pixels] of [["high", false], ["medium", false], ["low", false], ["high", true]]) await page.evaluate(([l, p]) => window.__smLook(l, p), [level, pixels]);
+    await ctx.close();
+  }
+}
+
 // Turned away at the door (D79/Q105), in a Norwegian browser on the small phone.
 async function turnedAway(tools) {
   const { url, newPhone } = await phones(tools, 1), { page: first } = await newPhone(SCREENS[1]);
@@ -340,6 +412,7 @@ async function turnedAway(tools) {
 const all = [
   ...runs.map((vp) => ({ name: vp.name, run: (tools) => oneScreen(vp, tools) })),
   { name: "a later visit, on every screen", run: laterVisit },
+  { name: "a line that stands still, a phone that is turned", run: turnedAndSlow },
   { name: "turned away", run: turnedAway },
 ], walks = pick(all, process.env.SCREEN, "SCREEN");
 await claimPort(PORT, "MOBILE_PORT", walks.length);

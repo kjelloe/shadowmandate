@@ -80,6 +80,7 @@ export function hoodPlan({ seed, base, road, plan, decor, facade }, cfg) {
 }
 
 // Rails: along the edges of some roofs, on the crest of their band, and round water, in the water's own cell. { x, y, z, alongX, long, high }.
+// `foot`: how far its posts go down under y, through the band to the roof, since a slow machine draws no band.
 export function railPlan({ seed, size, tile, base, roofs, groundAt }, cfg) {
   const out = [], h = (salt, a, b = 0) => hash2(seed ^ salt, a, b);
   for (const b of base.values()) {
@@ -90,7 +91,7 @@ export function railPlan({ seed, size, tile, base, roofs, groundAt }, cfg) {
       if (kind !== "edge") return;
       const [dx, dz] = FACES[side], [from, to] = dx ? [b.z0, b.z1] : [b.x0, b.x1], ends = dx ? [sides[3], sides[2]] : [sides[1], sides[0]], a = from + (ends[0] === "edge" ? inner : 0), c = to - (ends[1] === "edge" ? inner : 0), wall = dx ? (dx > 0 ? b.x1 : b.x0) : (dz > 0 ? b.z1 : b.z0), at = wall - (dx + dz) * inner;
       // Never higher over the roof than it is in from the edge.
-      out.push({ kind: "roof", b, x: dx ? at : (a + c) / 2, z: dx ? (a + c) / 2 : at, y: b.h + up, alongX: !dx, long: c - a, high: Math.min(cfg.high, inner - up) });
+      out.push({ kind: "roof", b, x: dx ? at : (a + c) / 2, z: dx ? (a + c) / 2 : at, y: b.h + up, alongX: !dx, long: c - a, high: Math.min(cfg.high, inner - up), foot: up });
     });
   }
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {

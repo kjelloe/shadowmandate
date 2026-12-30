@@ -11,13 +11,18 @@
 // A view comes ten times a second for as long as he has a seat. Nothing at all for this many
 // looks, one every two seconds, and the line is dead, whatever the browser believes. Looks
 // are counted and not seconds: a page that was busy or asleep has not listened.
-const LOOK_MS = 2000, QUIET_LOOKS = 5;
+// The first word of a server is a long one, and a slow line may take a while over it.
+const LOOK_MS = 2000, QUIET_LOOKS = 5, FIRST_LOOKS = 15;
+// What he asks for gets an answer or is asked for again: one that is lost would leave him before an empty screen.
+const ASK_AGAIN_MS = 3000, CLAIM_MS = 20000;
 
 export function createRemoteSession({ url }) {
   const listeners = new Set();
   let socket = null;
   let backoff = 500;
-  let claiming = false;  // a recovery code is out, and has no answer yet
+  let claiming = null;   // the clock of a recovery code that is out and has no answer yet
+  let asking = null;     // the clock of the choice of a district, until it is here
+  let seated = false;    // on this connection
   let parked = false;    // another tab has the seat, and nobody asked for it back
 
   const session = {
@@ -46,16 +51,20 @@ export function createRemoteSession({ url }) {
       return true;
     },
 
+    // Until they come or he does not want them any more.
     requestDropZones() {
-      if (socket?.readyState === WebSocket.OPEN) {
-        socket.send(JSON.stringify({ type: "dropZones" }));
-      }
+      const ask = () => { if (seated && socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: "dropZones" })); };
+      session.forgetDropZones();
+      asking = setInterval(ask, ASK_AGAIN_MS);
+      ask();
     },
+    forgetDropZones() { clearInterval(asking); asking = null; },
 
     // Every code gets one answer: the Firm (the page loads again), or "claimRefused".
     // It needs no seat, so somebody who was turned away can use it too.
     claim(code) {
-      claiming = true;
+      clearTimeout(claiming);
+      claiming = setTimeout(() => claimRefused("offline"), CLAIM_MS);
       if (socket?.readyState !== WebSocket.OPEN) return claimRefused("offline");
       socket.send(JSON.stringify({ type: "claim", code }));
     },
@@ -80,7 +89,8 @@ export function createRemoteSession({ url }) {
 
   function claimRefused(reason) {
     if (!claiming) return false;
-    claiming = false;
+    clearTimeout(claiming);
+    claiming = null;
     emit([{ type: "claimRefused", reason }]);
     return true;
   }
@@ -95,12 +105,12 @@ export function createRemoteSession({ url }) {
   }
 
   let quiet = 0, watch = null;
-  function listenFor(mine) {
+  function listenFor(mine, looks = QUIET_LOOKS) {
     clearInterval(watch);
     quiet = 0;
     watch = setInterval(() => {
       quiet += 1;
-      if (quiet < QUIET_LOOKS) return;
+      if (quiet < looks) return;
       // Its own "close" can take minutes when nobody answers.
       mine.close();
       gone(mine);
@@ -110,6 +120,7 @@ export function createRemoteSession({ url }) {
   function gone(mine) {
     if (mine !== socket) return;
     socket = null;
+    seated = false;
     clearInterval(watch);
     session.connected = false;
     claimRefused("offline");
@@ -124,6 +135,8 @@ export function createRemoteSession({ url }) {
 
   function connect() {
     const mine = socket = new WebSocket(url);
+    seated = false;
+    listenFor(mine, FIRST_LOOKS);
     mine.addEventListener("open", () => {
       session.connected = true;
       mine.send(JSON.stringify({ type: "hello", token: localStorage.getItem("sm.token") }));
@@ -138,6 +151,7 @@ export function createRemoteSession({ url }) {
           backoff = 500;               // not when it opens: a server may open and refuse
           session.elsewhere = false;
           session.lost = false;
+          seated = true;
           listenFor(mine);
           noteFirm(msg);
           session.firmId = msg.firmId;
@@ -162,6 +176,7 @@ export function createRemoteSession({ url }) {
           emit([{ type: "debriefReady" }]);
           break;
         case "dropZones":
+          session.forgetDropZones();
           session.dropZones = msg.zones;
           session.autoZone = msg.auto;
           session.tiles = msg.tiles;
@@ -190,6 +205,8 @@ export function createRemoteSession({ url }) {
           location.reload();
           break;
         case "error":
+          session.forgetDropZones();
+          if (!seated) clearInterval(watch);       // turned away: nothing more will come, and he can read why
           if (msg.reason === "seat_taken") {
             parked = session.elsewhere = true;
             emit([{ type: "seatTaken" }]);

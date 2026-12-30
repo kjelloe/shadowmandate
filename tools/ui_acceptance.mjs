@@ -88,7 +88,7 @@ async function playerOn({ check, fail, atEnd, index }, { steps = false } = {}) {
     const b = document.querySelector(`#hand [data-item="${i}"]`);
     const a = window.__smView.agents.find((x) => x.state === 1);
     return { shown: !!b && !document.getElementById("hand").hidden, pressed: b?.getAttribute("aria-pressed"),
-      text: b?.textContent, drawn: a?.drawn, waits: a?.itemReadyIn, protectedTicks: a?.protectedTicks,
+      text: b?.textContent, spoken: b?.getAttribute("aria-label"), drawn: a?.drawn, waits: a?.itemReadyIn, protectedTicks: a?.protectedTicks,
       shield: document.getElementById("protection").hidden ? "" : document.getElementById("protection").textContent };
   }, slot, "read the hand");
   const pressHand = (slot) => evalT((i) => document.querySelector(`#hand [data-item="${i}"]`).click(), slot, "press the hand");
@@ -449,7 +449,7 @@ async function aWeapon(tools) {
   const SUPPRESSED = /^(SILENCED|SAW YOU COMING|Hands busy: wait a moment|Nobody is there|Too far away|Protected: cannot be attacked now)$/;
   const WARN = /protected for \d+ s/i;
   let h = await until(() => hand(DISRUPTOR), (x) => x.shown);
-  check("the hand shows a button per item, by name and state", h.shown && /disruptor.*holstered/i.test(h.text ?? ""), JSON.stringify(h));
+  check("the hand shows a button per item, by name and state", h.shown && /^disruptor\s*\d\/\d$/i.test(h.text ?? "") && /^disruptor, holstered/i.test(h.spoken ?? ""), JSON.stringify(h));
   check("landing protection is on screen and counts in seconds", /\d+ s/i.test(h.shield) && h.protectedTicks > 0, JSON.stringify(h));
 
   const radarFull = await radarWidth();
@@ -483,20 +483,20 @@ async function aWeapon(tools) {
     h.drawn === 0 && h.pressed === "false" && marksLeft === 0 && radarAgain === radarFull, JSON.stringify({ h, marksLeft, radarAgain }));
 
   // --- the disruptor runs out (D95) ---------------------------------------
-  const charge = () => evalT(() => ({ text: document.querySelector('#hand [data-item="1"]').innerText.replace(/\s+/g, " "), over: [...document.querySelectorAll("#over-view .aim")].filter((e) => !e.hidden).map((e) => e.textContent) }), undefined, "read the charges");
+  const charge = () => evalT(() => ({ text: document.querySelector('#hand [data-item="1"]').innerText.replace(/\s+/g, " "), spoken: document.querySelector('#hand [data-item="1"]').getAttribute("aria-label"), over: [...document.querySelectorAll("#over-view .aim")].filter((e) => !e.hidden).map((e) => e.textContent) }), undefined, "read the charges");
   const tapPatrol = () => evalT(() => {
     const t = window.__smAims()[0], r = document.getElementById("view").getBoundingClientRect(), at = { clientX: r.left + t?.sx, clientY: r.top + t?.sy };
     if (t) document.getElementById("view").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, pointerType: "mouse", ...at }));
   }, undefined, "tap the patrol");
   const full = await charge();
-  check("a disruptor says what it holds", /holstered (\d+)\/\1$/i.test(full.text), JSON.stringify(full));
+  check("a disruptor says what it holds", / (\d+)\/\1$/.test(full.text) && /holstered (\d+)\/\1$/i.test(full.spoken), JSON.stringify(full));
   await askFor(server.proc, "lastCharge", await evalT(() => window.__smDebug.firmId, undefined, "his Firm"));
   await pressHand(DISRUPTOR);
   const last = await until(charge, (x) => / 1\/\d/.test(x.text) && x.over.includes("STUN"));
   check("and after a shot what is left, and when the next one is back", / 1\/\d, \d+ s$/i.test(last.text) && last.over.includes("STUN"), JSON.stringify(last));
   await tapPatrol();
-  const out = await until(charge, (x) => /empty/i.test(x.text) && x.over.includes("EMPTY"));
-  check("with the last one gone the button and the mark say that it is empty, and for how long", /empty, \d+ s$/i.test(out.text) && out.over.includes("EMPTY"), JSON.stringify(out));
+  const out = await until(charge, (x) => /empty/i.test(x.spoken) && x.over.includes("EMPTY"));
+  check("with the last one gone the button and the mark say that it is empty, and for how long", / 0\/\d, \d+ s$/.test(out.text) && /empty, \d+ s$/i.test(out.spoken) && out.over.includes("EMPTY"), JSON.stringify(out));
   await sleep(2500 * (Number(process.env.TICK_MS ?? 150) / 100));      // its own two seconds, which would be refused as busy hands
   await tapPatrol();
   const none = await until(toasts, (x) => x.some((s) => /disruptor is empty/i.test(s)));

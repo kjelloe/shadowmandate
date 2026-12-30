@@ -103,3 +103,14 @@ test("what a runtime tint may touch is still one colour's business: the band of 
   const agent = buildProcedural("agent"); setHeld(agent, 3);
   assert.ok(jointOf(agent, "armRaised").visible && !jointOf(agent, "armDown").visible);
 });
+
+test("whoever lies with his feet to the camera shows the lining of his coat, no hole; and he keeps to a thousand triangles", () => {
+  for (const kind of KINDS) {
+    const figure = buildProcedural(kind), cloth = faces(jointOf(figure, "skirt")).filter((f) => !f.dark), { min, max } = boxOf(cloth), foot = cloth.filter((f) => f.turned.y < -0.99 && f.at.every((p) => p.y < min.y + 0.05));
+    // The hem is an octagon.
+    const whole = 0.78 * (max.x - min.x) * (max.z - min.z), closed = foot.reduce((a, f) => a + f.area, 0);
+    assert.ok(closed > 0.8 * whole, `${kind}: ${(100 * closed / whole).toFixed(0)}% of the hem is closed`);
+    for (const f of foot) assert.ok(f.shade > RIM * 2, `${kind}: a lining as dark as the hole`);
+    assert.ok(countTriangles(figure) <= 1000, `${kind}: ${countTriangles(figure)}`);
+  }
+});

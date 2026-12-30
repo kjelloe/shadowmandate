@@ -60,7 +60,10 @@ function fatal(where, err) {
 }
 window.addEventListener("error", (e) => fatal("uncaught", e.error ?? e.message));
 window.addEventListener("unhandledrejection", (e) => fatal("promise", e.reason));
+// Out of the choice of a district by whatever way: nobody waits for it any more, and it does not land him.
+const leaveZones = () => { clearInterval(zoneTimer); clearTimeout(zonesLate); session.forgetDropZones(); zonesAsked = landingAsked = false; };
 const show = (id) => {
+  if (id !== "dropzone" && !$("#dropzone").hidden) leaveZones();
   for (const s of document.querySelectorAll(".screen")) s.hidden = s.id !== id;
   $("#app").dataset.screen = id;
   arrange();
@@ -148,7 +151,7 @@ function arrange() {
   arrowMiddle = { x: innerWidth / 2 + at.x, y: innerHeight / 2 + at.y };
   hudReadAt = pageReadAt = 0;
 }
-window.addEventListener("resize", () => { arrange(); printHints(); });
+window.addEventListener("resize", () => { arrange(); printHints(); requestAnimationFrame(() => placeStep()); });
 
 const session = createRemoteSession({
   url: `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`,
@@ -250,8 +253,17 @@ $("#claim-form").addEventListener("submit", (ev) => {
 // ── The connection ────────────────────────────────────────────────────────
 // Lost: the picture stands still, and the page says why and what it means for him. It
 // comes back by itself (session.js), and nothing is put away meanwhile.
-let wasLost = false, zonesAsked = false;
-function askForZones() { zonesAsked = true; session.requestDropZones(); }
+let wasLost = false, zonesAsked = false, landingAsked = false, zonesLate = null;
+// The page asks until the answer is there (session.js), and says so. What was here is of another moment.
+function askForZones() {
+  zonesAsked = true; landingAsked = false;
+  clearInterval(zoneTimer); clearTimeout(zonesLate);
+  $("#dropzone").classList.add("waiting");
+  $("#zone-districts").textContent = "";
+  $("#zone-hint").textContent = t("dropzone.asking");
+  zonesLate = setTimeout(() => { $("#zone-hint").textContent = t("dropzone.late"); }, 6000);
+  session.requestDropZones();
+}
 function showConnection(s) {
   const lost = s.lost && !s.elsewhere;
   if (lost === wasLost) return;
@@ -261,8 +273,9 @@ function showConnection(s) {
   if (!lost && !$("#world").hidden) addToast(t("offline.back"));
   if ($("#dropzone").hidden) return;
   // The choice that he was given is of another moment, and the clock would run out on nobody.
-  clearInterval(zoneTimer);
-  if (lost) $("#zone-hint").textContent = t("offline.short"); else askForZones();
+  if (!lost) return askForZones();
+  clearInterval(zoneTimer); clearTimeout(zonesLate);
+  $("#zone-hint").textContent = t("offline.short");
 }
 // A splash that is left open hears nothing from a city that sleeps, so it looks for itself.
 function sayNewEra() {
@@ -301,10 +314,10 @@ session.onChange((s, events) => {
   // Turned away at the door: there is no view, so there is only the splash to say it on.
   const refusal = (events ?? []).find((e) => e.type === "serverError");
   if (s.view) door = null; else if (refusal) door = refusal.reason;
-  if (s.view && refusal && !$("#dropzone").hidden && zonesAsked) { sentBack = refusal.reason; show("splash"); }
+  if (s.view && refusal && !$("#dropzone").hidden && (zonesAsked || landingAsked)) { sentBack = refusal.reason; show("splash"); }
   // He could not land where he chose: a toast would be said over a city he is not in.
   const noLanding = (events ?? []).find((e) => e.type === "rejected");
-  if (noLanding && !$("#dropzone").hidden) { sentBack = noLanding.reason; clearInterval(zoneTimer); show("splash"); }
+  if (noLanding && !$("#dropzone").hidden) { sentBack = noLanding.reason; show("splash"); }
   sayRefused();
   sayNewEra();
   answered();
@@ -412,6 +425,16 @@ session.onChange((s, events) => {
   // timeout even at 640x360. Draw once more after freezing so the LAST frame
   // is current, then hold it.
   window.__smFreeze = (on) => { window.__smFrozen = !!on; };
+  // For the gate: one picture on this level of quality (null: chosen by itself), in pixels or not, and how many
+  // colours there are in it. Read in the same breath, because the canvas keeps nothing after a frame.
+  window.__smLook = (level, pixels) => {
+    renderer.setQuality(level); renderer.setPixelLook(pixels); renderer.draw(lastView);
+    const small = Object.assign(document.createElement("canvas"), { width: 160, height: 90 }), ctx = small.getContext("2d");
+    ctx.drawImage($("#view"), 0, 0, 160, 90);
+    const { data } = ctx.getImageData(0, 0, 160, 90), seen = new Set();
+    for (let i = 0; i < data.length; i += 4) seen.add((data[i] >> 3 << 10) | (data[i + 1] >> 3 << 5) | (data[i + 2] >> 3));
+    return seen.size;
+  };
   // Camera state for the browser gate: "the view rotated" and "the camera
   // stopped following" are both invisible in the DOM and unreadable from a
   // SwiftShader screenshot.
@@ -431,6 +454,8 @@ session.onChange((s, events) => {
     const half = (at.feet.sy - at.head.sy) * 0.4;
     return { left: at.feet.sx - half, right: at.feet.sx + half, top: at.head.sy, bottom: at.feet.sy };
   };
+  // And his ring, all of it.
+  window.__smRing = () => { const own = ownAgent(lastView); return (own && !lastView.inside && renderer?.ringOnScreen(`agent:${own.id}`)) || null; };
   // CF-9: the mark of the arrow keys, or the target that Tab has chosen.
   window.__smMark = () => {
     if (chosen) { const a = overlayNow().aims.find((x) => x.at === chosen); return a ? { target: chosen, sx: a.sx, sy: a.sy } : null; }
@@ -611,7 +636,14 @@ function renderStances() {
 // Buttons are built once and only their text changes: a button that is replaced
 // between mousedown and mouseup never gets its click (playtest 5).
 const handButtons = new Map();
-function handState({ stateKey, seconds, charge }) {
+// Where the left stack is as narrow as three thumbs a weapon has one line for its state: that it is in his hand is on the button already.
+const tightHand = matchMedia("(max-height: 480px), (max-width: 899px) and (orientation: landscape)");
+function handState({ stateKey, seconds, charge }, tight) {
+  if (tight) {
+    if (stateKey === "hand.busy") return t("hand.busyShort", seconds);
+    if (stateKey === "hand.empty" || stateKey === "hand.loading") return t("hand.loading", charge.left, charge.of, charge.seconds);
+    if (charge) return t("hand.holdsShort", charge.left, charge.of);
+  }
   if (stateKey === "hand.empty") return t(stateKey, charge.seconds);
   if (stateKey === "hand.loading") return t(stateKey, charge.left, charge.of, charge.seconds);
   return charge && stateKey !== "hand.busy" ? t("hand.holds", t(stateKey), charge.left, charge.of) : t(stateKey, seconds);
@@ -637,8 +669,9 @@ function renderHand(view) {
       printKeys();
     }
     const { b, state, bar } = handButtons.get(row.slot);
-    const text = handState(row);
+    const text = handState(row, tightHand.matches), spoken = `${b.querySelector(".name").textContent}, ${handState(row, false)}`;
     if (state.textContent !== text) state.textContent = text;
+    if (b.getAttribute("aria-label") !== spoken) b.setAttribute("aria-label", spoken);      // in whole words, however short it is written
     b.setAttribute("aria-pressed", String(row.drawn));
     bar.style.width = `${Math.round(row.busy * 100)}%`;
   }
@@ -710,7 +743,7 @@ function placeStep(targets = null) {
     el.dataset.at = place;
     $("#dock").style.setProperty("--step-high", `${el.offsetHeight + 6}px`);
     // The messages stand on it when it is at the bottom, and may then stand on him.
-    return [el, ...document.querySelectorAll(".toast")].flatMap((x) => (x === el ? [him, ...people, ...others.map(boxOf)] : [him]).filter(Boolean).map((b) => [boxOf(x), b]));
+    return [el, ...document.querySelectorAll(".toast")].flatMap((x) => (x === el ? [him, window.__smRing?.(), ...people, ...others.map(boxOf)] : [him]).filter(Boolean).map((b) => [boxOf(x), b]));
   });
   stepHasRoom = at !== null;
   el.dataset.at = at ?? "low";
@@ -2040,17 +2073,22 @@ $("#city-tabs").addEventListener("keydown", (ev) => {
 let zoneTimer = null;
 $("#drop-in").addEventListener("click", () => {
   sentBack = null;
-  askForZones();
   show("dropzone");
+  askForZones();
 });
+$("#zone-back").addEventListener("click", () => show("splash"));
 
 function deployAt(zone) {
   if (!zone) return;
   clearInterval(zoneTimer);
+  landingAsked = true;
+  $("#zone-hint").textContent = t("dropzone.landing");
   session.send({ type: 10, firmId: session.firmId, cellX: zone.cellX, cellY: zone.cellY });
 }
 
 function showZonePicker() {
+  clearTimeout(zonesLate);
+  $("#dropzone").classList.remove("waiting");
   const canvas = $("#zone-map");
   const ctx = canvas.getContext("2d");
   const size = session.view?.size ?? 64;

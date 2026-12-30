@@ -54,6 +54,13 @@ export function fadeTexture(share, n = 32) {
 // Strongest in the middle of a disc, gone at its rim.
 export const softDisc = () => fadeTexture((u, v) => 1 - 4 * ((u - 0.5) ** 2 + (v - 0.5) ** 2));
 
+// For whoever wants less motion: a faulty lamp is one that is lit. What it blinked were its head, its halo, its
+// reflection and its light on the street, all by its `state` (roadFeatures).
+export function withoutFaults(tokens) {
+  const { road } = tokens.terrain;
+  return { ...tokens, terrain: { ...tokens.terrain, road: { ...road, litShare: road.litShare + road.blinkShare, blinkShare: 0 } } };
+}
+
 export function setTerrainTokens(terrain) {
   if (!terrain) {
     COLOUR = null; WALLS = null;
@@ -588,7 +595,30 @@ export function blockMassing(tiles, size, seed, districts = null) {
     // probe read; a carved block is honestly "mixed".
     region.template = region.parcels.length === 1 ? region.parcels[0].template : "mixed";
   }
-  return { regions, instances, decor };
+  return { regions, instances, decor: withRoom(decor, instances, size) };
+}
+
+// A tower or a stack on a roof leaves no garden and no tank its ground; a mast stands on top of the tower, its tip as high as before.
+// And where there is a tank there is no garden.
+function withRoom(decor, instances, size) {
+  const base = new Map(), above = new Map(), tanks = new Set();
+  for (const b of instances) if (!b.sub) base.set(b.y * size + b.x, b); else above.set(b.y * size + b.x, [...(above.get(b.y * size + b.x) ?? []), b]);
+  for (const d of decor) if (d.kind === "tank") tanks.add(d.y * size + d.x);
+  const out = [];
+  for (const d of decor) {
+    const key = d.y * size + d.x, b = base.get(key);
+    if (d.kind === "garden" ? above.has(key) || tanks.has(key) : false) continue;
+    if (ROOF_ROUND[d.kind] && above.has(key)) {
+      const [x, z] = roundOnRoof(d, b), half = ROOF_ROUND[d.kind][2] || 0.025, under = above.get(key).filter((s) => x + half > s.x0 && x - half < s.x1 && z + half > s.z0 && z - half < s.z1);
+      if (under.length) {
+        const top = Math.max(...under.map((s) => (s.lift ?? 0) + s.h)), left = d.kind === "mast" ? d.top + d.h - top : 0;
+        if (left >= 0.1) out.push({ ...d, top, h: left });
+        continue;
+      }
+    }
+    out.push(d);
+  }
+  return out;
 }
 
 // One window sheet and material per district style, so an industrial facade can
@@ -673,6 +703,13 @@ export function keptIn(b, x, z, half) {
   const keep = (FACADE.roofKeep ?? 0) + half, within = (v, lo, hi) => (lo + keep > hi - keep ? (lo + hi) / 2 : Math.max(lo + keep, Math.min(hi - keep, v)));
   return [within(x, b.x0, b.x1), within(z, b.z0, b.z1)];
 }
+// Where on its cell a mast and a tank stand, and half of what they take; and the ground of a garden, GARDEN_H high.
+export const ROOF_ROUND = { mast: [0.68, 0.36, 0], tank: [0.3, 0.66, 0.09] }, GARDEN_H = 0.05;
+export const roundOnRoof = (d, b) => { const [x, z, half] = ROOF_ROUND[d.kind]; return keptIn(b, d.x + x, d.y + z, half); };
+export function gardenBox(b) {
+  const half = (lo, hi) => Math.min(0.29, (hi - lo) / 2 - (FACADE.roofKeep ?? 0)), [hx, hz, x, z] = [half(b.x0, b.x1), half(b.z0, b.z1), (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2];
+  return { x0: x - hx, x1: x + hx, z0: z - hz, z1: z + hz };
+}
 
 // The facade kit (specs/10, 4.2). From below: a plinth without windows, storeys
 // of one window row each, a ledge under every third, a parapet. Windows are
@@ -751,8 +788,8 @@ export function buildBlocks(tiles, size, seed, districts = null) {
     if (!kinds.has(d.kind)) kinds.set(d.kind, []);
     kinds.get(d.kind).push(d);
   }
-  // What stands on a roof keeps clear of the band along its edges (relief.js), `half` of its own beside that.
-  const onRoof = (d, x, z, half) => keptIn(baseAt.get(d.y * size + d.x), d.x + x, d.y + z, half);
+  // What stands on a roof keeps clear of the band along its edges (relief.js).
+  const onRoof = (d) => roundOnRoof(d, baseAt.get(d.y * size + d.x));
   // Balconies expand to one slab per floor before instancing.
   const balconies = [];
   for (const b of kinds.get("balcony") ?? []) {
@@ -774,7 +811,7 @@ export function buildBlocks(tiles, size, seed, districts = null) {
         masts.length);
       for (let i = 0; i < masts.length; i++) {
         const d = masts[i];
-        const [mx, mz] = onRoof(d, 0.68, 0.36, 0);
+        const [mx, mz] = onRoof(d);
         put(mast, i, mx, d.top + d.h / 2, mz, 1, d.h, 1);
         put(tip, i, mx, d.top + d.h + 0.02, mz);
       }
@@ -787,7 +824,7 @@ export function buildBlocks(tiles, size, seed, districts = null) {
         new THREE.CylinderGeometry(0.09, 0.09, 0.14, 7), lambert(ROOF_DECOR.tank), tanks.length);
       for (let i = 0; i < tanks.length; i++) {
         const d = tanks[i];
-        const [tx, tz] = onRoof(d, 0.3, 0.66, 0.09);
+        const [tx, tz] = onRoof(d);
         put(tank, i, tx, d.top + 0.07, tz);
       }
       tank.instanceMatrix.needsUpdate = true;
@@ -800,11 +837,11 @@ export function buildBlocks(tiles, size, seed, districts = null) {
       ?? DISTRICT_STYLES?.residential?.garden;
     if (hex) {
       const garden = new THREE.InstancedMesh(
-        new THREE.BoxGeometry(0.58, 0.05, 0.58), lambert(hex), gardens.length);
+        new THREE.BoxGeometry(1, GARDEN_H, 1), lambert(hex), gardens.length);
       for (let i = 0; i < gardens.length; i++) {
         const d = gardens[i];
-        const b = baseAt.get(d.y * size + d.x), wide = (lo, hi) => Math.min(1, (hi - lo - 2 * (FACADE.roofKeep ?? 0)) / 0.58);
-        put(garden, i, (b.x0 + b.x1) / 2, d.top + 0.025, (b.z0 + b.z1) / 2, wide(b.x0, b.x1), 1, wide(b.z0, b.z1));
+        const g = gardenBox(baseAt.get(d.y * size + d.x));
+        put(garden, i, (g.x0 + g.x1) / 2, d.top + GARDEN_H / 2, (g.z0 + g.z1) / 2, g.x1 - g.x0, 1, g.z1 - g.z0);
       }
       garden.instanceMatrix.needsUpdate = true;
       group.add(garden);
@@ -1160,6 +1197,7 @@ export function buildClutter(tiles, size, seed, built = []) {
 
 export const STREET_TILE = 1;
 export const TRANSIT_TILE = 6;
+const lineHeight = (t) => (t === TRANSIT_TILE ? 0.062 : 0.042);   // above the relief
 // Sidewalk width in cell units. Sized by the D60 ruling: the agent walks it
 // alongside three OTHERS — four 8x-scaled figures abreast (4 x 0.4 x 0.125).
 export const SIDEWALK_W = 0.2;
@@ -1211,7 +1249,7 @@ function roadCell(tiles, size, seed, road, x, y) {
   const ew = isRoad(tiles, size, x - 1, y) || isRoad(tiles, size, x + 1, y);
   const ns = isRoad(tiles, size, x, y - 1) || isRoad(tiles, size, x, y + 1);
   const axis = ew && !ns ? 0 : ns && !ew ? 1 : -1;
-  const yLift = t === TRANSIT_TILE ? 0.062 : 0.042;   // above the relief
+  const yLift = lineHeight(t);
 
   // Sidewalks hug every edge that faces off the road — intersections
   // included, which is what keeps the kerb line continuous around
@@ -1510,6 +1548,12 @@ function lawnHeightAt(lawn, u, v) {
   const grass = t >= s ? h00 + (h01 - h00) * t + (h11 - h01) * s
     : h00 + (h10 - h00) * s + (h11 - h10) * t;
   return lawn.hasPath && Math.abs(v - 0.5) <= PATH_HALF ? Math.max(grass, lawn.path) : grass;
+}
+
+// The top of the lines and stripes of the road round (px, pz): between them the ground lies lower. Light that falls on a road lies on this.
+export function paintTopAt({ tiles, size }, px, pz) {
+  const t = tiles[Math.max(0, Math.min(size - 1, Math.floor(pz))) * size + Math.max(0, Math.min(size - 1, Math.floor(px)))];
+  return t === STREET_TILE || t === TRANSIT_TILE ? lineHeight(t) + PAINT_THICK / 2 : 0;
 }
 
 // The height of the topmost drawn ground at (px, pz), in cells.

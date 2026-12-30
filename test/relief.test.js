@@ -6,7 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
-import { blockMassing, buildBlocks, buildGround, roadFeatures, setTerrainTokens, createSurface, surfaceHeightAt, hash2, baysOn, paintOf, SETBACK, TRAIT_STYLES, DARK_UV } from "../client/js/terrain3d.js";
+import { blockMassing, buildBlocks, buildGround, roadFeatures, setTerrainTokens, createSurface, surfaceHeightAt, hash2, baysOn, paintOf, SETBACK, TRAIT_STYLES, DARK_UV, GARDEN_H } from "../client/js/terrain3d.js";
 import { dressingPlan, buildDressing, SPANS } from "../client/js/dressing.js";
 import { roofPlan, roofRelief, wallRelief, hungOn, plinths, leftOf, addRelief, showRelief, deckOver, DECK, FACES, RIDGED } from "../client/js/relief.js";
 import { hidesStreet } from "../client/js/signage.js";
@@ -159,9 +159,9 @@ test("what stands on a roof stands on its relief: over the ridges on a plinth, a
         continue;
       }
       things++;
-      const rise = deckOver(r, b, size, plan.pads);
+      const garden = blocks.decor.some((d) => d.kind === "garden" && d.x === b.x && d.y === b.y), rise = garden ? GARDEN_H : deckOver(r, b, size, plan.pads);
       assert.ok(Math.abs(t.y - b.h - rise) < EPS, `${t.kind} at ${(t.y - b.h).toFixed(3)} over a roof that is ${rise} high`);
-      assert.equal(Boolean(t.plinth), rise > 0); if (rise) { lifted++; assert.equal(t.plinth[1], rise); }
+      assert.equal(Boolean(t.plinth), rise > 0 && !garden); if (t.plinth) { lifted++; assert.equal(t.plinth[1], rise); }
       const [w, d] = SPANS[t.kind], across = Math.abs(Math.sin(t.turn)) > 0.5, [hx, hz] = across ? [d, w] : [w, d];
       [[b.x1 - t.x, hx, 0], [t.x - b.x0, hx, 1], [b.z1 - t.z, hz, 2], [t.z - b.z0, hz, 3]].forEach(([far, half, s]) => { if (r.inset[s]) assert.ok(far >= r.inset[s] + half - EPS, `${t.kind} stands in the band`); });
     }

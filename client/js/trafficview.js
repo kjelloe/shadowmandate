@@ -8,7 +8,7 @@
 import * as THREE from "three";
 import { buildProcedural } from "./asset_factory.js";
 import { resolveVisual } from "./asset_resolver.js";
-import { hexRgb } from "./terrain3d.js";
+import { hexRgb, paintTopAt } from "./terrain3d.js";
 import { transitLanes } from "./models.js";
 import { trafficRounds, trafficFleet, carAt, trainAt, TRAIN } from "./traffic.js";
 import { bakeStill } from "./bake.js";
@@ -111,7 +111,8 @@ export function createTrafficView({ tiles, size, seed, tokens, manifest, patch, 
           glow.push(c.x - sx * h + ox, y + 0.005, c.z - sz * h + oz, body.taillight, red, T.tail.radius);
         }
         const pool = h + T.head.reach * 0.85;
-        glow.push(c.x + sx * pool, ground + 0.008, c.z + sz * pool, body.headlight, T.head.pool * dark, 0.13, T.head.reach, c.heading, { flat: true });
+        // Over the stripes and lines it falls on, or they would lie in it dark.
+        glow.push(c.x + sx * pool, Math.max(ground + 0.008, paintTopAt({ tiles, size }, c.x + sx * h, c.z + sz * h) + 0.003), c.z + sz * pool, body.headlight, T.head.pool * dark, 0.13, T.head.reach, c.heading, { flat: true });
         if (wet > 0.05 && dark > 0.05) {
           // His lamps in the wet road, drawn out toward the camera wherever he drives.
           const { long, wide, share } = T.wet, turned = Math.atan2(toward.x, toward.z), off = y - ground + long * 0.3;

@@ -557,12 +557,13 @@ button.refused { border-color: var(--burn); box-shadow: 0 0 0 1px var(--burn); a
 #objective-arrow { position: absolute; left: 50%; top: 50%; width: 0; height: 0;
   pointer-events: none; }
 /* Half of its height up, so that its middle is where it is put and turned about. */
+#objective-arrow { --way: #7FD0CB; }       /* the teal of the page, paler: 4.5:1 and more on its plate, whatever lies under that */
 #objective-arrow span { position: absolute; top: -7px; display: block; width: 0; height: 0;
-  border-left: 11px solid var(--teal); border-top: 7px solid transparent;
+  border-left: 11px solid var(--way); border-top: 7px solid transparent;
   border-bottom: 7px solid transparent; transform-origin: 0 50%;
-  filter: drop-shadow(0 0 3px rgba(83,214,198,.7)); }
-#objective-distance { position: absolute; color: var(--teal); font-size: .72rem; white-space: nowrap; text-transform: none; letter-spacing: 0;
-  transform: translate(-50%, -50%); text-shadow: 0 0 4px #0F1114; }
+  filter: drop-shadow(1px 0 0 #0F1114) drop-shadow(-1px 0 0 #0F1114) drop-shadow(0 1px 0 #0F1114) drop-shadow(0 -1px 0 #0F1114); }
+#objective-distance { position: absolute; color: var(--way); font-size: .72rem; white-space: nowrap; text-transform: none; letter-spacing: 0;
+  transform: translate(-50%, -50%); background: rgba(15,17,20,.86); padding: .05rem .3rem; border-radius: 3px; }
 
 /* The building overlay. The portrait is the D38 joke made visible — you should
    be able to see the moustache you paid for. */
@@ -600,8 +601,10 @@ button.refused { border-color: var(--burn); box-shadow: 0 0 0 1px var(--burn); a
 #zone-layout { display: flex; gap: .7rem 1rem; align-items: flex-start; justify-content: center; min-height: 0; }
 #zone-map { width: min(62vw, 512px, calc(100vh - 11rem)); height: auto; flex: none; border: 1px solid var(--line);
   border-radius: 5px; cursor: crosshair; }
-#zone-districts { list-style: none; margin: 0; padding: 2px; min-width: 15rem; overflow-y: auto; }
-#zone-side { max-width: 20rem; }
+#zone-districts { list-style: none; margin: 0; padding: 2px; min-width: 15rem; overflow-y: auto; min-height: 0; flex: 0 1 auto; }
+#zone-side { max-width: 20rem; display: flex; flex-direction: column; min-height: 0; align-self: stretch; }
+#zone-back { flex: none; margin-top: .5rem; }
+#dropzone.waiting :is(#zone-map, #zone-near) { visibility: hidden; }
 #zone-near { margin: .3rem 0 0; font-size: .74rem; line-height: 1.3; color: var(--dim); }
 @media (orientation: portrait) {
   #zone-layout { flex-direction: column; align-items: center; }

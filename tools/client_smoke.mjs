@@ -76,7 +76,6 @@ async function main() {
     const errors = [], context = await browser.newContext({ viewport: { width: 640, height: 360 } });
     await watchErrors(context, (what) => errors.push(what));
     const page = await context.newPage();
-    page.on("console", (m) => { if (m.type() === "error") errors.push(`console.error: ${m.text()}`); });
     page.on("requestfailed", (r) => errors.push(`404/failed: ${r.url()}`));
 
     page.setDefaultTimeout(8000);   // a buried button should fail fast, not after 30s
@@ -159,6 +158,15 @@ async function main() {
       }
       const agent = await page.evaluate(() => window.__smDebug.agent);
       if (!agent) failures.push("no own agent in the view after drop-in");
+
+      // Every way to draw the city, with a look at the picture: a program that the card refuses leaves an even
+      // surface behind, as the pixel look did after the curve came in.
+      const looks = [["the highest level", "high", false], ["the middle one", "medium", false], ["the lowest", "low", false], ["the pixel look", "high", true]];
+      for (const [name, level, pixels] of looks) {
+        const colours = await page.evaluate(([level, pixels]) => window.__smLook(level, pixels), [level, pixels]);
+        if (!(colours > 60)) failures.push(`${name} shows no city: ${colours} colours in the picture`);
+      }
+      await page.evaluate(() => window.__smLook(null, false));
     }
 
     if (errors.length) failures.push(`runtime errors — ${errors.join(" | ")}`);

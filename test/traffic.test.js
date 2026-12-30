@@ -9,6 +9,9 @@ import assert from "node:assert/strict";
 import { Vector3 } from "three";
 import { trafficRounds, trafficFleet, carAt, trainAt, LANE, CYCLE, TRAIN } from "../client/js/traffic.js";
 import { transitLanes } from "../client/js/models.js";
+import { createTrafficView } from "../client/js/trafficview.js";
+import { createSurface, roadFeatures, setTerrainTokens, surfaceHeightAt } from "../client/js/terrain3d.js";
+import { setStyleTokens } from "../client/js/asset_factory.js";
 import { makeWorld } from "./helpers.js";
 import { json, openScene, operative, streetView, at } from "./feel_scene.js";
 
@@ -167,4 +170,32 @@ test("SCENE: on a tall phone every car inside the picture is drawn", async () =>
     inside += wanted;
   }
   assert.ok(inside > 20, "hardly a car to look at");
+});
+
+test("headlights fall on the stripes and lines of the road, not under them", () => {
+  setStyleTokens(tokens); setTerrainTokens(tokens.terrain);
+  let stripes = 0, highest = 0;
+  for (const { tiles, size, seed } of CITY) {
+    const surface = createSurface(tiles, size, seed, null), groundAt = (x, z) => surfaceHeightAt(surface, x, z), manifest = json("client/assets/metadata/asset_manifest.json");
+    const view = createTrafficView({ tiles, size, seed, tokens, manifest }), { reach } = tokens.traffic.head, none = { push() {} };
+    const lines = new Map();
+    for (const m of roadFeatures(tiles, size, seed, tokens.terrain.road).markings) { const key = m.y * size + m.x; if (!lines.has(key)) lines.set(key, []); lines.get(key).push([m.x + 0.5 + (m.axis ? m.lane : m.along), m.y + 0.5 + (m.axis ? m.along : m.lane), m.h + 0.004, m.crossing]); }
+    for (let tick = 0; tick < 1200; tick += 60) {
+      const pools = [], glow = { push(x, y, z, hex, share, wide, long, turn, more) { if (more?.flat && !more.wet && long === reach) pools.push({ x, y, z, turn, wide }); } };
+      view.frame({ tick, dt: 0.1, dark: 1, focus: { x: size / 2, z: size / 2 }, near: size, people: new Map(), groundAt, glow, shade: none, lamps: true });
+      assert.ok(pools.length > 40);
+      for (const p of pools) {
+        const [sx, sz] = [Math.sin(p.turn), Math.cos(p.turn)], cells = new Set([-1, -0.5, 0, 0.5, 1].map((k) => Math.floor(p.z + sz * reach * k) * size + Math.floor(p.x + sx * reach * k)));
+        highest = Math.max(highest, p.y);
+        for (const cell of cells) for (const [x, z, top, crossing] of lines.get(cell) ?? []) {
+          const [dx, dz] = [x - p.x, z - p.z];
+          if (Math.abs(dx * sx + dz * sz) > reach * 0.95 || Math.abs(dx * sz - dz * sx) > p.wide) continue;
+          if (crossing) stripes++;
+          assert.ok(p.y > top, `light at ${p.y.toFixed(3)} under paint at ${top.toFixed(3)}, at ${x},${z}`);
+        }
+      }
+    }
+  }
+  assert.ok(stripes > 150, `${stripes} stripes in the light`);
+  assert.ok(highest < 0.08, "over people's boots");
 });

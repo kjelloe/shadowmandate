@@ -155,7 +155,7 @@ export function buildCity({ tiles, size, seed, districts = null, tokens, manifes
 
   const glow = createGlow([...dressed.emitters, ...inWater(windows, tokens)], { ...tokens.look.glow, life: tokens.look.windowLife }, noise, { things: cutThings, posts: cutPosts });
   group.add(glow.group);
-  const air = createAtmosphere(tokens.look, noise);
+  const air = createAtmosphere(tokens.look, noise, { still });
   group.add(air.group);
   air.setPlumes([
     ...plan.vents.map((v) => ({ ...v, stack: 0 })),

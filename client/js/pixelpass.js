@@ -14,6 +14,7 @@ export function createPixelPass(renderer, cfg) {
   });
   const material = new THREE.ShaderMaterial({
     depthTest: false, depthWrite: false,
+    toneMapped: false,              // it runs the curve itself; three.js would put a second one in, and a program with two is none
     uniforms: {
       ...GRADE_UNIFORMS,
       picture: { value: target.texture },

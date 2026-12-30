@@ -853,3 +853,14 @@ line has the word on the left, the Norwegian one has the word beside it. A new t
 | standoff | konfrontasjon | dødvann | |
 | custody | varetekt | fangenskap | |
 | rival crew, rival crews | rival | rivaliserende lag, rivaliserende gruppe | It is a Firm, not a team |
+
+## What the page audit found (2026-12-30)
+
+- **The choice of a district says that it waits.** The list comes from the server. Until it is there: ASKING THE SERVER, after six seconds NO ANSWER YET, and the page asks
+  again every 3 seconds while the screen is open, and after a reconnect. BACK (Esc) leads to the splash at any time. A chosen district says LANDING; a refusal goes back to the splash with its reason.
+- A code that is typed in (`claim`) has 20 seconds, then it says that there is no answer. The first word of the server has 30. An order to leave, rescue or come home needs no such clock: it is seen in the next view.
+- **The arrow to the job** (`--way`) stands on a dark plate and has a dark edge: at least 4.5:1 over any ground, white included, by arithmetic (`test/page_audit.test.js`).
+- **A weapon has two lines, its name and its state**, where the left stack is narrow (`tightHand` in `main.js`): 3/3, and not "holstered 3/3". The button says the rest: it is pressed or
+  not, and a screen reader hears it in whole words.
+- **Advice keeps off him and his ring**, and finds its place anew as soon as the window changes, not a quarter of a second later.
+- Guarded by `test/session.test.js`, `test/line.test.js`, `test/silent_line.test.js`, and the walk "a line that stands still, a phone that is turned" in `npm run mobile`.

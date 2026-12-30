@@ -119,7 +119,7 @@ the server's memory, and a cable that is pulled out says nothing.
 
 | | Default | |
 |---|---|---|
-| Behind (`behindBytes`) | 64 kB waiting | No more views. A view is a snapshot, so only the newest is worth sending: he gets the next one when he has room, with the events of those he missed (the last 200). Answers to `hello` and `dropZones` are not made meanwhile; orders count |
+| Behind (`behindBytes`) | 64 kB waiting | No more views. A view is a snapshot, so only the newest is worth sending: he gets the next one when he has room, with the events of those he missed (the last 200). Answers to `hello` and `dropZones` are owed meanwhile (`line.later`): the last request of each kind is answered as soon as he has room, one at a time, and none is dropped without a word; orders count |
 | Behind for `behindSeconds` (`BEHIND_SECONDS`) | 15 s | Cut. Somebody who reads slowly gets below the mark now and then and is not |
 | `sendBufferBytes` | 1 MB | Cut at once |
 | `sendBufferPerAddress` | 4 MB | All connections of an address together: the one furthest behind is cut |

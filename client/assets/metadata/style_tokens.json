@@ -480,7 +480,7 @@
   "glow": { "halo": 0.40, "wash": 0.36, "spill": 0.24, "mirror": 3.4, "day": 0.05, "mirrorBelow": 1.7, "stretch": 4.2, "wider": 1.25, "pass": { "strength": 1.2, "near": 0.35 }, "rooms": { "warm": "#FFC066", "strength": 0.26 } },
   "signs": { "panel": 0.05, "day": 0.34, "frameSeconds": 0.45, "runSeconds": 4, "thinnest": 2.4 },
   "foot_shade": { "reach": 0.15, "opacity": 0.42, "color": "#000000", "under": 0.045 },
-  "mist": { "night": "#526077", "day": "#868C8F", "park": 0.67, "port": 0.36, "indoors": 0.45, "byDay": 0.45, "inRain": 1.0, "sway": 0.03 },
+  "mist": { "night": "#526077", "day": "#868C8F", "park": 0.67, "port": 0.36, "indoors": 0.45, "indoorsLift": 1.7, "byDay": 0.45, "inRain": 1.0, "sway": 0.03 },
   "wind": [0.34, 0.14],
   "umbrellas": ["#33364A", "#4A3244", "#3A4636", "#52483A"],
   "rain": { "streaks": 900, "splashes": 420, "color": "#C2CEE4", "opacity": 0.34, "splash": 0.55, "speed": 6.5, "length": 0.24 },
@@ -512,10 +512,9 @@
   "evac": { "rings": 4, "speed": 0.55, "high": 1.0, "opacity": 0.55 }
  },
  "note_scale": "World scale (playtest 7, D60): the engine grid is untouched — cells are cells — but FIGURES render at 1/8 of a cell (playtest 12: 1/16 figures were a few pixels — the ruled ratio is figures 8x taller on screen with roads 4x wider, i.e. figures 2x relative plus a much closer camera; the closest zoom delivers the full 8x). Applied by manifest CLASS at build time in the scene; a per-entry `scale` in the manifest overrides the class (the dropship is a vehicle, not a person). Rings that mark a CELL (HQ, pins, re-spray) stay cell-scale; the ring under a figure follows the figure.",
- "note_ground": "Soft patches on the ground (specs/10, 5.2): shade under a figure, carShade under a car, doorLight before a door that opens. radius in cells.",
+ "note_ground": "Soft patches on the ground (specs/10, 5.2): shade under a figure, doorLight before a door that opens. radius in cells.",
  "ground": {
   "shade": { "color": "#000000", "opacity": 0.5, "radius": 0.1 },
-  "carShade": { "color": "#000000", "opacity": 0.4, "radius": 0.16 },
   "doorLight": { "color": "#E4BC58", "opacity": 0.3, "radius": 0.34 }
  },
  "scale": {

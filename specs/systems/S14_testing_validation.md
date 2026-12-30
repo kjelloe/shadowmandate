@@ -729,6 +729,9 @@ ends whatever a test started before its folder goes: a server that outlives it w
 own each (`RUNNING.md`); a gate whose port is taken stops and says by whom
 (`tools/port.mjs`). `npm run gate` is gone, its script never existed here; the headless
 campaign is `debugging/sm_systems.mjs` and the probes.
+**An error on the console turns a gate red** (`watchErrors` in `tools/caught.mjs`): a shader that the card refuses is said
+there and nowhere else. One thing is allowed, the browser's own word when a gate stops the server under the page. Which programs
+are compiled depends on the level: `smoke` and one walk of `mobile` go through all levels and the pixel look.
 
 **Scenes** (`tools/stage.mjs`): `ui`, `mobile` and `dbg_controls.mjs` start the shipped
 server with this file preloaded and ask it to put people in place: somebody down beside
