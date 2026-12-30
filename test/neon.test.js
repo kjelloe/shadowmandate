@@ -86,7 +86,7 @@ test("one to a block, on a wall that looks on a street, over every head and unde
 
 test("a board that is too loud goes, and its wall is as it would have been", () => {
   for (const { all, make } of CITIES) {
-    const few = make({ most: 2.3 }), without = make({ most: Infinity, quiet: -1 }, { grand: { ...grand, share: {} } }), at = (s) => [s.kind, s.x.toFixed(3), s.y.toFixed(3), s.z.toFixed(3), s.nx, s.nz].join();
+    const few = make({ most: 1.6 }), without = make({ most: Infinity, quiet: -1 }, { grand: { ...grand, share: {} } }), at = (s) => [s.kind, s.x.toFixed(3), s.y.toFixed(3), s.z.toFixed(3), s.nx, s.nz].join();
     const there = new Set(few.signs.map(at)), usual = new Set(without.signs.map(at)), stays = new Set(boards(few).flatMap((s) => s.cells));
     assert.ok(boards(few).length < boards(all).length && boards(few).length > 0);
     let back = 0;

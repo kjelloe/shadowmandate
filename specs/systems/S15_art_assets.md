@@ -414,7 +414,7 @@ gardens, masts and tanks were already in (playtest 5); this pass closes the
   `walk.doorSeconds`. Not a mark: it is there only while he is in the door, and has no line in the legend.
 
 **The reference set (ruling Q56).** `debugging/look/`, tracked: a street in each of
-the six districts by night and by day, and the commercial one in all four views,
+the six districts by night and by day, the commercial one in all four views, and (from the next pinning on) a corner with two large signs, `large-signs-night`,
 drawn on the CPU so that every machine draws the same. `node
 debugging/dbg_look_set.mjs` compares and exits 1 when a picture moved by more than
 1.5 steps on average; `PIN=1` replaces the set, which is a decision and belongs in
@@ -582,10 +582,11 @@ where, from the static city alone; `dressing.js` draws it; shares, hues and size
 
 ### How loud one view may be (2026-12-27; D85/Q142; limits of D97 since NV-4)
 
-**Since NV-4 signs may average 2.5% in a commercial district and hold 5% of one view.** `most` is 5 and `quiet` 2.4 by estimate, a large sign weighs 0.6
-of its area. Counted in the new light at night, 8 places well inside the commercial district, four views, seeds
-1000 / 4711 / 90210: signs 1.18, 1.09 and 1.52%, light and its reflections 1.15, 1.21 and 1.23% (the ruling: at most 2.5 and 5). Signs alone in the 120 views the estimate
-calls loudest in each of 1000, 4711, 90210 and 3192: at most 4.1% (the ruling: 5). Signs, light and marks together reach 7.1% there. `LOUDEST=…` prints signs apart.
+**Signs may average 2.5% in a commercial district and hold 5% of one view (D97).** The weights were fitted again in the light of NV-3, to 1100 views in which
+`WEIGH=220 node debugging/dbg_feel.mjs` counted the strong colour of signs alone: the estimate is 0.16 off on average and at most 0.9 low, where it was 0.5 high before. So `most` is
+4.2 and `quiet` 1.8. Magenta counts whole, green three quarters, pale yellow nothing; a large sign, dark but for its writing, 0.28 of its area. Every large sign stays now in 4711 and 1000.
+Counted at night, 8 places well inside the commercial district, four views, seeds 1000 / 4711 / 90210: signs 1.38, 1.15 and 1.51%, light and its reflections 1.22, 1.23 and 1.18% (at most 5).
+Signs alone in the 120 views the estimate calls loudest in each of these and 3192: at most 4.2%. **When the light changes, count and fit again.**
 What follows is how it works, with the numbers of 2026-12-27.
 
 **The plan's 1–1.5% is the average of a district; a single view stops at about 3%.** `loudness.js` weighs all signs of the city in every

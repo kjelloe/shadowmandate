@@ -4,7 +4,7 @@
 //   PIN=1 node debugging/dbg_look_set.mjs    # replace debugging/look/ — a decision, not a fix
 //
 // One street in each of the six districts, by night and by day, and one of them
-// in all four views. Same page and same scene as dbg_feel.mjs. Exit 1 when a
+// in all four views; and one corner with two large signs. Same page and same scene as dbg_feel.mjs. Exit 1 when a
 // picture differs from its pinned one by more than LIMIT steps of 255 on average.
 // Drawn on the CPU unless SM_GPU=1, so that every machine draws the same set.
 
@@ -21,6 +21,10 @@ import { CLASSES, TILE_CLASS, pickSpots, seededRandom } from "./feel_lib.mjs";
 
 const PORT = Number(process.env.PROBE_PORT ?? 8996), PIN = process.env.PIN === "1", LIMIT = 1.5, SIZE = 64;
 const ROOT = new URL("../", import.meta.url).pathname, SET = join(ROOT, "debugging/look");
+// A corner where two large signs of two colours stand whole in the picture (dressing.js, grand.js).
+const LARGE_SIGNS = { seed: 4711, name: "large-signs-night", spot: { x: 27.5, y: 24.1 }, quarter: 0 };
+// Chosen and not pinned yet: named, and no failure while there is no file. The next PIN=1 pins them.
+const WAITING = ["large-signs-night"];
 // Which city shows which district.
 const PLACES = [[1000, ["residential", "commercial", "government", "research", "port"]], [4711, ["industrial"]]];
 
@@ -71,7 +75,7 @@ try {
       return p.length === q.length ? p.reduce((sum, v, i) => sum + Math.abs(v - q[i]), 0) / (p.length * 0.75) : 255;
     }, [old, png]);
     const same = apart !== null && apart <= LIMIT;
-    if (!same) changed++;
+    if (!same && (old || !WAITING.includes(name))) changed++;
     console.log(`${same ? "same   " : old ? "CHANGED" : "new    "} ${name}${apart === null ? "" : `  ${apart.toFixed(2)}`}`);
     if (PIN) writeFileSync(file, Buffer.from(png.split(",")[1], "base64"));
   };
@@ -96,6 +100,7 @@ try {
       await shoot(`${style}-day`, spot, false, 0);
       if (style === "commercial") for (const q of [1, 2, 3]) await shoot(`${style}-night-view${q}`, spot, true, q);
     }
+    if (seed === LARGE_SIGNS.seed) await shoot(LARGE_SIGNS.name, LARGE_SIGNS.spot, true, LARGE_SIGNS.quarter);
   }
   if (failure) throw new Error(`the page reported: ${failure}`);
   console.log(PIN ? "\npinned: debugging/look/" : `\n${changed} of the pinned pictures changed`);

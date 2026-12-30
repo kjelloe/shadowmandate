@@ -345,6 +345,20 @@ function againstGround(pixels, classes) {
   return { whole: mean(own), coat: mean(own.slice(0, Math.ceil(own.length * 0.67))), ground: sum / n };
 }
 // Where the client expects most strong colour: { x, y, quarter, held }, no place twice.
+// `n` views spread from the loudest to the median, each with what every kind and colour of sign shows of itself
+// in it, unweighed: from these the weights of loudness.js are fitted.
+window.unweighed = async (n) => {
+  const { createLoudness } = await import("/js/loudness.js"), { art } = await import("/js/assets.js"), { loudness } = art().tokens.dressing;
+  const { plan, mass } = client.inspect().city, size = mapSize.value, tiles = tileMap.value.image.data, road = Math.round(code("road") * 255), ofKind = {};
+  const loud = createLoudness({ road: (x, y) => x >= 0 && y >= 0 && x < size && y < size && tiles[(y * size + x) * 4] === road, size, index: mass }, { ...loudness, weights: Object.fromEntries(Object.keys(loudness.weights).map((k) => [k, 1])), hues: {} });
+  for (const s of plan.signs) if (loudness.weights[s.kind]) (ofKind[`${s.kind} ${s.hex}`] ??= []).push(s);
+  const loads = Object.entries(ofKind).map(([key, list]) => { const load = loud.weigh(list); loud.add(load); return [key, load]; });
+  const ids = [...loud.held.keys()].sort((a, b) => loud.held[b] - loud.held[a]).slice(0, loud.held.length / 2);
+  return Array.from({ length: n }, (_, i) => ids[Math.floor(((i / n) ** 1.6) * ids.length)]).map((id) => {
+    const { x, z, view } = loud.where[id];
+    return { x, y: z, quarter: view, of: Object.fromEntries(loads.filter(([, load]) => load.get(id) > 0.001).map(([key, load]) => [key, load.get(id)])) };
+  });
+};
 window.loudest = async (n) => {
   const { createLoudness } = await import("/js/loudness.js"), { art } = await import("/js/assets.js");
   const { plan, mass } = client.inspect().city, size = mapSize.value, tiles = tileMap.value.image.data, road = Math.round(code("road") * 255);

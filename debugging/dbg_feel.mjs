@@ -9,6 +9,7 @@
 //   LIGHTS=night …                                  # with ONLY=colour: not by day too
 //   INSIDE=12 …                                      # that many places well inside each district, in all four views: strong colour
 //   LOUDEST=20 …                                   # strong colour at night in the views that hold most of it by the client's own estimate, anywhere in the city
+//   WEIGH=200 …                                    # strong colour of signs in as many views, with what each kind of sign shows there: to fit loudness.js
 //   FRAMES=60 SM_GPU=1 …                             # also time real frames
 //   LABEL=before …                                   # names the output files
 //   ONLY=smooth …                                    # only the walk with turns: jumps and frame times
@@ -203,6 +204,13 @@ async function measureSeed(page, seed) {
   if (process.env.ONLY === "smooth") return { seed, smooth };
   const shot = (spot, more = {}, night = true) => page.evaluate((o) => window.shot(o),
     { view: { ...viewFrom(still, spot), night }, quarter: spot.quarter, ...more });
+  if (process.env.WEIGH) {
+    const views = await page.evaluate((n) => window.unweighed(n), Number(process.env.WEIGH));
+    await page.evaluate((v) => window.settleLight(v), { ...viewFrom(still, views[0]), night: true });
+    for (const v of views) v.signs = (100 * ((await shot(v, { picture: true })).strongOf?.sign ?? 0)) / (640 * 360);
+    console.log(`seed ${seed}: ${views.length} views counted`);
+    return { seed, weighed: views };
+  }
   if (process.env.LOUDEST) {
     const views = await page.evaluate((n) => window.loudest(n), Number(process.env.LOUDEST)), strong = [], signs = [];
     await page.evaluate((v) => window.settleLight(v), { ...viewFrom(still, views[0]), night: true });

@@ -352,11 +352,11 @@
    "government": { "hues": ["#C8C2AA"], "door": { "kind": "posts", "share": 0.8 } },
    "research": { "outline": 0.04, "ledge": 0.07, "calm": 1 }
   },
-  "note_loudness": "How much strong colour one view may hold (loudness.js, D85/Q142), in percent of a picture `across` cells wide at `aspect`. most: above this a piece goes; the estimate runs low by up to 0.9, so it is under the ruled 3. quiet: up to this a roof on offer (signage: offer) may write. weights, hues: share of a sign's area that counts as strong colour, its halo included, by kind and by colour, fitted to pictures counted by debugging/dbg_feel.mjs.",
+  "note_loudness": "How much strong colour one view may hold (loudness.js, D85/Q142), in percent of a picture `across` cells wide at `aspect`. most: above this a piece goes; the estimate runs up to 0.9 low, so it is under the ruled 5 (D97). quiet: up to this a roof on offer (signage: offer) may write. weights, hues: share of a sign's area that counts as strong colour, by kind and by colour (magenta is 1, pale yellow counts for nothing), fitted to 1100 views counted by WEIGH=… debugging/dbg_feel.mjs; again when the light changes.",
   "loudness": {
-   "across": 3.5, "aspect": 1.7778, "most": 5, "quiet": 2.4,
-   "weights": { "pylon": 0.35, "crown": 0.5, "billboard": 0.67, "tube": 1, "blade": 0.85, "banner": 0.78, "screen": 0.85, "grand": 0.6 },
-   "hues": { "#6060FF": 1.24, "#FF3FA4": 1.06, "#5CF0A0": 1.06, "#7FCB3E": 0.69 }
+   "across": 3.5, "aspect": 1.7778, "most": 4.2, "quiet": 1.8,
+   "weights": { "pylon": 0.45, "crown": 0.42, "billboard": 0.9, "tube": 0.84, "blade": 0.66, "banner": 0.63, "screen": 0.9, "grand": 0.28 },
+   "hues": { "#6060FF": 0.84, "#5CF0A0": 0.85, "#7FCB3E": 0.75, "#FF6FB4": 0.74, "#E8E8A4": 0 }
   },
   "stencil": "#B8B4A6",
   "badge": "#C8C2AA",

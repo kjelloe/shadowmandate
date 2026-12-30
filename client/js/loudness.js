@@ -1,6 +1,6 @@
 // client/js/loudness.js — how much strong colour a view may hold (S15 "Signage"; D85/Q142).
 //
-// The plan's limit is for the average of a district; a single view stops at about 3% of the
+// The plan's limits are for the average of a district; a single view stops at 5% (D97) of the
 // picture. So the signs of the whole city are weighed in every picture an operative can stand
 // in: each place on a street and its kerbs, all four views, at the usual zoom. Where a view
 // holds too much, a whole piece goes (a tower, or all the tubes of one house, or a corner
