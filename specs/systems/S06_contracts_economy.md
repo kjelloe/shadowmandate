@@ -83,7 +83,7 @@ means the same thing at 128 (D26).
 sabotage plants a second charge at another site under the fuse; acquisition
 delivers to a drop-off rather than home, because the vault alarms behind you;
 and a **patrol window** blocks working an objective while a patrol is within 7
-cells. Measured effect: AI sortie 0.4 → 2.3–4.5 min, deployment 1.3 → 8.3–16.4
+cells (since era 17 a stunned one does not count, below). Measured effect: AI sortie 0.4 → 2.3–4.5 min, deployment 1.3 → 8.3–16.4
 min. Waiting for the window is meant to be the decision that fills the time.
 
 **NOT implemented:** `siteAction` is only wired for the courier pickup path;
@@ -171,6 +171,13 @@ burned already.
   ones whatever is owed. They still come first (D51). `board.contracts[].recovery` says which they are, and the page calls them by another name.
 - **Where a job wants him has one answer**, `goalCellOf`: the AI walks there, and the view hands it to the page (`active[].goalX/goalY`).
   The page had worked it out for itself: an acquisition on its way back pointed to the HQ instead of the drop-off, a rescue nowhere.
+
+## A stunned patrol is not near (2026-12-29, era `sm-era-17`; D94/Q175)
+
+`windowOpen` leaves out a patrol that has been put out with the disruptor (`isDisrupted`, S04) for as long as it lies there. When it is up again it counts
+again. The window is asked at the end of the 60 seconds, not all through them: whoever has done his minute beside a patrol that stays puts it out then, and the
+charge is planted the same moment. So a site whose round never leaves the seven cells (24 of 317, S07) can be worked by whoever has a charge left in the disruptor (three, S04).
+Sabotage alone asks for the window. AI Firms carry no disruptor, so no reading of theirs moves by it.
 
 ## To pin
 

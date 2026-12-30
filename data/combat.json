@@ -1,6 +1,7 @@
 {
   "note": "S04. Disable-only doctrine (D6): nothing is ever deleted. Bail/re-drop per D17.",
   "note_hand": "WH-1, specs/10 section 6.2-6.4. Drawing takes drawTicks before the item can be used, holstering holsterTicks. needsDrawn: the item works only from the hand. standTicks: he stands still that long after firing, then his route goes on. sidearm range 4 -> 2, damage 45 -> 25, ticks 10 -> 8 (four shots to down, 26 ticks drawing included); disruptor range 3 -> 2. Starting values, tune by playtest.",
+  "note_charge": "D95/Q181/Q183, specs/10 table 6.4. charges: shots the disruptor holds; refillTicks: from empty to full, one after another (refillTicks / charges each, a whole number). A miss is a use. The other items get theirs in WH-3.",
   "hand": {
     "drawTicks": 2,
     "holsterTicks": 1
@@ -21,7 +22,9 @@
       "disableTicks": 600,
       "noise": 1,
       "ticks": 20,
-      "stunTicks": 300
+      "stunTicks": 300,
+      "charges": 3,
+      "refillTicks": 1200
     },
     "sidearm": {
       "range": 2,

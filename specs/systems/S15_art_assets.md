@@ -450,6 +450,7 @@ shot. A patrol that has been put out, and a rival who is down, lie on the ground
 | `quality.js` | How much is drawn |
 
 - **A patrol shows where it looks (era 16)**: its ring has a point, part of the ring's own mesh (a mesh more broke the limit of 120 draw calls).
+  Ring and point have a dark edge (CF-13, corner colours in the same mesh): the grey of a calm one was hardly there on pale paving. The colour is the same as before.
 - **Movement.** Everybody is drawn 1.25 ticks behind the newest view, on the line between two places the
   server sent, never ahead of it. The camera follows the operative as DRAWN. It looks 0.4 cell ahead of him.
 - **Traffic is scenery** and a function of tiles, seed and tick. Lanes form closed rounds that share no lane; every

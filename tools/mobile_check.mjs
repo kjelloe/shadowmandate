@@ -11,27 +11,29 @@
 //   HEADED=1 node tools/mobile_check.mjs
 //   WORKERS=1 node tools/mobile_check.mjs  # one screen after the other (else up to four at once)
 //   DRAW=1 node tools/mobile_check.mjs     # with real pictures; only where things are is asked here
-//   SCREEN=sideways-640x360 node tools/mobile_check.mjs   # one of the four, for work on it
+//   SCREEN=sideways-640x360 node tools/mobile_check.mjs   # the walks with that in their name
 //
 // Exit 0 = all pass · 1 = failures listed · 2 = playwright missing.
 
 import { launchBrowser } from "./browser.mjs";
 import { claimPort } from "./port.mjs";
-import { crew, reportOf, serve } from "./crew.mjs";
+import { watchErrors } from "./caught.mjs";
+import { crew, pick, reportOf, serve, verdict } from "./crew.mjs";
 import { askFor, QUIET } from "./stage.mjs";
 import { SCREENS, FAULTS, LEAST_TEXT, readLayout, overTargets, roundTheArrow, setNotch, standsStill, walkThrough, wireOf, withoutPictures } from "./layout.mjs";
 import { readFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const HEADED = process.env.HEADED === "1";
-const PORT = Number(process.env.MOBILE_PORT ?? 8981);
+const PORT = Number(process.env.MOBILE_PORT ?? 9020);
 const TAP_MIN = 44;          // S12: >= 44px on coarse pointers
 
-const screens = SCREENS.filter((s) => !process.env.SCREEN || s.name === process.env.SCREEN);
 // The two smallest once more in Norwegian, whose words are longer.
-const runs = [...screens.map((s) => ({ ...s, locale: "en-GB" })), ...screens.filter((s) => Math.min(s.width, s.height) === 360).map((s) => ({ ...s, name: `${s.name}, Norwegian`, locale: "nb-NO" }))];
+const runs = [...SCREENS.map((s) => ({ ...s, locale: "en-GB" })), ...SCREENS.filter((s) => Math.min(s.width, s.height) === 360).map((s) => ({ ...s, name: `${s.name}, Norwegian`, locale: "nb-NO" }))];
 const longest = Object.values(JSON.parse(readFileSync("client/i18n/no.json", "utf8"))).filter((x) => /beskyttet i \{0\}/.test(x)).sort((a, b) => b.length - a.length)[0].replace("{0}", "58");
 const NOTCHED = ["hud", "city-0", "news", "standoff"];     // looked at again with a notch and a home bar
+// How often a walk looks. One less, and something is no longer asked: say here why.
+const LOOKS = { "en-GB": 62, "nb-NO": 60 };
 
 let chromium;
 try { ({ chromium } = await import("playwright")); }
@@ -39,15 +41,15 @@ catch { console.error("playwright not installed: npm i -D playwright"); process.
 
 // A server and a browser of its own for one walk, and phones to open in it.
 async function phones({ fail, atEnd, index }, people = 0) {
-  const server = await serve({ port: PORT + index, env: { SEAT_SECRET: QUIET, IDENTITIES_PER_ADDRESS: String(people), TICK_MS: process.env.TICK_MS ?? "150" } });
+  const server = await serve({ port: PORT + index, fail, env: { SEAT_SECRET: QUIET, IDENTITIES_PER_ADDRESS: String(people), TICK_MS: process.env.TICK_MS ?? "150" } });
   atEnd(server.stop);
   const browser = await launchBrowser(chromium, { headless: !HEADED });
   atEnd(() => browser.close());
   const newPhone = async ({ width, height }, more = {}) => {
     const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: 2, ...more });
+    await watchErrors(ctx, fail);
     if (!HEADED && process.env.DRAW !== "1") await withoutPictures(ctx);
     const page = await ctx.newPage();
-    page.on("pageerror", (e) => fail(`pageerror: ${e.message}`));
     page.setDefaultTimeout(30000);
     return { ctx, page };
   };
@@ -59,7 +61,7 @@ async function oneScreen(vp, tools) {
   const inEnglish = vp.locale === "en-GB";
   const { ctx, page } = await newPhone(vp, { locale: vp.locale }), cdp = await ctx.newCDPSession(page);
   const wire = await wireOf(page);
-  const total = { text: Infinity, states: 0, controls: 0, overlaps: 0, smallest: Infinity };
+  const visited = new Set(), total = { text: Infinity, states: 0, controls: 0, overlaps: 0, smallest: Infinity };
   const clear = (what, got) => {
     const wrong = FAULTS.filter((k) => got[k].length).map((k) => `${k}: ${got[k].join("; ")}`);
     if (got.sideways) wrong.push("the page scrolls sideways");
@@ -113,6 +115,17 @@ async function oneScreen(vp, tools) {
       note(`messages stand ${used.join(", ")}`);
       check("neither the longest message nor the radar covers a target at full range, or him", places === 16 && messages > 0 && !out.length, out.join("; "));
     },
+    async "city-running"() {
+      const at = await page.evaluate(() => {
+        const body = document.getElementById("city-body"), top = body.getBoundingClientRect().top, title = document.getElementById("active-title").getBoundingClientRect();
+        return { scrolled: body.scrollTop, title: Math.round(title.top - top), rows: [...document.querySelectorAll("#active-list li")].map((li) => {
+          const width = li.getBoundingClientRect().width, text = li.querySelector("span").getBoundingClientRect().width;
+          return Math.round((100 * text) / width);
+        }) };
+      });
+      check("what he has just taken is in sight under its heading, though he had scrolled down to it", at.title >= 0, JSON.stringify(at));
+      check("and what a running job is has at least three fifths of the row", at.rows.length === 2 && at.rows.every((share) => share >= 60), JSON.stringify(at));
+    },
     async mission() { await arrow("with a job running"); await banner(); },
     async down() {
       const said = await page.evaluate(() => ({ pill: document.getElementById("detection").textContent, panel: document.getElementById("down").innerText, idle: ["stance", "hand", "evac-btn", "enter-btn"].filter((id) => document.getElementById(id).checkVisibility()) }));
@@ -140,6 +153,7 @@ async function oneScreen(vp, tools) {
       check("the tabs of City Info are one row, and it opens on the first", strip.rows === 1 && strip.high < 60 && strip.first === "true" && strip.tabs === 13, JSON.stringify(strip));
     },
   };
+  const inNorwegian = { mission: () => banner(), drawn: () => advice() };
   // The longest line there can be at the top, for every kind of job, in this language.
   const banner = async () => {
     const wrong = await page.evaluate(async (no) => {
@@ -238,10 +252,11 @@ async function oneScreen(vp, tools) {
       && await page.evaluate(() => getComputedStyle(document.getElementById("view")).touchAction) === "none", JSON.stringify({ before, near, touch, back }));
   };
   const done = await walkThrough(page, proc, url, async (name, { show, tab } = {}) => {
+    visited.add(name);
     if (name.startsWith("step-")) check(`${name} has a place`, await page.evaluate(() => document.querySelector("#step:not(.nowhere)")?.checkVisibility() ?? false));
     clear(tab ? `${name} (${tab})` : name, await readLayout(page, { show, tap: TAP_MIN }));
     if (tab) { const at = await chosenTab(); if (!at.inside) check(`the tab ${tab} is in sight when it is chosen`, false, JSON.stringify(at)); }
-    if (inEnglish) await also[name]?.(); else if (name === "mission") await banner(); else if (name === "drawn") await advice();
+    if (inEnglish) await also[name]?.(); else await inNorwegian[name]?.();
     if (!NOTCHED.includes(name)) return;
     await setNotch(cdp, vp);
     // The least room there is: a pane in the dock, a home bar and the longest message, his weapon away.
@@ -253,7 +268,9 @@ async function oneScreen(vp, tools) {
     await setNotch(cdp, vp, false);
     await standsStill(page);
   }, { tap: true, wire });
-  check("every state was reached", done !== undefined && total.states >= 55, `${total.states}`);
+  // A state that has another name now would take what is asked in it along, and nobody would hear of it.
+  const never = [...new Set([...Object.keys(also), ...Object.keys(inNorwegian), ...NOTCHED])].filter((name) => !visited.has(name));
+  check("every state was reached", done !== undefined && total.states === LOOKS[vp.locale] && !never.length, `${total.states} looks, not ${LOOKS[vp.locale]}; never there: ${never.join(", ") || "none"}`);
   note(`${vp.name}: ${total.states} looks, ${total.controls} controls, ${total.overlaps} overlaps, smallest target ${total.smallest}px, smallest letters ${total.text}px`);
   check(`no letter is under ${LEAST_TEXT}px`, total.text >= LEAST_TEXT, `${total.text}`);
 
@@ -316,11 +333,11 @@ async function turnedAway(tools) {
   tools.check("a player who is turned away reads why, in Norwegian, on a page that says it is Norwegian", door.ok && door.inside && door.dropIn && door.lang === "nb", JSON.stringify(door));
 }
 
-const walks = [
+const all = [
   ...runs.map((vp) => ({ name: vp.name, run: (tools) => oneScreen(vp, tools) })),
   { name: "a later visit, on every screen", run: laterVisit },
   { name: "turned away", run: turnedAway },
-];
+], walks = pick(all, process.env.SCREEN, "SCREEN");
 await claimPort(PORT, "MOBILE_PORT", walks.length);
 const began = Date.now(), { failures, checks } = reportOf(await crew(walks));
 console.log(`\n${checks} checks in ${Math.round((Date.now() - began) / 1000)} s`);
@@ -329,5 +346,5 @@ if (failures.length) {
   for (const f of failures) console.error("  - " + f);
   process.exit(1);
 }
-console.log("mobile check OK: on four screens nothing lies over anything else, and every target is thumb-sized");
+console.log(`mobile check OK: ${verdict(all, walks, "on four screens nothing lies over anything else, and every target is thumb-sized")}`);
 process.exit(0);

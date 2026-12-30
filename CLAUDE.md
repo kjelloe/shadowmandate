@@ -4,18 +4,16 @@ Drop-in/drop-out covert-ops game. Sibling of Fireline Command
 (`~/GIT/firepower` — the fork source, never modified from here).
 
 **Status (2026-12-29): M0–M6 and M8 complete, M7 done but for the deploy (7e) and native GPU perf (7f),
-which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1491 green, era
-`sm-era-16`**, plus four browser gates (`smoke`, `ui`, `mobile`, `gallery`). **What is next, in which order,
+which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1551 green, era
+`sm-era-17`**, plus four browser gates (`smoke`, `ui`, `mobile`, `gallery`). **What is next, in which order,
 and what a public server still needs: `specs/10`, section 14 (the plan) and 12.3 (the deploy).** What was built when, and why: `dev-log.md`;
 which ruling is which: `specs/01` (D1–D97).
 
 **All battery baselines before era 12 are void.** The last battery ran on era 3; `0006-pacing` was withdrawn
-(D90), and the same instrument ran here for eras 12 to 16, several runs of 300 (HS-1, S14). The 36% that never
-reached tier 3 is 0.6% ± 0.4 on era 16 (1.9% on 15) and **ruled acceptable** (D90): it holds nothing up.
+(D90), and the same instrument ran here for eras 12 to 17, several runs of 300 (HS-1, S14). The 36% that never
+reached tier 3 is 0.75% on era 17 (0.8% on 16, 1.9% on 15) and **ruled acceptable** (D90): it holds nothing up.
 **Ruled and not built**, each with its slice in `specs/10`, 12.2: Q75/Q78
-(lines over water, both ways), SL-1; Q161
-(AI Firms buy upgrades), AI-2, now that CE-1 is read; Q175 (a stunned patrol does not keep a charge from being planted), with
-AI-2's era; Q176 (a warning beside PAY BAIL while a patrol is at the door), before the deploy. Q54 (the band for D19's time unit) is open;
+(lines over water, both ways), SL-1; Q176 (a warning beside PAY BAIL while a patrol is at the door), before the deploy. Q54 (the band for D19's time unit) is open;
 `unlockCompletions` stays untouched until then, and D42 stands: no reward is cut for being popular.
 
 ## The eras
@@ -38,6 +36,7 @@ players, not only to baselines.
 | `sm-era-14` | D75, D76, D80, D81, D90 | Upgrades work; rescue and capture take time; aim by name; ENGAGE draws, the shots decide; a shot at a partner ends the pact; a charge wants its man; rescues beside the five jobs; AI Firms pay bail (S04–S09) |
 | `sm-era-15` | FX-1: D91 (Q160), D92 | Nobody stands still for good: custody after 2 minutes on the ground or by `surrender` 49; a post in deadlock ends after 3; his own job's door; an AI lets a job go; protection covers a man who is down; the beacon pauses indoors; every hostile act ends a pact; refusals say no more than the view (S04–S07, S11) |
 | `sm-era-16` | CE-1: D75 (Q62), D77 (Q80) | The street at a person's pace: patrols and passers-by walk in 256ths, all speeds in `data/pace.json`; rounds without gaps; a patrol has half its sight behind its back; called out it goes by the streets; put out it stands (S02, S03) |
+| `sm-era-17` | AI-2: D91 (Q161), D94 (Q175), D95 (Q181, Q183) | AI Firms buy upgrades between two jobs, by a person's order, out of the cache; kept over an era in `carried.ai`; a stunned patrol does not keep a charge from being planted; the disruptor holds three charges, all back in 120 s (`no_charge`); in sight and out of it are counted apart, so a glimpse does not burn and nobody cools while watched; an AI no longer goes in and out of a compound for ever with old goods (S03, S04, S06, S07, S10) |
 
 ## Where a rule lives (one home each; ask there, restate it nowhere)
 
@@ -47,7 +46,8 @@ players, not only to baselines.
 - How far each Firm is with a job: `engine/jobs.js` (`jobOf`, `isOn`, `asSeenBy`), never the contract itself.
 - Whose a load is: `engine/goods.js`. A job is done with its goods in hand, one load does one job, a recovery's
   goods are the man (S06). A new job with goods goes there too.
-- What an upgrade changes: `engine/upgrades.js`, values in `data/upgrades.json`.
+- What an upgrade changes: `engine/upgrades.js`, values in `data/upgrades.json`. What an AI Firm wants and keeps back:
+  `data/ai_firms.json`; every temperament wants every upgrade, a new one too, or owning it names a person (D68).
 - Who is played: `leadAgent` in `engine/hq.js` (`firm.leadId`, `view.leadId`): AI, page, beacon and door ask it.
   Where a job wants him: `goalCellOf` in `contracts.js`; the page never works that out.
 - Hands that take time: `engine/hands.js`; broken off there and nowhere else. **Every way down is `downAgent`** (`combat.js`), and
@@ -82,8 +82,8 @@ players, not only to baselines.
 - **Distances are walking times at the present stance** (D89). A speed changed in `data/agents.json` also changes
   `tokens.walk.steps` and `laden`; a test holds them together.
 - Whatever stands over the picture goes in `overPicture()` in `main.js`, so the objective arrow keeps clear of it.
-- **A new pane or control must be known to `tools/layout.mjs`**, or the `mobile` gate (four screens, `SCREEN=<name>`
-  for one) cannot see it. Measure in Norwegian too. The stylesheet cannot override a `--type-*` token: `main.js` writes those.
+- **A new pane or control must be known to `tools/layout.mjs`**, or the `mobile` gate (four screens, `SCREEN=<part of a name>`
+  for some) cannot see it. A new or renamed state there needs a new number in `LOOKS` in `tools/mobile_check.mjs`. Measure in Norwegian too. The stylesheet cannot override a `--type-*` token: `main.js` writes those.
 - **Nothing unseen is heard.** A new cue goes through `soundcues.js` and must pass `test/sound_fog.test.js` (hidden
   rival = no rival; person = AI). Sound is on for a first visit (Q136). Playwright's `evaluate()` counts as a user
   gesture, so a probe cannot prove the gesture rule.
@@ -152,9 +152,10 @@ node debugging/dbg_controls.mjs             # PL-0b controls and notices, photog
 node debugging/dbg_first_evening.mjs        # splash to a banked sortie, doing only what the page says
 node debugging/dbg_down_live.mjs            # shot down by a second player, custody, bail, a post in deadlock
 SM_GPU=1 npm run ui                         # draw on a real GPU (opt-in, see Gotchas)
-UI_PORT=9101 npm run ui                     # a port of your own (SMOKE_, MOBILE_, GALLERY_, PROBE_PORT)
-ONLY=keys npm run ui                        # some walks only; `mobile` has SCREEN=sideways-640x360; both WORKERS=1
+UI_PORT=9101 npm run ui                     # a port of your own (SMOKE_, MOBILE_, GALLERY_, PROBE_PORT); else 8977, 9010-9017, 9020-9027, 9030
+ONLY=keys npm run ui                        # some walks only, NOT the gate; `mobile` has SCREEN=640x360; both WORKERS=1
 DRAW=1 npm run ui                           # `ui` and `mobile` do not paint without it; smoke, gallery, look set do
+node debugging/dbg_photos.mjs                # the look: districts by day, dusk, night, rain; also dbg_splash, dbg_dropship, dbg_keyboard
 node debugging/dbg_told.mjs                 # an emptied tent, an ended raid: is each player told?
 node debugging/dbg_reference.mjs reports/x  # a set of reference pictures with overview sheets
 node tools/batch.mjs queue pacing 300 60000  # queue a battery (commit + push it)
@@ -398,7 +399,7 @@ is undeclared. A missed mirror field silently invalidates every future battery.
 - **Check a number was ever COMPUTED before calling it mis-chosen (D69).** D53 priced pay per WORK-tick; courier has none, so it was
   skipped in SILENCE and its stale 69 read as a balance problem. A documented intention is not evidence of execution.
 - **Ask what the harness never does (D69).** A world-day never extracts through a ledger, so it is blind to every cost paid at a
-  session boundary. AI Firms never shoot first, never meet two alike, never buy an upgrade.
+  session boundary. AI Firms never shoot first, never meet two alike, never carry a disruptor.
 - **Balance attractiveness with OPPOSITION, not price (D42).** Extraction read 1.43x over-chosen; with the opposition built it read
   1.03x, its pay never touched. A cut made early has to be undone later.
 - **Every hash-inert collection must be POPULATED in `test/fixture_populated.test.js`.** An empty one writes no bytes, so the twin
@@ -425,7 +426,8 @@ is undeclared. A missed mirror field silently invalidates every future battery.
   never arrive. Run the base more than once before a variant is called an effect (S14).
 - **After the averages, follow single worlds to their end.** Era 13 stood at 6% with all three measured rules in; four cities one by
   one showed men standing burned for the rest of the season (2.8% after). On era 14 every reading was good and 9 cities of 64 had
-  Firms that stood still for good (audit of 2026-12-29). Ask of a run: who has not moved for twenty minutes?
+  Firms that stood still for good (audit of 2026-12-29). Ask of a run: who has not moved for twenty minutes, and who does
+  the same thing over and over? In 10 of 64 cities of era 16 one went in and out of a compound for ever, and the check called that moving.
 - **A test that hands a function its dice does not test the dice.** Raids "rolled" 0 from August
   to December; go through the reducer, over many seeds, and count.
 - **A client that sends an event nobody reads is silent, and so is a server that sends one to nobody.** Three
@@ -444,7 +446,8 @@ what) · `admit`, `socket`, `session`, `population` (seats, tabs, the band) ·
 `feel_probe` (the probe's own arithmetic) · `money`, `before_he_lands`, `silent_line`, `line`, `kept_a_week`,
 `clock`, `one_server`, `hostile` (SV-3) · `copies`, `requests`, `preflight`, `deploy` (OP-1a) · `keyboard` (CF-9, CF-10) · `upgrades`,
 `hands`, `aim_by_name`, `engage`, `debts`, `page_era14` (era 14) · `kept_upgrades` (SV-4) · `hands_who_is_who` (D68 with a man on the ground),
-`rulings_era14` · `nobody_stands_still`, `ai_lets_go`, `refusals_say_no_more` (era 15) · `street_pace` (era 16: pace, rounds, a patrol's back, how it is drawn) · `page_cf11`, `page_cf12`, `gates` (the harness of `ui` and `mobile`) · `docs_current` (ruling ranges and eras in the documents).
+`rulings_era14` · `nobody_stands_still`, `ai_lets_go`, `refusals_say_no_more` (era 15) · `street_pace` (era 16: pace, rounds, a patrol's back, how it is drawn) · `page_cf11`, `page_cf12`, `page_cf13`, `gates` (the harness of `ui` and `mobile`) · `docs_current` (ruling ranges and eras in the documents)
+· `ai_upgrades` (era 17: AI Firms at the market, what a rival could notice, `carried.ai`; a stunned patrol and a charge), `disruptor_charge`, `sight_count` (S03: in sight and out of it).
 
 ## Workflow
 
@@ -469,7 +472,8 @@ what) · `admit`, `socket`, `session`, `population` (seats, tabs, the band) ·
   link `node_modules`). Give every gate its own port; `ui` and `mobile` take it and the 7 after it.
 - **A gate is a set of independent walks (`tools/crew.mjs`)**: a walk needs nothing from another one. A new
   layout state goes into `walkThrough` and waits with `standsStill`, never a fixed time. A probe names no
-  absolute path and honours `PROBE_PORT` (`test/gates.test.js`).
+  absolute path and honours `PROBE_PORT` (`test/gates.test.js`). A gate opens its pages in a context that went
+  through `watchErrors` (`tools/caught.mjs`), or it is green over the red error bar. Scenes only the page needs: `tools/stage_door.mjs`.
 - **Batch lane** (D25): shared with firepower, repo-tagged; setup in
   `batch/README.md`. **Git is the transport** (2026-08-30): the dev machine
   commits `batch/tasks/NNNN-kind.json` and pushes; the worker pulls, runs

@@ -67,6 +67,36 @@ test("a button for each item held in the hand, and it follows the engine", () =>
   assert.ok(rows().every((r) => !r.drawn));
 });
 
+test("the disruptor says what it holds and when the next shot is back (D95), as the engine counts it", () => {
+  let state = street();
+  const patrol = { ...makeWorld().patrols[0], id: 0, x: (state.agents[0].x >> 8) + 1, y: state.agents[0].y >> 8, stunnedUntil: 9000 };
+  state.patrols = [patrol];
+  const row = () => handSlots(viewOf(state), items).find((r) => r.slot === 1), { charges, refillTicks } = RULES.combat.items.disruptor;
+  assert.equal(handSlots(viewOf(state), items).find((r) => r.slot === 2).charge, null, "the sidearm holds no count");
+  assert.deepEqual(row().charge, { left: charges, of: charges, seconds: 0 });
+  state = tick(apply(state, row().command), 3);
+  for (let left = charges - 1; left >= 0; left--) {
+    const [mark] = aimMarks(viewOf(state));
+    assert.equal(aimLabelKey(mark), "aim.stun");
+    state = apply(state, fireCommand(viewOf(state), mark));
+    assert.equal(row().charge.left, left);
+    state = tick(state, RULES.combat.items.disruptor.ticks);
+    assert.equal(row().stateKey, left ? "hand.loading" : "hand.empty");
+    assert.ok(row().charge.seconds > 0 && row().charge.seconds <= refillTicks / charges / 10);
+  }
+  const [mark] = aimMarks(viewOf(state));
+  assert.equal(aimLabelKey(mark), "aim.no_charge");
+  assert.equal(flashesNow(viewOf(state), mark), false, "no flash for a shot that is not there");
+  const refused = apply(state, fireCommand(viewOf(state), mark)).events.find((e) => e.type === "rejected");
+  assert.equal(refused.reason, "no_charge");
+  both(`reject.${refused.reason}`); both("hand.loading"); both("hand.holds"); both("hand.empty"); both("aim.no_charge");
+  const pistol = tick(apply(state, handSlots(viewOf(state), items).find((r) => r.slot === 2).command), 4);
+  assert.ok(aimMarks(viewOf(pistol)).length && aimMarks(viewOf(pistol)).every((m) => m.blocked !== "no_charge"), "the sidearm is not empty with it");
+  state = tick(state, refillTicks);
+  assert.equal(row().charge.left, charges);
+  assert.equal(row().stateKey, "hand.ready");
+});
+
 test("no buttons where the engine refuses every item", () => {
   const view = streetView(8, { agents: [operative(3, 3, { drawn: 0, itemReadyIn: 0 })] });
   assert.equal(handSlots(view, items).length, 2);

@@ -595,6 +595,11 @@ function renderStances() {
 // Buttons are built once and only their text changes: a button that is replaced
 // between mousedown and mouseup never gets its click (playtest 5).
 const handButtons = new Map();
+function handState({ stateKey, seconds, charge }) {
+  if (stateKey === "hand.empty") return t(stateKey, charge.seconds);
+  if (stateKey === "hand.loading") return t(stateKey, charge.left, charge.of, charge.seconds);
+  return charge && stateKey !== "hand.busy" ? t("hand.holds", t(stateKey), charge.left, charge.of) : t(stateKey, seconds);
+}
 function renderHand(view) {
   const host = $("#hand"), rows = handSlots(view, session.content?.items);
   host.hidden = !rows.length;
@@ -616,7 +621,7 @@ function renderHand(view) {
       printKeys();
     }
     const { b, state, bar } = handButtons.get(row.slot);
-    const text = t(row.stateKey, row.seconds);
+    const text = handState(row);
     if (state.textContent !== text) state.textContent = text;
     b.setAttribute("aria-pressed", String(row.drawn));
     bar.style.width = `${Math.round(row.busy * 100)}%`;
@@ -1185,6 +1190,7 @@ function labelAbandon() {
     if (b.textContent !== text) b.textContent = text;
   }
 }
+let running = 0;
 function renderActive(view) {
   const rows = activeRows(view);
   const signature = rows.map((r) =>
@@ -1247,6 +1253,10 @@ function renderActive(view) {
     }
     labelAbandon();
     focusBack();
+    // The list stands on top of the board. The browser keeps the offers where they were, so on a
+    // phone what he has just taken came in above the edge, unseen (CF-13).
+    if (rows.length > running) $("#city-body").scrollTop = 0;
+    running = rows.length;
   }
 
   // Per-tick, structure untouched.
@@ -1541,18 +1551,35 @@ function renderBuilding(view) {
 // reason: a list rebuilt every tick destroys its own buttons between mousedown
 // and mouseup, and the click never lands.
 let capturedSignature = "";
+// Beside PAY BAIL, and one element for good: a patrol comes and goes, and neither the buttons nor
+// what a screen reader listens to may be built anew for that. It has its room from the start, so
+// that no button slides away under a finger.
+const doorNote = Object.assign(document.createElement("div"), { id: "captured-door", role: "status" });
+function writeDoor(atDoor) {
+  const text = atDoor ? t("captured.patrolAtDoor") : "";
+  if (doorNote.textContent !== text) doorNote.textContent = text;
+}
+function keepRoomForDoor(canBail) {
+  const was = doorNote.textContent;
+  doorNote.style.minHeight = "";
+  if (!canBail) return;
+  doorNote.textContent = t("captured.patrolAtDoor");
+  doorNote.style.minHeight = `${doorNote.getBoundingClientRect().height}px`;
+  doorNote.textContent = was;
+}
 function renderCaptured(view) {
   const panel = $("#captured");
   const sit = captureSituation(view);
   if (!sit) {
     if (!panel.hidden) { panel.hidden = true; if (byKey && focusIsLost()) focusOn("#view"); }
     capturedSignature = "";
+    writeDoor(false);
     return;
   }
   // On the panel, not on its first button: Enter was perhaps meant for something else.
   if (panel.hidden) { panel.hidden = false; if (byKey) focusOn(panel); }
   const signature = `${sit.heldCount}:${sit.bailCost}:${sit.canBail}:${sit.canRedrop}:${sit.redropCost}:${sit.canPullOut}:${sit.evacRunning}`;
-  if (signature === capturedSignature) return;
+  if (signature === capturedSignature) { writeDoor(sit.canBail && sit.patrolAtDoor); return; }
   capturedSignature = signature;
 
   $("#captured-where").textContent = sit.cellX >= 0
@@ -1589,12 +1616,16 @@ function renderCaptured(view) {
     go.addEventListener("click", onGo);
     li.appendChild(go);
     list.appendChild(li);
+    return { text, go };
   };
 
   const held = (view.agents ?? []).find((a) => a.state === 3);
-  option("captured.bail", view.bank > 0 ? "captured.bailNote" : "captured.bailBroke", sit.canBail, sit.bailCost, () => {
+  const bail = option("captured.bail", view.bank > 0 ? "captured.bailNote" : "captured.bailBroke", sit.canBail, sit.bailCost, () => {
     if (held) session.send({ type: 33, agentId: held.id, firmId: session.firmId });
   });
+  bail.text.append(doorNote);
+  bail.go.setAttribute("aria-describedby", doorNote.id);
+  keepRoomForDoor(sit.canBail);
   // Q48: bring in a replacement without leaving the field. Listed second
   // because it is the middle option — bail gets THIS operative back, the redrop
   // gets you a different one, pulling out gets you neither and banks the cache.

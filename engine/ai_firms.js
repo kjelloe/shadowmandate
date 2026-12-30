@@ -17,7 +17,7 @@ import {
   FIRM_UNDEPLOYED, FIRM_DEPLOYED, FIRM_EVACUATING,
   STANCE_SNEAK, STANCE_MOVE, STANCE_HURRY, DET_BURNED, DET_UNSEEN,
 } from "./state.js";
-import { agentCell, districtAt, perceivedBy } from "./detection.js";
+import { agentCell, districtAt, heatBandFor, perceivedBy } from "./detection.js";
 import { nearestStandableCell } from "./agents.js";
 import { hqOf, leadAgent, dropIn, activateEvac, extract } from "./hq.js";
 import { acceptContract, KIND_NAMES, requiresCredential, objectiveCellOf, goalCellOf,
@@ -30,14 +30,15 @@ import {
 } from "./combat.js";
 import { raidBy, RAID_INBOUND } from "./raids.js";
 import { abandonedAgents } from "./hq.js";
-import { findDropZones, autoSelectDropZone } from "./citygen.js";
+import { findDropZones, autoSelectDropZone, BUILDING_MARKET } from "./citygen.js";
 import { findPath } from "./pathfind.js";
 import { inStandoff, pactBetween, aiStandoffChoice, CHOICE_NONE } from "./standoff.js";
 import { cellToWorld, worldToCellFloor } from "../shared/fixedmath.js";
 import { protectionTicksLeft } from "./protection.js";
 import { mix32, sfc32Next } from "../shared/prng.js";
 import { ticksUntilNight } from "./season.js";
-import { areaGridFor, areaEntryDoors, CARRY_AREA_ASSET, AT_WALL, AT_COVER } from "./areas.js";
+import { areaGridFor, areaEntryDoors, AT_WALL, AT_COVER } from "./areas.js";
+import { carriesFor } from "./goods.js";
 
 export const P_CAUTIOUS = 0;
 export const P_GREEDY = 1;
@@ -160,6 +161,38 @@ export function credentialSourceFor(payloads, need) {
     }
   });
   return out.sort((a, b) => a.cost - b.cost)[0] ?? null;
+}
+
+// The upgrade a Firm would buy now, or null: the next one its temperament wants, between two
+// jobs, when what it keeps back is left over (Q161). Asked on the way and again at the counter.
+function upgradeWanted({ firm, hq, myContracts }, { wants, keepsBack }, payloads) {
+  if (myContracts.length) return null;
+  const slot = wants.find((want) => !firm.upgrades.includes(want));
+  const { catalog } = payloads.shops.find((s) => s.id === "vendor");
+  const itemIdx = catalog.findIndex((i) => i.effect.type === "upgrade" && i.effect.slot === slot);
+  return itemIdx >= 0 && hq && hq.cacheResources - catalog[itemIdx].cost >= keepsBack ? { slot, itemIdx } : null;
+}
+
+// The nearest market he can walk to without going far out of his way, none where the district is
+// locked down. A player sees as much: the band, never the number (D20).
+function marketFor(state, here, rules) {
+  // The whole way: `findPath` gives part of one to a place it cannot get to, and he would stand at its end.
+  const leadsTo = (x, y) => {
+    const end = here.x === x && here.y === y ? here : findPath(state.map, here.x, here.y, x, y).at(-1);
+    return end?.x === x && end?.y === y;
+  };
+  const distance = (b) => Math.abs(b.entranceX - here.x) + Math.abs(b.entranceY - here.y);
+  return state.buildings.filter((b) => b.kind === BUILDING_MARKET && distance(b) <= rules.ai_firms.market.detourCells
+    && heatBandFor(state.districts[b.districtId].heat, rules.detection) < 2)
+    .sort((a, b) => distance(a) - distance(b) || a.id - b.id)
+    .find((b) => leadsTo(b.entranceX, b.entranceY)) ?? null;
+}
+
+// How long he looks round before he buys. Nobody is out of a shop again after the same two
+// seconds every time, and whoever watches the door would know him by it (D68). From the dice,
+// not the seed and the tick: those are sent to everybody, who could work it out.
+function hasMadeUpHisMind(state, agent, { counterDecisions }) {
+  return mix32((mix32((state.rng.a ^ state.tick) >>> 0) + agent.id) >>> 0) % counterDecisions === 0;
 }
 
 export function personalityOf(rules, idx) {
@@ -440,6 +473,12 @@ export function aiDecide(state, firmId, rules) {
         }
       }
     }
+    const upgrade = upgradeWanted(view, personality, rules.payloads);
+    if (upgrade && state.buildings.find((x) => x.id === agent.insideBuildingId).kind === BUILDING_MARKET) {
+      if (!hasMadeUpHisMind(state, agent, rules.ai_firms.market)) return { command: null, telemetry };
+      debug("buying_upgrade", { slot: upgrade.slot });
+      return { command: { type: 37, agentId: agent.id, itemIdx: upgrade.itemIdx }, telemetry };   // BUY_ITEM
+    }
     return { command: { type: 35, agentId: agent.id }, telemetry };  // EXIT_BUILDING
   }
 
@@ -564,8 +603,8 @@ export function aiDecide(state, firmId, rules) {
     const door = doors[0] ?? { x: 1, y: (cfgA.height | 0) - 1 };
     const atDoor = Math.max(Math.abs(agent.areaCol - door.x),
       Math.abs(agent.areaRow - door.y)) <= 1;
-    const carrying = agent.carryKind === CARRY_AREA_ASSET;
-    const leaving = !areaWork || contract.siteId !== area.siteId || (contract.kind === 2 && carrying);
+    // His own job's goods. Those of an earlier one go back when he takes these; leaving with them, he came in again for ever.
+    const leaving = !areaWork || contract.siteId !== area.siteId || (contract.kind === 2 && carriesFor(state, agent, contract));
     if (leaving) {
       if (atDoor) return { command: { type: 46, agentId: agent.id }, telemetry };  // EXIT
       if (routeDone) return goTo(door.x, door.y);
@@ -925,6 +964,21 @@ export function aiDecide(state, firmId, rules) {
       }
       debug("aborting_hot_stuck", { heat: heatHere });
     }
+  }
+
+  // ── Between two jobs with money to spare: the market, if one is near (Q161) ──
+  // Before going home, because what is banked an AI Firm cannot spend any more.
+  const market = upgradeWanted(view, personality, rules.payloads) ? marketFor(state, cell, rules) : null;
+  if (market) {
+    if (cell.x === market.entranceX && cell.y === market.entranceY) {
+      return { command: { type: 34, agentId: agent.id }, telemetry };   // ENTER_BUILDING
+    }
+    const gait = agent.detection === DET_UNSEEN ? STANCE_MOVE : STANCE_SNEAK;
+    if (agent.stance !== gait) return { command: { type: 21, agentId: agent.id, stance: gait }, telemetry };
+    const end = agent.routeIdx < agent.route.length ? agent.route.at(-1) : null;
+    if (end?.x === market.entranceX && end?.y === market.entranceY) return { command: null, telemetry };
+    debug("to_market", { buildingId: market.id });
+    return { command: { type: 20, agentId: agent.id, cellX: market.entranceX, cellY: market.entranceY }, telemetry };
   }
 
   // ── Enough banked, or nothing left to do: go home and evac ──

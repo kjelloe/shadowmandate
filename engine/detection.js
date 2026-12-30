@@ -127,6 +127,14 @@ export function raiseHeat(state, districtId, amount, cfg) {
   }
 }
 
+// Being watched and being out of sight are counted by one timer, so it begins again whenever the
+// one turns into the other. Without that a hidden half minute counted towards a burn, and a
+// burned man cooled under the eyes of whoever watched him.
+export function countSight(agent, inSight) {
+  agent.detectTimer = agent.inSight === inSight ? (agent.detectTimer + 1) | 0 : 1;
+  agent.inSight = inSight;
+}
+
 // One tick of the detection machine for every deployed agent.
 export function stepDetection(state, cfg, agentsCfg) {
   for (const agent of state.agents) {
@@ -145,7 +153,7 @@ export function stepDetection(state, cfg, agentsCfg) {
     const seen = perceivedBy(state, cfg, agentsCfg, agent, heat);
 
     if (seen) {
-      agent.detectTimer = (agent.detectTimer + 1) | 0;
+      countSight(agent, 1);
       if (agent.detection === DET_UNSEEN) {
         agent.detection = DET_NOTICED;
         agent.detectTimer = 0;
@@ -172,7 +180,7 @@ export function stepDetection(state, cfg, agentsCfg) {
 // The unseen half of the ladder, in ONE place: the street (above) and the
 // area guards (S17) both feed it, so the decay thresholds cannot fork.
 export function decayDetection(state, agent, cfg, heat) {
-  agent.detectTimer = (agent.detectTimer + 1) | 0;
+  countSight(agent, 0);
   if (agent.detection === DET_NOTICED && agent.detectTimer >= cfg.noticedDecayTicks) {
     agent.detection = DET_UNSEEN;
     agent.detectTimer = 0;

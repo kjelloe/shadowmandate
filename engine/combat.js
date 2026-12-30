@@ -218,8 +218,18 @@ export function itemRefusal(state, actor, slot, at, combatCfg) {
   const hand = handRefusal(actor, slot, spec);
   if (hand) return hand;
   if (state.tick < (actor.itemReadyTick | 0)) return "item_not_ready";
+  if (slot === ITEM_DISRUPTOR && disruptorCharge(state, actor, combatCfg).charges === 0) return "no_charge";
   return at.refusal ?? reachRefusal(state, actor, slot, at, combatCfg) ?? (at.unclear ? "which_target" : null);
 }
+
+// Q181: what the disruptor holds, and the ticks until the next charge is back (0 when it is full).
+// They come back one after another, so the tick when the last one does says all of it.
+export function disruptorCharge(state, agent, combatCfg) {
+  const { charges: of } = combatCfg.items.disruptor, back = ticksPerCharge(combatCfg);
+  const left = Math.max(0, agent.disruptorFullTick - state.tick), missing = Math.ceil(left / back);
+  return { charges: of - missing, of, nextIn: missing > 0 ? left - (missing - 1) * back : 0 };
+}
+const ticksPerCharge = ({ items: { disruptor } }) => Math.trunc(disruptor.refillTicks / disruptor.charges);
 
 // Whether the hand is right for this item. The suppressor is worked from a
 // holstered hand, so nothing may be in it; everything else must be IN it.
@@ -336,6 +346,7 @@ export function useItem(state, actor, slot, at, combatCfg, detCfg, agentsCfg) {
 
   if (slot === ITEM_DISRUPTOR) {
     startCadence();
+    actor.disruptorFullTick = (Math.max(actor.disruptorFullTick, state.tick) + ticksPerCharge(combatCfg)) | 0;
     let hit = 0;
     // Disables patrol perception locally: the patrol loses its alert and
     // stands down for a while. Cheap, quiet, and buys a window.

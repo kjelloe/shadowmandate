@@ -42,7 +42,7 @@ import { createHandLayer } from "./handlayer.js";
 import { aimMarks, apart, armedAgent, insidePicture } from "./hand.js";
 import { createCutaway, figureBehindMass } from "./cutaway.js";
 import { defaultZoom, nextStep, nearestStep } from "./zoom.js";
-import { markSide, openHalf, cellsForBoth, middleFor } from "./keymark.js";
+import { markSide, openHalf, cellsForBoth, farthestOut, middleFor } from "./keymark.js";
 import { resolveVisual, tintFor, detectionMark } from "./asset_resolver.js";
 import { art } from "./assets.js";
 
@@ -282,12 +282,17 @@ export function createScene(canvas) {
   // it. One mesh, so that a full street costs no more to draw.
   const ringBeakGeo = ringGeo.clone();
   {
-    const { position, normal, uv } = ringGeo.attributes, n = position.count, [side, foot, tip] = [0.57, 1.17, 2.16].map((k) => k * RING_RADIUS);
-    const add = (old, more, width) => new THREE.BufferAttribute(new Float32Array([...old.array, ...more]), width);
-    ringBeakGeo.setAttribute("position", add(position, [0, tip, 0, -side, foot, 0, side, foot, 0], 3));
-    ringBeakGeo.setAttribute("normal", add(normal, [0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
-    ringBeakGeo.setAttribute("uv", add(uv, [0, 0, 0, 0, 0, 0], 2));
-    ringBeakGeo.setIndex([...ringGeo.index.array, n, n + 1, n + 2]);
+    const { position, normal, uv } = ringGeo.attributes, n = position.count, R = RING_RADIUS, EDGE = 0.045;
+    const point = ([side, foot, tip]) => [0, tip, 0, -side, foot, 0, side, foot, 0];
+    // On pale paving the grey of a calm patrol was hardly there: a dark edge goes round it all, drawn first.
+    const rim = new THREE.RingGeometry(R - RING_TUBE - EDGE, R + RING_TUBE + EDGE, 32), r = rim.attributes.position.count, m = n + 3;
+    const dark = [...rim.attributes.position.array, ...point([0.57 * R + 1.9 * EDGE, 1.17 * R - EDGE, 2.16 * R + 2.1 * EDGE])];
+    const add = (old, more, size) => new THREE.BufferAttribute(new Float32Array([...old.array, ...more]), size);
+    ringBeakGeo.setAttribute("position", add(position, [...point([0.57 * R, 1.17 * R, 2.16 * R]), ...dark], 3));
+    ringBeakGeo.setAttribute("normal", add(normal, Array.from({ length: 3 * (r + 6) }, (_, i) => (i % 3 === 2 ? 1 : 0)), 3));
+    ringBeakGeo.setAttribute("uv", add(uv, new Array(2 * (r + 6)).fill(0), 2));
+    ringBeakGeo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(3 * (m + r + 3)).fill(1, 0, 3 * m).fill(0.03, 3 * m), 3));
+    ringBeakGeo.setIndex([...Array.from(rim.index.array, (i) => m + i), m + r, m + r + 1, m + r + 2, ...ringGeo.index.array, n, n + 1, n + 2]);
   }
   let beacon = null, halo = null;
   // The destination pin (playtest 6): where your move order is actually
@@ -462,7 +467,7 @@ export function createScene(canvas) {
       // marker a building can hide is not a HUD marker, so rings ignore depth
       // and draw after the world.
       const mesh = new THREE.Mesh(slim === "beak" ? ringBeakGeo : slim ? ringSlimGeo : ringGeo, new THREE.MeshLambertMaterial({
-        color: colour, depthTest: false,
+        color: colour, depthTest: false, vertexColors: slim === "beak",
       }));
       mesh.renderOrder = 5;
       mesh.rotation.x = -Math.PI / 2;
@@ -766,7 +771,7 @@ export function createScene(canvas) {
     shownCells = zoomCells + (out - zoomCells) * drawnShare;
     // And while the mark is out, as far as it takes to have him in the picture too.
     if (keyMark && himAt && !zoomIsHis) {
-      shownCells = Math.max(shownCells, Math.min(tokens.camera.steps.at(-1), cellsForBoth(onPicture(keyMark.x + 0.5 - himAt.x, keyMark.y + 0.5 - himAt.z), picture())));
+      shownCells = Math.max(shownCells, Math.min(farthestOut(width), cellsForBoth(onPicture(keyMark.x + 0.5 - himAt.x, keyMark.y + 0.5 - himAt.z), picture())));
     }
     if (!armedAgent(view)?.drawn && !keyMark) zoomIsHis = false;
     pictureCells += (shownCells - pictureCells) * (stillLegs ? 1 : slewAlpha(dt, tokens.camera.stepSeconds));

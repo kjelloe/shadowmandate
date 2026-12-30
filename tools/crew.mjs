@@ -11,7 +11,7 @@ import { spawn } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { availableParallelism, loadavg, tmpdir } from "node:os";
 import { join } from "node:path";
-import { setTimeout as sleep } from "node:timers/promises";
+import { ownWord, untilOurs } from "./port.mjs";
 
 const MOST = 4, LEAST = 2, CORES_EACH = 2, LIMIT_MS = 15 * 60000;
 
@@ -71,6 +71,17 @@ export async function crew(walks, { workers = workersFor({ cores: availableParal
   return done;
 }
 
+// `asked`: the part of a name that somebody works on. A word that is in none is a mistake, not a gate that passed.
+export function pick(walks, asked, variable) {
+  const some = walks.filter(({ name }) => name.includes(asked ?? ""));
+  if (some.length) return some;
+  console.error(`${variable}="${asked}" is in the name of no walk. There are:\n${walks.map(({ name }) => `  ${name}`).join("\n")}`);
+  process.exit(1);
+}
+// The last line: what passed, and no more than was walked.
+export const verdict = (all, walked, whole) => (walked.length === all.length ? whole
+  : `only ${walked.length} of ${all.length} walks: ${walked.map(({ name }) => name).join("; ")}`);
+
 export const reportOf = (done) => ({
   failures: done.flatMap((d) => d.failures.map((f) => `[${d.name}] ${f}`)),
   checks: done.reduce((n, d) => n + d.checks.length, 0),
@@ -81,28 +92,26 @@ const running = new Set();
 process.on("exit", () => { for (const proc of running) proc.kill("SIGTERM"); });
 for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => process.exit(1));
 
-// The shipped server on a ledger that is thrown away, with an ear for tools/stage.mjs.
-// `proc` is another one after `restart`.
-export async function serve({ port, env = {} }) {
+// The shipped server on a ledger that is thrown away, with an ear for tools/stage.mjs and stage_door.mjs.
+// `proc` is another one after `restart`. `fail` hears of it when it ends by itself.
+export async function serve({ port, env = {}, fail = () => {} }) {
   const dir = mkdtempSync(join(tmpdir(), "sm-gate-")), log = [];
-  const server = { proc: null, dir, url: `http://127.0.0.1:${port}`, stop, restart };
+  const word = ownWord(), asked = new WeakSet(), server = { proc: null, dir, url: `http://127.0.0.1:${port}`, stop, restart };
   async function start() {
-    const proc = server.proc = spawn(process.execPath, ["--import", "./tools/stage.mjs", "server/index.js"], {
-      env: { ...process.env, PORT: String(port), SEED: "4711", SIZE: "64", ...env, LEDGER_PATH: join(dir, "ledger.json") },
+    const proc = server.proc = spawn(process.execPath, ["--import", "./tools/stage_door.mjs", "server/index.js"], {
+      env: { ...process.env, PORT: String(port), SEED: "4711", SIZE: "64", ...env, COMMIT: word, LEDGER_PATH: join(dir, "ledger.json") },
       stdio: ["ignore", "pipe", "pipe", "ipc"],
     });
     running.add(proc);
-    proc.once("exit", () => running.delete(proc));
+    proc.once("exit", (code) => { running.delete(proc); if (!asked.has(proc)) fail(`its own server stopped by itself (${code})`); });
     for (const out of [proc.stdout, proc.stderr]) out.on("data", (d) => log.push(String(d)));
-    for (let i = 0; i < 300 && proc.exitCode === null; i++) {
-      try { if ((await fetch(`${server.url}/health`)).ok) return; } catch { /* not up yet */ }
-      await sleep(100);
-    }
+    if (await untilOurs(proc, server.url, word)) return;
     throw new Error(`the server never answered: ${log.join("").slice(-300).replaceAll("\n", " ")}`);
   }
   async function stop() {
     const { proc } = server;
     if (proc.exitCode !== null || proc.signalCode) return;
+    asked.add(proc);
     const gone = new Promise((yes) => proc.once("exit", yes));
     proc.kill("SIGTERM");
     await gone;

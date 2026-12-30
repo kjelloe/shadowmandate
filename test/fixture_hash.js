@@ -47,12 +47,12 @@ export function hashStateLocal(state) {
     w.writeI32LE(a.targetX); w.writeI32LE(a.targetY);
     w.writeU8(a.facing); w.writeU8(a.stance); w.writeU8(a.moveProgress);
     w.writeI32LE(a.condition);
-    w.writeU8(a.detection); w.writeI32LE(a.detectTimer);
+    w.writeU8(a.detection); w.writeI32LE(a.detectTimer); w.writeU8(a.inSight);
     w.writeI32LE(a.carryKind); w.writeI32LE(a.carryRef);
     w.writeI32LE(a.insideBuildingId); w.writeU8(a.disguiseId ?? 0);
     w.writeI32LE(a.insideAreaId); w.writeI32LE(a.areaCol); w.writeI32LE(a.areaRow); w.writeI32LE(a.waitUntilDark);
     w.writeI32LE(a.areaCool);
-    w.writeI32LE(a.itemReadyTick);
+    w.writeI32LE(a.itemReadyTick); w.writeI32LE(a.disruptorFullTick);
     w.writeU8(a.drawn); w.writeI32LE(a.standUntil); w.writeI32LE(a.retreatUntil);
     w.writeI32LE(a.downTicks);
     w.writeI32LE(a.handsOn); w.writeI32LE(a.handsTicks); w.writeI32LE(a.caughtId);

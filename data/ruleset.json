@@ -1,6 +1,6 @@
 {
- "version": "sm-era-16",
- "note": "Era 15 (2026-12-29, slice FX-1; D91 Q160, D92 Q163 to Q166): whoever lies in the street is in custody after arrest.downedTicks or by the order surrender (49). A contested Defend post is over after defend.deadlockTicks without a break (new hashed state breachTicks). GO IN leads into the compound of his own job. An AI Firm lets a job go it was taken on twice and keeps away from it for a while (new hashed state timesTaken, firm.staysAway; ai_firms.patience), and gives itself up at a moment that differs (ai_firms.surrender). Protection covers a man on the ground. The beacon pauses indoors. A partner taken prisoner or looted ends the pact. One way down for everybody (downAgent). Bail with the Firm at home. Refusals say no more than the view.",
+ "version": "sm-era-17",
+ "note": "Era 17 (2026-12-29, slice AI-2; D91 Q161, D94 Q175, D95 Q181 Q183): AI Firms buy upgrades at a market between two jobs, by the player's order and out of their cache (ai_firms.json: wants, keepsBack, market). A patrol that is stunned does not count as near when a charge is planted. The disruptor holds three charges, all back in 120 seconds (combat.json: charges, refillTicks). Being in sight and being out of it are counted apart, as S03 says: a glimpse after hiding does not burn, and a burned man does not cool while he is watched. An AI Firm asks whose goods it carries before it leaves a compound with them. New state: inSight, disruptorFullTick.",
  "files": [
   "terrain.json",
   "agents.json",

@@ -526,6 +526,7 @@ button.refused { border-color: var(--burn); box-shadow: 0 0 0 1px var(--burn); a
   border-bottom: 1px solid var(--line); }
 .city-rows .when { color: var(--dim); white-space: nowrap; }
 #active-list { list-style: none; margin: 0 0 .8rem; padding: 0; }
+#city-body { container-type: inline-size; }
 #active-list li { display: flex; justify-content: space-between; gap: .6rem;
   padding: .4rem 0; border-bottom: 1px solid var(--line); color: var(--teal); }
 #active-list li.at-risk { color: var(--alarm); }
@@ -564,6 +565,8 @@ button.refused { border-color: var(--burn); box-shadow: 0 0 0 1px var(--burn); a
 #captured-where { color: var(--dim); margin: .2rem 0 .8rem; }
 #captured-options .opt-label { letter-spacing: .06em; }
 #captured-options .opt-note, #building-options .opt-note { color: var(--dim); font-size: .78rem; margin-top: .15rem; }
+#captured-door { color: var(--alarm); font-size: .78rem; line-height: 1.3; }
+#captured-door:not(:empty)::before { content: "! "; font-weight: 700; }
 #captured-options .cost { color: var(--amber); font-size: .82rem; }
 #captured-options button { min-height: 44px; }
 #captured-where { flex: none; font-size: .85rem; line-height: 1.3; }
@@ -635,6 +638,15 @@ button.refused { border-color: var(--burn); box-shadow: 0 0 0 1px var(--burn); a
 #active-list li { flex-wrap: wrap; align-items: center; }
 #active-list li > span:first-child { flex: 1 1 8rem; }
 #active-list button { font-size: .72rem; padding: 0 .5rem; min-width: 48px; }
+/* In a narrow pane the job has the width, and what he can do with it stands under it (CF-13). */
+@container (max-width: 30rem) {
+  #active-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: .3rem .6rem; align-items: start; }
+  #active-list li > span:first-child { grid-column: 1 / 3; }
+  #active-list li > .pay { grid-column: 3; }
+  #active-list .pin { grid-column: 2; }
+  #active-list .abandon { grid-column: 3; }
+  #active-list .prog { grid-column: 1 / -1; }
+}
 
 /* S17: the threshold fade — entering or leaving a compound dips the diorama
    to black and back, so the mode flip reads as travel, not a glitch. */

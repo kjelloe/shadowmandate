@@ -75,10 +75,10 @@ city once more. It takes a damaged file on the server's own disk to get there; a
 | The city itself: `seedOfSeason` goes from the first season's seed to this one's | Heat, patrols, alarms, bought knowledge |
 | Names, AI seats and temperaments, kept Firms | What a person achieved in the sortie that was cut off: he has what he last extracted with |
 | Bank, upgrades, tier, progress, reputation, careers | When the AI Firms land: drawn anew |
-| Tier, progress, reputation of the AI Firms, sortie included | |
+| Tier, progress, reputation and upgrades of the AI Firms, sortie included | |
 
 What must outlive the save is in the ledger, `worlds[id].carried`, written with every save:
-`tick`, `at`, `seen` (the calendar at that moment, below), `inCity` (people's Firms), `ai` (how far each has come). The AI Firms keep
+`tick`, `at`, `seen` (the calendar at that moment, below), `inCity` (people's Firms), `ai` (how far each has come, and since era 17 its upgrades). The AI Firms keep
 their tiers because people do: a tier would name them otherwise (D68).
 
 Whoever was in the city reads on the splash that his sortie is lost, until he lands
@@ -232,7 +232,9 @@ aside, does not take it. `firms[…].upgrades` in the ledger, in the order they 
   Landing, extraction, a replacement, bail and sleep leave `firm.upgrades` alone in the engine, so there is nothing to hand over then.
 - For every Firm with a record, kept for somebody or not: one released after 7 days has its upgrades with its bank (Q150).
   A career does not have them, and a new season deletes the record (D33, D50).
-- An AI Firm's stand in the world alone. None has any (Q161); when they buy, `carried.ai` has to carry them over an era.
+- An AI Firm's are not in its record: it has paid from its cache, in the engine. They stand in the world and, since era 17, in `carried.ai`, which every save writes
+  (Q161). A new era hands them over after the people's, because at that moment nobody is an AI's yet. They lie as far back as the last save, at most a minute, as its tier does.
+  A ledger from before has no word about them, and nobody owned any; a new season clears them for all.
 
 **A ledger from before version 6** has nothing about them, and its world does. At the first start each world is asked once
 (`takeOverUpgrades`): the save the city goes on from, or one that is put aside **for its era alone**. One of another city, season or

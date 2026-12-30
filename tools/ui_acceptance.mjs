@@ -16,7 +16,8 @@
 // Exit 0 = all pass · 1 = failures listed · 2 = playwright missing.
 import { launchBrowser } from "./browser.mjs";
 import { claimPort } from "./port.mjs";
-import { crew, reportOf, serve } from "./crew.mjs";
+import { watchErrors } from "./caught.mjs";
+import { crew, pick, reportOf, serve, verdict } from "./crew.mjs";
 import { askFor, QUIET } from "./stage.mjs";
 import { wireOf, readLayout, roundTheArrow, standsStill, withoutPictures, FAULTS } from "./layout.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -24,7 +25,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join as joinPath } from "node:path";
 
 const HEADED = process.env.HEADED === "1";
-const PORT = Number(process.env.UI_PORT ?? 8978);
+const PORT = Number(process.env.UI_PORT ?? 9010);
 const DISRUPTOR = 1, SIDEARM = 2;
 
 let chromium;
@@ -34,19 +35,19 @@ catch { console.error("playwright not installed: npm i -D playwright"); process.
 // A page on a server of its own, and what the walks read from it and press on it. `steps`: with
 // the advice for new players, which has a walk of its own and is off in the others.
 async function playerOn({ check, fail, atEnd, index }, { steps = false } = {}) {
-  const server = await serve({ port: PORT + index, env: { SEAT_SECRET: QUIET, TICK_MS: process.env.TICK_MS ?? "150" } });
+  const server = await serve({ port: PORT + index, fail, env: { SEAT_SECRET: QUIET, TICK_MS: process.env.TICK_MS ?? "150" } });
   atEnd(() => server.stop());
   const { url } = server, browser = await launchBrowser(chromium, { headless: !HEADED });
   atEnd(() => browser.close());
   const newContext = async (more = {}) => {
     const context = await browser.newContext({ viewport: { width: 640, height: 360 }, ...more });
+    await watchErrors(context, fail);
     if (!HEADED && process.env.DRAW !== "1") await withoutPictures(context);
     return context;
   };
   const context = await newContext();
   if (!steps) await context.addInitScript(() => localStorage.setItem("sm_steps", "off"));
   const page = await context.newPage();
-  page.on("pageerror", (e) => fail(`pageerror: ${e.message}`));
   page.setDefaultTimeout(15000);
 
   // Every page.evaluate gets a deadline. Without one, a control that wedges
@@ -442,7 +443,7 @@ async function inNorwegian(tools) {
 }
 
 async function aWeapon(tools) {
-  const { check, url, evalT, hitTest, until, hand, pressHand, toasts, radarWidth, labels, land } = await playerOn(tools);
+  const { check, server, url, evalT, hitTest, until, hand, pressHand, toasts, radarWidth, labels, land } = await playerOn(tools);
   await land();
   // It worked, he saw it coming, or one of the refusals a fair press can get.
   const SUPPRESSED = /^(SILENCED|SAW YOU COMING|Hands busy: wait a moment|Nobody is there|Too far away|Protected: cannot be attacked now)$/;
@@ -480,6 +481,29 @@ async function aWeapon(tools) {
   const radarAgain = await radarWidth();
   check("holstering puts it away, takes the marks off the picture and brings the radar back",
     h.drawn === 0 && h.pressed === "false" && marksLeft === 0 && radarAgain === radarFull, JSON.stringify({ h, marksLeft, radarAgain }));
+
+  // --- the disruptor runs out (D95) ---------------------------------------
+  const charge = () => evalT(() => ({ text: document.querySelector('#hand [data-item="1"]').innerText.replace(/\s+/g, " "), over: [...document.querySelectorAll("#over-view .aim")].filter((e) => !e.hidden).map((e) => e.textContent) }), undefined, "read the charges");
+  const tapPatrol = () => evalT(() => {
+    const t = window.__smAims()[0], r = document.getElementById("view").getBoundingClientRect(), at = { clientX: r.left + t?.sx, clientY: r.top + t?.sy };
+    if (t) document.getElementById("view").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, pointerType: "mouse", ...at }));
+  }, undefined, "tap the patrol");
+  const full = await charge();
+  check("a disruptor says what it holds", /holstered (\d+)\/\1$/i.test(full.text), JSON.stringify(full));
+  await askFor(server.proc, "lastCharge", await evalT(() => window.__smDebug.firmId, undefined, "his Firm"));
+  await pressHand(DISRUPTOR);
+  const last = await until(charge, (x) => / 1\/\d/.test(x.text) && x.over.includes("STUN"));
+  check("and after a shot what is left, and when the next one is back", / 1\/\d, \d+ s$/i.test(last.text) && last.over.includes("STUN"), JSON.stringify(last));
+  await tapPatrol();
+  const out = await until(charge, (x) => /empty/i.test(x.text) && x.over.includes("EMPTY"));
+  check("with the last one gone the button and the mark say that it is empty, and for how long", /empty, \d+ s$/i.test(out.text) && out.over.includes("EMPTY"), JSON.stringify(out));
+  await sleep(2500 * (Number(process.env.TICK_MS ?? 150) / 100));      // its own two seconds, which would be refused as busy hands
+  await tapPatrol();
+  const none = await until(toasts, (x) => x.some((s) => /disruptor is empty/i.test(s)));
+  check("and a shot all the same is refused in a sentence", none.some((s) => /disruptor is empty/i.test(s)), JSON.stringify(none));
+  await askFor(server.proc, "doorClear");
+  await pressHand(DISRUPTOR);
+  await until(() => hand(DISRUPTOR), (x) => x.drawn === 0);
 
   // Off he goes, for the shot at the end of this gate: a rival who comes to his
   // HQ is attacking it, and that ends the rival's own protection.
@@ -689,7 +713,6 @@ async function jobsAndTabs(tools) {
   // The new tab's connection runs through the gate, so that it can be cut.
   const wires = [];
   const second = await context.newPage();
-  second.on("pageerror", (e) => fail(`pageerror in the second tab: ${e.message}`));
   await second.routeWebSocket(/\/ws$/, (ws) => { ws.connectToServer(); wires.push(ws); });
   const firm = (await shown(page)).firm;
   await second.goto(url);
@@ -883,8 +906,27 @@ async function downAndBack(tools) {
   await evalT(() => document.getElementById("surrender-btn").click(), undefined, "give up");
   fallen = await until(floor, (x) => x.custody && x.toasts.some((s) => /gave himself up/i.test(s)), 60);
   check("the second does it: he is in custody, and the page says why", !fallen.down && fallen.custody && fallen.toasts.some((s) => /gave himself up/i.test(s)), JSON.stringify(fallen));
+
+  // --- a patrol at his door (Q176) -------------------------------------------
+  const door = () => evalT(() => { const b = document.querySelector("#captured-options button"), said = document.getElementById("captured-door"); return { said: said?.textContent ?? "", seen: said?.checkVisibility() ?? false, live: said?.getAttribute("role"),
+    beside: !!said && b.closest("li").contains(said), button: b.getAttribute("aria-describedby") === "captured-door", off: b.disabled, same: b === (window.__bail ??= b), top: b.getBoundingClientRect().top }; }, undefined, "read what stands beside PAY BAIL");
+  await standsStill(page);                               // the panel has come in
+  let atDoor = await door();
+  const stoodAt = atDoor.top;
+  check("with nobody at his door nothing is said beside PAY BAIL", !atDoor.said && !atDoor.off, JSON.stringify(atDoor));
+  await askFor(server.proc, "patrolAtDoor", firm);
+  atDoor = await until(door, (x) => x.said, 40);
+  check("a patrol at his door is said beside PAY BAIL, to a screen reader too, and he may pay all the same",
+    /patrol is near your HQ/i.test(atDoor.said) && atDoor.seen && atDoor.beside && atDoor.live === "status" && atDoor.button && !atDoor.off && atDoor.same, JSON.stringify(atDoor));
+  const movedTo = atDoor.top;
+  await askFor(server.proc, "doorClear", firm);
+  atDoor = await until(door, (x) => !x.said, 40);
+  check("it goes away when the door is clear, and no button has moved under his finger", !atDoor.said && atDoor.same && atDoor.top === stoodAt && movedTo === stoodAt, JSON.stringify({ stoodAt, movedTo, ...atDoor }));
+  await askFor(server.proc, "patrolAtDoor", firm);
+  await until(door, (x) => x.said, 40);
   await evalT(() => document.querySelector("#captured-options button:not(:disabled)").click(), undefined, "pay bail");
   fallen = await until(floor, (x) => !x.custody && x.stance, 60);
+  await askFor(server.proc, "doorClear", firm);
   check("bail brings him back to where he can walk", !fallen.custody && fallen.stance && fallen.state === 1, JSON.stringify(fallen));
 
   // --- the beacon indoors (Q166) ---------------------------------------------
@@ -927,7 +969,6 @@ async function downAndBack(tools) {
   // --- a browser that has lost everything gets its Firm back (criterion 12) --
   const fresh = await newContext();
   const tab = await fresh.newPage();
-  tab.on("pageerror", (e) => fail(`pageerror with the code: ${e.message}`));
   tab.setDefaultTimeout(15000);
   const bankOf = (p) => p.evaluate(() => window.__smView?.bank ?? null);
   const bank = await bankOf(page);
@@ -1018,7 +1059,7 @@ async function keysOnly(tools) {
       mark: window.__smMark?.() ?? null, quarter: window.__smCamera?.().quarter, firm: window.__smDebug?.firmId, tick: window.__smView?.tick ?? 0,
       building: !document.getElementById("building").hidden, city: !document.getElementById("cityinfo").hidden, standoff: !document.getElementById("standoff").hidden,
       answer: document.getElementById("standoff-answer").hidden ? "" : document.getElementById("standoff-answer").textContent, offline: !document.getElementById("offline").hidden,
-      over: [...document.querySelectorAll("#over-view span")].filter((x) => !x.hidden).map((x) => x.textContent), chosen: document.querySelector("#over-view .chosen:not([hidden])")?.textContent ?? "",
+      over: [...document.querySelectorAll("#over-view span")].filter((x) => !x.hidden).map((x) => x.textContent), chosen: document.querySelector("#over-view .chosen:not([hidden])")?.textContent ?? "", said: [...window.__smWordsSaid ?? []],
       toasts: [...document.querySelectorAll(".toast")].map((x) => x.textContent) };
   });
   const until = async (ok, tries = 80) => { let x = await read(); for (let i = 0; i < tries && !ok(x); i++) { await sleep(150); x = await read(); } return x; };
@@ -1093,16 +1134,22 @@ async function keysOnly(tools) {
   await standsStill(page);
   const aim = (await read()).mark, over = await page.evaluate(({ sx, sy }) => document.elementFromPoint(sx, sy)?.id, aim);
   check("the mark is in the open part of the picture, under no button", over === "view", say({ aim, over }));
-  // Eight cells out in each direction: he and the mark are both to be seen, and the mark is small.
-  const astray = [];
+  // Five cells out in each direction he and the mark are both to be seen, and the mark is small. Eight
+  // would make dots of them in this window (CF-13): the mark stays, and he is on the radar.
+  const astray = [], dots = [];
   for (const arrow of Object.keys(ways)) {
     await key("Escape");
-    for (let i = 0; i < 8; i++) await key(arrow);
+    for (let i = 0; i < 5; i++) await key(arrow);
     await standsStill(page);
     const y = await page.evaluate(() => { const him = window.__smFigure(), mark = window.__smMark(), on = (x, y) => document.elementFromPoint(x, y)?.id === "view"; return { him: on((him.left + him.right) / 2, (him.top + him.bottom) / 2), mark: on(mark.sx, mark.sy), share: mark.across / innerWidth, across: mark.across }; });
     if (!y.him || !y.mark || y.share > 0.12 || y.across < 20) astray.push(say({ arrow, ...y }));
+    for (let i = 0; i < 3; i++) await key(arrow);
+    await standsStill(page);
+    const z = await page.evaluate(() => { const m = window.__smMark(), a = window.__smNear(0, 0), b = window.__smNear(1, -1); return { mark: document.elementFromPoint(m.sx, m.sy)?.id === "view", cell: Math.hypot(b.sx - a.sx, b.sy - a.sy) / Math.SQRT2 }; });
+    if (!z.mark || z.cell < 79) dots.push(say({ arrow, ...z }));
   }
   check("he stays in the picture, under nothing, while the mark goes away from him, and the mark is no wider than an eighth of it", !astray.length, astray.join(" "));
+  check("further out a cell stays eighty pixels wide, and the mark in the picture under nothing", !dots.length, dots.join(" "));
   await key("Escape");
   for (let i = 0; i < 4; i++) await key(i % 2 ? "ArrowRight" : "ArrowDown");
   await standsStill(page, { forMs: 120 });
@@ -1130,10 +1177,16 @@ async function keysOnly(tools) {
   await key("Shift+Tab");
   x = await read();
   check("past the last target Tab goes on to the buttons, and Shift+Tab comes back", past.mark === null && past.focus !== "view" && !!x.mark?.target, say([past, x]));
+  // The word stands there for 1.4 s, and a busy machine may look away for longer: every word is kept.
+  await page.evaluate(() => {
+    const said = window.__smWordsSaid = new Set(), box = document.getElementById("over-view");
+    new MutationObserver(() => { for (const el of box.querySelectorAll("span")) if (!el.hidden) said.add(el.textContent); })
+      .observe(box, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["hidden"] });
+  });
   await key("Enter");
   if (x.shield > 0) { await sleep(500); await key("Enter"); }
-  x = await until((y) => y.over.includes("HIT"));
-  check("Enter fires at him, and the page says HIT", x.over.includes("HIT"), say(x));
+  x = await until((y) => y.said.includes("HIT"));
+  check("Enter fires at him, and the page says HIT", x.said.includes("HIT"), say(x));
   await until(() => true, 1);
   for (let i = 0; i < 6 && (await read()).drawn; i++) { await key("5"); await until((y) => !y.drawn, 15); }
   x = await until((y) => y.drawn === 0 && y.mark === null, 20);          // the frame goes with the next view
@@ -1183,7 +1236,7 @@ async function keysOnly(tools) {
   check("no pointer was used", await page.evaluate(() => window.__pointers) === 0);
 }
 
-const walks = [
+const all = [
   { name: "a first landing", run: firstLanding },
   { name: "the buttons in Norwegian", run: inNorwegian },
   { name: "a weapon and a rival", run: aWeapon },
@@ -1192,7 +1245,7 @@ const walks = [
   { name: "down, custody, the beacon, a shop, a lost browser", run: downAndBack },
   { name: "the server stops, a season ends", run: theServerStops },
   { name: "with keys only", run: keysOnly },
-].filter((w) => w.name.includes(process.env.ONLY ?? ""));
+], walks = pick(all, process.env.ONLY, "ONLY");
 await claimPort(PORT, "UI_PORT", walks.length);
 const began = Date.now(), { failures, checks } = reportOf(await crew(walks));
 console.log(`\n${checks} checks in ${Math.round((Date.now() - began) / 1000)} s`);
@@ -1201,5 +1254,5 @@ if (failures.length) {
   for (const f of failures) console.error("  - " + f);
   process.exit(1);
 }
-console.log("ui acceptance OK: every checked control is reachable and does what it claims");
+console.log(`ui acceptance OK: ${verdict(all, walks, "every checked control is reachable and does what it claims")}`);
 process.exit(0);

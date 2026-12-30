@@ -52,7 +52,8 @@ export function createAgent(id) {
     moveProgress: 0,
     condition: 100,           // readable bands, not an HP bar (S04)
     detection: DET_UNSEEN,
-    detectTimer: 0,           // ticks accumulating toward the next transition
+    detectTimer: 0,           // ticks in sight, or ticks out of it, toward the next transition
+    inSight: 0,               // which of the two (S03, countSight)
     carryKind: 0,             // 0 none, else CARRY_* (S02)
     carryRef: -1,
     route: [],                // pathfinder output being walked
@@ -65,6 +66,7 @@ export function createAgent(id) {
     waitUntilDark: 0,         // S09/Q45: parked inside until nightfall
     disguiseId: 0,            // D38 cover-shop appearance
     itemReadyTick: 0,         // S04: first tick an item may be used again
+    disruptorFullTick: 0,     // S04/Q181: when its last charge will be back
     drawn: 0,                 // S04/WH-1: 0 holstered, else item slot + 1
     standUntil: 0,            // S04/WH-1: last tick he stands still after firing
     retreatUntil: 0,          // S08/Q79: no standoff opens with him before this tick

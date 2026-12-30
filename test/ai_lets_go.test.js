@@ -9,8 +9,8 @@ import { CMD_ABANDON_CONTRACT, CMD_EXIT_AREA, CMD_MOVE, CMD_SURRENDER } from "..
 import { AGENT_ABSENT, AGENT_ACTIVE, AGENT_DOWNED, AGENT_HELD, DET_BURNED } from "../engine/state.js";
 import { createHq } from "../engine/hq.js";
 import { captureAgent, downAgent } from "../engine/combat.js";
-import { areaFor } from "../engine/areas.js";
-import { KIND_COURIER, KIND_DEFEND, KIND_SURVEILLANCE, STAGE_OFFERED, STAGE_RETURN, STAGE_TRAVEL, STAGE_WORK } from "../engine/contracts.js";
+import { areaFor, CARRY_AREA_ASSET } from "../engine/areas.js";
+import { KIND_COURIER, KIND_DEFEND, KIND_EXTRACTION, KIND_SURVEILLANCE, STAGE_OFFERED, STAGE_RETURN, STAGE_TRAVEL, STAGE_WORK } from "../engine/contracts.js";
 import { districtAt } from "../engine/detection.js";
 import { RULES, SEATS, makeWorld, placeAgent, quietCell, reachableDestination } from "./helpers.js";
 
@@ -138,6 +138,25 @@ test("in the wrong compound it turns round and comes out", () => {
   assert.equal(decide(world)?.type, CMD_MOVE);
   for (let i = 0; i < 400 && man().insideAreaId >= 0; i++) world.tick();
   assert.equal(man().insideAreaId, -1, `${CMD_EXIT_AREA} never came`);
+});
+
+test("with the goods of an earlier job in his hands he does the next one: those go back, he brings home the right ones", () => {
+  const { until, job, man, world } = city({ kind: KIND_EXTRACTION, siteId: 0, siteIdB: -1, stage: STAGE_TRAVEL, acceptedBy: 0, reservedBy: 0 });
+  const [here, earlier] = [world.state.sites[0].id, world.state.sites[2].id];
+  Object.assign(man(), { contractIds: [job().id], carryKind: CARRY_AREA_ASSET, carryRef: earlier });
+  const events = until(has("contractCompleted"), 9000);
+  assert.ok(events.filter((e) => e.type === "areaEntered").length <= 3, "in and out, with full hands");
+  assert.equal(events.filter((e) => e.type === "carryDropped").length, 1);
+  assert.equal(events.find((e) => e.type === "areaAssetTaken").siteId, here);
+  assert.equal(man().carryKind, 0);
+});
+
+test("with the goods of THIS job in his hands he comes out and goes home with them", () => {
+  const { until, job, man, world } = city({ kind: KIND_EXTRACTION, siteId: 0, siteIdB: -1, stage: STAGE_WORK, acceptedBy: 0, reservedBy: 0 });
+  placeAgent(world.state, { agentId: 0, firmId: 0, cellX: other.x, cellY: other.y });
+  Object.assign(man(), { contractIds: [job().id] });
+  const events = until(has("contractCompleted"), 9000);
+  assert.deepEqual(["areaEntered", "areaAssetTaken", "areaExited"].map((t) => events.filter((e) => e.type === t).length), [1, 1, 1]);
 });
 
 test("Q163, D68: an AI operative gives himself up as people do, at no fixed moment, and sometimes not", () => {

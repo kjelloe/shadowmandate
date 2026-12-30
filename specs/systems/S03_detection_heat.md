@@ -1,6 +1,6 @@
 # S03 — Detection & Heat
 
-*Feeds: M2 · Depends on: S01, S02 · Status: **AS BUILT** to `sm-era-16` (a patrol's back)*
+*Feeds: M2 · Depends on: S01, S02 · Status: **AS BUILT** to `sm-era-17` (in sight and out of it are counted apart)*
 
 ## Purpose
 
@@ -93,6 +93,19 @@ with jammer II a camera has 80% of its reach, after the night's 70%. Both are as
 
 **A patrol has a back since `sm-era-16`** (D77/Q80; its pace: S02), below.
 **Ruled, not built:** sight will cross water and count only when clear both ways (D75/Q75, Q78; slice SL-1).
+
+## AS BUILT — in sight and out of it are two counts (2026-12-29, era `sm-era-17`)
+
+`detectTimer` counts one of two things, and `agent.inSight` (0 or 1, hashed) says which. Whenever he is seen or lost it begins again at 1
+(`countSight`, engine/detection.js); the street and the guards of a compound (S17) both go through it. So:
+
+- somebody noticed is burned after `burnTicks` (3 s) in sight without a break, however long he had hidden before;
+- a burned one cools after `burnCooldownTicks` (30 s) out of sight without a break. One look and it begins again, and he never cools under the eyes of a watcher;
+- somebody noticed is forgotten after `noticedDecayTicks` (4 s) out of sight, as before.
+
+Until era 16 one count served both. Hidden time counted towards the burn: a glimpse after 30 to 39 ticks out of sight burned him on the first tick. And watched
+time counted towards the cooling: a burned man under a camera was merely noticed 30 seconds later, and burned anew three seconds after. Inside a building both stand still, as before (D38).
+Neither number is in the view: the page shows the state, not a countdown. `test/sight_count.test.js`.
 
 ## AS BUILT — a patrol has a back (CE-1, 2026-12-29, era `sm-era-16`; D77/Q80)
 

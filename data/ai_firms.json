@@ -10,21 +10,27 @@
    "riskWeight": 200,
    "raidThreshold": 0,
    "standoffPolicy": "withdraw",
-   "abortAtHeat": 3
+   "abortAtHeat": 3,
+   "wants": ["sneak", "jammer", "carry"],
+   "keepsBack": 200
   },
   {
    "name": "greedy",
    "riskWeight": 128,
    "raidThreshold": 120,
    "standoffPolicy": "negotiate",
-   "abortAtHeat": 4
+   "abortAtHeat": 4,
+   "wants": ["carry", "jammer", "sneak"],
+   "keepsBack": 150
   },
   {
    "name": "aggressive",
    "riskWeight": 80,
    "raidThreshold": 60,
    "standoffPolicy": "engage",
-   "abortAtHeat": 5
+   "abortAtHeat": 5,
+   "wants": ["jammer", "sneak", "carry"],
+   "keepsBack": 120
   }
  ],
  "deployment": {
@@ -65,6 +71,11 @@
   "maxTicks": 1500
  },
  "note_surrender": "Era 15 (FX-1, Q163): an AI operative who lies there with nobody of his Firm on his feet gives himself up after a time between the two, drawn from the moment he went down; above arrest.downedTicks (1200) the Authority finds him first. If only people did it, it would show who is one (D68). Starting values.",
+ "market": {
+  "detourCells": 24,
+  "counterDecisions": 6
+ },
+ "note_market": "Era 17 (AI-2, Q161): an AI Firm buys upgrades by a player's order, out of its cache. `wants`: in this order, one at a time. The cautious one wants not to be heard, then not to be filmed; the greedy one to carry faster; the aggressive one to get past the cameras. All three want all three in the end: one that no AI Firm ever has would name a person (D68). `keepsBack`: what is still in the cache afterwards, never less than the cheapest pass costs, so that bail and a badge stay possible. detourCells: how far off a market may be; from half of the safehouses the nearest is within 16, from three in four within 24. counterDecisions: he buys at one decision in that many, so that his stay differs. Starting values.",
  "waitForNightTicks": 2400,
  "note_night": "S17/D63a follow-up (2026-08-27): when an area contract's entry decision lands in DAYLIGHT with night no more than waitForNightTicks away, the AI holds at the site door and enters after dark - the 30% watcher-sight cut prices a short wait cheaper than a lit approach. A LONG wait is never taken: contract timers keep running.",
  "redropDebtFloor": -12,

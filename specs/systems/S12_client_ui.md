@@ -458,6 +458,10 @@ what was allowed is `rejected`. The client works out no range, line or protectio
 - **The player's own zoom is never overruled.** It starts from what he sees, ends the
   camera's help until the next draw, and is still his after holstering. Zoomed out
   further than needed, nothing moves. Reduced motion: a cut, not a glide.
+- **The disruptor says what it holds** (D95, CF-13): in the one line its button has, "ready 3/3" when it is full, "1/3, 18 s" while it loads (the
+  seconds are to the next shot), "empty, 18 s" when nothing is left; the mark on a patrol says EMPTY then instead of STUN, nothing flashes, and a shot all
+  the same is refused in a sentence (`reject.no_charge`). All of it from the view (`disruptor: { charges, of, nextIn }`); no number is written in a text. Its
+  own two seconds after a shot show as "busy", as for every item, and while it loads the colour and the bar under it say whether it is drawn.
 - **The suppressor is a button, not an item in the hand** (**Q92**, D77; `#suppress-btn`,
   beside CUT and BADGE). It shows while a rival on his feet is within the item's reach
   of an empty hand on the street, and no standoff is open (there it can only fail,
@@ -621,7 +625,8 @@ fails when the page listens for a key that is not in it). `J` gives up the first
   at the lower edge (CF-12; it was 68%, which in a window of 640x360 took the picture out to 7.2 cells for four presses upwards, now 5.9), less where a
   pane is open. It moves no more than that takes, past the edge of the map if need be, then goes further out, and glides back when
   the mark is gone. **Where both cannot be had the mark wins**, because Enter sends him there, and he is on the radar. That is so
-  when the player has zoomed himself with the mark out (his zoom wins, Q93, until the next mark), and past 70 cells across.
+  when the player has zoomed himself with the mark out (his zoom wins, Q93, until the next mark), and past eight cells across, or in a window
+  over 640 pixels wide one cell for each 80 of them (CF-13, `farthestOut`): further out he is a dot. It was 70 cells before.
 - The first advice after a landing names the keys, where there is a keyboard. It and the list are the only places that do.
 - **Focus**: every screen begins at its main control, City Info at its tab, a building or the custody at the panel and
   not at its first button (an Enter may have been meant for something else). It goes back to the picture. A list that is
@@ -683,7 +688,7 @@ are printed, at 844x390 and 640x360 nearly none are, in both languages (`npm run
 |---|---|
 | Reduced motion | Legs, bob, camera glide, splash, signs, the aim line, the mark's camera and the door keep still; tested in part |
 | Keyboard only | One sortie played with keys alone in `npm run ui` |
-| Colour | Never alone. Words: detection, heat, alarms, job at risk, offer locked, the district that is chosen for him. A sign: "!" before an alarm, a bar under a chosen button. A shape: on the radar a patrol is a triangle, a rival a diamond, a dead camera hollow; an alerted guard's ring is larger. How far a rival is noticed is not shown at all |
+| Colour | Never alone. Words: detection, heat, alarms, job at risk, offer locked, the district that is chosen for him. A sign: "!" before an alarm, a bar under a chosen button. A shape: on the radar a patrol is a triangle, one put out a flat bar, a rival a diamond, a dead camera hollow; an alerted guard's ring is larger. How far a rival is noticed is not shown at all |
 | Text | Nothing under 11 CSS pixels, measured in every state by `npm run mobile`. Two fingers enlarge the page wherever something is to be read; on the picture they are the game's zoom, and the page's again while it is enlarged, or nobody would get back |
 | Screen reader | `<html lang>` follows the language. The city itself says nothing |
 | Devices | Everything is measured in headless Chromium. **No phone, no Safari, no Firefox, and no GPU but one RTX 3090 through WSL** |
@@ -767,21 +772,37 @@ standoff, weapon in the hand, down, custody.
 - **English was read once for a new player.** The line at the top says what to do ("go to the site and press BEGIN", "stay here and work"), a
   *credential* is a badge everywhere, a guard is knocked out, not "taken down". The legend explains in plain words.
 - **The log keeps** that a raid was coming and that the police came to his post; both were messages of four seconds.
-- **Which way a patrol looks is shown and said (era 16)**: the triangle on the radar turns with it, and the advice is to pass behind its back.
+- **Which way a patrol looks is shown and said (era 16)**: the triangle on the radar turns with it, called out or not (then larger, pulsing and in its ring);
+  one that lies stunned is a flat bar in `marks.patrolDown` that points nowhere (CF-13), and the advice is to pass behind its back.
 - **A message lies over nobody, weapon in hand or not.** The page used to look for a free place only while his weapon was out. The longest warning
   in a standoff, on 640x360 with a notch, lay over him and over CITY INFO. The line about the connection counts with it, because messages push it up;
   the right-hand place keeps clear of the dock. `mobile` puts that warning up every time (`__smSay`).
 - `debugging/dbg_told.mjs` plays the emptied tent and a raid with both ends on two pages against the real engine; that a Firm is another one
   after a week is in `mobile` ("a splash that says that his Firm is another one now").
 
+- **A patrol at his door (Q176, CF-13)** is said beside PAY BAIL while one that is not stunned is within eight cells of his HQ
+  (`DOOR_CLEAR`, the distance at which an AI Firm would not pay either; the HQ sees ten). He may pay all the same. It is one element for as long as
+  the page lives (`role="status"`, and the button is described by it), so nothing is built anew when a patrol comes or goes, and its room is kept from
+  the start, so no button moves under a finger. Said only while he can pay. A district in LOCKDOWN, which an AI Firm waits for too, is not said here.
+- **A job that he has just taken is in sight**: the list goes to its top. With the offers scrolled by as little as 8 pixels it had come in above the edge, unseen.
+  In a pane under 30rem the job has the width of its row and its two buttons stand below it.
+
 ## The gates, walked side by side (CF-12)
 
 - **A walk** needs nothing from another one: it has a server, a port, a ledger and a browser of its own (`tools/crew.mjs`). `ui` has eight,
   `mobile` eight (six screens and languages, a later visit, somebody who is turned away). The ports are the gate's own and those after it.
 - **At most four at once**, fewer on a busy machine, never under two where there are the cores; `WORKERS=1` for one after the other. `ONLY=keys npm run ui`
-  and `SCREEN=<name> npm run mobile` for work on one.
+  and `SCREEN=<name> npm run mobile` for the walks with that in their name: the last line then names them and does not speak for the gate, and a
+  word that is in no name ends with exit 1 (CF-13).
+- **Its own server or none** (CF-13): a server is given a word of the gate's as its commit, and nobody has answered until `/version` says that word. One
+  that stops by itself fails the walk. Ports: `smoke` 8977, `ui` 9010 to 9017, `mobile` 9020 to 9027, `gallery` 9030; a test keeps them apart.
+- **An error the page catches itself fails the walk** (CF-13, `tools/caught.mjs`): `fatal()` shows it in the red bar and throws nothing. Every page of a
+  context is watched for the bar, also for one that a reload takes away.
+- **`mobile` holds the exact number of its looks** (`LOOKS`, 62 in English, 60 in Norwegian), and every state that a check hangs on must have been
+  visited: a state renamed on one side used to take its checks along in silence (207 became 204). A new state means a new number, on purpose.
 - **What fails names its walk and hides nothing**: a walk that breaks keeps what it found and the others go on; one that hangs is given up after 15
   minutes; one that made no check has failed.
+- Scenes that only the page's gates need are in `tools/stage_door.mjs`, which brings `tools/stage.mjs` with it.
 - **No picture is painted where only the layout is asked** (`withoutPictures`): the scene is built, moved and measured, WebGL's drawing calls do nothing,
   25 frames a second at most. `DRAW=1` paints all the same. `smoke`, `gallery`, the look set and the probes always paint.
 - `node debugging/dbg_reference.mjs reports/reference-<era>` photographs every state the gates walk through at three sizes, with districts, compounds and

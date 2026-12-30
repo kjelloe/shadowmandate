@@ -1,6 +1,6 @@
 # S07 — AI Rival Firms
 
-*Feeds: M5 · Depends on: S03–S06 · Status: **AS BUILT** to `sm-era-16`; what an AI Firm still does badly is at the end*
+*Feeds: M5 · Depends on: S03–S06 · Status: **AS BUILT** to `sm-era-17`; what an AI Firm still does badly is at the end*
 
 ## Purpose
 
@@ -146,6 +146,30 @@ discovery of the drop-zone stranding bug (S01/S05). Watch this number.
   of heat 3 or more**: he comes out at the tent, and was caught there again 26 times in a row in one world-day until the cache was empty.
 - In a standoff and after it: S08.
 
+## AS BUILT — it buys upgrades (AI-2, 2026-12-29, `sm-era-17`; D91/Q161)
+
+Between two jobs, with money to spare and a market near, an AI Firm goes in and buys what its temperament wants next. The order is a
+person's (`BUY_ITEM`), and so are the price, the walk, the door and every refusal. It pays from the cache at its HQ, as for a pass and for bail, because it has no bank.
+
+| Temperament | Wants, in this order | Why | Keeps back |
+|---|---|---|---|
+| cautious | boots, jammer, harness | not to be heard, then not to be filmed | 200 |
+| greedy | harness, jammer, boots | every load is home sooner | 150 |
+| aggressive | jammer, boots, harness | it goes in where the cameras are | 120 |
+
+- **One at a time, and it saves for the next in its list.** `upgradeWanted` says yes when the cache still holds `keepsBack` after the price. That is never less than the
+  cheapest pass costs, and bail is a share of what is there, so both stay possible. Asked on the way and again at the counter; with the money gone he leaves.
+- **Before it goes home**, because what an AI Firm has banked it cannot spend any more.
+- **The market** (`marketFor`): the nearest within `market.detourCells` (24) that he can walk to, none in a district that is locked down. He knows of heat what a player
+  sees without paying, the band (D20). Not with a job in hand, not burned, and an order to raid goes first.
+- **What a rival could notice** (D68). No field, event or refusal tells what another Firm owns. Three things could have:
+  - *An upgrade that no AI Firm ever has*: a man who carries something at full speed would be a person. So all three temperaments want all three.
+  - *The time in the shop*: in, bought and out in the same two seconds every time. He buys at one decision in `counterDecisions` (6), a few seconds up to half a minute, by the
+    dice of the city and not by its seed and tick, which everybody is sent.
+  - *A new era*: people keep what they paid for (Q162), so AI Firms do too (`carried.ai`, S10).
+- What it knows about its own upgrades: nothing. It walks and hides as before, except that `waitingPlace` asks `perceivedBy`, which counts them.
+- What it is worth to them: S14.
+
 ## To pin
 
 `⚙ tune` all personality/threshold numbers by battery. (AI vehicles ruled,
@@ -225,6 +249,14 @@ Found by following 64 single cities for 100 minutes each; none of it showed in a
 **What it still does badly.** A second man it has got out of custody stands where he was let out until the Firm goes home: one is played at a time
 (S05). A raid on a partner's tent costs it the pact and its standing, and it does not weigh that.
 
+## In and out for ever (2026-12-29, repaired in `sm-era-17`)
+
+Goods out of a compound stay in his hands when their job is over. In the compound of his next extraction job an AI Firm asked only whether he had goods, not whose, so it took him out
+again, and in again, once a second until something happened to him. In 10 of 64 cities on era 16. Now it asks `carriesFor` (S06, engine/goods.js), as the contract machine does: he goes to the goods
+of this job, the old ones go back to their place as he takes them (`carryDropped`), and he goes home. `test/ai_lets_go.test.js`.
+
+**Still there:** a Firm with an empty tent whose board holds almost nothing but jobs that ask for a pass waits, on its feet, for up to three quarters of an hour (city 29907).
+
 ## The slow street (CE-1, 2026-12-29, `sm-era-16`)
 
 No rule of an AI Firm changed. What it meets did: a patrol takes 43 ticks for a cell of its round and 18 when it has been called out (S02), and has half its sight behind it (S03).
@@ -233,5 +265,6 @@ No rule of an AI Firm changed. What it meets did: a patrol takes 43 ticks for a 
   With nobody called out, 20 cities: at the third of the places where a patrol comes by at all the longest wait is 68 seconds in the middle (5 before) and ten minutes at one in ten (86 seconds).
   At 24 of 317 sites and 47 of 680 doors a round never leaves that distance (19 and 41 before), so there nobody waits to any purpose unless a call takes the patrols away. No Firm stood still for
   20 minutes by it in 64 cities (S14).
+- **One thing did hold them, and that check could not see it** until era 17: in 10 of the 64 cities a man went in and out of one compound once a second, for up to 82 minutes (next section).
 - **It does not know that a patrol has a back**, and plans no way round one. A person does, so these cities say how a Firm fares that walks as if nothing had
   changed: what the back is worth to somebody who uses it is not in the numbers.

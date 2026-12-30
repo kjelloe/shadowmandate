@@ -53,9 +53,22 @@ M0: layout exists with firepower-derived seed values where reused; ruleset
 manifest hash test; i18n parity test; D8 grep test. Every later slice adds
 its keys here first.
 
-## Era 16 (2026-12-29) — the current ruleset
+## Era 17 (2026-12-29) — the current ruleset
 
-`data/ruleset.json` is **`sm-era-16`** (slice CE-1: D75/Q62, D77/Q80). Rules in S02 and S03, a reading of 300 cities in S14.
+`data/ruleset.json` is **`sm-era-17`** (slice AI-2: D91/Q161, D94/Q175, D95/Q181/Q183, and a repair of S03). Rules in S07, S06, S04 and S03, a reading of 300 cities in S14.
+
+| File | Key | Change |
+|---|---|---|
+| `ai_firms.json` | `personalities[].wants` | new: which upgrades, in which order; all three must be in every list (D68) |
+| `ai_firms.json` | `personalities[].keepsBack` 200, 150, 120 | new: what is left in the cache after a purchase; never below the cheapest pass |
+| `ai_firms.json` | `market.detourCells` 24, `counterDecisions` 6 | new, starting values |
+| `combat.json` | `items.disruptor.charges` 3, `refillTicks` 1200 | new; `refillTicks / charges` must be a whole number, and more than `stunTicks` (Q183) |
+
+New hashed state on an operative, neither of it positional: `inSight` (S03) and `disruptorFullTick` (S04). No new command; one new refusal, `no_charge`. A save of era 16 is put aside as S10 says; bank, tier and paid upgrades stay.
+
+## Era 16 (2026-12-29)
+
+`data/ruleset.json` was `sm-era-16` (slice CE-1: D75/Q62, D77/Q80). Rules in S02 and S03, a reading of 300 cities in S14.
 
 | File | Key | Change |
 |---|---|---|

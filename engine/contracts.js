@@ -8,7 +8,7 @@
 
 import { AGENT_ACTIVE, AGENT_HELD } from "./state.js";
 import { agentCell, convergePatrols } from "./detection.js";
-import { hasCredential } from "./access.js";
+import { hasCredential, isDisrupted } from "./access.js";
 import { releaseAgent } from "./combat.js";
 import { hqOf } from "./hq.js";
 import { sfc32Next } from "../shared/prng.js";
@@ -499,6 +499,7 @@ export function windowOpen(state, siteId, cfg) {
   const site = state.sites.find((s) => s.id === siteId);
   if (!site) return true;
   for (const p of state.patrols) {
+    if (isDisrupted(p, state.tick)) continue;                 // Q175: he lies there and sees nothing
     if (Math.abs(p.x - site.cellX) + Math.abs(p.y - site.cellY) <= win.radius) return false;
   }
   return true;

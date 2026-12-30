@@ -4,7 +4,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { crew, workersFor, reportOf } from "../tools/crew.mjs";
+import { createServer } from "node:http";
+import { execFile } from "node:child_process";
+import { crew, pick, serve, verdict, workersFor, reportOf } from "../tools/crew.mjs";
+import { ownWord, untilOurs } from "../tools/port.mjs";
 
 const later = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -59,5 +62,47 @@ test("a probe works in the checkout it stands in, and on the port it is given", 
     // One of them wrote its pictures into another checkout, whoever started it.
     assert.ok(!/["'`]\/home\//.test(code), `${dir}/${file} names somebody's own folder`);
     assert.ok(!/^const PORT = \d/m.test(code), `${dir}/${file} has a port that cannot be changed`);
+  }
+});
+
+const ROOT = new URL("..", import.meta.url).pathname;
+const run = (code) => new Promise((done) => execFile(process.execPath, ["--input-type=module", "-e", code], { cwd: ROOT }, (e, out, err) => done({ code: e?.code ?? 0, said: out + err })));
+
+test("a filter that matches no walk is a mistake, and one that does is not told as the whole gate", async () => {
+  const all = ["with keys only", "a first landing"].map((name) => ({ name }));
+  assert.deepEqual(pick(all, "keys", "ONLY"), [all[0]]);
+  assert.equal(pick(all, undefined, "ONLY").length, 2);
+  assert.equal(verdict(all, all, "all of it"), "all of it");
+  assert.equal(verdict(all, [all[0]], "all of it"), "only 1 of 2 walks: with keys only");
+  const wrong = await run(`import { pick } from "./tools/crew.mjs"; pick([{ name: "with keys only" }], "kyes", "ONLY"); console.log("went on");`);
+  assert.equal(wrong.code, 1);
+  assert.match(wrong.said, /ONLY="kyes"[\s\S]*with keys only/);
+  assert.ok(!wrong.said.includes("went on"));
+});
+
+test("a walk talks to its own server or to none, and hears when that one ends", async (t) => {
+  const other = createServer((_, res) => res.end(JSON.stringify({ ok: true, commit: "feedfacefeed" })));
+  const port = await new Promise((done) => other.listen(0, () => done(other.address().port)));
+  t.after(() => other.close());
+  await assert.rejects(serve({ port }).then((s) => s.stop()), /never answered/, "somebody else took the port meanwhile");
+  assert.equal(await untilOurs({ exitCode: null, signalCode: null }, `http://127.0.0.1:${port}`, ownWord(), 2), false);
+  other.close(); other.closeAllConnections();
+  const heard = [], mine = await serve({ port, fail: (what) => heard.push(what) });
+  await mine.restart();
+  await mine.stop();
+  assert.deepEqual(heard, [], "stopped by the walk itself");
+  await mine.restart();
+  mine.proc.kill("SIGKILL");
+  for (let i = 0; i < 50 && !heard.length; i++) await later(20);
+  assert.match(heard[0], /its own server stopped by itself/);
+});
+
+test("the ports of the gates do not meet, so all of them can run at once", () => {
+  const taken = new Map();
+  for (const [file, many] of [["client_smoke", 1], ["ui_acceptance", 8], ["mobile_check", 8], ["render_gallery", 1]]) {
+    const code = readFileSync(new URL(`../tools/${file}.mjs`, import.meta.url), "utf8"), first = Number(/_PORT \?\? (\d+)/.exec(code)[1]);
+    const names = /const all = \[([\s\S]*?)\n\]/.exec(code)?.[1].match(/name: "/g)?.length ?? 1;
+    assert.ok(names <= many, `${file} has more walks now: say so here`);
+    for (let port = first; port < first + many; port++) { assert.ok(!taken.has(port), `${file} and ${taken.get(port)} on ${port}`); taken.set(port, file); }
   }
 });

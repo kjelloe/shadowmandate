@@ -75,8 +75,8 @@ test("AI Firms coming and going for a whole day: no two HQs of one id, and none 
 
 // ── Agent slots: a list of fixed length, so a slot is used again ───────────
 
-const TRACES = { stance: 2, detection: 2, detectTimer: 5, disguiseId: 3, moveProgress: 7, facing: 6, waitUntilDark: 1, areaCool: 9,
-  insideBuildingId: 4, downTicks: 8, itemReadyTick: 90000, drawn: 1, retreatUntil: 90000, standUntil: 90000 };
+const TRACES = { stance: 2, detection: 2, detectTimer: 5, inSight: 1, disguiseId: 3, moveProgress: 7, facing: 6, waitUntilDark: 1, areaCool: 9,
+  insideBuildingId: 4, downTicks: 8, itemReadyTick: 90000, disruptorFullTick: 90000, drawn: 1, retreatUntil: 90000, standUntil: 90000 };
 
 test("whoever lands in a slot somebody has left starts like anybody else", () => {
   const clean = land(makeWorld(), 1);

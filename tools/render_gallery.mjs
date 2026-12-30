@@ -11,18 +11,18 @@
 
 import { spawn } from "node:child_process";
 import { launchBrowser } from "./browser.mjs";
-import { claimPort } from "./port.mjs";
+import { claimPort, ownWord, untilOurs } from "./port.mjs";
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { setTimeout as sleep } from "node:timers/promises";
 
 const OUT = process.argv[2] ?? "reports/gallery.png";
-const PORT = Number(process.env.GALLERY_PORT ?? 8982);
+const PORT = Number(process.env.GALLERY_PORT ?? 9030);
+const WORD = ownWord();
 
 function startServer() {
   const proc = spawn(process.execPath, ["server/index.js"], {
-    env: { ...process.env, PORT: String(PORT), TICK_MS: "500",
+    env: { ...process.env, PORT: String(PORT), TICK_MS: "500", COMMIT: WORD,
       LEDGER_PATH: join(mkdtempSync(join(tmpdir(), "sm-gallery-")), "ledger.json") },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -41,10 +41,7 @@ async function main() {
   const { proc, log } = startServer();
   let browser, failed = false;
   try {
-    for (let i = 0; i < 60; i++) {
-      try { if ((await fetch(`http://127.0.0.1:${PORT}/health`)).ok) break; } catch { /* not up */ }
-      await sleep(200);
-    }
+    if (!await untilOurs(proc, `http://127.0.0.1:${PORT}`, WORD)) throw new Error(`the server never answered: ${log.join("").slice(-300)}`);
     browser = await launchBrowser(chromium);
     const page = await browser.newPage({ viewport: { width: 1240, height: 1200 } });
     const errors = [];

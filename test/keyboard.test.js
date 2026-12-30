@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { ARROWS, createKeyMark, openIn, targetAfter, markSide, MARK_SIDE, cellsForBoth, openHalf, middleFor } from "../client/js/keymark.js";
+import { ARROWS, createKeyMark, openIn, targetAfter, markSide, MARK_SIDE, cellsForBoth, farthestOut, openHalf, middleFor } from "../client/js/keymark.js";
 import { isTaken, rowAfter, shortcutFor, SHORTCUTS } from "../client/js/keys.js";
 import { arrowPlace } from "../client/js/panes.js";
 import { ringShows, DOORWAY } from "../client/js/scene.js";
@@ -161,7 +161,12 @@ test("SCENE: the camera keeps him and the mark in the open part of the picture, 
       for (const mark of [[17, 16], [18, 14], [22, 12], [16, 26], [2, 16], [1, 1]]) {
         stage.client.setMark({ x: mark[0], y: mark[1] });
         settle(stage, view());
-        bothOpen(stage, size, [16, 16], mark, `view ${turn}, mark ${mark}`);
+        // Too far apart for the size of this window (CF-13): the mark alone, and he is on the radar.
+        const cells = stage.client.inspect().shownCells, limit = farthestOut(size[0]);
+        assert.ok(cells <= limit + 1e-9, `${cells} cells across ${size[0]} pixels`);
+        const far = cells > limit - 0.01;
+        assert.ok(!far || Math.abs(mark[0] - 16) + Math.abs(mark[1] - 16) > 4, `mark ${mark}: too far out already`);
+        bothOpen(stage, size, far ? mark : [16, 16], mark, `view ${turn}, mark ${mark}`);
       }
       stage.client.setMark(null);
       settle(stage, view());
@@ -188,9 +193,9 @@ test("SCENE: and in a compound", async () => {
   const width = 24, height = 16, compound = { id: 3, width, height, tiles: new Array(width * height).fill(1), guards: [], terminals: [], occupants: [], doors: [], objective: { x: 12, y: 8 }, assetTaken: false };
   const stage = await flat(), v = { ...view({ insideAreaId: 3, areaCol: 3, areaRow: 3 }), areas: [compound] };
   for (let turn = 0; turn < 4; turn++) {
-    stage.client.setMark({ x: 20, y: 5 });
+    stage.client.setMark({ x: 5, y: 5 });
     settle(stage, v);
-    for (const [x, y] of [[3, 3], [20, 5]]) {
+    for (const [x, y] of [[3, 3], [5, 5]]) {
       const { sx, sy } = stage.client.inAreaOnScreen(x + 0.5, y + 0.5);
       assert.ok(Math.abs(sx - 320) <= 640 * 0.275 && sy >= 56 && sy <= 348, `view ${turn}: ${x},${y} at ${sx.toFixed()},${sy.toFixed()}`);
     }
@@ -203,20 +208,20 @@ test("SCENE: and in a compound", async () => {
 test("SCENE: the player's own zoom wins over that, and then the mark is what stays in the picture", async () => {
   const stage = await flat(), v = view(), shown = () => stage.client.inspect().shownCells, seen = (x, y) => { const { sx, sy } = stage.client.groundOnScreen(x + 0.5, y + 0.5); return sx > 0 && sx < 640 && sy > 0 && sy < 360; };
   settle(stage, v);
-  stage.client.setMark({ x: 24, y: 12 });
+  stage.client.setMark({ x: 18, y: 14 });
   settle(stage, v);
-  assert.ok(shown() > 8);
+  assert.ok(shown() > 5);
   stage.client.zoomBy(3.5 / shown());
   settle(stage, v);
   assert.ok(Math.abs(shown() - 3.5) < 1e-9, `${shown()} cells, and he had chosen 3.5`);
-  assert.ok(seen(24, 12) && !seen(16, 16));
+  assert.ok(seen(18, 14) && !seen(16, 16));
   // Until the next mark: then the camera helps again.
   stage.client.setMark(null);
   settle(stage, v);
   assert.ok(Math.abs(shown() - 3.5) < 1e-9);
-  stage.client.setMark({ x: 24, y: 12 });
+  stage.client.setMark({ x: 18, y: 14 });
   settle(stage, v);
-  assert.ok(seen(24, 12) && seen(16, 16));
+  assert.ok(seen(18, 14) && seen(16, 16));
 });
 
 test("SCENE: a mark in the open part of the picture moves nothing at all", async () => {
@@ -230,6 +235,10 @@ test("SCENE: a mark in the open part of the picture moves nothing at all", async
   const after = stage.client.groundOnScreen(16.5, 16.5);
   assert.equal(stage.client.inspect().shownCells, cells);
   assert.ok(Math.hypot(after.sx - before.sx, after.sy - before.sy) < 1, JSON.stringify({ before, after }));
+});
+
+test("a small window goes out to eight cells for the mark, a wide one as far as a cell has eighty pixels", () => {
+  assert.deepEqual([390, 640, 844, 1280].map(farthestOut), [8, 8, 10.55, 16]);
 });
 
 test("near him the picture does not move for the mark, and where both cannot be had the mark wins", () => {

@@ -480,8 +480,54 @@ on the commit before CE-1 and came out cell for cell). No number was tuned after
 - **Defend is the one job that got harder** (failed 3.6 → 4.1 a world, one run): probably because the patrols it calls stay about, where they used to be gone in a second; no single post was followed. Every other
   kind fails less often (courier 2.9 → 1.8, surveillance 4.1 → 3.1, extraction 3.4 → 2.0, sabotage 1.8 → 1.3, acquisition 0.7 → 0.4), nearly all of it because he is not taken on the way.
 - **The AI does not know that a patrol has a back** (S07), so what that is worth to a person is not in here.
-- 64 cities of 100 minutes, one by one: no Firm stood still for 20 minutes, nobody was bailed more than twice on one job. AI rejections 0 at 12000 and 60000 ticks on
+- 64 cities of 100 minutes, one by one: no Firm stood on one spot for 20 minutes (but see "Who has not moved": ten went in and out of a compound for ever), nobody was bailed more than twice on one job. AI rejections 0 at 12000 and 60000 ticks on
   four seeds. `sm_worldday 12`: all twelve rows move, burns 112 → 90, caught 38 → 27, completed 53 → 54.
+
+**Era 17, the same instrument** (AI-2, 2026-12-30): the finished era against era 16, the same dice, 8 runs of 300 each, the number fixed before the first; ± is 95%, city by city.
+No number was tuned after it.
+
+| Mean of a world | Era 16 | Era 17 | Difference |
+|---|---|---|---|
+| **never tier 3**, runs of 300 | 3, 1, 2, 1, 2, 1, 4, 5: **0.8%** | 3, 2, 2, 3, 2, 2, 1, 3: **0.75%** | 0.0 ± 0.4 points (11 worlds worse, 12 better) |
+| Tier 2, tier 3 first reached, minutes | 16.1, 45.8 | 16.4, 44.3 | +0.3 ± 0.2, **−1.5 ± 0.5** |
+| Jobs completed | 25.1 | 26.9 | **+1.8 ± 0.2** |
+| … without rescues | 23.4 | 25.4 | +2.0 ± 0.2 |
+| … courier, surveillance | 3.8, 8.3 | 4.3, 8.7 | +0.5 ± 0.1, +0.4 ± 0.1 |
+| … extraction, sabotage, acquisition | 5.9, 1.6, 1.0 | 6.3, 1.7, 1.2 | +0.4 ± 0.2, +0.1 ± 0.1, +0.2 ± 0.1 |
+| … defend | 4.6 | 4.7 | +0.2 ± 0.1 |
+| Jobs failed | 12.7 | 11.3 | −1.4 ± 0.3 |
+| Burns | 44.0 | 41.5 | −2.5 ± 0.5 |
+| Caught | 15.8 | 14.5 | −1.2 ± 0.3 |
+| Bail paid | 1.5 | 1.5 | 0.0 ± 0.1 |
+| Landings | 14.1 | 13.0 | −1.2 ± 0.1 |
+| Districts in lockdown at one time | 0.57 | 0.55 | −0.01 ± 0.01 |
+| Banked | 6066 | 5443 | **−624 ± 59** |
+| Upgrades bought (of 9), visits, spent | none | 8.1, 4.2, 1049 | |
+
+Taken and not finished, by kind: courier 2.3 → 1.9, surveillance 4.8 → 4.6, extraction 3.0 → 2.4, sabotage 1.8 → 1.6, acquisition 0.7 → 0.7, defend 4.7 → 4.7.
+
+| First bought, median minute (share of worlds) | Boots | Harness | Jammer |
+|---|---|---|---|
+| cautious | 27 (92%) | 34 (85%) | 30 (88%) |
+| greedy | 31 (87%) | 26 (94%) | 29 (90%) |
+| aggressive | 30 (89%) | 30 (88%) | 26 (93%) |
+
+What each step did, against the one before it, the same dice:
+
+| | Never tier 3 | Completed | Burns | Caught | Banked |
+|---|---|---|---|---|---|
+| AI Firms buy, Q175 (4 runs) | 7 → 7 of 1200 | +0.3 ± 0.3 | +2.1 ± 0.6 | +0.4 ± 0.4 | −904 ± 78 |
+| In sight and out of it are two counts (8 runs) | **15 → 26 of 2400** | −0.2 ± 0.2 | −6.0 ± 0.5 | −2.4 ± 0.3 | −31 ± 57 |
+| The disruptor's charges (1 run) | the same 300 rows, cell for cell | | | | |
+| Not in and out for ever (S07; 8 runs) | 26 → 18 of 2400 | +1.5 ± 0.2 | +1.7 ± 0.2 | +0.7 ± 0.1 | +302 ± 33 |
+
+- **An upgrade costs them half a minute to tier 2 and a part of what they bank, and brings little.** One run with upgrades that do nothing: tier 2 +0.4 ± 0.2 minutes, burns +1.6 ± 1.3, landings −0.9 ± 0.3,
+  banked −974 ± 148 against era 16, so buying does that and not the goods. What the goods bring on top: +0.4 ± 0.4 jobs and +173 ± 128 banked.
+- **The two counts alone cost arrivals** (4 runs were planned, 4 more added because 7 → 13 was too close to call, so read its p of 0.03 with care). Reading those worlds one by one led to the men who went in and out of a
+  compound for ever, an older fault: a burn or an arrest used to end it, and there are fewer of both now. With that mended the loss is gone from the total. That it was the whole cause is likely, not shown.
+- **Defend** (asked for in `specs/10`): as on era 16 or a little better. What made it harder in era 16 was not followed.
+- 64 cities of 100 minutes, one by one: no Firm stood on one spot for 20 minutes, no man entered one compound more than 7 times in 20 minutes (era 16: 323 to 600 times, in 10 cities), nobody was bailed
+  more than twice on one job. AI rejections 0 at 12000 and 60000 ticks on four seeds.
 
 **A first evening** (Q172, the number that asks how it is for a person). `debugging/dbg_first_evening.mjs` does only what the page says; its policy, ported to node without the page (a new Firm, no
 rivals, 12 minutes), ran in 300 cities:
@@ -604,7 +650,8 @@ above and no battery.
 **Who has not moved for twenty minutes?** (2026-12-29) Asked of 64 single cities, 1000 to 1063, 60000 ticks each: in 9 on era 14
 and 11 on era 13 somebody had stood on one spot for the last 20 minutes and more (in 2 of the 11 only a second man
 nobody plays). The causes are in S07. The averages above do not show it, so ask it of every era.
-**On era 16 none, and on era 15, the same 64 cities: no Firm stood still for 20 minutes at any time, and nobody was bailed more than twice on one job.** Era 14, asked the same way: 9 cities
+**Ask it with entries, too** (2026-12-29): going in and out of a compound counted as moving. Counted as standing (how often did one man enter one compound within 20 minutes?), era 16 has 10 of 64 cities
+with such a Firm, 323 to 600 times; era 17 none, at most 7 times (S07). **Standing on one spot, on era 16 none, and on era 15, the same 64 cities, for 20 minutes at any time, and nobody was bailed more than twice on one job.** Era 14, asked the same way: 9 cities
 with such a Firm, 11 with such a man, up to 17 times. The question is asked of a Firm: a second man nobody plays still stands where he was let out (S07).
 
 **Promises that had no guarding test**, found by mutation: Q56, Q57, Q81, Q91, Q94, Q102.

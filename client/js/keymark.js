@@ -11,7 +11,7 @@
 //
 // THE CAMERA KEEPS HIM AND THE MARK IN THE PICTURE (CF-10): it moves no more than that takes
 // and goes further out when it has to. Where both cannot be had (the zoom is the player's own,
-// Q93, or there is no step further out) the mark wins, because that is where Enter sends him;
+// Q93, or both would be too small) the mark wins, because that is where Enter sends him;
 // he is on the radar.
 
 // Clockwise from up-right, in the first of the four views.
@@ -82,6 +82,10 @@ export function cellsForBoth({ right, down }, { width, height, shiftX = 0, shift
   return Math.max((Math.abs(right) + 2 * ROUND) / openShare(ACROSS, shiftX, width),
     (((Math.abs(down) + 2 * ROUND) / openDown(height, shiftY)) * width) / height);
 }
+// How far out it goes for that (CF-13): to eight cells, which is one of the zooms, and past it only
+// while a cell is eighty pixels wide. Further out in a small window he is a dot of ten pixels, and
+// so is whoever stands at the mark.
+export const farthestOut = (width) => Math.max(8, width / 80);
 // Along one side of the picture: the nearest place to `base` for its middle that has both
 // within `half` of it, or the mark alone if there is none.
 export function middleFor(base, him, mark, half) {

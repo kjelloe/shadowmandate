@@ -26,7 +26,7 @@ const screens = own ? [own] : SCREENS.filter((s) => !process.env.SCREEN || s.nam
 const { chromium } = await import("playwright");
 mkdirSync(OUT, { recursive: true });
 await claimPort(PORT, "PROBE_PORT");
-const server = spawn(process.execPath, ["--import", "./tools/stage.mjs", "server/index.js"], {
+const server = spawn(process.execPath, ["--import", "./tools/stage_door.mjs", "server/index.js"], {
   cwd: ROOT, stdio: ["ignore", "ignore", "inherit", "ipc"],
   env: { ...process.env, PORT: String(PORT), SEED: "4711", TICK_MS: "250", SEAT_SECRET: QUIET, IDENTITIES_PER_ADDRESS: "0",
     LEDGER_PATH: join(mkdtempSync(join(tmpdir(), "sm-layout-")), "ledger.json") },

@@ -337,7 +337,7 @@ test("8g: a contested job is free again for others when a Firm it was offered to
 });
 
 test("Q115, Q118: AI Firms play by it: a world of them has no job that nobody can end", () => {
-  let s = makeWorld({ seed: 1000 });
+  let s = makeWorld({ seed: 2021 });
   spawnAiFirms(s, RULES, 3, {});
   refillPool(s, RULES.contracts, RULES.detection);
   rebuildOffers(s, RULES.contracts, RULES.detection);

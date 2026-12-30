@@ -157,6 +157,16 @@ cells away, behind a building, from 100 to 55 to 10 to 0. `itemRefusal` in
   and cleared on drop-in and redrop. The view sends the OWNER `itemReadyIn`, the
   ticks left; a rival's is never sent.
 
+## AS BUILT — the disruptor has charges (2026-12-29, era `sm-era-17`; D95/Q181, Q183)
+
+It holds `items.disruptor.charges` (3); `refillTicks` (1200) is the time from empty to full. They come back one after another, one each 400 ticks counted from the first
+shot. A miss is a use. Holstering brings nothing back; a landing or a new operative has all of them; bail does not refill it. Empty, it refuses with **`no_charge`**, after
+`item_not_ready`. The state is one hashed number, `agent.disruptorFullTick`: the tick at which the last one is back. The OWNER's view has
+`disruptor: { charges, of, nextIn }` (ticks to the next, 0 when full); nobody else is told. No other item has charges until WH-3.
+
+**Why 120 seconds (Q183):** a stun lasts 300 ticks. A charge that is back sooner than that keeps one patrol out for as long as somebody stands beside it (60 and 90 seconds:
+always). With 1200, one patrol can be held for four minutes at a stretch and 80% of the time, two at once 4% (20 minutes, the patrols kept on their cells). AI Firms fire none yet (Q182). `test/disruptor_charge.test.js`.
+
 ## AS BUILT — in the hand (WH-1, 2026-12-25, era `sm-era-6`; D75: Q72, Q76, Q79)
 
 A weapon is in the hand or it is not, and everybody who sees the agent sees
@@ -165,7 +175,7 @@ which. `agent.drawn` is 0 (holstered) or the item's slot + 1.
 | Item | Range | Busy ticks | Effect | Hand |
 |---|---|---|---|---|
 | Suppressor (0) | 1 | 15 | Downs, unless the user is burned or the victim is in a standoff with him (**Q82**) | must be empty |
-| Disruptor (1) | 2 (was 3) | 20 | Stuns patrols: since era 16 one that is stunned does not walk, see, arrest or answer a call (D94) | must hold it |
+| Disruptor (1) | 2 (was 3) | 20 | Stuns patrols: since era 16 one that is stunned does not walk, see, arrest or answer a call (D94). Three charges since era 17 | must hold it |
 | Sidearm (2) | 2 (was 4) | 8 (was 10) | 25 condition (was 45), always burns | must hold it |
 
 - **`draw(agentId, slot)`**: visible at once, usable after `hand.drawTicks` (2).

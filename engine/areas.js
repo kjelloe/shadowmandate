@@ -18,7 +18,7 @@
 
 import { mix32, seedSfc32, sfc32Next } from "../shared/prng.js";
 import { findPath } from "./pathfind.js";
-import { agentCell, hasLineOfSight, burnAgent, decayDetection } from "./detection.js";
+import { agentCell, hasLineOfSight, burnAgent, countSight, decayDetection } from "./detection.js";
 import { downAgent } from "./combat.js";
 import { jobOf } from "./jobs.js";
 import { CARRY_AREA_ASSET, handsFull, putDown } from "./goods.js";
@@ -666,7 +666,7 @@ function stepGuards(state, area, map, occupants, cfg, detCfg, grid) {
   for (const a of occupants) {
     if (a.state !== AGENT_ACTIVE) continue;
     if (seenIds.has(a.id)) {
-      a.detectTimer = (a.detectTimer | 0) + 1;
+      countSight(a, 1);
       if (a.detection === DET_UNSEEN) {
         a.detection = DET_NOTICED; a.detectTimer = 0;
         state.events.push({ type: "agentNoticed", agentId: a.id, firmId: a.firmId });

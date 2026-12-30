@@ -12,7 +12,7 @@
 
 import { AGENT_ACTIVE, AGENT_DOWNED, AGENT_HELD } from "./state.js";
 import { heatBandFor, agentCell } from "./detection.js";
-import { aimedAt, lyingOf, reachRefusal, ticksFor, ITEM_SIDEARM } from "./combat.js";
+import { aimedAt, disruptorCharge, lyingOf, reachRefusal, ticksFor, ITEM_SIDEARM } from "./combat.js";
 import { actOf, handsOf, handsUpon } from "./hands.js";
 import { leadAgent, whyNotHolding } from "./hq.js";
 import { cameraReachPct } from "./upgrades.js";
@@ -192,6 +192,8 @@ export function buildView(state, firmId, detCfg) {
       // S04: ticks until this agent may use an item again. OWN agents only: a
       // rival's cooldown would tell you exactly when it is safe to step out.
       itemReadyIn: Math.max(0, (a.itemReadyTick | 0) - state.tick),
+      // Q181: charges left, how many it holds, ticks to the next one. OWN agents only, as above.
+      disruptor: disruptorCharge(state, a, state.rules.combat),
       // WH-1: 0 holstered, else item slot + 1.
       drawn: a.drawn,
       aim: aimOf(state, a, visible),

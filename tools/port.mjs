@@ -1,7 +1,9 @@
 // tools/port.mjs — a gate must talk to the server it started. On a port that is taken
 // its own server stops, and the page used to come from the other one, unnoticed.
 
+import { randomBytes } from "node:crypto";
 import { createServer } from "node:net";
+import { setTimeout as sleep } from "node:timers/promises";
 
 const free = (port) => new Promise((done) => {
   const probe = createServer();
@@ -27,4 +29,15 @@ export async function claimPort(port, variable, many = 1) {
     console.error(taken);
     process.exit(1);
   }
+}
+
+// The port was free, and somebody else can still have taken it before our server did. So it is
+// told a word of its own (what it takes for its commit), and until that comes back nobody answered.
+export const ownWord = () => randomBytes(20).toString("hex");
+export async function untilOurs(proc, url, word, tries = 300) {
+  for (let i = 0; i < tries && proc.exitCode === null && proc.signalCode === null; i++) {
+    try { if ((await (await fetch(`${url}/version`, { signal: AbortSignal.timeout(2000) })).json()).commit === word) return true; } catch { /* not up yet */ }
+    await sleep(100);
+  }
+  return false;
 }

@@ -292,7 +292,7 @@ export async function walkThrough(page, proc, url, look, { tap = false, wire = n
   }
   await page.evaluate(() => document.querySelector("#city-tabs button").click());
   for (let n = 1; n <= 2; n++) {
-    await page.evaluate(() => [...document.querySelectorAll("#board-list button")][0].click());
+    await page.evaluate(() => { document.getElementById("city-body").scrollTop = 40; document.querySelector("#board-list button").click(); });
     await page.waitForFunction((k) => window.__smView.active.length >= k, n);
   }
   await seen("#active-list button.abandon");
@@ -385,6 +385,7 @@ export async function walkThrough(page, proc, url, look, { tap = false, wire = n
       await page.waitForFunction((asked) => window.__smView.agents.find((a) => a.state === 1)?.drawn > 0 || (!asked && document.querySelector("#hand .asking")), asked, { timeout: 5000 }).catch(() => {});
     }
   };
+  await askFor(proc, "noCharge", firm);
   await draw();
   await quiet();
   await settled();                                       // the picture has eased out
@@ -409,6 +410,8 @@ export async function walkThrough(page, proc, url, look, { tap = false, wire = n
   await askFor(proc, "alone", firm);
   await askFor(proc, "custody", firm);
   await seen("#captured");
+  await askFor(proc, "patrolAtDoor", firm);
+  await page.waitForFunction(() => document.getElementById("captured-door")?.textContent, null, { timeout: LONG });
   await settled();
   await visit("captured");
   await advised("custody");

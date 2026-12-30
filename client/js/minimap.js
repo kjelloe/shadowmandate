@@ -16,6 +16,7 @@ import { detectionMark } from "./asset_resolver.js";
 
 // By the way he looks: longer than it is wide, or the point is not to be told from a corner.
 const TRIANGLE = { 0: [[3.6, 0], [-2, 2], [-2, -2]], 2: [[0, -3.6], [2, 2], [-2, 2]], 4: [[-3.6, 0], [2, 2], [2, -2]], 6: [[0, 3.6], [2, -2], [-2, -2]] };
+const FLAT = [[-3.2, -0.9], [3.2, -0.9], [3.2, 0.9], [-3.2, 0.9]];
 
 export function createMinimap(canvas) {
   const ctx = canvas.getContext("2d");
@@ -132,10 +133,12 @@ export function createMinimap(canvas) {
       // a player notices while doing anything else.
       for (const p of view.patrols) {
         const x = p.x + p.offX / 256, y = p.y + p.offY / 256;
-        // The point of the triangle is where he looks (Q80).
+        // Put out he lies there: flat, and pointing nowhere, for he sees nobody.
+        if (p.disabled) { shape(x, y, mark("patrolDown"), FLAT); continue; }
+        // The point of the triangle is where he looks (Q80), called out or not.
         if (!p.alerted) { shape(x, y, mark("patrol"), TRIANGLE[p.facing]); continue; }
         const pulse = 1 + 0.25 * Math.sin(view.tick / 2);
-        dot(x, y, mark("patrolAlert"), 2.6 * pulse);
+        shape(x, y, mark("patrolAlert"), TRIANGLE[p.facing].map(([px, py]) => [px * 1.3 * pulse, py * 1.3 * pulse]));
         ctx.strokeStyle = mark("patrolAlert"); ctx.lineWidth = 1.2;
         ctx.beginPath();
         ctx.arc(x * s, y * s, 5.2 * pulse, 0, Math.PI * 2);

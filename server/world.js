@@ -122,7 +122,7 @@ export class World {
     this.commandLog = [];
     const { rules, events, ...state } = this.state;
     const inCity = state.firms.filter((f) => f.state !== 0 && !f.isAi).map((f) => f.id);
-    const ai = Object.fromEntries(state.firms.filter((f) => f.isAi).map((f) => [f.id, standingOf(f)]));
+    const ai = Object.fromEntries(state.firms.filter((f) => f.isAi).map((f) => [f.id, { ...standingOf(f), upgrades: [...f.upgrades] }]));
     try {
       this.ledger?.carry(this.id, { tick: state.tick, at: this.sleepingSince ?? at, seen, inCity, ai });
     } catch (err) { this.saves.say(`the day of the season is not saved: ${err.message}`); }
@@ -204,8 +204,9 @@ export class World {
     this.ground = new Ground(this.state, this.rules);
     // How far everybody has come. If only people had it, a tier would name them (D68).
     for (const [firmId, person] of this.kept) Object.assign(this.state.firms[firmId], standingOf(this.ledger.get(this.id, firmId, person)));
-    for (const [firmId, standing] of Object.entries(carried?.ai ?? {})) Object.assign(this.state.firms[firmId], standing);
     this.handOverUpgrades();
+    // After it: nobody is an AI's yet, and the ledger knows of no upgrades of theirs.
+    for (const [firmId, stand] of Object.entries(carried?.ai ?? {})) Object.assign(this.state.firms[firmId], stand);
     refillPool(this.state, this.rules.contracts, this.rules.detection);
     rebuildOffers(this.state, this.rules.contracts, this.rules.detection);
     this.commandLog = [];

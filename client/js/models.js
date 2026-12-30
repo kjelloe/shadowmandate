@@ -216,8 +216,16 @@ export function captureSituation(view) {
     // job a redrop puts on the board immediately.
     canPullOut: !!view.hq && !view.hq.evacActive,
     evacRunning: !!view.hq?.evacActive,
+    patrolAtDoor: patrolAtDoor(view),
   };
 }
+
+// Q176: whoever is bought out steps out at his HQ, and a patrol there takes him again. As far off
+// as an AI Firm wants it before it pays (`dropZoneMinClearRadius` in data/hq.json, a test holds
+// them together); the HQ sees further than that, so this tells nothing that is not in the view.
+export const DOOR_CLEAR = 8;
+const patrolAtDoor = ({ hq, patrols }) => !!hq && (patrols ?? []).some((p) => !p.disabled
+  && Math.abs(p.x - hq.cellX) + Math.abs(p.y - hq.cellY) < DOOR_CLEAR);
 
 // PLAYTEST 13 (finding 1): "shouldn't re-spray shops be visible on the map as a
 // place of interest all the time?" They should. Until now a cover shop appeared
@@ -1122,7 +1130,7 @@ export function firmsPanel(view, metIds) {
 // say why. A test fails on any mark that is in neither list.
 export const LEGEND_GROUPS = [
   { key: "legend.group.you", marks: ["agentUnseen", "agentNoticed", "agentBurned", "ownHq", "dropZone", "protected", "aimClear", "aimBlocked", "viewFrame", "keyMark"] },
-  { key: "legend.group.threat", marks: ["patrol", "patrolAlert", "camera", "cameraDisabled",
+  { key: "legend.group.threat", marks: ["patrol", "patrolAlert", "patrolDown", "camera", "cameraDisabled",
     "beamLive", "beamDark", "guard", "guardAlert", "guardDown"] },
   { key: "legend.group.work", marks: ["objective", "siteActive", "siteOffered", "site", "pinned", "terminal"] },
   { key: "legend.group.places", marks: ["informant", "market", "coverShop", "cubby", "holding",
@@ -1144,7 +1152,7 @@ const LEGEND_SHAPES = {
   // As on the radar, where a dot is two pixels and its colour alone tells little.
   triangle: ["patrol"], diamond: ["rival"], hollow: ["cameraDisabled", "rivalHq"], square: ["keyMark"],
   ring: ["ownHq", "objective", "pinned", "coverShop", "protected", "patrolAlert"],
-  line: ["beamLive", "beamDark", "aimClear"], dashes: ["aimBlocked"], frame: ["viewFrame"],
+  line: ["beamLive", "beamDark", "aimClear", "patrolDown"], dashes: ["aimBlocked"], frame: ["viewFrame"],
 };
 const legendShape = (mark) => Object.keys(LEGEND_SHAPES).find((s) => LEGEND_SHAPES[s].includes(mark)) ?? "dot";
 

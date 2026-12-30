@@ -484,10 +484,10 @@ node debugging/dbg_hand.mjs               # a drawn weapon, its aim lines, a sho
 The browser gates and `dbg_feel.mjs` / `dbg_look.mjs` render on the CPU by default.
 `SM_GPU=1` in front of one draws on a real GPU under WSL (`tools/browser.mjs`;
 `SM_GPU_NAME` picks the adapter, default 3090) and refuses any other. Run one at a
-time. Two checkouts cannot run the same gate at once: the second one finds its port taken,
+time. The four gates can run at once in one checkout (`smoke` 8977, `ui` 9010 to 9017, `mobile` 9020 to 9027, `gallery` 9030). Two checkouts cannot run the same gate at once: the second one finds its port taken,
 says by which server, and stops. `UI_PORT`, `SMOKE_PORT`, `MOBILE_PORT` and
 `GALLERY_PORT` move a gate, `PROBE_PORT` a probe. `HEADED=1` shows the browser of `smoke`, `ui` and `mobile`;
-`SCREEN=<name>` runs one screen of `mobile`; `SIZE=128 npm run smoke` the big city. `FRAMES=60 SM_GPU=1 node debugging/dbg_feel.mjs` also times real frames.
+`ONLY=<part of a name>` runs some walks of `ui` and `SCREEN=<part of a name>` some of `mobile`, for work on one of them: that is not the gate; `SIZE=128 npm run smoke` the big city. `FRAMES=60 SM_GPU=1 node debugging/dbg_feel.mjs` also times real frames.
 
 ## Known state
 

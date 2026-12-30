@@ -2,7 +2,7 @@
 
 *Change plan, 2026-12-25, **ruled and partly built**. The rulings are D75–D94; where one of them and this
 text differ, the ruling holds. **Built:** CF-0 to CF-12, CE-1, WH-0, WH-1, the street guard WH-1b to WH-1f and WH-3a.
-**Not built:** CE-2, CE-3, SL-1, WH-2, WH-3, WH-4. **The current plan is section 14.** CF-13, CF-14 and era 17 are built and not yet in. Sections 1 to 7 are the plan as written, with the
+**Not built:** CE-2, CE-3, SL-1, WH-2, WH-3, WH-4. **The current plan is section 14.**  Sections 1 to 7 are the plan as written, with the
 numbers of the day before the first slice; **section 8.4 says what was built instead, and section 12 has the
 rest: what was built since, the order of what is left, and the list before a public deploy.** Follows
 `09_reference_squad_city_lessons.md`, which compared the whole game; this one covers the feel of the
@@ -1062,7 +1062,7 @@ is queued no engine era is pushed**: the worker runs what it pulls.
 | 5 | **FX-1** Nobody stands still for good | An operative who lies in the street gets out of it (Q163); a post whose clock is stopped for good (Q164); the door of the right compound where two sites lie side by side; an AI that buys one man out again and again on one job; a prisoner and a looted tent end a pact (Q160, D91); a takedown goes through the same door as every other way to go down; what a shield covers (Q165) and the beacon indoors (Q166); bail for a Firm that is at home, as S04 has it; a second intruder's shield; refusals that say no more than the view | Q163–Q166 | M | Several causes in one era; arrival at tier 3 and captures move | Each red first, through a `World`; 64 cities of 100 minutes with nobody still for 20; AI rejections 0; S14's reading again | `sm-era-15` | **built 2026-12-29** |
 | 6 | **OP-1** The deploy (7e) | Proxy, copies fetched, the unit started, two people on two machines and two phones | 1, 3, 5, the owner's word after 4 | M | The first strangers | The list in 12.3 | no | after 5 |
 | 7 | **CE-1** Street pace | As in 8.2, with the patrols' facing and shorter reach behind (Q80) | 5 and a baseline of its era | L | Patrols get easier twice in one era | As in 8.2, against a baseline of the era just before it | `sm-era-16` | **built 2026-12-29** |
-| 8 | **AI-2** AI Firms buy upgrades | By the rules people have (Q161, D91); with it a stunned patrol no longer keeps a charge from being planted (Q175, D94) | 7 read | S | Changes what every later battery measures | An AI that owns one, bought by the player's command | bump | — |
+| 8 | **AI-2** AI Firms buy upgrades | By the rules people have (Q161, D91); with it a stunned patrol no longer keeps a charge from being planted (Q175, D94) | 7 read | S | Changes what every later battery measures | An AI that owns one, bought by the player's command | `sm-era-17` | **built 2026-12-30** |
 | 9 | **CE-2** The crowd | As in 8.2 | 7 | L | Drawing 40 figures: people already cost 8 to 15 draw calls each, and a tall phone goes over 120 in 10 of 384 views | As in 8.2 | bump | — |
 | 10 | **WH-2** The street reacts | As in 8.2; AI Firms that do not fight run home (Q83); the beacon that rivals see (Q147) | 9 | M | The street stays empty | As in 8.2 | bump, battery | — |
 | 11 | **SL-1** Honest lines | Sight and shots cross water, a line is clear both ways or not at all (Q75, Q78) | 7 read | S | Burns in port districts | No one-way pair of cells over 20 seeds | bump, battery | — |
@@ -1220,7 +1220,7 @@ Nineteen numbers in `data/` without a reader and a dozen unused exports: each go
 Large pictures in the repository: only on the owner's word, because taking them out of the history rewrites it. Q54, a
 band for the time to tier 3: after CE-1, when the pace is final.
 
-## 14. The plan from here (2026-12-30, while era 17 is measured)
+## 14. The plan from here (2026-12-30, after era 17)
 
 Goal: **the owner walks in the city and says what it lacks, a few friends play on a real server, and the street fills with
 people.** Until he has walked, only work that does not hang on his answer is started.
@@ -1229,8 +1229,8 @@ people.** Until he has walked, only work that does not hang on his answer is sta
 
 | Step | Slice | Who | Era | Starts | Done when |
 |---|---|---|---|---|---|
-| 1a | **AI-2** AI Firms buy upgrades (Q161, D91); a stunned patrol does not keep a charge from being planted, and the disruptor has three charges in 120 seconds (Q175, Q181, Q183, D95); in sight and out of it are counted apart, as S03 says; an AI Firm with the goods of an earlier job no longer goes in and out of a compound for ever | engine | `sm-era-17` | **built, last reading running** | Eight runs of 300 against era 16, fixed beforehand: arrival at tier 3 not worse beyond chance. If it is worse, the owner sees the numbers before anything is pushed |
-| 1b | **CF-13** The warning beside PAY BAIL (Q176), the disruptor's charges on the page, the radar's marks for patrols, leftovers of small screens; gates that cannot be green over nothing | page | no | **built**, goes in with 1a, whose view it needs | Suite, four gates and look set on both together |
+| 1a | **AI-2** AI Firms buy upgrades (Q161, D91); a stunned patrol does not keep a charge from being planted, and the disruptor has three charges in 120 seconds (Q175, Q181, Q183, D95); in sight and out of it are counted apart, as S03 says; an AI Firm with the goods of an earlier job no longer goes in and out of a compound for ever | engine | `sm-era-17` | **built 2026-12-30** | Eight runs of 300 against era 16, fixed beforehand: never tier 3 in 18 of 2400 worlds against 19; jobs done 25.1 to 26.9; the rest in S14 |
+| 1b | **CF-13** The warning beside PAY BAIL (Q176), the disruptor's charges on the page, the radar's marks for patrols, leftovers of small screens; gates that cannot be green over nothing | page | no | **built 2026-12-30** | Suite, four gates and look set on both together |
 | 1c | **A fourth audit**, of era 16 and CF-12, by somebody who built neither | audit | — | **done 2026-12-29** | Every finding reproduced. A fault in the engine is repaired inside era 17, before it is pushed, so that it costs no era of its own |
 | 2 | **The playtest** | owner | — | **now** | 14.3 |
 | 3 | **CF-14** People that cost little to draw: the client's half of CE-2 | page | no | **built**, goes in after 1a | 14.4; forty people cost at most 100 calls on a tall phone (462 before) |
@@ -1304,9 +1304,10 @@ wanted on an ordinary screen (3.4) that does not hold.
 
 | What | Where |
 |---|---|
-| Defend is the one kind of job that got harder: 5.4 done a world on era 15, 4.6 on 16, about 4.4 on 17. The cause is not found | Follow single posts to their end, together with SL-1's reading, before anything is tuned |
+| Defend is the one kind of job that got harder in era 16: 5.4 done a world on era 15, 4.6 on 16, 4.7 on 17. The cause is not found | Left until a person feels it |
 | At 24 of 317 sites with a charge to plant a round never leaves | Q175 helps whoever has a disruptor; the rest is Q174 |
 | "Nobody stands still" (FX-1, CE-1) counted going in and out of one compound as moving. On era 16 a man did only that in 10 of 64 cities | Mended in era 17; the check counts entries too (S14) |
+| In one city an AI Firm with an empty tent waits up to 45 minutes, because the jobs on its board need a pass it cannot pay for | AI-3 |
 | People on one pavement walk through each other, and where ten stand their shade adds up to black | CE-2 decides where they walk |
 | With rivals and patrols in every state in one picture 960x540 needs 131 draw calls; the limit is 120 | With CF-15 |
 | The page does not say that a district too hot is a reason to wait with bail, though AI Firms wait for it | The next slice of the page |

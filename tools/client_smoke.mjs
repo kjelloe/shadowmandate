@@ -14,14 +14,15 @@
 
 import { spawn } from "node:child_process";
 import { launchBrowser } from "./browser.mjs";
-import { claimPort } from "./port.mjs";
+import { watchErrors } from "./caught.mjs";
+import { claimPort, ownWord, untilOurs } from "./port.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join as joinPath } from "node:path";
 
 const HEADED = process.env.HEADED === "1";
-const PORT = Number(process.env.SMOKE_PORT ?? 8977);
+const PORT = Number(process.env.SMOKE_PORT ?? 8977), WORD = ownWord();
 
 // The server is a plain `node server/index.js`, so run it as one rather than
 // importing it — that is also what the deploy does, so the gate exercises the
@@ -34,7 +35,7 @@ function startServer() {
     // simulation outcome (the reducer counts ticks, it never reads a clock) and
     // still reproduces the defects this gate exists for — a list that rebuilds
     // per view update rebuilds at any rate.
-    env: { ...process.env, PORT: String(PORT), SEED: "4711",
+    env: { ...process.env, PORT: String(PORT), SEED: "4711", COMMIT: WORD,
       LEDGER_PATH: joinPath(mkdtempSync(joinPath(tmpdir(), "sm-smoke-")), "ledger.json"),
       // D26: the render path must handle 128 as well as the 64 default.
       //   SIZE=128 node tools/client_smoke.mjs
@@ -46,18 +47,6 @@ function startServer() {
   proc.stdout.on("data", (d) => log.push(String(d)));
   proc.stderr.on("data", (d) => log.push(String(d)));
   return { proc, log };
-}
-
-async function waitForHealth(timeoutMs = 15000) {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    try {
-      const r = await fetch(`http://127.0.0.1:${PORT}/health`);
-      if (r.ok) return true;
-    } catch { /* not up yet */ }
-    await sleep(200);
-  }
-  return false;
 }
 
 async function main() {
@@ -74,7 +63,7 @@ async function main() {
   const failures = [];
   let browser;
   try {
-    if (!await waitForHealth()) {
+    if (!await untilOurs(proc, `http://127.0.0.1:${PORT}`, WORD)) {
       console.error("server never became healthy:\n" + log.join(""));
       process.exit(1);
     }
@@ -84,10 +73,9 @@ async function main() {
     // frames, and a full-size 3D scene saturates the main thread and starves
     // the click queue. That is a harness artefact, not a client bug (real GPUs
     // vsync), so keep the frames cheap instead of chasing flake.
-    const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
-
-    const errors = [];
-    page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+    const errors = [], context = await browser.newContext({ viewport: { width: 640, height: 360 } });
+    await watchErrors(context, (what) => errors.push(what));
+    const page = await context.newPage();
     page.on("console", (m) => { if (m.type() === "error") errors.push(`console.error: ${m.text()}`); });
     page.on("requestfailed", (r) => errors.push(`404/failed: ${r.url()}`));
 

@@ -9,7 +9,7 @@
 import { ownAgent } from "./models.js";
 
 const CMD_USE_ITEM = 30, CMD_DRAW = 38, CMD_HOLSTER = 39, CMD_STANDOFF_CHOICE = 50;
-const TICKS_PER_SECOND = 10;
+const TICKS_PER_SECOND = 10, DISRUPTOR = 1;
 
 // The operative who may hold something: on his feet and on the street. In a
 // building or a compound the engine refuses every item, so there is no button.
@@ -25,12 +25,14 @@ export function handSlots(view, items) {
   if (!agent) return [];
   const longest = Math.max(1, ...(items ?? []).map((i) => i.ticks));
   return (items ?? []).filter((i) => i.needsDrawn).map(({ slot, key }) => {
-    const drawn = agent.drawn === slot + 1, waits = agent.itemReadyIn | 0;
+    const drawn = agent.drawn === slot + 1, waits = agent.itemReadyIn | 0, held = agent[key];
     return {
       slot, nameKey: `item.${key}`, drawn,
-      stateKey: waits > 0 ? "hand.busy" : drawn ? "hand.ready" : "hand.holstered",
+      stateKey: held?.charges === 0 ? "hand.empty" : waits > 0 ? "hand.busy" : held?.nextIn > 0 ? "hand.loading" : drawn ? "hand.ready" : "hand.holstered",
       seconds: (waits / TICKS_PER_SECOND).toFixed(1),
       busy: Math.min(1, waits / longest),
+      // What it still holds, for the one item that runs out (D95). A phone's button has one line for it all.
+      charge: held ? { left: held.charges, of: held.of, seconds: secondsOf(held.nextIn) } : null,
       command: drawn ? { type: CMD_HOLSTER, agentId: agent.id } : { type: CMD_DRAW, agentId: agent.id, slot },
     };
   });
@@ -45,8 +47,10 @@ export function aimMarks(view) {
   const agent = armedAgent(view);
   if (!agent || !agent.drawn) return [];
   const here = [Math.floor(agent.x / 256), Math.floor(agent.y / 256)];
+  // The engine's aim says who is in reach; whether anything is left to fire is in the charges.
+  const empty = agent.drawn - 1 === DISRUPTOR && agent.disruptor?.charges === 0;
   return (agent.aim ?? [])
-    .map((t) => ({ ...t, slot: agent.drawn - 1, away: Math.abs(t.cellX - here[0]) + Math.abs(t.cellY - here[1]) }))
+    .map((t) => ({ ...t, blocked: t.blocked || (empty ? "no_charge" : t.blocked), slot: agent.drawn - 1, away: Math.abs(t.cellX - here[0]) + Math.abs(t.cellY - here[1]) }))
     .filter((t) => !t.blocked || t.away <= AIM_NEAR_CELLS)
     .sort((a, b) => (a.blocked ? 1 : 0) - (b.blocked ? 1 : 0) || a.away - b.away || a.id - b.id)
     .slice(0, AIM_AT_MOST);
@@ -55,6 +59,7 @@ export function aimMarks(view) {
 const AIM_REASONS = ["out_of_range", "no_line_of_fire", "street_attacks_off", "target_protected"];
 export function aimLabelKey({ kind, blocked }) {
   if (!blocked) return kind === "patrol" ? "aim.stun" : "aim.fire";
+  if (blocked === "no_charge") return "aim.no_charge";
   return `aim.${AIM_REASONS.includes(blocked) ? blocked : "blocked"}`;
 }
 

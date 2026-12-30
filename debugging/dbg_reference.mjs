@@ -48,7 +48,10 @@ const SETS = [
   { folders: ["1-screens-desktop", "2-city-info"], take: ([a, b]) => screens({ WIDTH: "1280", HEIGHT: "720" }, [[b, city], [a, all]]) },
   { folders: ["3-districts"], take: ([a]) => photos(a, {}, (f) => f) },
   { folders: ["4-compounds"], take: ([a]) => photos(a, { AREA: "1" }, (f) => f.replace("area", "compound-")) },
-  { folders: ["5-action"], take: ([a]) => photos(a, { MOMENTS: "1", ONLY: "industrial" }, (f) => f.replace("moment-", "")) },
+  { folders: ["5-action"], take: ([a]) => {
+    photos(a, { MOMENTS: "1", ONLY: "industrial" }, (f) => f.replace("moment-", ""));
+    photos(a, { FACES: "1", ONLY: "commercial,government", HOURS: "day,night" }, (f) => `patrols-${f}`);
+  } },
   { folders: ["6-phone-upright"], take: ([a]) => screens({ SCREEN: "phone-390x844" }, [[a, all]]) },
   { folders: ["7-phone-sideways"], take: ([a]) => screens({ SCREEN: "sideways-844x390" }, [[a, all]]) },
 ];

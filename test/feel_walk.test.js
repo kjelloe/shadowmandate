@@ -386,12 +386,30 @@ test("SCENE: premises stand back in their building, with the door to the street"
 
 // The point of a ring that has one: the corner that stands out from it.
 function tipOf(mesh) {
-  const at = mesh.geometry.attributes.position, far = (i) => Math.hypot(at.getX(i), at.getY(i));
+  const at = mesh.geometry.attributes.position, edge = mesh.geometry.attributes.color;
+  // Its dark edge stands a little further out and is no point of its own.
+  const far = (i) => (edge && edge.getX(i) < 0.5 ? 0 : Math.hypot(at.getX(i), at.getY(i)));
   let tip = 0, second = 0;
   for (let i = 1; i < at.count; i++) if (far(i) > far(tip)) tip = i;
   for (let i = 0; i < at.count; i++) if (i !== tip) second = Math.max(second, far(i));
   return mesh.geometry.type === "TorusGeometry" && far(tip) > 1.3 * second ? new THREE.Vector3(at.getX(tip), at.getY(tip), 0) : null;
 }
+test("SCENE: the ring of a calm patrol has a dark edge all round, point and all, and is one mesh", async () => {
+  const stage = await openScene({ tiles: crossing(), size: SIZE });
+  stage.draw(streetView(SIZE, { tick: 1, agents: [operative(4, 8)], patrols: [{ id: 1, x: 5, y: 8, offX: 0, offY: 0, facing: 0, alerted: 0, disabled: 0 }] }));
+  let ring = null;
+  stage.scene.traverseVisible((o) => { if (o.userData.role === "hud" && tipOf(o)) ring = o; });
+  const { position: at, color } = ring.geometry.attributes, all = Array.from({ length: at.count }, (_, k) => k), isDark = (k) => color.getX(k) < 0.5;
+  // The point: the last three corners of each colour. Behind it the round part.
+  const [light, dark] = [false, true].map((edge) => all.filter((k) => isDark(k) === edge));
+  const [tip, left, right] = dark.slice(-3).map((k) => [at.getX(k), at.getY(k)]);
+  const inside = ([ax, ay], [bx, by], [px, py]) => ((bx - ax) * (py - ay) - (by - ay) * (px - ax)) / Math.hypot(bx - ax, by - ay);
+  for (const k of light.slice(-3)) for (const [a, b] of [[tip, left], [left, right], [right, tip]]) assert.ok(inside(a, b, [at.getX(k), at.getY(k)]) > 0.02, `corner ${k}`);
+  const reach = (list, pick) => pick(...list.slice(0, -3).map((k) => Math.hypot(at.getX(k), at.getY(k))));
+  assert.ok(reach(dark, Math.max) > reach(light, Math.max) + 0.03 && reach(dark, Math.min) < reach(light, Math.min) - 0.03);
+  assert.ok(ring.material.vertexColors, "the colours of the corners count");
+  assert.ok(color.getX(ring.geometry.index.getX(0)) < 0.5, "and the edge is drawn first, or it covers the ring");
+});
 test("SCENE: a patrol's body and the point on its ring say which way it looks, whichever way that is", async () => {
   const stage = await openScene({ tiles: crossing(), size: SIZE });
   for (const [facing, dx, dz] of [[0, 1, 0], [2, 0, -1], [4, -1, 0], [6, 0, 1]]) {
