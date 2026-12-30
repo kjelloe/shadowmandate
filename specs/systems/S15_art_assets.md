@@ -550,7 +550,43 @@ where, from the static city alone; `dressing.js` draws it; shares, hues and size
 - **A street on a border shows two districts.** Research read 0.56% because its four places in that city face commercial blocks; its own signs are 0.03–0.05 of it.
 - **All signs are one mesh** (`SIGN_CHUNK`), where they were one for each 24 cells: a tall phone takes none to four draw calls fewer than before.
 
-### How loud one view may be (2026-12-27; D85/Q142)
+### Large signs, small lights (NV-4, 2026-12-30; specs/11, D97)
+
+- **Large signs** (`grand.js`, `dressing.grand`): one to a block at most, flat on a wall that looks on a street, over one cell or two of one house, with
+  a picture of the district and **the name of a Firm** of `data/firms.json` (Q190). Which name is chance: it says nothing about who plays or where an HQ is. The
+  letters are strokes on a grid of 3 x 5 in the signs' own sheet (512 x 1024 now). Nothing else hangs on that wall. Houses with balconies have none,
+  so residential districts have none. In industry and port, where houses are low, a board begins at 0.28 and not over a door. **The ground is dark**: what
+  shines is picture, name and frame. **One in three stands**, two storeys high or more, with the picture above and the name below. (On a narrower board the name would run down; no wall has one now.) In
+  commercial districts they are blue-violet, magenta and now and then green, and no two neighbours are alike. A name that would be too small on a board
+  goes to another one (`letterLeast`).
+- **A sign does not drown its own writing**: `dressing.self` is how much of its halo and of its light on the wall it has; what it throws into the wet street is whole.
+- **A board that is too loud goes** (`loudness.js`), and the wall gets back what it would have had. `grand.keep`: others go first.
+- **Strips** over some front doors, **studs** at both ends of a crossing's stripes (out by day): one pale cold colour. Flat, a few hundredths of a cell.
+- **A picture in the air** over a stall, none within 7 cells of the next: one line of three is drawn, so it needs no transparent pass; now and then a band
+  slips aside, not under reduced motion. Not where it would hide the street behind a low house (`hidesStreet`).
+- **Roofs of works and port**: pipes from cell to cell of a house, and a second thing beside the first (`runs`, `more`).
+- **Compounds**: a pale upper edge on the walls, a lit strip at every second cell along the skirting, one lit panel of glyphs, a big painted number on up to two walls that look different ways.
+  All of it hangs on walls, stands still and points nowhere.
+- All in the one mesh of the signs: no draw call more in the street, one in a compound.
+
+### Moments (NV-5, 2026-12-30; specs/11)
+
+- **The dropship's light is cold**: pale in the middle and coloured outside, with an edge, and weak enough that the street shows through it. Its engines stand in a wet street. It
+  sweeps paper off a dry street and spray off a wet one, so by night, when the ground is damp, always spray.
+- **A shot** is a white line in the colour of the warm lamps (`look.lamps.warm.glow`), which no mark has. The flash stands in a wet street too, as every lamp does. It
+  still begins at the weapon, and nothing near whoever fired is strong enough to hide him.
+- **Where it lands**: sparks, a puff, and a small dark mark that is gone after 4 seconds (`bursts.mark`), under reduced motion too, because it does not move.
+  One that stayed would tell others of a fight they did not see.
+- `streetNow` in `scene.js` is the one source of how wet the street is. What moves and stands in it goes through `inStreet` (`effects.js`) into the city's own batch of light, broken
+  up like every other reflection.
+
+### How loud one view may be (2026-12-27; D85/Q142; limits of D97 since NV-4)
+
+**Since NV-4 signs may average 2.5% in a commercial district and hold 5% of one view.** `most` is 5 and `quiet` 2.4 by estimate, a large sign weighs 0.6
+of its area. Counted in the new light at night, 8 places well inside the commercial district, four views, seeds
+1000 / 4711 / 90210: signs 1.18, 1.09 and 1.52%, light and its reflections 1.15, 1.21 and 1.23% (the ruling: at most 2.5 and 5). Signs alone in the 120 views the estimate
+calls loudest in each of 1000, 4711, 90210 and 3192: at most 4.1% (the ruling: 5). Signs, light and marks together reach 7.1% there. `LOUDEST=…` prints signs apart.
+What follows is how it works, with the numbers of 2026-12-27.
 
 **The plan's 1–1.5% is the average of a district; a single view stops at about 3%.** `loudness.js` weighs all signs of the city in every
 picture an operative can stand in: each place on a street and its kerbs, all four views, 3.5 cells across. It estimates from the area
@@ -580,3 +616,34 @@ The other districts did not move by more than 0.01. At kerb-side places anywhere
 while the camera walks. The shader draws a tube at least 2.4 dots of the canvas thick, up to twice its width (`look.signs.thinnest`).
 `node debugging/dbg_tubes.mjs` measures it: on a 390x844 screen the light at a point changed by up to 35% from one frame to the next
 (95th percentile), now 15%, the same as a 640x360 window.
+
+## The curve, wet ground and the glow (NV-1 to NV-3, 2026-12-30; D97, specs/11)
+
+**The curve** (`grade.js`, `tokens.look.grade`). Light may be brighter than white; one function brings it back with a soft shoulder, makes
+the darks deeper and tints shadows and lights by district and hour. It runs inside three.js' own materials (`CustomToneMapping`), so it costs no
+pass. It works on the strongest channel and takes the others along: red, orange and amber are three marks, and none may turn. A full day has
+the curve and no tint. Our additive shaders are left out of it: they are light laid on top.
+
+- **The night is darker than CF-3 made it**: paving 87, road 53, walls 53, roofs 35, people 27 (they were 95, 65, 60, 42, 33). The order and the
+  40 steps between a person and the paving hold. `feel_lib.mjs` has the curve in its arithmetic (`grade`).
+- **Marks win.** Every ring on the ground has a dark edge (`RING_EDGE`, `RING_DARK`), is drawn in its own colour at every hour, and after all light that
+  lies on the ground; aim lines have an edge too. `test/marks_win.test.js` holds each mark against every district's ground, dry and wet,
+  in and out of a lamp's pool; `debugging/dbg_marks.mjs` measures the same in the picture.
+- **Lamps light the ground, they do not lie on it.** `lampMap` (`citylook.js`) is a map of all lamps' light, gold under the lamp and orange at the rim
+  (`look.lamps`), and the shaders of ground, walls and things multiply their own colour by it. Lamps that blink are in a second map. No lamp has a pool of
+  its own any more. A wall is lit at its foot only. A little light lies before every lit window near the ground (`litWindows` in
+  `cityscape.js` reads them off the walls as built). Compounds have smaller pools (`look.lamps.indoors`) and a damp floor (`wet.indoors`).
+- **Some rooms are far brighter than others** (`windowLife.bright`, `brighter`), and a little of them lies on the wall round them.
+
+**Wet ground.** Every night is damp (`wet.night`), every dry day dry; puddles, with a dark shore, come with rain only. What shines stands in the
+ground (`RAGGED` in `glow.js`): a bright core and a wide skirt, drawn out toward the camera, broken by the grain of the stone, brighter in hollows, dark along
+joints. The grain is fixed to the ground: `debugging/dbg_crawl.mjs` measures that it stays there. Lamps, signs, the very windows that are
+lit (dark while nobody is at home, as on the wall: `roomLight`) and the lamps of cars; parked cars are dark. Water runs down walls in rain, not under reduced motion.
+
+**The glow** (`glowpass.js`), on the highest level only: the picture is drawn into a target with room above white, what is above white is spread at half and a quarter of the
+size, and the curve runs once at the end. The target holds the screen's own numbers without a top, because that is what every soft light here is blended in;
+three.js does that only for a target it takes for a headset's. Lower levels have the same curve in the materials, halos a quarter wider (`glow.wider`), and
+fewer looks into textures on wet ground (`setRich`), so that they cost no more than before.
+
+**Probes.** `dbg_six_views.mjs`: the six places of the painting, and one each in port and research, with their numbers. `dbg_marks.mjs`, `dbg_crawl.mjs`, and
+`dbg_glow_times.mjs`, which draws two clients in turns.

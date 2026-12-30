@@ -243,7 +243,7 @@ window.photo = ({ view, views = null, quarter = 0, w = 960, h = 540, hour = null
   const list = views ?? Array(frames).fill(first);
   const ship = moment?.ship ? () => client.drawDropship(moment.ship, moment.at) : () => {};
   for (const v of list) { clock += 50; client.draw(v); ship(); }
-  if (moment?.shot) { client.shot(moment.shot, first); clock += moment.after ?? 20; }
+  if (moment?.shot) { client.shot(moment.shot, first); if (moment.landed) { clock += 16; client.draw(first); clock += moment.landed; } else clock += moment.after ?? 20; }
   seam.renderer.render = realRender;
   clock += 16; client.draw(list.at(-1));
   const png = canvas.toDataURL();

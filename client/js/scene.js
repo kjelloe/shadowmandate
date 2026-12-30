@@ -24,7 +24,7 @@
 // second under a figure that was smooth.
 
 import * as THREE from "three";
-import { setTerrainTokens, surfaceHeightAt, softDisc, hash2 } from "./terrain3d.js";
+import { setTerrainTokens, surfaceHeightAt, softDisc, hash2, TRAIT_STYLES } from "./terrain3d.js";
 import { buildCity } from "./cityscape.js";
 import { weatherAt, hourAt } from "./atmosphere.js";
 import { createQuality, startLevel, LEVELS } from "./quality.js";
@@ -37,7 +37,9 @@ import { buildProcedural, applyTint, buildOutline, setHeld, FIGURE_HIP, FIGURE_H
 import { slewAlpha, smoothTo, startGait, advanceGait, gaitPose, onPavement } from "./motion.js";
 import { createPlayback, createFollow, springTo, startTrack, noteTrack, playTrack, startStrider, stride } from "./smooth.js";
 import { createPixelPass } from "./pixelpass.js";
+import { createGlowPass } from "./glowpass.js";
 import { lightFrom } from "./lighting.js";
+import { gradeAt, setGrade, districtsRound } from "./grade.js";
 import { createHandLayer } from "./handlayer.js";
 import { aimMarks, apart, armedAgent, insidePicture } from "./hand.js";
 import { createCutaway, figureBehindMass } from "./cutaway.js";
@@ -160,13 +162,14 @@ const sameList = (a, b) => a === b || (a?.length === b?.length && !!a && a.every
 // manifest), in cells: how far behind the middle of its cell, how wide and high inside the
 // frame, how thick the frame; `least`: never under so many pixels high.
 export const DOORWAY = { back: 0.03, wide: 0.22, high: 0.23, edge: 0.022, least: 22 };
-export const RING_RADIUS = 0.62, RING_TUBE = 0.07;
+export const RING_RADIUS = 0.62, RING_TUBE = 0.07, RING_EDGE = 0.045, RING_DARK = 0.012;
 
 const FLINCH = 0.45;               // radians a figure leans back when it is hit
 const POSTURE = ["sneak", null, "hurry"];
 
 export function createScene(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.toneMapping = THREE.CustomToneMapping;              // grade.js
   const { tokens, manifest } = art();
   renderer.setClearColor(new THREE.Color(tokens.lighting.clear));
   setTerrainTokens(tokens.terrain);
@@ -221,7 +224,7 @@ export function createScene(canvas) {
     air.copy(ambient.color).multiplyScalar(ambient.intensity / Math.PI);
     air.r += (key.color.r * key.intensity) / 5; air.g += (key.color.g * key.intensity) / 5; air.b += (key.color.b * key.intensity) / 5;
     const { road, windows } = tokens.terrain, lit = 1 - (1 - road.dayGlow) * m;
-    for (const g of city?.roads.glow ?? []) g.material.opacity = g.opacity * lit;
+    for (const g of city?.roads.glow ?? []) g.material.opacity = g.opacity * lit * (1 + tokens.look.lamps.inRain * weather.rain);     // drops in the cone of a lamp
     for (const h of city?.roads.heads ?? []) h.dim(lit);
     for (const w of city?.windowed ?? []) w.emissiveIntensity = 1 - (1 - windows.dayGlow) * m;
     return 1 - m;
@@ -243,7 +246,15 @@ export function createScene(canvas) {
   let drawnShare = 0;          // how far that ease has gone, 0..1
   let pixelPass = null;        // built the first time the pixel look is asked for
   let pixelLook = false;
-  const show = () => (pixelLook ? pixelPass.render(scene, camera) : renderer.render(scene, camera));
+  let glowPass = null;         // on the highest level only
+  function show() {
+    if (pixelLook) { pixelPass.render(scene, camera); return; }
+    if (quality.level === LEVELS.length - 1 && shines) { (glowPass ??= createGlowPass(renderer, tokens.look.glow.pass)).render(scene, camera); return; }
+    if (glowPass) { glowPass.free(); glowPass = null; }    // a slow machine wants its memory back
+    renderer.render(scene, camera);
+  }
+  // A card that cannot draw into numbers above one has the picture without the glow.
+  const shines = !!renderer.extensions.get("EXT_color_buffer_float") || !!renderer.extensions.get("EXT_color_buffer_half_float");
   let cutOpen = 0;             // how far the hole round the operative is open
   const cutaway = createCutaway(tokens.cutaway);
   const smokeCut = createCutaway(tokens.cutaway);   // smoke never covers him, building or not
@@ -274,27 +285,29 @@ export function createScene(canvas) {
   const beamGeo = new THREE.CylinderGeometry(0.16, 0.16, 9, 8);
   // Mission-target circles are SLIM (playtest 11): a fat ring reads as a
   // zone, a thin one as a destination.
-  const haloGeo = new THREE.TorusGeometry(1.25, 0.04, 6, 24);
   // The mark of the arrow keys: the one square thing among the rings. One wide, before it is
   // scaled; far out, where it is small, its edge is thicker.
   const squareOf = (inner) => new THREE.RingGeometry(inner * Math.SQRT1_2, Math.SQRT1_2, 4, 1, Math.PI / 4), squareGeo = squareOf(0.8), squareFarGeo = squareOf(0.68);
-  const ringSlimGeo = new THREE.TorusGeometry(0.62, 0.03, 6, 18);
+  // EVERY RING ON THE GROUND HAS A DARK EDGE (NV-1), drawn first: whatever light it lies in, its own colour
+  // stands against that. test/marks_win.test.js.
+  const edged = (geo, { radius, tube, beak = false }) => {
+    const { position, normal, uv } = geo.attributes, n = position.count, R = radius;
+    const point = ([side, foot, tip]) => [0, tip, 0, -side, foot, 0, side, foot, 0];
+    const rim = new THREE.RingGeometry(R - tube - RING_EDGE, R + tube + RING_EDGE, 32), r = rim.attributes.position.count, tips = beak ? 3 : 0, m = n + tips;
+    const dark = [...rim.attributes.position.array, ...(beak ? point([0.57 * R + 1.9 * RING_EDGE, 1.17 * R - RING_EDGE, 2.16 * R + 2.1 * RING_EDGE]) : [])], more = r + 2 * tips;
+    const add = (old, list, size) => new THREE.BufferAttribute(new Float32Array([...old.array, ...list]), size), out = geo.clone();
+    out.setAttribute("position", add(position, [...(beak ? point([0.57 * R, 1.17 * R, 2.16 * R]) : []), ...dark], 3));
+    out.setAttribute("normal", add(normal, Array.from({ length: 3 * more }, (_, i) => (i % 3 === 2 ? 1 : 0)), 3));
+    out.setAttribute("uv", add(uv, new Array(2 * more).fill(0), 2));
+    out.setAttribute("color", new THREE.BufferAttribute(new Float32Array(3 * (m + r + tips)).fill(1, 0, 3 * m).fill(RING_DARK, 3 * m), 3));
+    out.setIndex([...Array.from(rim.index.array, (i) => m + i), ...(beak ? [m + r, m + r + 1, m + r + 2] : []), ...geo.index.array, ...(beak ? [n, n + 1, n + 2] : [])]);
+    return out;
+  };
   // The ring of a patrol has a point: which way he looks (Q80). A figure this small does not say
   // it. One mesh, so that a full street costs no more to draw.
-  const ringBeakGeo = ringGeo.clone();
-  {
-    const { position, normal, uv } = ringGeo.attributes, n = position.count, R = RING_RADIUS, EDGE = 0.045;
-    const point = ([side, foot, tip]) => [0, tip, 0, -side, foot, 0, side, foot, 0];
-    // On pale paving the grey of a calm patrol was hardly there: a dark edge goes round it all, drawn first.
-    const rim = new THREE.RingGeometry(R - RING_TUBE - EDGE, R + RING_TUBE + EDGE, 32), r = rim.attributes.position.count, m = n + 3;
-    const dark = [...rim.attributes.position.array, ...point([0.57 * R + 1.9 * EDGE, 1.17 * R - EDGE, 2.16 * R + 2.1 * EDGE])];
-    const add = (old, more, size) => new THREE.BufferAttribute(new Float32Array([...old.array, ...more]), size);
-    ringBeakGeo.setAttribute("position", add(position, [...point([0.57 * R, 1.17 * R, 2.16 * R]), ...dark], 3));
-    ringBeakGeo.setAttribute("normal", add(normal, Array.from({ length: 3 * (r + 6) }, (_, i) => (i % 3 === 2 ? 1 : 0)), 3));
-    ringBeakGeo.setAttribute("uv", add(uv, new Array(2 * (r + 6)).fill(0), 2));
-    ringBeakGeo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(3 * (m + r + 3)).fill(1, 0, 3 * m).fill(0.03, 3 * m), 3));
-    ringBeakGeo.setIndex([...Array.from(rim.index.array, (i) => m + i), m + r, m + r + 1, m + r + 2, ...ringGeo.index.array, n, n + 1, n + 2]);
-  }
+  const ringBeakGeo = edged(ringGeo, { radius: RING_RADIUS, tube: RING_TUBE, beak: true }), ringEdgedGeo = edged(ringGeo, { radius: RING_RADIUS, tube: RING_TUBE });
+  const ringSlimGeo = edged(new THREE.TorusGeometry(RING_RADIUS, 0.03, 6, 18), { radius: RING_RADIUS, tube: 0.03 });
+  const haloGeo = edged(new THREE.TorusGeometry(1.25, 0.04, 6, 24), { radius: 1.25, tube: 0.04 });
   let beacon = null, halo = null;
   // The destination pin (playtest 6): where your move order is actually
   // going — which, since taps snap to the nearest routable cell, is not
@@ -468,8 +481,10 @@ export function createScene(canvas) {
       // camera lets a tower stand between you and your own operative. A HUD
       // marker a building can hide is not a HUD marker, so rings ignore depth
       // and draw after the world.
-      const mesh = new THREE.Mesh(slim === "beak" ? ringBeakGeo : slim ? ringSlimGeo : ringGeo, new THREE.MeshLambertMaterial({
-        color: colour, depthTest: false, vertexColors: slim === "beak",
+      const mesh = new THREE.Mesh(slim === "beak" ? ringBeakGeo : slim ? ringSlimGeo : ringEdgedGeo, new THREE.MeshBasicMaterial({
+        // In its own colour at every hour: a mark that the night dims is no mark. Transparent, so that it is
+        // drawn after the light that lies on the ground and not under it.
+        color: colour, depthTest: false, depthWrite: false, vertexColors: true, transparent: true,
       }));
       mesh.renderOrder = 5;
       mesh.rotation.x = -Math.PI / 2;
@@ -492,7 +507,6 @@ export function createScene(canvas) {
   }
 
   function showRing(mesh, opacity) {
-    mesh.material.transparent = opacity < 1;
     mesh.material.opacity = opacity;
     mesh.visible = opacity > 0;
   }
@@ -640,8 +654,9 @@ export function createScene(canvas) {
       color: new THREE.Color(tokens.marks.objective), transparent: true, opacity: 0.5,
     }));
     halo = new THREE.Mesh(haloGeo, new THREE.MeshBasicMaterial({
-      color: new THREE.Color(tokens.marks.objective), transparent: true, opacity: 0.85,
+      color: new THREE.Color(tokens.marks.objective), transparent: true, opacity: 0.85, vertexColors: true, depthWrite: false,
     }));
+    beacon.renderOrder = halo.renderOrder = 4;             // over the light on the ground
     halo.rotation.x = -Math.PI / 2;
     scene.add(beacon); scene.add(halo);
   }
@@ -689,6 +704,7 @@ export function createScene(canvas) {
   // Takes geometry, materials and textures off the graphics card; three.js frees
   // none of them by itself.
   function free(group) {
+    group.userData.free?.();
     scene.remove(group);
     group.traverse((o) => {
       if (!o.isMesh) return;
@@ -959,6 +975,7 @@ export function createScene(canvas) {
       hand.draw(now, { me: null, aims: [], placeOf });
       crowd.begin(camera); crowd.send();               // nobody out there
       drawAreaMode(av, tick);
+      setGrade(gradeAt(tokens.look.grade, { compound: 1 }, 1));
       sweepTracks();
       effects.draw(now, fx, dust);
       fx.send(); dust.send();
@@ -1134,7 +1151,7 @@ export function createScene(canvas) {
     if (chosen) { const p = placeOf(chosen.at) ?? chosen.spot; drawSquare(p.x, p.y + 0.01, p.z, npcRing * 2.54); }
     else if (keyMark) drawSquare(keyMark.x + 0.5, onStreet(keyMark.x + 0.5, keyMark.y + 0.5) + 0.02, keyMark.y + 0.5);
     hand.draw(now, { me: aims.length ? hero : null, heading: hero?.heading, aims, placeOf,
-      pixel: pictureCells / width });
+      pixel: pictureCells / width, ground: streetNow(dark) });
     aimed = aims;
     // Pinned contracts (playtest 3): a steady watched-ring at each pinned
     // objective, in the pinned mark — the pulse stays reserved for the
@@ -1216,15 +1233,24 @@ export function createScene(canvas) {
 
     crowd.send();
     sweepTracks();
-    drawMoments(view, now);
+    drawMoments(view, now, streetNow(dark));
     drawCity(tick, dt, dark);
+    setGrade(gradeAt(tokens.look.grade, districtsRound(looksAt.x, looksAt.z, mapSize, districtAt), dark));
     fx.send(); dust.send();
     show();
   }
 
+  const districtAt = (x, z) => (shown?.owner ? TRAIT_STYLES[shown.traits[shown.owner[z * mapSize + x]]] : null);
+  // How wet the street is now, the way to the camera, and the light that lies in it (glow.js): for whatever is seen in it.
+  const toward = { x: 0, z: 1 };
+  function streetNow(dark) {
+    toward.x = Math.sin(drawnAzimuth); toward.z = Math.cos(drawnAzimuth);
+    return { wet: Math.max(weather.wet, tokens.look.wet.night * dark), toward, water: city?.light ?? null };
+  }
+
   // What happens to whom, at the places they have just been drawn.
   const lying = new Map();         // rivals who lay there last frame
-  function drawMoments(view, now) {
+  function drawMoments(view, now, ground) {
     ownPlaces.length = 0;
     for (const a of view.agents) { const at = placeOf(`agent:${a.id}`); if (at) ownPlaces.push(at); }
     for (const p of view.patrols) {
@@ -1243,20 +1269,18 @@ export function createScene(canvas) {
       const x = view.hq.cellX + 0.5, z = view.hq.cellY + 0.5;
       effects.evac({ x, y: onStreet(x, z), z }, now, fx, { color: tokens.marks.ownHq, paused: evac.paused });
     }
-    if (flying) effects.ship(flying, now, fx, dust, city?.shade ?? dust);
+    if (flying) effects.ship({ ...flying, ground }, now, fx, dust, city?.shade ?? dust);
     effects.draw(now, fx, dust);
   }
 
   // Everything that belongs to no one, after the people: cars look where they are.
-  const toward = { x: 0, z: 1 };
   // Cells along the longer side of the picture: a phone sees twice as far up the street
   // as it is wide, and rain and haze have to reach that far.
   const longSide = () => pictureCells * Math.max(1, height / width);
   function drawCity(tick, dt, dark) {
     if (!city) return;
-    toward.x = Math.sin(drawnAzimuth); toward.z = Math.cos(drawnAzimuth);
-    const damp = tokens.look.wet.night * dark;
-    city.frame({ tick, dt, dark, dusk: duskMix, rain: weather.rain, wet: Math.max(weather.wet, damp), focus: looksAt, toward, tilt: PITCH,
+    const { wet } = streetNow(dark);
+    city.frame({ tick, dt, dark, dusk: duskMix, rain: weather.rain, wet, focus: looksAt, toward, tilt: PITCH,
       span: longSide(), pixel: pictureCells / width, dot: pictureCells / (width * ratio), near: pictureCells * 1.15 + 0.5, people: placed, air });
   }
 
@@ -1504,6 +1528,6 @@ export function createScene(canvas) {
     walker: (key) => gaits.get(key) ?? null,
     // Read by debugging/dbg_feel.mjs, which measures THIS renderer's picture
     // instead of rebuilding a scene of its own that could drift from it.
-    inspect: () => ({ scene, camera, renderer, shownCells, city, weather, looksAt }),
+    inspect: () => ({ show, scene, camera, renderer, shownCells, city, weather, looksAt }),
   };
 }

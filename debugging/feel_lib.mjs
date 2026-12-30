@@ -3,6 +3,8 @@
 // section 2). Tested in test/feel_probe.test.js; the pixels come from the real
 // client renderer.
 
+import { curveOf } from "../client/js/grade.js";
+
 export const CLASSES = ["void", "road", "pavement", "openground", "alley", "plaza",
   "entrance", "yard", "rough", "water", "park", "underMass", "wall", "window", "roof",
   "fitting", "sign", "light", "person", "structure", "vehicle", "operative", "outline"];
@@ -186,17 +188,20 @@ export const hexParts = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 
 export const rawColour = (hex, k = 1) => hexParts(hex).map((c) => c * k);
 export const paintColour = (hex) => hexParts(hex).map(decode);
 
+// `grade`: from gradeAt (grade.js), if the picture's curve is wanted; `lamp`: linear light of a lamp on top.
 // `place` is the client's own lightFrom; `angles` the lighting token block that
 // holds them, `light` the block with colours and strengths (night or day).
-export function shownColour(colour, normal, { light, angles, azimuth, place }) {
+export function shownColour(colour, normal, { light, angles, azimuth, place, grade = null, lamp = [0, 0, 0] }) {
   const got = paintColour(light.ambient.color).map((c) => c * light.ambient.intensity);
   for (const name of ["key", "bounce"]) {
     const from = place(angles[name], azimuth);
     const facing = Math.max(0, from.reduce((a, d, i) => a + d * normal[i], 0));
     paintColour(light[name].color).forEach((c, i) => { got[i] += c * light[name].intensity * facing; });
   }
-  return got.map((g, i) => 255 * encode(Math.min(1, (colour[i] * g) / Math.PI)));
+  return onScreen(got.map((g, i) => colour[i] * (g / Math.PI + lamp[i])), grade);
 }
+// Linear light as the screen shows it, through the curve.
+export const onScreen = (linear, grade = null) => (grade ? curveOf(linear, grade) : linear).map((c) => 255 * encode(Math.min(1, c)));
 export const brightnessOf = ([r, g, b]) => 0.299 * r + 0.587 * g + 0.114 * b;
 
 // Hue in degrees and saturation 0..1 (as in HSV) of 0..255 or 0..1 parts.

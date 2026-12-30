@@ -204,12 +204,12 @@ async function measureSeed(page, seed) {
   const shot = (spot, more = {}, night = true) => page.evaluate((o) => window.shot(o),
     { view: { ...viewFrom(still, spot), night }, quarter: spot.quarter, ...more });
   if (process.env.LOUDEST) {
-    const views = await page.evaluate((n) => window.loudest(n), Number(process.env.LOUDEST)), strong = [];
+    const views = await page.evaluate((n) => window.loudest(n), Number(process.env.LOUDEST)), strong = [], signs = [];
     await page.evaluate((v) => window.settleLight(v), { ...viewFrom(still, views[0]), night: true });
-    for (const v of views) strong.push((100 * (await shot(v, { picture: true })).tones.strong) / (640 * 360));
-    const top = strong.indexOf(Math.max(...strong));
-    console.log(`seed ${seed}, the ${views.length} loudest views by estimate (${f(views.at(-1).held)}-${f(views[0].held)}%): counted mean ${f(mean(strong), 2)}, most ${f(strong[top], 2)} at ${views[top].x},${views[top].y} view ${views[top].quarter}, over 3%: ${strong.filter((s) => s > 3).length}`);
-    return { seed, loudest: views.map((v, i) => ({ ...v, counted: strong[i] })) };
+    for (const v of views) { const s = await shot(v, { picture: true }), of = (n) => (100 * (n ?? 0)) / (640 * 360); strong.push(of(s.tones.strong)); signs.push(of(s.strongOf?.sign)); }
+    const top = strong.indexOf(Math.max(...strong)), loud = signs.indexOf(Math.max(...signs));
+    console.log(`seed ${seed}, the ${views.length} loudest views by estimate (${f(views.at(-1).held)}-${f(views[0].held)}%): counted mean ${f(mean(strong), 2)}, most ${f(strong[top], 2)} at ${views[top].x},${views[top].y} view ${views[top].quarter}, over 3%: ${strong.filter((s) => s > 3).length}; signs alone (D97: 5%): mean ${f(mean(signs), 2)}, most ${f(signs[loud], 2)} at ${views[loud].x},${views[loud].y} view ${views[loud].quarter}`);
+    return { seed, loudest: views.map((v, i) => ({ ...v, counted: strong[i], signs: signs[i] })) };
   }
   const random = seededRandom();
 

@@ -68,11 +68,66 @@ export function paler(rgb, pale) {
   return rgb.map((c) => c + (grey - c) * pale);
 }
 
+// The light of the lamps, as a map of the ground. The shaders of ground, walls and things
+// multiply their own colour by it, so that light takes the grain of what it falls on, and no lamp costs
+// a draw call. `lamps`: [{ x, z, reach, strength, core, edge }], in cells; `core` and `edge` are the two
+// colours of its light, in the middle and at the rim. `strips`: [{ x0, z0, x1, z1, reach, strength, core }],
+// light that falls out of a row of windows. Stored as a square root of a share of MOST. A lamp that blinks
+// (`blinks`: "A" or "B", its phase) is in a second map: red and blue are the warm ones of the two
+// phases, green and alpha the cool ones, and the shader gives them their colour.
+const LAMP_TEXELS = 16, MOST = 4;
+export const lampFall = (share) => 0.22 * share ** 1.6 + 0.78 * share ** 5;      // 1 under the lamp, 0 at its rim: a peak on a low skirt
+export function lampMap(lamps, strips, x0, z0, w, h) {
+  const across = w * LAMP_TEXELS, down = h * LAMP_TEXELS, sum = new Float32Array(across * down * 3), data = new Uint8Array(across * down * 4), blinking = new Uint8Array(across * down * 4);
+  const partsOf = (hex) => { const { r, g, b } = new THREE.Color(hex); return [r, g, b]; };
+  const pour = (bx0, bz0, bx1, bz1, light) => {
+    const at = (v, from) => (v - from) * LAMP_TEXELS;
+    for (let y = Math.max(0, Math.floor(at(bz0, z0))); y < Math.min(down, at(bz1, z0)); y++) for (let x = Math.max(0, Math.floor(at(bx0, x0))); x < Math.min(across, at(bx1, x0)); x++) {
+      const rgb = light(x0 + (x + 0.5) / LAMP_TEXELS, z0 + (y + 0.5) / LAMP_TEXELS), i = (y * across + x) * 3;
+      if (rgb) for (let c = 0; c < 3; c++) sum[i + c] += rgb[c];
+    }
+  };
+  const stored = (v) => Math.round(255 * Math.sqrt(Math.min(1, v / MOST)));
+  for (const { x, z, reach, strength, blinks, cool } of lamps.filter((l) => l.blinks)) {
+    const channel = (blinks === "B" ? 2 : 0) + (cool ? 1 : 0);
+    pour(x - reach, z - reach, x + reach, z + reach, (px, pz) => {
+      const share = 1 - Math.hypot(px - x, pz - z) / reach, i = (Math.floor((pz - z0) * LAMP_TEXELS) * across + Math.floor((px - x0) * LAMP_TEXELS)) * 4 + channel;
+      if (share > 0) blinking[i] = Math.max(blinking[i], stored(strength * lampFall(share)));
+      return null;
+    });
+  }
+  for (const { x, z, reach, strength, core, edge } of lamps.filter((l) => !l.blinks)) {
+    const mid = partsOf(core), rim = partsOf(edge);
+    pour(x - reach, z - reach, x + reach, z + reach, (px, pz) => {
+      const share = 1 - Math.hypot(px - x, pz - z) / reach;
+      if (share <= 0) return null;
+      const k = strength * lampFall(share), gold = Math.min(1, 1.5 * share ** 2.6);
+      return mid.map((m, c) => k * (rim[c] + (m - rim[c]) * gold));
+    });
+  }
+  for (const s of strips) {
+    const mid = partsOf(s.core), r = s.reach;
+    pour(Math.min(s.x0, s.x1) - r, Math.min(s.z0, s.z1) - r, Math.max(s.x0, s.x1) + r, Math.max(s.z0, s.z1) + r, (px, pz) => {
+      const dx = Math.max(s.x0 - px, 0, px - s.x1), dz = Math.max(s.z0 - pz, 0, pz - s.z1), share = 1 - Math.hypot(dx, dz) / r;
+      return share <= 0 ? null : mid.map((m) => m * s.strength * share * share);
+    });
+  }
+  for (let i = 0; i < across * down; i++) { for (let c = 0; c < 3; c++) data[i * 4 + c] = stored(sum[i * 3 + c]); data[i * 4 + 3] = blinking[i * 4] || blinking[i * 4 + 1] || blinking[i * 4 + 2] || blinking[i * 4 + 3] ? 255 : 0; }
+  const [map, blink] = [data, blinking].map((bytes) => {
+    const t = new THREE.DataTexture(bytes, across, down);
+    t.magFilter = t.minFilter = THREE.LinearFilter;
+    t.needsUpdate = true;
+    return t;
+  });
+  return { map, blink, at: [x0, z0, 1 / w, 1 / h] };
+}
+
 // One set of values for the whole city, changed once a frame.
 export function createCityLook(look) {
   const uniforms = {
     cityNoise: { value: noiseTexture() },
     cityTime: { value: 0 },                          // seconds, from the world tick
+    cityFlow: { value: 0 },                          // the same, and 0 where nothing may move
     cityNight: { value: 1 },
     cityDaylight: { value: 0 },                      // full day only: 0 at night and at dusk
     cityWet: { value: 0 },
@@ -86,14 +141,25 @@ export function createCityLook(look) {
     cityStrength: { value: new THREE.Vector4(look.grain, look.courses, look.grime, look.foot) },
     cityWater: { value: new THREE.Vector4(look.wet.darker, look.wet.puddles, look.wet.sheen, look.wet.ripples) },
     cityLife: { value: new THREE.Vector2(look.windowLife.share, look.windowLife.seconds) },
+    cityRooms: { value: new THREE.Vector3(look.windowLife.bright, look.windowLife.brighter, look.windowLife.others) },
+    cityLamps: { value: null }, cityLampAt: { value: new THREE.Vector4(0, 0, 1, 1) }, cityLampNow: { value: 0 }, cityRich: { value: 1 },
+    cityBlink: { value: null }, cityPhase: { value: new THREE.Vector2(1, 0) },
+    cityTones: { value: [look.lamps.warm.core, look.lamps.warm.edge, look.lamps.cool.core, look.lamps.cool.edge].map((hex) => { const c = new THREE.Color(hex); return new THREE.Vector3(c.r, c.g, c.b); }) },
   };
   const night = raw(look.haze.night), day = raw(look.haze.day), skyNight = raw(look.wet.skyNight), skyDay = raw(look.wet.skyDay);
   const mixed = new THREE.Vector3();
   return {
     uniforms,
-    frame({ time, dark, dusk = 0, wet, rain, focus, toward, span, pixel }) {
-      uniforms.cityTime.value = time;
+    // From lampMap.
+    lampsOf({ map, blink, at }) { uniforms.cityLamps.value = map; uniforms.cityBlink.value = blink; uniforms.cityLampAt.value.set(...at); },
+    // Below the highest level the ground looks once for the lamps beyond it and not twice, and one sheet of rain runs down a wall.
+    setRich(on) { uniforms.cityRich.value = on ? 1 : 0; },
+    freeLamps() { uniforms.cityLamps.value?.dispose(); uniforms.cityBlink.value?.dispose(); },
+    frame({ time, dark, dusk = 0, wet, rain, focus, toward, span, pixel, still = false }) {
+      uniforms.cityTime.value = time; uniforms.cityFlow.value = still ? 0 : time;
+      uniforms.cityPhase.value.set(...(Math.floor((time * 10) / 6) % 2 ? [0, 1] : [1, 0]));      // as the scene switches the heads
       uniforms.cityNight.value = dark;
+      uniforms.cityLampNow.value = uniforms.cityLamps.value ? MOST * (look.lamps.day + (1 - look.lamps.day) * dark) : 0;
       uniforms.cityDaylight.value = (1 - dark) * (1 - dusk);
       uniforms.cityWet.value = wet;
       uniforms.cityRain.value = rain;
@@ -141,13 +207,33 @@ export function createCityLook(look) {
   };
 }
 
+const WALL_LIGHT = "0.9";
+// How bright a lit window of the sheet is just now, as the wall works it out: 0 when nobody is at home. `room`: its pane, and the piece of the city it is in.
+export const roomLight = ({ share, seconds, bright, brighter, others }) => `
+  float roomHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float roomLight(vec2 room, float seconds) {
+    float turn = floor(seconds / ${seconds.toFixed(1)} + roomHash(room));
+    float home = 1.0 - step(roomHash(room + turn * 1.7), ${share.toFixed(3)});
+    // Not five times as bright: the water has no room for it.
+    return home * (0.55 + 0.9 * roomHash(room + 7.7)) * sqrt(mix(${others.toFixed(3)}, ${brighter.toFixed(3)}, step(roomHash(room + 3.3), ${bright.toFixed(3)})));
+  }`;
 const COMMON = `
   varying vec3 vCityAt, vCityUp;
   uniform sampler2D cityNoise;
-  uniform float cityTime, cityNight, cityWet, cityRain, cityFine, citySpan, cityKind, cityPale, cityDaylight;
+  uniform float cityRich, cityTime, cityFlow, cityNight, cityWet, cityRain, cityFine, citySpan, cityKind, cityPale, cityDaylight;
   uniform vec4 cityFocus, cityHaze, cityStrength, cityWater;
   uniform vec3 citySky, cityStreet;
   uniform vec2 cityLife;
+  uniform vec3 cityRooms; uniform sampler2D cityLamps; uniform vec4 cityLampAt; uniform float cityLampNow;
+  uniform sampler2D cityBlink; uniform vec2 cityPhase; uniform vec3 cityTones[4];
+  vec3 cityLampLight(vec2 p) {
+    vec2 uv = (p - cityLampAt.xy) * cityLampAt.zw;
+    vec4 l = texture2D(cityLamps, uv); l.rgb *= l.rgb;
+    if (l.a < 0.01) return l.rgb * cityLampNow;              // nothing blinks here, which is so nearly everywhere
+    vec4 b = texture2D(cityBlink, uv); b *= b;
+    vec2 k = b.rg * cityPhase.x + b.ba * cityPhase.y;
+    return (l.rgb + k.x * mix(cityTones[1], cityTones[0], smoothstep(0.02, 0.6, k.x)) + k.y * mix(cityTones[3], cityTones[2], smoothstep(0.02, 0.6, k.y))) * cityLampNow;
+  }
   float cityHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   // What paler() does, by day.
   vec3 cityByDay(vec3 c, float pale) { return mix(c, vec3(dot(c, vec3(${LIGHT.join()}))), pale * cityDaylight); }
@@ -219,14 +305,25 @@ const DETAIL = {
         vec2 room = pane + floor(vCityAt.xz * 0.9) * 17.0;
         float turn = floor(cityTime / cityLife.y + cityHash(room));
         lit *= 1.0 - step(cityHash(room + turn * 1.7), cityLife.x);
-        totalEmissiveRadiance *= lit;
+        // Most rooms are lit as ever; some are far brighter.
+        totalEmissiveRadiance *= lit * mix(1.0, mix(cityRooms.z, cityRooms.y, step(cityHash(room + 3.3), cityRooms.x)) * (0.55 + 0.9 * cityHash(room + 7.7)), cityNight);
+        // And a little of it lies on the wall round them: the same sheet, too small to be sharp.
+        totalEmissiveRadiance += (1.0 - glass) * texture2D(emissiveMap, vEmissiveMapUv, 3.0).rgb * cityRooms.z * 0.16 * cityNight;
         float shine = smoothstep(0.35, 0.0, abs(fract(along * 1.9 + high * 1.3 + cityHash(pane)) - 0.5));
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.42, glass * (1.0 - lit));
         totalEmissiveRadiance += glass * (1.0 - lit) * citySky * (0.05 + 0.10 * shine) * (1.0 - 0.6 * cityNight);
       #endif
+      // Rain runs down it.
+      if (cityRain > 0.01) {
+        float runs = textureLod(cityNoise, vec2(along * 2.9, high * 0.22 + cityFlow * 0.16), 0.0).g;
+        if (cityRich > 0.5) runs = runs * 0.6 + textureLod(cityNoise, vec2(along * 7.3, high * 0.5 + cityFlow * 0.31), 0.0).g * 0.4;
+        totalEmissiveRadiance += citySky * cityRain * 0.045 * smoothstep(0.56, 0.68, runs);
+      }
       // The foot of a wall is darker, and at night the street lights it from below.
       diffuseColor.rgb *= mix(1.0 - cityStrength.w, 1.0, smoothstep(0.0, 0.16, high));
       totalEmissiveRadiance += diffuseColor.rgb * cityStreet * cityNight * exp(-high * 2.6);
+      // A lamp lights the foot of the wall beside it, and not the wall.
+      if (high < 0.8) totalEmissiveRadiance += diffuseColor.rgb * cityLampLight(vCityAt.xz + vCityUp.xz * 0.1) * ${WALL_LIGHT} * exp(-high * high * 9.0);
       diffuseColor.rgb *= 1.0 - 0.14 * cityWet;
     }
   }`,
@@ -265,16 +362,21 @@ const DETAIL = {
     diffuseColor.rgb *= tone;
     // Water: everything darker, and it lies in the hollows.
     float hollow = vPaving < -0.5 ? 0.0 : 0.09;
-    float pool = smoothstep(0.52 + hollow, 0.55 + hollow, wide.r * 0.85 + near.r * 0.15) * cityWater.y * cityWet;
-    diffuseColor.rgb *= 1.0 - cityWater.x * cityWet * (0.45 + 0.9 * pool);
-    // The lit windows over there, standing on their heads in it.
-    vec2 mirrored = vec2(dot(at, vec2(cityFocus.w, -cityFocus.z)) + (near.g - 0.5) * 0.035, dot(at, cityFocus.zw));
-    vec2 rowOf = floor(mirrored * vec2(11.0, 2.7)); vec2 inRow = fract(mirrored * vec2(11.0, 2.7));
-    float shows = step(0.80, cityHash(rowOf + 5.0)) * smoothstep(0.0, 0.35, inRow.x) * smoothstep(1.0, 0.65, inRow.x) * smoothstep(0.0, 0.3, inRow.y) * smoothstep(1.0, 0.7, inRow.y);
-    vec3 paneTone = mix(vec3(0.80, 0.50, 0.18), vec3(0.28, 0.45, 0.72), step(0.65, cityHash(rowOf + 9.0)));
-    totalEmissiveRadiance += paneTone * shows * pool * cityWet * cityNight * cityWater.z * 1.6;
+    float level = wide.r * 0.85 + near.r * 0.15 - hollow, puddles = cityWater.y * smoothstep(0.62, 0.95, cityWet);
+    float pool = smoothstep(0.52, 0.545, level) * puddles, shore = smoothstep(0.485, 0.515, level) * smoothstep(0.55, 0.525, level) * puddles;
+    diffuseColor.rgb *= (1.0 - cityWater.x * cityWet * (0.45 + 0.9 * pool)) * (1.0 - 0.35 * shore);
+    // Damp stone: a fine glint of the sky and of the lamps beyond, and darker between.
+    if (cityWet > 0.01) {
+      float grain = cityRich > 0.5 ? texture2D(cityNoise, at * vec2(5.3, 4.9) + 0.4).g : near.g;
+      float glint = smoothstep(0.46, 0.74, grain * 0.5 + near.g * 0.2 + near.b * 0.3) * (1.0 - pool) * cityWet;
+      diffuseColor.rgb *= 1.0 - 0.16 * cityWet * (1.0 - glint) * cityNight;
+      vec3 beyond = cityLampLight(at - cityFocus.zw * 0.32);
+      if (cityRich > 0.5) beyond += 0.5 * cityLampLight(at - cityFocus.zw * 0.62);
+      totalEmissiveRadiance += glint * (citySky * cityWater.z * 0.75 + beyond * 0.055);
+    }
+    totalEmissiveRadiance += diffuseColor.rgb * cityLampLight(at);
     float ring = cityRain * cityWater.w * cityFine * (cityRipple(at * 9.0, cityTime) + cityRipple(at * 13.0 + 0.5, cityTime * 1.13));
-    totalEmissiveRadiance += citySky * (cityWater.z * pool * (0.35 + 0.65 * cityWet) * (0.75 + 0.5 * near.r) + ring * (0.25 + 0.75 * pool));
+    totalEmissiveRadiance += citySky * (cityWater.z * pool * (0.35 + 0.65 * cityWet) * (0.75 + 0.5 * near.r) + ring * (0.25 + 0.75 * pool) + 0.10 * smoothstep(0.52, 0.54, level) * smoothstep(0.57, 0.545, level) * puddles);
   }`,
 
   thing: `
@@ -283,6 +385,7 @@ const DETAIL = {
     vec4 n = texture2D(cityNoise, vCityAt.xz * 2.1 + vCityAt.y * 1.3);
     diffuseColor.rgb *= (1.0 + cityStrength.x * (n.b - 0.5) + cityStrength.z * (n.g - 0.5)) * (1.0 - 0.12 * cityWet);
     totalEmissiveRadiance += citySky * 0.10 * cityWet * max(0.0, vCityUp.y);
+    if (vCityAt.y < 0.7) totalEmissiveRadiance += diffuseColor.rgb * cityLampLight(vCityAt.xz) * 0.5 * smoothstep(0.7, 0.1, vCityAt.y);
   }`,
 };
 const FINISH = { mass: HAZE, ground: HAZE, thing: HAZE };

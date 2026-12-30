@@ -7,6 +7,7 @@
 
 import * as THREE from "three";
 import { fadeTexture } from "./terrain3d.js";
+import { inStreet } from "./effects.js";
 
 // The end of the barrel, from the middle of the figure: he holds it in his right hand.
 const MUZZLE = { out: 0.105, up: 0.124, right: 0.021 }, BODY = 0.1;
@@ -14,12 +15,23 @@ const DASH = 0.09;                         // cells from one dash to the next
 const ANSWER_MS = 1000;                    // how long a shot of your own waits for the server's word
 
 // `light`: a batch of glow.js sprites; `effects`: effects.js, for the sparks.
+// A line with a dark edge, drawn first: on a wet street under lamps there is light as pale as the line is (NV-1).
+// One mesh, so it costs no call more. `round`: how thick the edge is, as a share of the line.
+export const LINE_DARK = 0.012;
+function edgedLine(round = 2.4) {
+  const inner = new THREE.BoxGeometry(1, 1, 1), outer = new THREE.BoxGeometry(1, round, round), both = new THREE.BufferGeometry(), n = inner.attributes.position.count;
+  for (const [name, size] of [["position", 3], ["uv", 2]]) both.setAttribute(name, new THREE.Float32BufferAttribute([...outer.attributes[name].array, ...inner.attributes[name].array], size));
+  both.setAttribute("color", new THREE.Float32BufferAttribute(new Float32Array(6 * n).fill(LINE_DARK, 0, 3 * n).fill(1, 3 * n), 3));
+  both.setIndex([...outer.index.array, ...Array.from(inner.index.array, (i) => i + n)]);
+  return both;
+}
+
 export function createHandLayer(scene, tokens, { still = false, light = null, effects = null } = {}) {
-  const cfg = tokens.shot;
-  const box = new THREE.BoxGeometry(1, 1, 1), ball = new THREE.IcosahedronGeometry(1, 1);
+  const cfg = tokens.shot, warm = tokens.look.lamps.warm.glow;      // the lamps' colour, which no mark has
+  const box = new THREE.BoxGeometry(1, 1, 1), ball = new THREE.IcosahedronGeometry(1, 1), edged = edgedLine();
   const dashes = fadeTexture((u) => (u < 0.55 ? 1 : 0), 16);
   dashes.wrapS = THREE.RepeatWrapping;
-  const lines = [], broken = [], balls = [], shots = [], words = [];
+  const lines = [], aimed = [], glows = [], broken = [], balls = [], shots = [], words = [];
 
   const over = (extra) => new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, ...extra });
   function take(pool, make) {
@@ -28,9 +40,9 @@ export function createHandLayer(scene, tokens, { still = false, light = null, ef
     m.visible = true;
     return m;
   }
-  function line(from, to, color, width, { dashed = false, opacity = 1 } = {}) {
-    const m = take(dashed ? broken : lines, () =>
-      new THREE.Mesh(box, over(dashed ? { alphaMap: dashes.clone() } : {})));
+  function line(from, to, color, width, { dashed = false, aim = false, shines = false, opacity = 1 } = {}) {
+    const m = take(dashed ? broken : aim ? aimed : shines ? glows : lines, () =>
+      new THREE.Mesh(aim ? edged : box, over({ vertexColors: aim, ...(dashed ? { alphaMap: dashes.clone() } : shines ? { blending: THREE.AdditiveBlending } : {}) })));
     const dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z, length = Math.hypot(dx, dy, dz) || 1e-3;
     m.position.set((from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2);
     m.rotation.set(0, -Math.atan2(dz, dx), Math.asin(dy / length));
@@ -95,8 +107,9 @@ export function createHandLayer(scene, tokens, { still = false, light = null, ef
     },
 
     // `aims`: [{ at: key, blocked }] for the operative `me`; `pixel` in cells.
-    draw(now, { me, heading, aims, pixel, placeOf }) {
-      for (const m of [...lines, ...broken, ...balls]) m.visible = false;
+    // `ground`: how wet the street is, the way to the camera, and the batch of light that lies in it.
+    draw(now, { me, heading, aims, pixel, placeOf, ground = { wet: 0, toward: { x: 0, z: 1 }, water: null } }) {
+      for (const m of [...lines, ...aimed, ...glows, ...broken, ...balls]) m.visible = false;
       for (const l of lights) l.intensity = 0;
       for (const list of [shots, words]) {
         while (list.length && ageOf(list[0], now) > Math.max(cfg.wordMs, cfg.sparkMs)) list.shift();
@@ -106,7 +119,7 @@ export function createHandLayer(scene, tokens, { still = false, light = null, ef
         for (const a of aims) {
           const to = placeOf(a.at) ?? a.spot;
           line(from, chest(to), tokens.marks[a.blocked ? "aimBlocked" : "aimClear"], pixel * (a.blocked ? 2 : 1.6),
-            { dashed: !!a.blocked, opacity: a.blocked ? 0.9 : 0.8 });
+            { dashed: !!a.blocked, aim: true, opacity: a.blocked ? 0.9 : 0.8 });
         }
       }
       let lit = 0;
@@ -116,11 +129,12 @@ export function createHandLayer(scene, tokens, { still = false, light = null, ef
         const by = placeOf(s.by) ?? s.from, to = placeOf(s.target) ?? s.spot;
         const from = muzzle(by, Math.atan2(to.x - by.x, to.z - by.z));
         if (!s.asked && age < (still ? cfg.stillMs : cfg.lineMs)) {
+          line(from, chest(to), warm, pixel * 3 * cfg.falloff.wide, { shines: true, opacity: cfg.falloff.opacity * (still ? 1 : 1 - 0.6 * (age / cfg.lineMs)) });
           line(from, chest(to), cfg.line, pixel * 3);
           // The shot leaves some light along its way.
           for (let k = 0; light && !still && k < 5; k++) {
             const share = (k + 0.5) / 5, c = chest(to);
-            light.push(from.x + (c.x - from.x) * share, from.y + (c.y - from.y) * share, from.z + (c.z - from.z) * share, cfg.line, cfg.halo.line * (1 - age / cfg.lineMs), 0.06);
+            light.push(from.x + (c.x - from.x) * share, from.y + (c.y - from.y) * share, from.z + (c.z - from.z) * share, warm, cfg.halo.line * (1 - age / cfg.lineMs), 0.06);
           }
         }
         if (!still && !s.flashed && age < cfg.flashMs) {
@@ -128,6 +142,7 @@ export function createHandLayer(scene, tokens, { still = false, light = null, ef
           const share = 1 - age / cfg.flashMs, turn = Math.atan2(to.x - by.x, to.z - by.z);
           light?.push(from.x, from.y, from.z, cfg.flash, cfg.halo.muzzle * share, cfg.halo.radius);
           light?.push(from.x + Math.sin(turn) * 0.06, by.y + 0.012, from.z + Math.cos(turn) * 0.06, cfg.flash, cfg.halo.ground * share, 0.22, 0.32, turn, { flat: true });
+          inStreet({ x: from.x, z: from.z, up: from.y - by.y, floor: by.y }, cfg.flash, cfg.halo.mirror * share, cfg.halo.image, ground);
           if (lit < lights.length) {
             const l = lights[lit++];
             l.position.set(from.x, from.y + 0.12, from.z);
@@ -137,7 +152,8 @@ export function createHandLayer(scene, tokens, { still = false, light = null, ef
         if (!s.asked && !s.landed) {
           s.landed = true;
           effects?.burst(s.event.hit ? "hit" : "miss", chest(to), now);
-          if (!s.event.hit) effects?.burst("puff", { x: to.x, y: to.y + 0.03, z: to.z }, now);
+          effects?.burst("puff", { x: to.x, y: to.y + 0.03, z: to.z }, now);
+          effects?.burst("mark", { x: to.x, y: to.y, z: to.z }, now);
         }
         if (!s.asked && age < cfg.sparkMs) {
           const share = age / cfg.sparkMs;

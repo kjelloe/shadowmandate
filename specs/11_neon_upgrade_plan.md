@@ -3,7 +3,7 @@
 *Change plan, 2026-12-30, **ruled (D97) and being built**. A designer painted over six pictures of era 16 and wrote a brief. This document says
 what the painting does that the game does not, takes or refuses every point of the brief with a reason, and cuts what is taken
 into slices. Page only: no rule, no era, nothing in a view. The rulings are in section 6, the way it is built in section 7.
-The approved look (D83) holds until the owner has seen the pictures after NV-3. The painting and the pairs are private (`reports/neon/`).*
+The owner approved the new look on 2026-12-30 from its interim pictures; it is pinned when light and signs are put together. The painting and the pairs are private (`reports/neon/`).*
 
 ## 1. What the painting really changes
 
@@ -158,12 +158,12 @@ in picture 6 for a security beam: it is the mark of the objective. It takes the 
 
 | # | Slice | What | Size | Done when |
 |---|---|---|---|---|
-| **NV-0** | The trial | A probe that takes the six places again; the curve, orange lamps, deeper darks and broken streaks as a rough trial at three strengths; times on a graphics card and on the CPU. In a scratch copy, nothing kept | S | The owner has pictures to rule on (section 6) |
-| **NV-1** | Light | Curve and grade by district and hour; lamp and window colours; darks; the test for marks (rule 1) | M | Darkest 5% at 22–26 and brightest 1% above 205 at night; order of brightness and marks green for every district |
-| **NV-2** | Wet ground | Broken streaks for lamps, windows, signs, doors and cars; puddles with edges; runoff; damp nights if ruled | M | Streaks in the right place in all four views; no more draw calls |
-| **NV-3** | Glow | The pass on high; wider halos and stronger cones below | S | At most 2 ms at 1920x1080 on the owner's card; low and medium no slower than today |
-| **NV-4** | Signs and accents | Large wall signs, one to a block; strips over doors, at crossings, in compounds; roofs; hologram | L | New limits of colour, measured inside each district; `loudness.js` fitted again |
-| **NV-5** | Moments | Ship, shot, hit | S | The one who fired is still seen in every frame |
+| **NV-0** | The trial (**built 2026-12-30**) | A probe that takes the six places again; the curve, orange lamps, deeper darks and broken streaks as a rough trial at three strengths; times on a graphics card and on the CPU. In a scratch copy, nothing kept | S | The owner has pictures to rule on (section 6) |
+| **NV-1** | Light (**built 2026-12-30**) | Curve and grade by district and hour; lamp and window colours; darks; the test for marks (rule 1) | M | Darkest 5% at 22–26 and brightest 1% above 205 at night; order of brightness and marks green for every district |
+| **NV-2** | Wet ground (**built 2026-12-30**) | Broken streaks for lamps, windows, signs, doors and cars; puddles with edges; runoff; damp nights if ruled | M | Streaks in the right place in all four views; no more draw calls |
+| **NV-3** | Glow (**built 2026-12-30**) | The pass on high; wider halos and stronger cones below | S | At most 2 ms at 1920x1080 on the owner's card; low and medium no slower than today |
+| **NV-4** | Signs and accents (**built 2026-12-30**) | Large wall signs, one to a block; strips over doors, at crossings, in compounds; roofs; hologram | L | New limits of colour, measured inside each district; `loudness.js` fitted again |
+| **NV-5** | Moments (**built 2026-12-30**) | Ship, shot, hit | S | The one who fired is still seen in every frame |
 | **NV-6** | Air and green | Mist, shrubs, sway, perhaps smog shadows | M | Nobody hidden: contrast of people in mist as without |
 | **NV-7** | The page (**built 2026-12-30**) | Edge, darkening behind the board, quieter behind a panel | S | `ui` and `mobile` |
 

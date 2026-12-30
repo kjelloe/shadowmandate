@@ -331,7 +331,7 @@ test("SCENE: a shot is seen for its moment, lights the street, and is gone", asy
   stage.client.shot(event, view);
   stage.client.word(shotWord(event, view), event);
   stage.draw(view, 0.02);
-  assert.equal(count().meshes, 3, "line, flash and spark");
+  assert.equal(count().meshes, 4, "line, its falloff, flash and spark");
   assert.ok(count().light > 0);
   assert.equal(stage.client.overlay().words[0].key, "shot.hit");
   stage.draw(view, 0.15);
@@ -454,7 +454,7 @@ test("SCENE: your own shot flashes at the tap, shows its hit with the answer, an
   stage.client.shot(event, view);
   stage.draw(view, 0.02);
   assert.equal(seen().light, 0, "it flashed twice");
-  assert.equal(seen().over, quiet.over + 2, "line and spark, with the answer");
+  assert.equal(seen().over, quiet.over + 3, "line, its falloff and spark, with the answer");
   for (let i = 0; i < 3; i++) stage.draw(view, 0.2);
   stage.client.shot(event, view);
   stage.draw(view, 0.02);

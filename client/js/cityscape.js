@@ -7,9 +7,9 @@
 // drawn them (`people`), so that cars climb over them.
 
 import * as THREE from "three";
-import { buildGround, buildBlocks, buildClutter, buildRoads, buildParks, createSurface, surfaceHeightAt, roadFeatures } from "./terrain3d.js";
+import { buildGround, buildBlocks, buildClutter, buildRoads, buildParks, createSurface, surfaceHeightAt, roadFeatures, lampReach, SHEET_SLOTS, SLOT_TEX, WIN_TEX } from "./terrain3d.js";
 import { bakeStill, splitMesh } from "./bake.js";
-import { createCityLook, WALL_KINDS } from "./citylook.js";
+import { createCityLook, lampMap, WALL_KINDS } from "./citylook.js";
 import { dressingPlan, buildDressing, buildFoot } from "./dressing.js";
 import { createGlow, createSprites } from "./glow.js";
 import { createAtmosphere } from "./atmosphere.js";
@@ -22,10 +22,63 @@ const painted = (geometry, hex) => {
   return g;
 };
 
+const FACES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const onStreet = (tiles, size, x, z) => x >= 0 && z >= 0 && x < size && z < size && [1, 6].includes(tiles[z * size + x]);
+
+// The lit windows of the lower two storeys over a street, read off the walls as they were built, so that
+// nothing shines in the water or on the pavement before a dark wall: [{ x, y, z, wall, wide, warm, first, pane }]. `pane`:
+// its place on the sheet, from which citylook.js and glow.js both work out whether somebody is at home.
+export function litWindows(masses, tiles, size, storey) {
+  const out = [], SLOTS = SHEET_SLOTS, slot = (v) => ((Math.floor(v * SLOTS + 1e-4) % SLOTS) + SLOTS) % SLOTS;
+  for (const { geometry, material } of masses) {
+    const { position: at, normal, uv } = geometry.attributes, sheet = material.emissiveMap?.image.data;
+    if (!sheet) continue;
+    // Four corners to a stretch of wall: two below, two above (buildFacade in terrain3d.js).
+    for (let i = 0; i + 3 < at.count; i += 4) {
+      const dx = Math.round(normal.getX(i)), dz = Math.round(normal.getZ(i)), low = at.getY(i), bays = Math.round((uv.getX(i + 1) - uv.getX(i)) * SLOTS);
+      if (dx + dz === 0 || bays < 1 || low < storey * 0.9 || low > storey * 2.2) continue;
+      const [ax, az, bx, bz] = [at.getX(i), at.getZ(i), at.getX(i + 1), at.getZ(i + 1)];
+      if (!onStreet(tiles, size, Math.floor((ax + bx) / 2 - dx * 0.02) + dx, Math.floor((az + bz) / 2 - dz * 0.02) + dz)) continue;
+      const row = slot((uv.getY(i) + uv.getY(i + 2)) / 2);
+      let first = true;
+      for (let k = 0; k < bays; k++) {
+        const o = ((row * SLOT_TEX + SLOT_TEX / 2) * WIN_TEX + slot(uv.getX(i) + (k + 0.5) / SLOTS) * SLOT_TEX + SLOT_TEX / 2 - 3) * 4, t = (k + 0.5) / bays;
+        if (sheet[o + 3] < 255) continue;
+        out.push({ x: ax + (bx - ax) * t, z: az + (bz - az) * t, y: low + storey * 0.52, wall: [dx, dz], wide: Math.hypot(bx - ax, bz - az) / bays, warm: sheet[o] > sheet[o + 2], first,
+          pane: [Math.floor((uv.getX(i) + (k + 0.5) / SLOTS) * SLOTS), Math.floor(((uv.getY(i) + uv.getY(i + 2)) / 2) * SLOTS)] });
+        first = false;
+      }
+    }
+  }
+  return out;
+}
+
+// A window that a board hangs over lights nothing. `signs`: of dressing.js's plan.
+const FLAT = ["grand", "banner", "screen"];
+export function uncovered(windows, signs) {
+  const boards = signs.filter((s) => FLAT.includes(s.kind)).map((s) => ({ ...s, halfWide: (s.wide ?? s.count * s.cell) / 2, halfHigh: (s.high ?? s.cell) / 2 }));
+  return windows.filter(({ x, y, z, wall: [dx, dz] }) => !boards.some((s) => s.nx === dx && s.nz === dz && Math.abs(y - s.y) < s.halfHigh
+    && Math.abs(dx ? z - s.z : x - s.x) < s.halfWide && Math.abs(dx ? x - s.x : z - s.z) < 0.1));
+}
+
+// What lights the ground: the lamps, and a little from every lit window near it.
+function lightsOf(lamps, windows, { look, terrain }) {
+  const { reach, warm, cool, rooms } = look.lamps;
+  const posts = lamps.filter((l) => l.state !== "off").map((l) => { const { ax, az } = lampReach(l); return { x: l.x + 0.5 + l.dx + ax, z: l.y + 0.5 + l.dz + az, reach, blinks: { blinkA: "A", blinkB: "B" }[l.state], cool: !l.warm, ...(l.warm ? warm : cool) }; });
+  const panes = windows.filter((w) => w.y < 2 * terrain.facade.storey).map(({ x, z, wall: [dx, dz], wide, warm: w }) => {
+    const hx = dz ? wide * 0.35 : 0, hz = dx ? wide * 0.35 : 0;
+    return { x0: x - hx, x1: x + hx, z0: z - hz, z1: z + hz, reach: rooms.reach, core: w ? rooms.core : cool.core, strength: rooms.strength };
+  });
+  return [posts, panes];
+}
+// And the same windows as they stand in wet ground.
+const inWater = (windows, { look, terrain }) => windows.map(({ x, y, z, wall, wide, warm, first, pane }) => ({ pane, far: !first, x, y, z, wall, tall: 0.06, radius: 0.06, width: Math.min(0.08, wide * 0.25), floor: 0.045,
+  color: warm ? look.glow.rooms.warm : terrain.windows.cool, strength: look.glow.rooms.strength }));
+
 // What dressing.js needs of the tokens, in one place.
-function dressingTokens({ terrain, dressing, traffic }) {
+function dressingTokens({ terrain, dressing, traffic, look }) {
   return { ...dressing, styles: terrain.districtStyles, walls: terrain.walls, beacon: terrain.roofDecor.beacon,
-    lampWarm: terrain.road.lampWarm, lampCool: terrain.road.lampCool, storey: terrain.facade.storey, paints: traffic.paints };
+    lampWarm: look.lamps.warm.glow, lampCool: look.lamps.cool.glow, storey: terrain.facade.storey, paints: traffic.paints };
 }
 
 // `cutWalls` opens buildings when one hides him, `cutThings` opens everything else
@@ -54,6 +107,7 @@ export function buildCity({ tiles, size, seed, districts = null, tokens, manifes
   // Whatever only stands there is poured into a few meshes at the end, all together.
   const standing = new THREE.Group();
   group.add(standing);
+  const lit = litWindows(blocks?.children.filter((o) => o.userData.role === "mass") ?? [], tiles, size, terrain.facade.storey);
   if (blocks) {
     standing.add(blocks);
     for (const mesh of blocks.children.filter((o) => o.userData.role === "mass")) {
@@ -77,6 +131,8 @@ export function buildCity({ tiles, size, seed, districts = null, tokens, manifes
   const cfg = dressingTokens(tokens);
   const features = roadFeatures(tiles, size, seed, terrain.road);
   const plan = dressingPlan({ tiles, size, seed, districts, blocks: { instances: boxes, decor }, roads: features, groundAt }, cfg);
+  const windows = uncovered(lit, plan.signs);
+  look.lampsOf(lampMap(...lightsOf(features.lamps, windows, tokens), 0, 0, size, size));
   const glowClock = { glowTick: { value: 0 }, glowNight: { value: 1 }, glowStill: { value: still ? 1 : 0 }, glowPixel: { value: 0 } };
   const dressed = buildDressing(plan, cfg, { storey: terrain.facade.storey, uniforms: glowClock, look: tokens.look,
     patchThing: thing, patchSign: (m) => cutThings?.patch(m), vehicle: (shape, hex) => painted(vehicleGeometry(manifest, VEHICLES[shape]), hex) });
@@ -84,7 +140,7 @@ export function buildCity({ tiles, size, seed, districts = null, tokens, manifes
   const foot = buildFoot(boxes, tiles, size, groundAt, tokens.look.foot_shade);
   if (foot) group.add(foot);
 
-  const glow = createGlow(dressed.emitters, tokens.look.glow, noise, { things: cutThings, posts: cutPosts });
+  const glow = createGlow([...dressed.emitters, ...inWater(windows, tokens)], { ...tokens.look.glow, life: tokens.look.windowLife }, noise, { things: cutThings, posts: cutPosts });
   group.add(glow.group);
   const air = createAtmosphere(tokens.look, noise);
   group.add(air.group);
@@ -94,19 +150,20 @@ export function buildCity({ tiles, size, seed, districts = null, tokens, manifes
   ], (m) => cutSmoke?.patch(m));
   const traffic = createTrafficView({ tiles, size, seed, tokens, manifest, patch: thing, patchStill: (m, kind) => (kind === "sign" ? cutThings?.patch(m) : thing(m)) });
   group.add(traffic.group);
-  const light = createSprites(320), shade = createSprites(96, { additive: false });
+  const light = createSprites(480, { noise }), shade = createSprites(96, { additive: false });
   group.add(light.mesh, shade.mesh);
 
   let level = { lamps: true };
   return {
-    group, surface, look, glow, air, traffic, plan, windowed, light, shade, groundAt,
+    group, surface, look, glow, air, traffic, plan, windowed, windows, light, shade, groundAt,
     mass: boxes.length ? massIndex(boxes, size) : null,
     roads: roads?.userData ?? {}, emitters: dressed.emitters,
     // How much of it is drawn: 0, 1 or 2 (quality.js).
     setLevel(l, { rain = true } = {}) {
       level = { lamps: l > 0 };
       // The signs stand still and the light of roofs and ledges goes before anything else does.
-      glow.show({ halos: l > 0, mirrors: l > 0, far: l > 1 });
+      look.setRich(l > 1);
+      glow.show({ halos: l > 0, mirrors: l > 0, far: l > 1, wide: l < 2, rich: l > 1 });
       glowClock.glowStill.value = still || l < 2 ? 1 : 0;
       air.show({ rainShare: rain ? [0.3, 0.55, 1][l] : 0, litters: l > 0 });
       if (air.plumes) air.plumes.visible = l > 0;
@@ -116,11 +173,12 @@ export function buildCity({ tiles, size, seed, districts = null, tokens, manifes
     // After them. `pixel`: cells to a pixel of the page, `dot`: to one of the canvas. `state`: { tick, dt, dark, dusk, wet, rain, focus, toward, tilt, span, pixel, dot, near, people, air (Color) }.
     frame(s) {
       const time = (s.tick % 36000) / 10;
-      look.frame({ time, dark: s.dark, dusk: s.dusk, wet: s.wet, rain: s.rain, focus: s.focus, toward: s.toward, span: s.span, pixel: s.pixel });
+      look.frame({ time, dark: s.dark, dusk: s.dusk, wet: s.wet, rain: s.rain, focus: s.focus, toward: s.toward, span: s.span, pixel: s.pixel, still });
       glow.frame({ tick: Math.max(0, s.tick % 36000), dark: s.dark, wet: s.wet, toward: s.toward, tilt: s.tilt, still: glowClock.glowStill.value > 0.5 });
       glowClock.glowTick.value = s.tick % 36000; glowClock.glowNight.value = s.dark; glowClock.glowPixel.value = s.dot;
       air.frame({ time, rain: s.rain, focus: s.focus, span: s.span, pixel: s.pixel, light: s.air });
-      traffic.frame({ tick: s.tick, dt: s.dt, dark: s.dark, focus: s.focus, near: s.near, people: s.people, groundAt, glow: light, shade, lamps: level.lamps });
+      traffic.frame({ tick: s.tick, dt: s.dt, dark: s.dark, focus: s.focus, near: s.near, people: s.people, groundAt, glow: light, shade, lamps: level.lamps, wet: s.wet, toward: s.toward });
+      light.toward(s.toward);
       light.send(); shade.send();
     },
     free() {
@@ -134,6 +192,7 @@ export function buildCity({ tiles, size, seed, districts = null, tokens, manifes
         for (const v of Object.values(o.material)) if (v?.isTexture) v.dispose();
         o.material.dispose();
       });
+      look.freeLamps();
       group.removeFromParent();
     },
   };

@@ -4,8 +4,8 @@
 // picture. So the signs of the whole city are weighed in every picture an operative can stand
 // in: each place on a street and its kerbs, all four views, at the usual zoom. Where a view
 // holds too much, a whole piece goes (a tower, or all the tubes of one house, or a corner
-// house's sign in both its streets), and roofs that are seen from quiet places only may write
-// instead. Nothing in it but the static city, so everybody sees the same signs.
+// house's sign in both its streets; under a large board there is what its wall had without it),
+// and roofs that are seen from quiet places only may write instead. Nothing in it but the static city, so everybody sees the same signs.
 //
 // It estimates: the area a sign shows to the camera, where no building stands before it,
 // times a weight for its kind and its colour (tokens.dressing.loudness, fitted to pictures counted by
@@ -25,7 +25,7 @@ function faceOf(s, dx, dz) {
     case "tube": return facing || s.roof ? { ax: s.nz, az: -s.nx, wide: s.long, high: 0, area: s.long * 0.017 } : null;
     case "blade": return { ax: s.nx, az: s.nz, wide: s.cell, high: s.count * s.cell, area: (s.count * s.cell * s.cell) / 2 };
     case "pylon": return { ax: dz, az: -dx, wide: s.cell, high: s.count * s.cell, area: s.count * s.cell * s.cell };
-    case "banner": case "screen": if (!facing) return null; // falls through
+    case "banner": case "screen": case "grand": if (!facing) return null; // falls through
     case "crown": case "billboard": {
       const wide = s.wide ?? s.count * s.cell, high = s.high ?? s.cell;
       return { ax: s.nz, az: -s.nx, wide, high, area: (wide * high) / 2 };
@@ -81,14 +81,23 @@ export function createLoudness({ road, size, index }, cfg) {
 // `signs` with whatever is too loud taken out and quiet roofs filled. Signs that belong
 // together carry the same `piece`; one without a piece always stays. `offers`: [() => signs]
 // of houses that have none, in the order they are asked. `free`: may a sign hang there?
-export function balanceSigns({ signs, offers, free, road, size, index }, cfg) {
+export function balanceSigns({ signs, offers, free, road, size, index, keep = 1 }, cfg) {
   const loud = createLoudness({ road, size, index }, cfg), pieces = new Map(), seenIn = new Map(), gone = new Set();
   for (const s of signs) { const key = s.piece ?? ""; if (!pieces.has(key)) pieces.set(key, []); pieces.get(key).push(s); }
-  const loads = new Map([...pieces].map(([key, list]) => [key, loud.weigh(list)]));
-  for (const [key, load] of loads) {
-    loud.add(load);
+  const loads = new Map(), back = [];
+  const enter = (key) => {
+    const load = loud.weigh(pieces.get(key));
+    loads.set(key, load); loud.add(load);
     if (key) for (const id of load.keys()) { if (!seenIn.has(id)) seenIn.set(id, []); seenIn.get(id).push(key); }
-  }
+  };
+  for (const key of pieces.keys()) enter(key);
+  // A board has gone: its wall is as it would have been, and may be too loud in its turn.
+  const uncover = (s) => {
+    const list = s.instead.flat(), keys = new Set(list.map((o) => o.piece ?? `under ${s.piece}`));
+    for (const key of keys) pieces.set(key, list.filter((o) => (o.piece ?? `under ${s.piece}`) === key));
+    back.push(...list);
+    for (const key of keys) enter(key);
+  };
   // What the city wins when a piece goes, against what it loses: the first is counted where a
   // view holds too much, the second where it does not, and most where it holds little.
   const worth = (key) => {
@@ -97,19 +106,25 @@ export function balanceSigns({ signs, offers, free, road, size, index }, cfg) {
       const over = Math.min(share, Math.max(0, loud.held[id] - cfg.most));
       won += over; lost += (share - over) / (0.3 + loud.held[id]);
     }
-    return won / lost;
+    // The large ones are few and made to be seen: something else goes first.
+    return (won / lost) * (pieces.get(key)[0].kind === "grand" ? keep : 1);
   };
-  const worstFirst = [...loud.held.keys()].filter((id) => loud.held[id] > cfg.most).sort((a, b) => loud.held[b] - loud.held[a] || a - b);
-  for (const id of worstFirst) {
-    while (loud.held[id] > cfg.most) {
-      const there = (seenIn.get(id) ?? []).filter((key) => !gone.has(key) && loads.get(key).get(id) > 0.05).map((key) => [worth(key), key]);
-      if (!there.length) break;
-      const [, out] = there.reduce((a, b) => (b[0] > a[0] ? b : a));
-      gone.add(out);
-      loud.add(loads.get(out), -1);
+  const worstFirst = () => [...loud.held.keys()].filter((id) => loud.held[id] > cfg.most).sort((a, b) => loud.held[b] - loud.held[a] || a - b);
+  // Once more when what came back under a board has made another view too loud.
+  for (let before = -1; before !== gone.size;) {
+    before = gone.size;
+    for (const id of worstFirst()) {
+      while (loud.held[id] > cfg.most) {
+        const there = (seenIn.get(id) ?? []).filter((key) => !gone.has(key) && loads.get(key).get(id) > 0.05).map((key) => [worth(key), key]);
+        if (!there.length) break;
+        const [, out] = there.reduce((a, b) => (b[0] > a[0] ? b : a));
+        gone.add(out);
+        loud.add(loads.get(out), -1);
+        for (const s of pieces.get(out)) if (s.instead) uncover(s);
+      }
     }
   }
-  const kept = signs.filter((s) => !gone.has(s.piece));
+  const kept = signs.concat(back).filter((s) => !gone.has(s.piece));
   const crowded = (s) => kept.some((o) => o.foot !== undefined && !o.roof && Math.abs(Math.floor(o.x) - Math.floor(s.x)) <= 1 && Math.abs(Math.floor(o.z) - Math.floor(s.z)) <= 1);
   for (const offer of offers) {
     const more = offer().filter(free);

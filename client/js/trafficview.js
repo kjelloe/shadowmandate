@@ -81,7 +81,7 @@ export function createTrafficView({ tiles, size, seed, tokens, manifest, patch, 
     group, cars, lanes,
     // `people`: Map of who was drawn this frame ({ x, y, z }); `glow`, `shade`: sprite
     // batches; `near`: cells from the focus that can be in the picture.
-    frame({ tick, dt, dark, focus, near, people, groundAt, glow, shade, lamps }) {
+    frame({ tick, dt, dark, focus, near, people, groundAt, glow, shade, lamps, wet = 0, toward = { x: 0, z: 1 } }) {
       counts.fill(0);
       for (const car of cars) {
         const c = carAt(car, tick, car.now);
@@ -112,6 +112,13 @@ export function createTrafficView({ tiles, size, seed, tokens, manifest, patch, 
         }
         const pool = h + T.head.reach * 0.85;
         glow.push(c.x + sx * pool, ground + 0.008, c.z + sz * pool, body.headlight, T.head.pool * dark, 0.13, T.head.reach, c.heading, { flat: true });
+        if (wet > 0.05 && dark > 0.05) {
+          // His lamps in the wet road, drawn out toward the camera wherever he drives.
+          const { long, wide, share } = T.wet, turned = Math.atan2(toward.x, toward.z), off = y - ground + long * 0.3;
+          for (const [end, hex, bright_] of [[1, body.headlight, T.head.strength], [-1, body.taillight, red]]) for (const side of [-0.033, 0.033]) {
+            glow.push(c.x + end * sx * h + sz * side + toward.x * off, ground + 0.009, c.z + end * sz * h - sx * side + toward.z * off, hex, bright_ * share * wet * dark, wide, long, turned, { flat: true, wet: true });
+          }
+        }
         const back = h + 0.08;
         glow.push(c.x - sx * back, ground + 0.008, c.z - sz * back, body.taillight, red * 0.35 * dark, 0.1, 0.12, c.heading, { flat: true });
       }

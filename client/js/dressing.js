@@ -12,8 +12,9 @@
 import * as THREE from "three";
 import { hash2, hexRgb, TRAIT_STYLES, SETBACK, LAMP_H, lampReach, fadeTexture } from "./terrain3d.js";
 import { CHUNK, createPiles, pour } from "./bake.js";
-import { createSignPile, glyphTile, pictureTile, TUBE_WIDE } from "./signs.js";
-import { signagePlan, PYLON_FOOT, CROWN_FOOT } from "./signage.js";
+import { createSignPile, glyphTile, pictureTile, LETTER_WIDE, TUBE_WIDE } from "./signs.js";
+import { grandSigns, layBoard } from "./grand.js";
+import { signagePlan, hidesStreet, PYLON_FOOT, CROWN_FOOT } from "./signage.js";
 import { balanceSigns } from "./loudness.js";
 import { massIndex } from "./cutaway.js";
 
@@ -64,13 +65,22 @@ export function dressingPlan({ tiles, size, seed, districts, blocks, roads, grou
   const tile = (x, y) => (x < 0 || y < 0 || x >= size || y >= size ? -1 : tiles[y * size + x]);
   const road = (x, y) => tile(x, y) === STREET || tile(x, y) === TRANSIT;
   const h = (salt, x, y) => hash2(seed ^ salt, x, y);
-  const out = { roof: [], front: [], kerb: [], wall: [], road: [], parked: [], over: [], signs: [], vents: [], lamps: [] };
+  const out = { studs: [], air: [], roof: [], front: [], kerb: [], wall: [], road: [], parked: [], over: [], signs: [], vents: [], lamps: [] };
 
-  const base = new Map(), onTop = new Set();
+  const base = new Map(), onTop = new Set(), index = massIndex(blocks.instances, size);
   for (const b of blocks.instances) if (b.sub) onTop.add(b.y * size + b.x); else base.set(b.y * size + b.x, b);
   const busy = new Set([...onTop, ...blocks.decor.filter((d) => ["mast", "tank", "garden"].includes(d.kind)).map((d) => d.y * size + d.x)]);
   const written = signagePlan({ size, seed, tile, road, base, busy, instances: blocks.instances, decor: blocks.decor, styleAt, pictures: DISTRICT_PICTURES }, cfg);
   out.signs.push(...written.signs);
+
+  // ── The large ones ──
+  const worn = new Set(blocks.decor.filter((d) => ["balcony", "pipes"].includes(d.kind)).map((d) => `${d.x},${d.y}`));
+  const inHues = Object.fromEntries(TRAIT_STYLES.map((s) => [s, cfg.styles?.[s]?.neon ?? cfg.signage[s]?.hues ?? [cfg.badge]]));
+  const grand = grandSigns({ size, seed, tile, road, base, taken: worn, doors: new Set(blocks.decor.filter((d) => d.kind === "door").map((d) => `${d.x},${d.y}`)), hues: inHues, pictures: DISTRICT_PICTURES }, cfg.grand), under = new Set(grand.flatMap((s) => s.cells));
+  out.signs.push(...grand);
+  // What the wall under a board would have had. It hangs there if the board has to go (loudness.js).
+  const behind = new Map([...under].map((cell) => [cell, []])), hang = (x, y, s) => (behind.get(`${x},${y}`) ?? out.signs).push(s);
+  for (const s of grand) s.instead = s.cells.map((cell) => behind.get(cell));
 
   // ── Walls and signs ──
   const wallOf = (b, dx, dy) => (dx ? Math.abs((dx > 0 ? b.x1 : b.x0) - b.x - 0.5) : Math.abs((dy > 0 ? b.z1 : b.z0) - b.y - 0.5));
@@ -92,7 +102,7 @@ export function dressingPlan({ tiles, size, seed, districts, blocks, roads, grou
       const y = blade ? Math.max(0.36 + tall / 2, Math.min(d.top - tall / 2 - 0.06, 0.45 + tall / 2 + d.variant * 0.4)) : Math.min(d.top - 0.12, 0.42 + d.variant * 0.5);
       // A house on a corner says it in both streets.
       const walls = [d, ...otherStreets(d)], most = walls.length > 1 ? Math.floor((1 - 2 * SETBACK) / cell) : 9;
-      for (const on of walls) out.signs.push({ kind: blade ? "blade" : "banner", ...at(y, blade ? cell / 2 + 0.025 : 0.022, 0, on), nx: on.dirX, nz: on.dirZ, style: d.style, piece: `wall ${d.x},${d.y}`, cell, count: blade ? Math.floor(tall / cell) : Math.min(most, 4 + Math.floor(h(0x7e04, d.x, d.y) * 3)),
+      for (const on of walls) hang(d.x, d.y, { kind: blade ? "blade" : "banner", ...at(y, blade ? cell / 2 + 0.025 : 0.022, 0, on), nx: on.dirX, nz: on.dirZ, style: d.style, piece: `wall ${d.x},${d.y}`, cell, count: blade ? Math.floor(tall / cell) : Math.min(most, 4 + Math.floor(h(0x7e04, d.x, d.y) * 3)),
         hex: hue(0x7e02), picture: DISTRICT_PICTURES[d.style][Math.floor(h(0x7e05, d.x, d.y) * 2)], v: h(0x7e06, d.x, d.y), mode: h(0x7e07, d.x, d.y) < cfg.faulty ? "neon" : "steady" });
     } else if (d.kind === "shopfront") {
       out.signs.push({ kind: "shop", ...at(0.29, 0.012), nx: d.dirX, nz: d.dirZ, cell: 0.062, count: 4 + Math.floor(h(0x5a10, d.x, d.y) * 2), hex: cfg.styles[d.style].shopfront,
@@ -102,12 +112,13 @@ export function dressingPlan({ tiles, size, seed, districts, blocks, roads, grou
     }
   }
   for (const b of base.values()) {
+    const bare = under.has(`${b.x},${b.y}`);
     FACES.forEach(([dx, dy], side) => {
       if (!road(b.x + dx, b.y + dy)) return;
       const wall = wallOf(b, dx, dy);
       const at = (up, off, along) => ({ x: b.x + 0.5 + dx * (wall + off) + (dx ? 0 : along), y: up, z: b.y + 0.5 + dy * (wall + off) + (dy ? 0 : along), nx: dx, nz: dy, style: b.style });
       const r = h(0x3a11 + side, b.x, b.y);
-      if (["commercial", "residential"].includes(b.style) && b.storeys >= 3 && r < 0.13 && !taken.has(`${b.x},${b.y}`)) {
+      if (bare) { /* no fire escape and no box through a board */ } else if (["commercial", "residential"].includes(b.style) && b.storeys >= 3 && r < 0.13 && !taken.has(`${b.x},${b.y}`)) {
         out.wall.push({ kind: "escape", ...at(0, 0, 0.18), storeys: b.storeys });
       } else if (r < 0.62 && b.storeys >= 3 && b.style !== "government") {
         const n = 1 + Math.floor(h(0x3a12 + side, b.x, b.y) * 2);
@@ -115,15 +126,15 @@ export function dressingPlan({ tiles, size, seed, districts, blocks, roads, grou
       }
       // Works and port number their sheds; offices of state hang a badge.
       if (["industrial", "port"].includes(b.style) && h(0x3b11, b.x, b.y) < 0.3) {
-        out.signs.push({ kind: "stencil", ...at(0.33, 0.004, 0), cell: 0.11, count: 2, hex: cfg.stencil, picture: DISTRICT_PICTURES[b.style][Math.floor(h(0x3b12, b.x, b.y) * 2)], v: h(0x3b13, b.x, b.y), mode: "steady" });
+        hang(b.x, b.y, { kind: "stencil", ...at(0.33, 0.004, 0), cell: 0.11, count: 2, hex: cfg.stencil, picture: DISTRICT_PICTURES[b.style][Math.floor(h(0x3b12, b.x, b.y) * 2)], v: h(0x3b13, b.x, b.y), mode: "steady" });
       }
       if (b.style === "government" && h(0x3b14, b.x, b.y) < 0.1) {
-        out.signs.push({ kind: "badge", ...at(0.62, 0.012, 0), cell: 0.2, count: 1, hex: cfg.badge, picture: DISTRICT_PICTURES.government[Math.floor(h(0x3b15, b.x, b.y) * 2)], v: 0, mode: "steady" });
+        hang(b.x, b.y, { kind: "badge", ...at(0.62, 0.012, 0), cell: 0.2, count: 1, hex: cfg.badge, picture: DISTRICT_PICTURES.government[Math.floor(h(0x3b15, b.x, b.y) * 2)], v: 0, mode: "steady" });
       }
       // Pictures that move, on a wall. Those on a roof are signage.js's.
       if (b.style === "commercial" && !taken.has(`${b.x},${b.y}`) && !signed.has(`${b.x},${b.y}`) && h(0x3b16, b.x, b.y) < cfg.screens) {
         const list = cfg.styles.commercial.neon;
-        out.signs.push({ kind: "screen", piece: `screen ${b.x},${b.y},${side}`, ...at(Math.min(b.h - 0.2, 0.8), 0.02, 0), wide: 0.44, high: 0.24,
+        hang(b.x, b.y, { kind: "screen", piece: `screen ${b.x},${b.y},${side}`, ...at(Math.min(b.h - 0.2, 0.8), 0.02, 0), wide: 0.44, high: 0.24,
           hex: list[Math.floor(h(0x3b17, b.x, b.y) * list.length) % list.length], v: h(0x3b18, b.x, b.y), mode: "steady" });
       }
     });
@@ -131,11 +142,25 @@ export function dressingPlan({ tiles, size, seed, districts, blocks, roads, grou
 
   // A tube along a ledge ends where a board hangs over it.
   const wallAt = (s) => `${Math.floor(s.x - s.nx * 0.1)},${Math.floor(s.z - s.nz * 0.1)},${s.nx},${s.nz}`;
-  const boards = new Set(out.signs.filter((s) => ["banner", "screen"].includes(s.kind) && Math.abs(s.y - 3 * cfg.storey) < 0.16).map(wallAt));
+  const boards = new Set(out.signs.filter((s) => ["banner", "screen"].includes(s.kind) && Math.abs(s.y - 3 * cfg.storey) < 0.16).map(wallAt)
+    .concat(grand.flatMap((s) => s.cells.map((c) => `${c},${s.nx},${s.nz}`))));
   const free = (s) => s.kind !== "tube" || s.roof || !boards.has(wallAt(s));
   // No view louder than it may be, and quiet houses given something (loudness.js).
-  out.signs = balanceSigns({ signs: out.signs.filter(free), offers: written.offers, free, road, size, index: massIndex(blocks.instances, size) }, cfg.loudness);
+  out.signs = balanceSigns({ signs: out.signs.filter(free), offers: written.offers, free, road, size, index, keep: cfg.grand.keep }, cfg.loudness);
   const lettered = new Set(out.signs.filter((s) => s.pool || s.kind === "mark").map((s) => Math.floor(s.z) * size + Math.floor(s.x)));
+
+  // ── Small cold lights: over doors, at crossings, and one that hangs in the air ──
+  for (const d of blocks.decor) {
+    if (d.kind !== "door" || h(0x6b01, d.x, d.y) >= (cfg.trim.share[d.style] ?? 0)) continue;
+    out.signs.push({ kind: "trim", x: d.x + 0.5 + d.dirX * (d.wall + 0.016), y: 0.262, z: d.y + 0.5 + d.dirZ * (d.wall + 0.016), nx: d.dirX, nz: d.dirZ, long: cfg.trim.long, hex: cfg.trim.hex, v: h(0x6b02, d.x, d.y), mode: "steady", style: d.style });
+  }
+  for (const m of roads.markings) {
+    if (!m.crossing) continue;
+    for (const end of [-1, 1]) {
+      const along = m.along + end * (m.len / 2 + 0.016);
+      out.studs.push({ x: m.x + 0.5 + (m.axis ? m.lane : along), y: m.h + 0.004, z: m.y + 0.5 + (m.axis ? along : m.lane), ax: m.axis ? 0 : 1, az: m.axis ? 1 : 0 });
+    }
+  }
 
   // ── On the roofs ──
   // What stands there leaves the signs their room.
@@ -150,6 +175,14 @@ export function dressingPlan({ tiles, size, seed, districts, blocks, roads, grou
       const [cx, cz] = [h(0x41f2, b.x, b.y) < 0.5 ? b.x0 + 0.13 : b.x1 - 0.13, h(0x41f3, b.x, b.y) < 0.5 ? b.z0 + 0.13 : b.z1 - 0.13];
       out.roof.push({ kind: h(0x41f4, b.x, b.y) < 0.5 ? "hatch" : "vent", style: b.style, y: b.h, turn: 0, v: h(0x41f5, b.x, b.y), x: cx, z: cz });
     }
+    // Works and sheds have the widest roofs: pipes from cell to cell, and a second thing at the edge.
+    const [ax, az] = h(0x42f1, b.lot, 0) < 0.5 ? [1, 0] : [0, 1], next = base.get((b.y + az) * size + b.x + ax), row = az ? b.x : b.y;
+    if (next?.lot === b.lot && Math.abs(next.h - b.h) < 0.03 && h(0x42f2, b.lot, row) < (cfg.runs[b.style] ?? 0) && ![b, next].some((c) => onTop.has(c.y * size + c.x) || lettered.has(c.y * size + c.x) || busy.has(c.y * size + c.x))) {
+      const off = h(0x42f3, b.lot, row) < 0.5 ? -0.36 : 0.36;
+      out.roof.push({ kind: "run", style: b.style, x: b.x + 0.5 + ax * 0.5 + az * off, y: Math.max(b.h, next.h), z: b.y + 0.5 + az * 0.5 + ax * off, turn: az ? Math.PI / 2 : 0, v: h(0x42f4, b.x, b.y) });
+    }
+    const second = busy.has(b.y * size + b.x) ? null : draw(cfg.more[b.style], h(0x42f5, b.x, b.y));
+    if (second) out.roof.push({ kind: second, style: b.style, y: b.h, turn: Math.floor(h(0x42f6, b.x, b.y) * 2) * Math.PI / 2, v: h(0x42f7, b.x, b.y), x: (b.x0 + b.x1) / 2 + (h(0x42f8, b.x, b.y) < 0.5 ? -0.24 : 0.24), z: (b.z0 + b.z1) / 2 + (h(0x42f9, b.x, b.y) < 0.5 ? -0.2 : 0.2) });
     const kind = draw(ROOFS[b.style] ?? ROOFS.commercial, h(0x40f1, b.x, b.y));
     if (!kind) continue;
     const spanX = Math.max(0, (b.x1 - b.x0) / 2 - 0.2), spanZ = Math.max(0, (b.z1 - b.z0) / 2 - 0.2);
@@ -172,6 +205,14 @@ export function dressingPlan({ tiles, size, seed, districts, blocks, roads, grou
       const kerb = draw(KERBS[style], h(0x6f05 + i * 7 + s.dx * 31 + s.dy * 57, s.x, s.y));
       if (kerb && !lampAt.has(`${s.x},${s.y},${s.dx},${s.dy}`)) out.kerb.push({ kind: kerb, ...spot(0.322, along + 0.11), v: h(0x6f06 + i, s.x, s.y) });
     });
+  }
+  // Over some stalls a picture hangs in the air, each on its own. Its lower edge is over every head.
+  const { holo } = cfg, stalls = out.front.filter((t) => t.kind === "stall").map((t) => [h(0x6c01, Math.floor(t.x * 64), Math.floor(t.z * 64)), t]).sort((a, b) => a[0] - b[0]);
+  for (const [v, t] of stalls) {
+    if (out.air.some((o) => Math.max(Math.abs(o.x - t.x), Math.abs(o.z - t.z)) < holo.apart) || out.signs.some((s) => ["blade", "banner", "screen", "grand"].includes(s.kind) && s.nx === t.nx && s.nz === t.nz && Math.abs(s.x - t.x) < 0.6 && Math.abs(s.z - t.z) < 0.6)) continue;
+    // Over a low roof one would see it from behind, before the street.
+    if (hidesStreet(index, tile, { x: t.x, z: t.z, ax: t.nz, az: t.nx, half: holo.high / 2, low: holo.low, high: holo.low + holo.high })) continue;
+    out.air.push({ x: t.x, y: holo.low + holo.high / 2, z: t.z, nx: t.nx, nz: t.nz, size: holo.high, hex: holo.hues[Math.floor(v * 997) % holo.hues.length], picture: DISTRICT_PICTURES[t.style][Math.floor(v * 499) % 2], v });
   }
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
@@ -250,6 +291,10 @@ const THINGS = {
   solar: (k, C) => { for (const z of [-0.09, 0.03]) { k.box(0, 0.05, z, 0.3, 0.006, 0.1, C.solar, { rx: 0.55 }); k.box(-0.12, 0.025, z - 0.02, 0.008, 0.05, 0.008, C.dark); k.box(0.12, 0.025, z - 0.02, 0.008, 0.05, 0.008, C.dark); } },
   dome: (k, C) => { k.cyl(0, 0.02, 0, 0.13, 0.04, C.roofSteel); k.dome(0, 0.04, 0, 0.12, C.roofPale); k.box(0.03, 0.12, 0.03, 0.03, 0.09, 0.03, C.dark, { rx: 0.4, rz: -0.4 }); },
   flag: (k, C) => { k.cyl(0, 0.17, 0, 0.006, 0.34, C.pale); k.box(0.065, 0.29, 0, 0.12, 0.07, 0.004, C.flag); },
+  // From the middle of one cell to the middle of the next, with a collar where two meet.
+  run: (k, C, t) => { for (const [z, r] of [[-0.028, 0.014], [0.012, 0.02]]) k.cyl(0, 0.055, z, r, 1.0, C.roofPale, { rz: Math.PI / 2 }); for (const x of [-0.42, -0.14, 0.14, 0.42]) k.box(x, 0.02, -0.006, 0.014, 0.04, 0.085, C.dark); for (const x of [-0.28, 0.28]) k.cyl(x, 0.055, 0.012, 0.025, 0.02, C.roofSteel, { rz: Math.PI / 2 }); if (t.v < 0.4) { k.cyl(0.05, 0.09, 0.012, 0.005, 0.05, C.dark); k.cyl(0.05, 0.115, 0.012, 0.024, 0.006, C.rust); } },
+  boiler: (k, C) => { k.cyl(0, 0.07, 0, 0.055, 0.24, C.roofPale, { rz: Math.PI / 2 }); for (const x of [-0.08, 0.08]) { k.box(x, 0.02, 0, 0.02, 0.04, 0.09, C.dark); k.cyl(x, 0.07, 0, 0.0575, 0.012, C.roofSteel, { rz: Math.PI / 2 }); } k.cyl(0.03, 0.135, 0, 0.01, 0.04, C.rust); },
+  fans: (k, C) => { k.box(0, 0.025, 0, 0.3, 0.05, 0.11, C.roofSteel); for (const x of [-0.095, 0, 0.095]) { k.cyl(x, 0.053, 0, 0.04, 0.008, C.dark); k.box(x, 0.058, 0, 0.07, 0.004, 0.01, C.roofPale, { ry: x * 9 }); } },
   // fronts
   stall: (k, C, t) => { k.box(0, 0.045, 0, 0.26, 0.09, 0.1, C.wood); k.box(0, 0.094, 0.005, 0.28, 0.008, 0.12, C.pale); for (const x of [-0.13, 0.13]) k.box(x, 0.11, 0.05, 0.008, 0.22, 0.008, C.dark); for (let i = 0; i < 5; i++) k.box(-0.112 + i * 0.056, 0.214, 0.02, 0.056, 0.008, 0.15, i % 2 ? C.cloth2 : [C.cloth, C.cloth3][Math.floor(t.v * 2)], { rx: 0.22 }); for (let i = 0; i < 4; i++) k.box(-0.09 + i * 0.06, 0.106, 0.01, 0.04, 0.018, 0.05, [C.cloth, C.green, C.cloth3, C.wood][i]); },
   vending: (k, C) => { k.box(0, 0.09, -0.02, 0.1, 0.18, 0.07, C.steel); k.box(0, 0.03, 0.017, 0.07, 0.02, 0.006, C.dark); },
@@ -279,6 +324,9 @@ const THINGS = {
   unit: (k, C) => { k.box(0, 0.028, 0, 0.08, 0.056, 0.05, C.wallUnit); k.box(0, 0.028, 0.026, 0.055, 0.04, 0.004, C.dark); k.box(0.02, -0.03, 0, 0.004, 0.06, 0.004, C.dark); },
 };
 export const THING_KINDS = Object.keys(THINGS);
+
+// Of the same hue, `share` of the way to white.
+const paler = (hex, share) => `#${[1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16); return Math.round(v + (255 - v) * share).toString(16).padStart(2, "0"); }).join("")}`;
 
 // All of it as a group: one mesh per chunk for what is painted, one for what is lit,
 // and the soft shade where walls meet the ground. `emitters` go to glow.js.
@@ -362,7 +410,7 @@ export function buildDressing(plan, cfg, { storey, uniforms, look, patchThing, p
         const tile = i ? glyph(i) : pictureTile(s.picture);
         signs.glyph(s.x + ax * 0.0125 * way, s.y + tall / 2 - (i + 0.5) * s.cell, s.z + az * 0.0125 * way, ax * way, az * way, s.cell * 0.96, tile, s.hex, more);
       }
-      shine(s.x, s.y, s.z, s.hex, { tall: tall / 2, radius: 0.11, strength: 0.6, wall: [s.nx, s.nz], ...more });
+      shine(s.x, s.y, s.z, s.hex, { tall: tall / 2, radius: 0.11, strength: 0.6, self: cfg.self.blade, wall: [s.nx, s.nz], ...more });
     } else if (s.kind === "pylon" || s.kind === "crown") {
       // Four walls of writing, or two: whoever looks from wherever reads one of them.
       const tower = s.kind === "pylon", tall = tower ? s.count * s.cell : s.cell, wide = tower ? s.cell : s.count * s.cell, deep = tower ? s.cell + 0.024 : 0.03;
@@ -386,8 +434,25 @@ export function buildDressing(plan, cfg, { storey, uniforms, look, patchThing, p
       // Its light lies along the wall under it, and along the roof behind it.
       emitters.push({ x: s.x, y: s.y, z: s.z, color: s.hex, radius: 0.075, width: s.long / 2 - 0.06, strength: 0.6, wall: [s.nx, s.nz], floor: 0.045, tube: true, far: true, ...more });
       if (s.roof) emitters.push({ x: s.x - s.nx * 0.09, y: s.y, z: s.z - s.nz * 0.09, color: s.hex, radius: 0, strength: 0.6, floor: s.foot + 0.002, pool: [along[0] ? s.long * 0.6 : 0.16, along[1] ? s.long * 0.6 : 0.16], far: true, ...more });
-    } else if (s.kind === "gate" || s.kind === "post") {
-      const [wide, high] = s.kind === "gate" ? [s.long, 0.016] : [0.013, s.long];
+    } else if (s.kind === "grand") {
+      // A dark box, a plate that glows from below, a thin frame, a picture and a name.
+      const { grand } = cfg, laid = layBoard(s, grand), face = (x, y, out) => [s.x + ax * x + s.nx * out, s.y + y, s.z + az * x + s.nz * out, s.nx, s.nz];
+      kit.at(s.x, s.y, s.z, turn);
+      kit.box(0, 0, -0.012, s.wide, s.high, 0.024, C.signBox);
+      const band = (s.high - 0.02) / grand.fill.length;
+      grand.fill.forEach((k, i) => signs.solid(...face(0, -s.high / 2 + 0.01 + (i + 0.5) * band, 0.002), s.wide - 0.02, band, s.hex, { ...more, k }));
+      for (const way of [1, -1]) {
+        signs.solid(...face(0, way * (s.high / 2 - 0.012), 0.005), s.wide - 0.02, grand.frame, s.hex, more);
+        signs.solid(...face(way * (s.wide / 2 - 0.012), 0, 0.005), grand.frame, s.high - 0.02, s.hex, more);
+      }
+      signs.glyph(...face(laid.picture.x, laid.picture.y, 0.006), laid.picture.size, pictureTile(s.picture), s.hex, { ...more, mode: "cut" });
+      for (const line of laid.lines) [...line.text].forEach((key, i) => {
+        const along = (i - (line.text.length - 1) / 2) * laid.size * LETTER_WIDE, [x, y] = laid.down ? [line.x, line.y - along] : [line.x + along, line.y];
+        if (key !== " ") signs.letter(...face(x, y, 0.006), laid.size, key, paler(s.hex, grand.write), { ...more, mode: "cut", down: laid.down });
+      });
+      shine(s.x, s.y, s.z, s.hex, { tall: s.high / 2, width: s.wide / 2, radius: grand.halo.radius, strength: grand.halo.strength, self: cfg.self.grand, wall: [s.nx, s.nz], ...more });
+    } else if (["gate", "post", "trim"].includes(s.kind)) {
+      const [wide, high] = s.kind !== "post" ? [s.long, 0.016] : [0.013, s.long];
       kit.at(s.x, s.y, s.z, turn);
       kit.box(0, 0, -0.008, wide + 0.02, high + 0.014, 0.014, C.signBox);
       signs.solid(s.x, s.y, s.z, s.nx, s.nz, wide, high, s.hex, more);
@@ -409,7 +474,7 @@ export function buildDressing(plan, cfg, { storey, uniforms, look, patchThing, p
       const board = s.kind === "billboard", back = board ? 0.045 : 0.02;
       kit.box(0, 0, -back / 2 - 0.002, s.wide + 0.025, s.high + 0.025, back, C.signBox);
       signs.screen(s.x, s.y, s.z, s.nx, s.nz, s.wide, s.high, s.hex, s.v);
-      if (!board) { shine(s.x, s.y, s.z, s.hex, { tall: s.high / 2, width: s.wide / 2, radius: 0.12, strength: 0.4, wall: [s.nx, s.nz] }); continue; }
+      if (!board) { shine(s.x, s.y, s.z, s.hex, { tall: s.high / 2, width: s.wide / 2, radius: 0.12, strength: 0.4, self: cfg.self.screen, wall: [s.nx, s.nz] }); continue; }
       // The other side shows another picture to the other two views.
       const other = back + 0.004;
       signs.screen(s.x - s.nx * other, s.y, s.z - s.nz * other, -s.nx, -s.nz, s.wide, s.high, s.hex, (s.v + 0.37) % 1);
@@ -422,8 +487,13 @@ export function buildDressing(plan, cfg, { storey, uniforms, look, patchThing, p
         const along = (i - (s.count - 1) / 2) * s.cell, tile = i ? glyph(i) : pictureTile(s.picture);
         signs.glyph(s.x + ax * along, s.y, s.z + az * along, s.nx, s.nz, s.cell * 0.94, tile, s.hex, { ...more, k: dull ? 0.35 : 1 });
       }
-      if (!dull) shine(s.x, s.y, s.z, s.hex, { tall: s.cell / 2, width: wide / 2, radius: 0.09, strength: s.kind === "shop" ? 0.5 : 0.45, wall: [s.nx, s.nz], ...more });
+      if (!dull) shine(s.x, s.y, s.z, s.hex, { tall: s.cell / 2, width: wide / 2, radius: 0.09, strength: s.kind === "shop" ? 0.5 : 0.45, self: cfg.self[s.kind], wall: [s.nx, s.nz], ...more });
     }
+  }
+  for (const s of plan.studs) signs.plate(s.x, s.y, s.z, s.ax, s.az, cfg.stud.long, cfg.stud.wide, cfg.stud.hex, { k: cfg.stud.k, mode: "night" });
+  for (const s of plan.air) {
+    for (const way of [1, -1]) signs.glyph(s.x, s.y, s.z, s.nx * way, s.nz * way, s.size, pictureTile(s.picture), s.hex, { k: cfg.holo.k, mode: "holo", phase: s.v });
+    shine(s.x, s.y, s.z, s.hex, { tall: s.size / 2, width: s.size / 4, radius: 0.14, strength: 0.35 });
   }
   for (const l of plan.lamps) emitters.push({ x: l.x, y: l.y, z: l.z, color: l.hex, radius: l.radius, strength: l.strength, mode: l.mode, phase: l.phase, floor: l.floor, post: l.post });
 

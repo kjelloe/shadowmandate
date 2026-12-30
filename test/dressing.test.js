@@ -31,8 +31,8 @@ const PLANS = [4711, 1000].map((seed) => {
   const world = makeWorld({ seed }), tiles = Array.from(world.map.cells), { size } = world;
   const districts = { owner: Array.from(world.districtOwner), traits: world.districts.map((d) => d.trait) };
   const surface = createSurface(tiles, size, seed, districts), blocks = blockMassing(tiles, size, seed, districts);
-  const make = (more = {}) => dressingPlan({ tiles, size, seed, districts, blocks, roads: roadFeatures(tiles, size, seed, terrain.road),
-    groundAt: (x, z) => surfaceHeightAt(surface, x, z) }, { ...cfg, loudness: { ...cfg.loudness, ...more } });
+  const make = (more = {}, other = {}) => dressingPlan({ tiles, size, seed, districts, blocks, roads: roadFeatures(tiles, size, seed, terrain.road),
+    groundAt: (x, z) => surfaceHeightAt(surface, x, z) }, { ...cfg, ...other, loudness: { ...cfg.loudness, ...more } });
   return { seed, tiles, size, districts, blocks, make, plan: make() };
 });
 const cellOf = ({ tiles, size }, t) => tiles[Math.floor(t.z) * size + Math.floor(t.x)];
@@ -60,7 +60,7 @@ test("what hangs over a street hangs above everybody, and signs begin above a he
     assert.ok(plan.over.length > 10);
     for (const t of plan.over) assert.ok(t.y - 0.09 >= 0.5, `a cable at ${t.y}`);
     for (const s of plan.signs) {
-      const tall = { blade: s.count * s.cell, pylon: s.count * s.cell, tube: 0.014, gate: 0.016, post: s.long, mark: 0 }[s.kind] ?? s.high ?? s.cell;
+      const tall = { blade: s.count * s.cell, pylon: s.count * s.cell, tube: 0.014, gate: 0.016, trim: 0.016, post: s.long, mark: 0 }[s.kind] ?? s.high ?? s.cell;
       const low = s.y - tall / 2;
       assert.ok(Number.isFinite(low), `${s.kind} hangs nowhere`);
       assert.ok(low >= (s.kind === "blade" ? 0.25 : 0.18), `${s.kind} begins at ${low.toFixed(2)}`);
@@ -108,7 +108,7 @@ test("a sign on a roof covers nobody in the street whom its house does not cover
 
 // The sign faces of one sign, each with the way it looks.
 function facesOf(sign) {
-  const empty = { roof: [], front: [], kerb: [], wall: [], road: [], parked: [], over: [], vents: [], lamps: [], signs: [sign] };
+  const empty = { roof: [], front: [], kerb: [], wall: [], road: [], parked: [], over: [], studs: [], air: [], vents: [], lamps: [], signs: [sign] };
   const { group, emitters } = buildDressing(empty, cfg, { storey: terrain.facade.storey, uniforms: { glowTick: { value: 0 }, glowNight: { value: 1 } }, look, vehicle: null });
   const out = [], [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3());
   group.traverse((o) => {
@@ -187,7 +187,7 @@ test("a tube never gets thinner than two pixels and a bit, on a phone too, and s
   // One along x and one along z: the two long sides move apart, and nothing else moves.
   for (const [nx, nz] of [[0, 1], [1, 0]]) {
     const sign = { kind: "tube", x: 5, y: 1, z: 5, nx, nz, long: 0.6, hex: "#FF3FA4", v: 0, mode: "steady", style: "commercial" };
-    const { group } = buildDressing({ roof: [], front: [], kerb: [], wall: [], road: [], parked: [], over: [], vents: [], lamps: [], signs: [sign] }, cfg,
+    const { group } = buildDressing({ roof: [], front: [], kerb: [], wall: [], road: [], parked: [], over: [], studs: [], air: [], vents: [], lamps: [], signs: [sign] }, cfg,
       { storey: terrain.facade.storey, uniforms: { glowTick: { value: 0 }, glowNight: { value: 1 } }, look, vehicle: null });
     const all = [];
     group.traverse((o) => {
@@ -240,10 +240,12 @@ test("only shops write in light all over their roofs; near a border a district f
   assert.equal(share.government[0] + share.residential[0], 0);
 });
 
-// ── How loud one view may be (D85/Q142) ────────────────────────────────────
+// ── How loud one view may be (D85/Q142; the limits are D97's) ────────────────────────────────────
 
 // The same city with nothing taken out and nothing added.
 const unruled = (city) => city.make({ most: Infinity, quiet: -1 });
+// …and without the large boards, as it was when the pictures were counted.
+const COUNTED_WITHOUT = { grand: { ...cfg.grand, share: {} } };
 function loudnessOf({ tiles, size, blocks }, plan) {
   const road = (x, y) => x >= 0 && y >= 0 && x < size && y < size && [1, 6].includes(tiles[y * size + x]);
   const loud = createLoudness({ road, size, index: massIndex(blocks.instances, size) }, cfg.loudness);
@@ -259,7 +261,7 @@ const meanOf = (list) => list.reduce((a, b) => a + b, 0) / list.length;
 test("the weights say what the pictures say: strong colour counted by dbg_feel.mjs, before the rule", () => {
   // [seed, x, z, view, percent of the picture that was counted]
   const COUNTED = [[1000, 18.5, 7.9, 0, 3.88], [1000, 19.5, 7.9, 1, 3.31], [1000, 18.5, 7.9, 1, 2.26], [4711, 23.5, 24.9, 1, 2.75], [4711, 57.9, 23.5, 3, 2.47], [4711, 25.5, 14.1, 0, 1.91]];
-  const loud = new Map(PLANS.map((city) => [city.seed, loudnessOf(city, unruled(city))]));
+  const loud = new Map(PLANS.map((city) => [city.seed, loudnessOf(city, city.make({ most: Infinity, quiet: -1 }, COUNTED_WITHOUT))]));
   for (const [seed, x, z, view, counted] of COUNTED) {
     const { held, where } = loud.get(seed), at = where.findIndex((p) => p.view === view && Math.abs(p.x - x) < 0.02 && Math.abs(p.z - z) < 0.02);
     assert.ok(at >= 0, `nobody stands at ${x},${z}`);
@@ -268,15 +270,15 @@ test("the weights say what the pictures say: strong colour counted by dbg_feel.m
 });
 
 test("no view holds more strong colour than it may, in no street, in none of the four; the average stays in its band", () => {
-  assert.ok(cfg.loudness.most <= 2.5, "the estimate runs low by half a percent and more, and the limit is about 3");
+  assert.ok(cfg.loudness.most <= 5, "signs alone, counted on pictures, hold two thirds of the estimate on average, and the limit is 5");
   for (const city of PLANS) {
     const before = loudnessOf(city, unruled(city)), after = loudnessOf(city, city.plan);
-    assert.ok(Math.max(...before.held) > 3.5, "this city had no loud corner to begin with");
+    assert.ok(Math.max(...before.held) > 5, "this city had no loud corner to begin with");
     after.held.forEach((h, i) => assert.ok(h <= cfg.loudness.most + 1e-6, `${JSON.stringify(after.where[i])}: ${h.toFixed(2)}%`));
     for (const view of [0, 1, 2, 3]) assert.ok(after.where.some((w) => w.view === view));
     const [was, now] = [before, after].map((l) => insideOf(city, "commercial", l).sort((a, b) => a - b)), tenth = Math.floor(now.length / 10);
     assert.ok(now.length > 300);
-    assert.ok(meanOf(now) >= 1 && meanOf(now) <= 1.5, `${city.seed}: ${meanOf(now).toFixed(2)}% on average`);
+    assert.ok(meanOf(now) >= 1.5 && meanOf(now) <= 2.2, `${city.seed}: ${meanOf(now).toFixed(2)}% on average`);
     // The quiet views do not pay for the loud ones.
     assert.ok(meanOf(now.slice(0, tenth)) >= meanOf(was.slice(0, tenth)), `${city.seed}: the quietest tenth ${meanOf(was.slice(0, tenth)).toFixed(2)} -> ${meanOf(now.slice(0, tenth)).toFixed(2)}`);
   }
@@ -285,7 +287,7 @@ test("no view holds more strong colour than it may, in no street, in none of the
 test("what is too loud goes whole, and what is added stays out of the next district's pictures", () => {
   const name = (s) => [s.kind, s.x, s.y, s.z, s.nx, s.nz].join();
   for (const city of PLANS) {
-    const all = unruled(city).signs, kept = new Set(city.plan.signs.map(name)), known = new Set(all.map(name)), pieces = new Map();
+    const all = unruled(city).signs, kept = new Set(city.plan.signs.map(name)), known = new Set(all.concat(all.flatMap((s) => s.instead?.flat() ?? [])).map(name)), pieces = new Map();
     // A tube's `v` is its house's: whatever the pieces are called, no house keeps half its tubes.
     for (const s of all) if (s.kind === "tube") pieces.set(`house ${s.v}`, [...(pieces.get(`house ${s.v}`) ?? []), kept.has(name(s))]);
     for (const s of all) if (s.piece) pieces.set(s.piece, [...(pieces.get(s.piece) ?? []), kept.has(name(s))]);

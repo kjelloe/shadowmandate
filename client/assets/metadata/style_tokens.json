@@ -137,7 +137,7 @@
   "note_windows": "The lit windows are what make a dark tower read as a TOWER rather than a hole in the render (the reference image is mostly windows). Deterministic per seed; density is the fraction of sockets lit. Warm is interior sodium, cool is screen-glow — two temperatures is what makes a facade look inhabited rather than printed. dayGlow: the share of their light left by day.",
   "windows": {
    "dayGlow": 0.35,
-   "lit": "#E4B45A",
+   "lit": "#E39A3A",
    "cool": "#7FB6D9",
    "density": 0.4
   },
@@ -160,7 +160,7 @@
    "bin": "#2F3A38",
    "binChance": 0.09
   },
-  "note_road": "The street dressing (playtest 5): streets are 2-lane with a broken centre line (D75), transit avenues are 4-lane with a double centre line and lane dashes, and lamp posts stand at the kerb — some lit (warm sodium or cool halide; cone and pool are their opacities, dayGlow the share of them left by day, when the heads go as far toward lampOff), some dead, some blinking. All deterministic per seed, all decorative: markings are paint on the ground and lamps sit OFF the cell centres, so nothing covers an agent or implies an obstacle. lampGap: cells between lamps, on alternating sides. litShare/blinkShare partition the lamps (the remainder are dead — this city does not maintain its streets). sidewalk and frontage where a district names no paving. kerbShade: the kerb stone against its paving.",
+  "note_road": "The street dressing (playtest 5): streets are 2-lane with a broken centre line (D75), transit avenues are 4-lane with a double centre line and lane dashes, and lamp posts stand at the kerb — some lit (warm sodium or cool halide; cone is the opacity of the light in the air, dayGlow the share of it left by day, when the heads go as far toward lampOff; headBright: how much brighter than its colour a head is at night; the pool on the ground is look.lamps), some dead, some blinking. All deterministic per seed, all decorative: markings are paint on the ground and lamps sit OFF the cell centres, so nothing covers an agent or implies an obstacle. lampGap: cells between lamps, on alternating sides. litShare/blinkShare partition the lamps (the remainder are dead — this city does not maintain its streets). sidewalk and frontage where a district names no paving. kerbShade: the kerb stone against its paving.",
   "road": {
    "marking": "#787E86",
    "sidewalk": "#6A655D",
@@ -169,14 +169,14 @@
    "slabTones": [1, 0.94, 0.88],
    "slabJoint": 0.72,
    "lampPost": "#2C3138",
-   "lampWarm": "#E4BC58",
+   "lampWarm": "#F2C26A",
+   "headBright": 2.4,
    "lampCool": "#8FB8F0",
    "lampOff": "#3E4650",
    "lampGap": 1.4,
    "litShare": 0.75,
    "blinkShare": 0.15,
    "cone": 0.14,
-   "pool": 0.4,
    "dayGlow": 0.1
   },
   "note_clutter": "Street furniture (playtest 3, finding 3 — the reference city is CLUTTERED at ground level). Purely cosmetic, deterministic per seed, placed only on alleys, yards and rough ground, and kept low and OFF cell centres: the honesty rule means decoration must never cover an agent or read as an obstacle the simulation does not model. density is per eligible cell.",
@@ -332,6 +332,18 @@
   "overhead": 0.12,
   "note_signage": "Which signs a district has beside those on its walls (signage.js, D84). pylon, crown, board, mark: shares of its roofs with a tower of writing, a line of it, a double picture board, a painted number. outline, ledge: shares of its houses with a tube round the roof, or along the ledge over the third storey. run: share of the roof signs along which light walks. cell: one glyph, in cells. calm: this near to another district no roof signs. door: what hangs beside a front door. hues: where they are not the neon colours. markShade: painted roofs against the stencil colour.",
   "markShade": 0.3,
+  "note_self": "How much of its own halo and wash a sign on a wall has (glow.js, `self`), so that its writing can be read; its light in the street is whole.",
+  "self": {"blade": 0.4, "banner": 0.45, "shop": 0.6, "screen": 0.35, "grand": 0.28},
+  "note_grand": "The few large signs (grand.js, NV-4, Q190). share: of a district's blocks that have one. low: where a board begins, over every head; lows: where the houses are lower; roof: how far under the roof it ends. fill: its ground in bands from the bottom, shares of its colour: dark, so that writing, picture and frame are what shines; write: how much paler than its colour the writing is. upright: share of boards that stand, if the wall is high enough for one; tall: their measures, wide as a share of the height; letterLeast: a name that would be smaller on a board is not put there. hues: where they are not the district's; alike: within so many cells the next board has another hue, as long as there is one. picture: how much of a board its picture takes. names: those of data/firms.json, all of them (test/neon.test.js). keep: a large sign counts this much less among what goes when a view is too loud (loudness.js).",
+  "grand": {"share": {"commercial": 1, "residential": 0.35, "industrial": 0.3, "port": 0.4, "research": 0.4}, "low": 0.42, "lows": {"industrial": 0.28, "port": 0.28}, "roof": 0.07, "edge": 0.05, "wideMost": 1.5, "wideLeast": 0.5, "highMost": 0.72, "highLeast": 0.2, "out": 0.02, "margin": 0.05, "picture": 0.42, "letterMost": 0.17, "fill": [0.05, 0.034, 0.022, 0.014], "write": 0.3, "upright": 0.36, "tall": { "low": 0.34, "highLeast": 0.44, "highMost": 0.9, "wide": 0.66, "wideMost": 0.5, "picture": 0.4, "margin": 0.03 }, "letterLeast": 0.045,
+   "hues": {"commercial": ["#6060FF", "#FF3FA4", "#6060FF", "#FF3FA4", "#6060FF", "#FF3FA4", "#6060FF", "#FF3FA4", "#7FCB3E"]}, "alike": 5, "frame": 0.012, "halo": {"radius": 0.05, "strength": 0.45}, "keep": 0.6,
+   "names": ["The Directorate", "Iron Veil", "The Consensus Bureau", "Apex Standard", "The Mandate Group", "The Outliers", "Freehold Collective", "The Current", "Wayfarers Inc.", "The Breakers", "Greyline Solutions", "The Compact", "Dusk Operators", "Frontier Associates", "The Arrangement", "The Quiet Office"]},
+  "note_accents": "Small cold lights (NV-4). trim: a strip over a front door; share by district. stud: at both ends of the stripes of a crossing, out by day. holo: over a stall, at most one within `apart` cells; high and wide in cells, from `low` up. runs: share of the rows of a works' or a port's roof along which pipes go; more: what stands on such a roof beside its first thing.",
+  "trim": {"hex": "#A8C4F0", "long": 0.2, "share": {"commercial": 0.7, "residential": 0.3, "research": 0.7}},
+  "stud": {"hex": "#A8C4F0", "long": 0.022, "wide": 0.012, "k": 0.8},
+  "holo": {"hues": ["#8A8AFF", "#FF6FB4"], "apart": 7, "low": 0.32, "high": 0.4, "k": 0.9},
+  "runs": {"industrial": 0.55, "port": 0.35},
+  "more": {"industrial": {"boiler": 0.2, "fans": 0.24, "vent": 0.16}, "port": {"boiler": 0.1, "fans": 0.16, "crate": 0.22}},
   "signage": {
    "commercial": { "cell": 0.15, "pylon": 0.13, "crown": 0.1, "board": 0.08, "outline": 0.09, "ledge": 0.17, "run": 0.3, "calm": 1, "offer": 1 },
    "residential": { "hues": ["#E8E8A4", "#FF6FB4"], "door": { "kind": "hanger", "share": 0.6 } },
@@ -342,8 +354,8 @@
   },
   "note_loudness": "How much strong colour one view may hold (loudness.js, D85/Q142), in percent of a picture `across` cells wide at `aspect`. most: above this a piece goes; the estimate runs low by up to 0.9, so it is under the ruled 3. quiet: up to this a roof on offer (signage: offer) may write. weights, hues: share of a sign's area that counts as strong colour, its halo included, by kind and by colour, fitted to pictures counted by debugging/dbg_feel.mjs.",
   "loudness": {
-   "across": 3.5, "aspect": 1.7778, "most": 2.3, "quiet": 1.4,
-   "weights": { "pylon": 0.35, "crown": 0.5, "billboard": 0.67, "tube": 1, "blade": 0.85, "banner": 0.78, "screen": 0.85 },
+   "across": 3.5, "aspect": 1.7778, "most": 5, "quiet": 2.4,
+   "weights": { "pylon": 0.35, "crown": 0.5, "billboard": 0.67, "tube": 1, "blade": 0.85, "banner": 0.78, "screen": 0.85, "grand": 0.6 },
    "hues": { "#6060FF": 1.24, "#FF3FA4": 1.06, "#5CF0A0": 1.06, "#7FCB3E": 0.69 }
   },
   "stencil": "#B8B4A6",
@@ -369,16 +381,37 @@
   "climb": 0.24,
   "head": { "radius": 0.055, "strength": 0.5, "pool": 0.13, "reach": 0.36 },
   "tail": { "radius": 0.05, "strength": 0.6, "brake": 1.7 },
+  "wet": { "share": 1.1, "wide": 0.05, "long": 0.3 },
   "train": { "body": "#4A5260", "band": "#D8E2F4", "beam": "#2A2F37", "window": "#F2E2B2" }
  },
  "note_look": "The surfaces close to (citylook.js), light that is drawn (glow.js) and the air (atmosphere.js). grain, courses, grime: how strongly noise, joints and dirt show, around a mean of 1. foot: how much darker the foot of a wall is. streetGlow: what the street throws up the walls at night. windowLife: share of lit rooms that are dark just now, and how often a room may change. haze: at the far edge of the picture, at most; it never lies over the operative. wet: darker, puddles, sheen and ripples are shares; night: how damp a dry night is. glow: strength of the halo, the colour on wall and paving, the reflection; day: what is left of all of it by day; mirrorBelow: nothing higher than this is reflected. signs.thinnest: a tube is drawn at least this many pixels thick, up to twice its own width. weather: ticks; one shower in each period. dusk: the light between the two, and the share of a phase it takes.",
+ "note_grade": "The curve and the grade (grade.js). toe: how much darker the darks are, at night and by day; knee: where the shoulder begins; white: how much of what is far over white goes to white; reach: how far up the shadows' tint goes; colour, colourDay: saturation at night and by day (as much as the deeper darks would take from the walls). districts: multipliers of shadows and lights at night; a full day has none. lamps (citylook.js): day: the share of their light left; reach in cells; core and edge: the two colours of a pool, and none of them a mark's; strength under the lamp. rooms: what falls out of a row of windows. windowLife: bright: share of the lit rooms that are `brighter` times as bright, `others` the rest.",
  "look": {
+  "grade": {
+   "toe": 0.0042, "toeDay": 0.008, "knee": 0.72, "white": 0.2, "reach": 31, "colour": 1.12, "colourDay": 1.03,
+   "districts": {
+    "industrial": { "shadow": [0.87, 0.94, 1.16], "light": [1.02, 1.0, 0.98] },
+    "residential": { "shadow": [0.97, 0.91, 1.16], "light": [1.01, 0.99, 1.0] },
+    "commercial": { "shadow": [0.94, 0.90, 1.19], "light": [1.01, 0.99, 1.03] },
+    "government": { "shadow": [0.87, 0.95, 1.16], "light": [0.99, 1.0, 1.01] },
+    "research": { "shadow": [0.86, 1.0, 1.16], "light": [0.98, 1.01, 1.03] },
+    "port": { "shadow": [0.88, 0.97, 1.12], "light": [1.01, 1.0, 0.98] },
+    "compound": { "shadow": [0.80, 0.97, 1.28], "light": [0.97, 1.0, 1.05] }
+   }
+  },
+  "lamps": {
+   "day": 0.08, "reach": 0.86, "inRain": 0.6,
+   "warm": { "core": "#FFC67E", "edge": "#EE7A2C", "strength": 4.4, "glow": "#FFBE62" },
+   "cool": { "core": "#D4E4FF", "edge": "#7C9CD0", "strength": 3.6, "glow": "#9CC0F4" },
+   "indoors": { "reach": 0.62, "strength": 5.0 },
+   "rooms": { "core": "#FFAE55", "reach": 0.32, "strength": 0.2 }
+  },
   "grain": 0.34, "courses": 0.26, "grime": 0.30, "foot": 0.30,
-  "streetGlow": { "color": "#9C86A8", "strength": 0.40 },
-  "windowLife": { "share": 0.10, "seconds": 23 },
-  "haze": { "night": "#2A2C44", "day": "#8E9498", "most": 0.20, "inRain": 1.7 },
-  "wet": { "darker": 0.34, "puddles": 1.0, "sheen": 0.075, "ripples": 0.16, "night": 0.30, "skyNight": "#5E6C94", "skyDay": "#A8B0B8" },
-  "glow": { "halo": 0.40, "wash": 0.36, "spill": 0.24, "mirror": 0.8, "day": 0.05, "mirrorBelow": 1.7 },
+  "streetGlow": { "color": "#9C86A8", "strength": 0.32 },
+  "windowLife": { "share": 0.10, "seconds": 23, "bright": 0.30, "brighter": 5.0, "others": 1.25 },
+  "haze": { "night": "#1C1F38", "day": "#8E9498", "most": 0.17, "inRain": 1.7 },
+  "wet": { "darker": 0.34, "puddles": 1.0, "sheen": 0.075, "ripples": 0.16, "night": 0.60, "indoors": 0.55, "skyNight": "#5E6C94", "skyDay": "#A8B0B8" },
+  "glow": { "halo": 0.40, "wash": 0.36, "spill": 0.24, "mirror": 3.4, "day": 0.05, "mirrorBelow": 1.7, "stretch": 4.2, "wider": 1.25, "pass": { "strength": 1.2, "near": 0.35 }, "rooms": { "warm": "#FFC066", "strength": 0.26 } },
   "signs": { "panel": 0.05, "day": 0.34, "frameSeconds": 0.45, "runSeconds": 4, "thinnest": 2.4 },
   "foot_shade": { "reach": 0.15, "opacity": 0.42, "color": "#000000" },
   "wind": [0.34, 0.14],
@@ -389,23 +422,26 @@
   "weather": { "everyTicks": 12000, "rainTicks": 2400, "easeTicks": 150, "dryTicks": 1500 },
   "dusk": { "evening": 0.09, "dawn": 0.10 }
  },
- "note_shot": "A shot as it is seen (specs/10, 6.6). Times in milliseconds: the line from muzzle to target, the flash with its light on the ground, the spark where it lands, and how long whoever was hit leans back. light: strength and reach in cells of a real light, one of two in the scene. halo: the soft light round the muzzle, on the ground and along the line; more than this and the flash hides whoever fired. Under prefers-reduced-motion there is no flash, no light and no leaning; the line stands for stillMs instead.",
+ "note_shot": "A shot as it is seen (specs/10, 6.6). Times in milliseconds: the line from muzzle to target, the flash with its light on the ground, the spark where it lands, and how long whoever was hit leans back. light: strength and reach in cells of a real light, one of two in the scene. halo: the soft light round the muzzle, on the ground and along the line; more than this and the flash hides whoever fired; mirror, image: strength, half width and half length of what stands of it in a wet street. falloff: round the white line, in the warm lamps' colour, so many times as wide. Under prefers-reduced-motion there is no flash, no light and no leaning; the line stands for stillMs instead.",
  "shot": {
-  "line": "#FFF2C8", "flash": "#FFE9A8", "spark": "#FFFFFF",
+  "line": "#FFFBF0", "flash": "#FFE9A8", "spark": "#FFFFFF",
   "lineMs": 80, "flashMs": 100, "sparkMs": 500, "flinchMs": 300, "stillMs": 600, "wordMs": 1400,
   "light": { "intensity": 0.5, "reach": 1.4 },
-  "halo": { "muzzle": 0.55, "radius": 0.08, "ground": 0.22, "line": 0.14 }
+  "halo": { "muzzle": 0.55, "radius": 0.08, "ground": 0.22, "line": 0.14, "mirror": 1.6, "image": [0.09, 0.3] },
+  "falloff": { "wide": 3, "opacity": 0.3 }
  },
- "note_effects": "What happens for a moment (effects.js). bursts: count of grains, seconds, speed and up in cells a second, size in cells; dust ones spread and fade, the others fall. arcs: over somebody stunned; spread, length (half of one stroke) and width in cells, halo the soft light under them. ship: engine, position lamps, belly lamp and the dust it raises. evac: rings of light that climb from the HQ.",
+ "note_effects": "What happens for a moment (effects.js). bursts: count of grains, seconds, speed and up in cells a second, size in cells; dust ones spread and fade, the others fall; a mark lies on the ground and fades. arcs: over somebody stunned; spread, length (half of one stroke) and width in cells, halo the soft light under them. ship: engine, position lamps, belly lamp and the dust it raises; middle, onGround, edge: its light on the ground, pale in the middle, coloured outside, with an edge, and never so strong that the street is lost; column: from the ship down to it; mirror, image: the engines in a wet street; paper from a dry street, spray from a wet one. evac: rings of light that climb from the HQ.",
  "effects": {
   "bursts": {
    "hit": { "color": "#FFE9C8", "count": 12, "seconds": 0.38, "speed": 0.75, "up": 0.7, "size": 0.009, "opacity": 1, "flash": 0.35 },
    "miss": { "color": "#C8C2B4", "count": 7, "seconds": 0.32, "speed": 0.5, "up": 0.55, "size": 0.007, "opacity": 0.8, "flash": 0.3 },
    "puff": { "color": "#9A968C", "count": 7, "seconds": 0.8, "speed": 0.16, "up": 0.05, "size": 0.035, "opacity": 0.3, "dust": true },
+   "mark": { "color": "#0C0D10", "seconds": 4, "size": 0.06, "opacity": 0.55, "mark": true },
    "taken": { "color": "#E8E6E0", "count": 10, "seconds": 0.7, "speed": 0.22, "up": 0.5, "size": 0.008, "opacity": 0.8, "flash": 0.5 }
   },
   "arcs": { "color": "#9ADCFF", "count": 6, "everyMs": 85, "opacity": 1, "spread": 0.11, "length": 0.042, "width": 0.0065, "halo": 0.3 },
-  "ship": { "engine": "#F2E2B2", "port": "#FF2F5A", "starboard": "#7FCB3E", "lamp": "#D8E2F4", "shade": "#000000", "dustColor": "#8E8A80", "dust": 26 },
+  "ship": { "engine": "#A9F0FF", "port": "#FF2F5A", "starboard": "#7FCB3E", "lamp": "#BDEFFF", "shade": "#000000", "dustColor": "#8E8A80", "dust": 26,
+   "pale": "#EAF3F8", "middle": 0.07, "onGround": 0.14, "edge": 0.03, "column": 0.08, "mirror": 1.6, "image": [0.1, 0.36], "paper": 7, "paperColor": "#B9B2A0", "spray": { "count": 16, "color": "#AEC6D8", "opacity": 0.5 } },
   "evac": { "rings": 4, "speed": 0.55, "high": 1.0, "opacity": 0.55 }
  },
  "note_scale": "World scale (playtest 7, D60): the engine grid is untouched — cells are cells — but FIGURES render at 1/8 of a cell (playtest 12: 1/16 figures were a few pixels — the ruled ratio is figures 8x taller on screen with roads 4x wider, i.e. figures 2x relative plus a much closer camera; the closest zoom delivers the full 8x). Applied by manifest CLASS at build time in the scene; a per-entry `scale` in the manifest overrides the class (the dropship is a vehicle, not a person). Rings that mark a CELL (HQ, pins, re-spray) stay cell-scale; the ring under a figure follows the figure.",
@@ -484,14 +520,14 @@
  "lightingDusk": {
   "clear": "#1C1626",
   "key": { "color": "#E8B48E", "intensity": 2.5 },
-  "ambient": { "color": "#74688E", "intensity": 1.9 },
+  "ambient": { "color": "#74688E", "intensity": 1.65 },
   "bounce": { "color": "#6E5E9A", "intensity": 0.34 }
  },
  "note_light": "Lighting IS art direction, not renderer plumbing. `lighting` is the night look, the dystopia as authored: a cold skyglow, warmth only from windows and doorways. Since CF-3 (specs/10, 5.2) the lights TURN WITH THE CAMERA: elevation is degrees above the ground, offset is degrees round from the camera's own side (client/js/lighting.js). The key stands 14 degrees to one side, so the two visible walls show at about 1.0 and 0.83. The bounce is a teal rim from behind. The ambient is cool and low, but not lower: the 7a lesson was figures reading as dark blobs.",
  "lighting": {
-  "clear": "#0B0E14",
-  "key": { "color": "#C9D6E8", "intensity": 1.75, "elevation": 38, "offset": 14 },
-  "ambient": { "color": "#5A6880", "intensity": 1.5 },
+  "clear": "#080A0F",
+  "key": { "color": "#C9D6E8", "intensity": 1.65, "elevation": 38, "offset": 14 },
+  "ambient": { "color": "#516084", "intensity": 1.2 },
   "bounce": { "color": "#3E8E8C", "intensity": 0.24, "elevation": 20, "offset": 180 }
  },
  "note_lightingDay": "D63a. The overcast working day the cycle eases toward, off view.night — brighter and a touch warmer, never sunny: the city does not get nice weather. The lights stand where they stand at night, so the order of brightness holds.",
@@ -534,7 +570,7 @@
   "crateSmall": "#5A5444",
   "sheet": "#39414D",
   "topShade": 0.42,
-  "cap": "#4A5264",
+  "cap": "#7C8AA8", "strip": "#A8C4F0", "stripEvery": 2, "panel": "#8FB4F0", "number": "#7C8AA8", "numbers": 2,
   "skirting": "#15181E",
   "fixture": "#3C434E",
   "pipe": "#3A3230",

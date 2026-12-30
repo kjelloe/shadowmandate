@@ -1378,14 +1378,13 @@ export function buildRoads(tiles, size, seed, districts = null) {
     posts.userData.bake = arms.userData.bake = "post";
     group.add(posts, arms);
 
-    // Heads, cones and light pools: warm and cool light in one draw call each, the colour is
+    // Heads and cones: warm and cool light in one draw call each, the colour is
     // the lamp's own.
     const blink = { A: [], B: [] };
     const headGeo = new THREE.BoxGeometry(0.055, 0.016, 0.055);
     const coneGeo = new THREE.ConeGeometry(0.3, LAMP_H - 0.06, 16, 1, true);
-    const poolGeo = new THREE.CircleGeometry(0.42, 20);
-    // Light has no rim: the pool fades outward and the cone fades downward.
-    const poolFade = softDisc(), coneFade = fadeTexture((u, v) => v);
+    // Light has no rim: the cone fades downward.
+    const coneFade = fadeTexture((u, v) => v);
     const glow = [], heads = [], dead = new THREE.Color().setRGB(...hexRgb(ROAD.lampOff));
     const glowing = (opacity, alphaMap) => {
       const m = basic(null, opacity);
@@ -1393,13 +1392,12 @@ export function buildRoads(tiles, size, seed, districts = null) {
       glow.push({ material: m, opacity });
       return m;
     };
-    const place = (mesh, i, l, y, lie = false) => {
+    const place = (mesh, i, l, y) => {
       const { ax, az } = lampReach(l);
       quat.identity(); scl.set(1, 1, 1);
-      if (lie) quat.setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
       mesh.setMatrixAt(i, m.compose(pos.set(l.x + 0.5 + l.dx + ax, y, l.y + 0.5 + l.dz + az), quat, scl));
     };
-    const [warm, cool] = [ROAD.lampWarm, ROAD.lampCool].map((hex) => basic(hex).color), shown = new THREE.Color();
+    const [warm, cool] = [ROAD.lampWarm, ROAD.lampCool].map((hex) => basic(hex).color.multiplyScalar(ROAD.headBright)), shown = new THREE.Color();
     for (const state of ["off", "lit", "blinkA", "blinkB"]) {
       const list = lamps.filter((l) => l.state === state);
       if (!list.length) continue;
@@ -1407,11 +1405,9 @@ export function buildRoads(tiles, size, seed, districts = null) {
       list.forEach((l, i) => place(head, i, l, LAMP_H));
       if (state !== "off") {
         const cone = new THREE.InstancedMesh(coneGeo, glowing(ROAD.cone, coneFade), list.length);
-        const pool = new THREE.InstancedMesh(poolGeo, glowing(ROAD.pool, poolFade), list.length);
-        parts.push(cone, pool);
+        parts.push(cone);                                    // what it throws on the ground is in the lamp map (citylook.js)
         list.forEach((l, i) => {
           place(cone, i, l, (LAMP_H - 0.04) / 2 + 0.02);
-          place(pool, i, l, 0.045, true);
           for (const mesh of parts) mesh.setColorAt(i, l.warm ? warm : cool);
         });
         // By day a head is what a dead one is: `lit` 0 to 1.

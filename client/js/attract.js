@@ -18,6 +18,7 @@ import { buildCity } from "./cityscape.js";
 import { createQuality, startLevel } from "./quality.js";
 import { bodyPose, applyPose } from "./figure.js";
 import { createSprites } from "./glow.js";
+import { gradeAt, setGrade } from "./grade.js";
 import { createSignPile, glyphTile, pictureTile } from "./signs.js";
 import { startGait, advanceGait, gaitPose } from "./motion.js";
 import { buildProcedural, applyTint, FIGURE_HIP } from "./asset_factory.js";
@@ -110,6 +111,7 @@ function buildStage(canvas) {
   const { tokens, manifest } = art();
   setTerrainTokens(tokens.terrain);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.toneMapping = THREE.CustomToneMapping;              // grade.js
   renderer.setClearColor(new THREE.Color(tokens.lighting.clear));
   const scene = new THREE.Scene();
 
@@ -358,6 +360,7 @@ function buildStage(canvas) {
     flashRing.material.opacity = s.flash * 0.9;
     flashRing.position.set(s.rival.x, 0.05, s.rival.z);
     flashRing.scale.setScalar(1 + (1 - s.flash) * 1.5);
+    setGrade(gradeAt(tokens.look.grade, { commercial: 1 }, 1));     // the diorama has the same curve, and its own hour
     renderer.render(scene, camera);
     const took = performance.now() - began;
     restUntil = took > 12 ? performance.now() + took : 0;

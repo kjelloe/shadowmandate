@@ -18,6 +18,7 @@ import { roadFeatures, buildBlocks, buildRoads, setTerrainTokens, TRAIT_STYLES }
 import { createCutaway } from "../client/js/cutaway.js";
 import { createEffects } from "../client/js/effects.js";
 import { paler } from "../client/js/citylook.js";
+import { gradeAt } from "../client/js/grade.js";
 import { json, openScene, operative, streetView } from "./feel_scene.js";
 
 const tokens = json("client/assets/metadata/style_tokens.json");
@@ -27,7 +28,7 @@ const UP = [0, 1, 0];
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 
 const VIEWS = [0, 1, 2, 3].flatMap((quarter) => [["night", lighting], ["day", lightingDay]].map(([hour, light]) => ({
-  name: `view ${quarter}, ${hour}`, quarter, light, angles: lighting, azimuth: azimuthFor(quarter), place: lightFrom,
+  name: `view ${quarter}, ${hour}`, quarter, dark: hour === "night" ? 1 : 0, light, angles: lighting, azimuth: azimuthFor(quarter), place: lightFrom,
 })));
 // The two walls a camera on a diagonal sees.
 const facing = ({ azimuth }) => [[Math.sign(Math.sin(azimuth)), 0, 0], [0, 0, Math.sign(Math.cos(azimuth))]];
@@ -35,8 +36,12 @@ const facing = ({ azimuth }) => [[Math.sign(Math.sin(azimuth)), 0, 0], [0, 0, Ma
 // A wall's own colour at this hour: by day it has lost some of it (D83), at dusk nothing.
 const wallColour = (style, hex, view, k = 1) => paler(rawColour(hex, k), view.light === lightingDay ? 1 - style.dayChroma : 0);
 
+// With the curve and the grade of that district at that hour (grade.js).
+const graded = (view, name) => ({ ...view, grade: gradeAt(tokens.look.grade, { [name]: 1 }, view.dark) });
+
 // `ground`, `wall_`, `roof`: what weather leaves of each surface's colour.
-function shades(view, style, ground = 1, wall_ = 1, roof = 1) {
+function shades(plain, style, ground = 1, wall_ = 1, roof = 1) {
+  const view = graded(plain, districts.find(([, s]) => s === style)[0]);
   const up = (hex, k) => brightnessOf(shownColour(rawColour(hex, k), UP, view));
   const [near, far] = facing(view);
   const wall = (hex, n) => brightnessOf(shownColour(wallColour(style, hex, view, wall_), n, view));
@@ -80,8 +85,8 @@ test("a person is at least 40 steps darker than the paving, day and night", () =
 test("the order and the person's contrast hold at dusk, in the rain and in the haze", () => {
   const { wet, haze } = tokens.look, dusk = tokens.lightingDusk;
   for (const quarter of [0, 1, 2, 3]) {
-    for (const [hour, light, mist] of [["dusk", dusk, haze.night], ["night", lighting, haze.night], ["day", lightingDay, haze.day]]) {
-      const view = { light, angles: lighting, azimuth: azimuthFor(quarter), place: lightFrom };
+    for (const [hour, light, mist, dark] of [["dusk", dusk, haze.night, 0.5], ["night", lighting, haze.night, 1], ["day", lightingDay, haze.day, 0]]) {
+      const view = { dark, light, angles: lighting, azimuth: azimuthFor(quarter), place: lightFrom };
       for (const [name, style] of districts) {
         for (const rain of [0, 1]) {
           const ground = 1 - wet.darker * rain * 0.75, fog = haze.most * (rain ? haze.inRain : 1), veil = hexParts(mist).map((c) => 255 * c);
@@ -102,7 +107,7 @@ test("everybody's clothes are as dark as a coat, by day and night", () => {
     for (const [name, style] of districts) {
       const { paving } = shades(view, style);
       for (const hex of body.streetwear) {
-        const shown = Math.max(...facing(view).map((n) => brightnessOf(shownColour(paintColour(hex), n, view))));
+        const shown = Math.max(...facing(view).map((n) => brightnessOf(shownColour(paintColour(hex), n, graded(view, name)))));
         assert.ok(paving - shown >= 40, `${hex} at ${shown.toFixed(0)} on ${paving.toFixed(0)}, ${name}, ${view.name}`);
       }
     }
@@ -113,7 +118,7 @@ test("the plan's night values hold, and the two visible walls differ by about a 
   const night = VIEWS[0];
   for (const [name, style] of districts) {
     const s = shades(night, style);
-    for (const [what, value, want] of [["paving", s.paving, 95], ["road", s.road, 65], ["walls", mean(s.walls), 60], ["roofs", mean(s.roofs), 42], ["people", s.people, 33]]) {
+    for (const [what, value, want] of [["paving", s.paving, 87], ["road", s.road, 53], ["walls", mean(s.walls), 53], ["roofs", mean(s.roofs), 35], ["people", s.people, 27]]) {
       assert.ok(Math.abs(value - want) <= 8, `${name}: ${what} at ${value.toFixed(0)}, the plan says ${want}`);
     }
     for (const [light, dark] of s.faces) assert.ok(Math.abs(dark / light - 0.83) < 0.06, `${name}: ${(dark / light).toFixed(2)}`);
@@ -157,9 +162,9 @@ test("walls and paving differ in hue, and paving is warmer than the road", () =>
 
 test("any two districts can be told apart by their walls alone, day and night", () => {
   for (const view of VIEWS) {
-    const shown = districts.map(([name, s]) => [name, shownColour(wallColour(s, s.walls[1], view), facing(view)[0], view)]);
+    const shown = districts.map(([name, s]) => [name, shownColour(wallColour(s, s.walls[1], view), facing(view)[0], graded(view, name))]);
     shown.forEach(([a, p], i) => shown.slice(i + 1).forEach(([b, q]) => {
-      assert.ok(colourApart(p, q) >= 0.03, `${a} and ${b} look alike in ${view.name} (${colourApart(p, q).toFixed(3)})`);
+      assert.ok(colourApart(p, q) >= 0.03, `${a} and ${b} look alike in ${view.name} (${colourApart(p, q).toFixed(4)})`);
     }));
   }
 });
@@ -172,7 +177,7 @@ test("by day no wall is strongly coloured, and at night each keeps the colour it
   for (const view of VIEWS) {
     for (const [name, style] of districts) {
       for (const hex of style.walls) for (const wall of facing(view)) {
-        const shown = chromaOf(shownColour(wallColour(style, hex, view), wall, view)), full = chromaOf(shownColour(rawColour(hex), wall, view));
+        const seen = graded(view, name), shown = chromaOf(shownColour(wallColour(style, hex, view), wall, seen)), full = chromaOf(shownColour(rawColour(hex), wall, seen));
         const where = `${name} ${hex}, ${view.name}: ${shown.toFixed(3)} of ${full.toFixed(3)}`;
         if (view.light !== lightingDay) { assert.equal(shown, full, where); continue; }
         assert.ok(shown <= DAY_CHROMA, `too strong by day — ${where}`);
@@ -217,7 +222,7 @@ const SIGNS = [
   ["roof beacon", terrain.roofDecor.beacon],
   ["tail light", body.taillight], ["port lamp", tokens.effects.ship.port], ["starboard lamp", tokens.effects.ship.starboard],
   ...tokens.dressing.vending.concat(tokens.dressing.lanterns).filter((hex) => hueOf(hexParts(hex)).saturation >= 0.3).map((hex) => ["dressing", hex]),
-  ["compound screen", tokens.areaPalette.screen],
+  ["compound screen", tokens.areaPalette.screen], ...tokens.dressing.holo.hues.map((hex) => ["hologram", hex]),
 ];
 const GLOWS = [
   ["lit window", terrain.windows.lit], ["cool window", terrain.windows.cool],
@@ -227,6 +232,8 @@ const GLOWS = [
 const PALE = [
   ["head light", body.headlight], ["stall", tokens.dressing.stallLight], ["column", tokens.dressing.columnLight],
   ["badge", tokens.dressing.badge], ...districts.flatMap(([name]) => (tokens.dressing.signage[name].hues ?? []).map((hex) => [`${name} light`, hex])), ["train window", tokens.traffic.train.window], ["behind a door", body.indoors],
+  ["ship's engine", tokens.effects.ship.engine], ["ship's lamp", tokens.effects.ship.lamp], ["spray", tokens.effects.ship.spray.color], ["paper", tokens.effects.ship.paperColor],
+  ["strip over a door", tokens.dressing.trim.hex], ["stud", tokens.dressing.stud.hex], ["compound strip", tokens.areaPalette.strip], ["compound number", tokens.areaPalette.number], ["compound wall edge", tokens.areaPalette.cap],
 ];
 
 test("no sign or light is close to a colour that means something", () => {

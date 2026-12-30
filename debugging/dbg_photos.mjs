@@ -6,8 +6,8 @@
 //   QUARTER=2 ZOOM=6 W=390 H=844 PIXEL=1 …              # another view, zoom, screen, the pixel look
 //   CAST=1 …                                            # with people about: rivals, patrols, passers-by
 //   FACES=1 QUARTER=0..3 …                              # four patrols: east, north, west, south, the second called out
-//   MOMENTS=1 …                                         # a shot, a miss, the dropship, the way out, stunned
-//   AREA=1 …                                            # the four kinds of compound instead
+//   MOMENTS=1 …                                         # a shot, a miss, the dropship, the way out, stunned; RAIN=1, DAY=1: in the rain, by day
+//   AREA=1 IN=12,5 …                                    # the four kinds of compound instead, from this cell of it
 //   CLIENT_DIR=/old/client …                            # another client
 //   CITY=4711 NTH=3 …                                   # another city, and its fourth such street
 //   AT=12.5,20.1 …                                      # exactly here (dbg_feel names its strongest picture)
@@ -77,11 +77,11 @@ try {
     for (let template = 0; template < 4; template++) {
       const grid = buildAreaGrid(4711, 3, cfg, template), tiles = Array.from(grid.tiles), w = cfg.width, h = cfg.height;
       const free = tiles.map((t, i) => [i % w, Math.floor(i / w), t]).filter(([x, y, t]) => ![4, 8].includes(t) && Math.abs(x - grid.objective.x) + Math.abs(y - grid.objective.y) === 3);
-      const [col, row] = free[0], view = { ...buildView(state, 0, state.rules.detection), night: 1, tick: 4000 };
+      const [col, row] = env.IN ? env.IN.split(",").map(Number) : free[0], view = { ...buildView(state, 0, state.rules.detection), night: 1, tick: 4000 };
       Object.assign(view.agents[0], { insideAreaId: template, areaCol: col, areaRow: row, stance: 0 });
       view.areas = [{ id: template, siteId: 3, width: w, height: h, tiles, template, objective: grid.objective, doors: areaEntryDoors(grid.tiles, w, h), alarmStage: 0, suppressed: 0, assetTaken: 0,
         guards: [{ id: 0, x: grid.objective.x, y: grid.objective.y, facing: 1, down: 0, alerted: 0 }], terminals: [], occupants: [] }];
-      const r = await page.evaluate((o) => window.photo(o), { view, w: W, h: H, hour: { dark: 1, dusk: 0 }, zoom: env.ZOOM ? Number(env.ZOOM) : 5 });
+      const r = await page.evaluate((o) => window.photo(o), { view, w: W, h: H, hour: { dark: 1, dusk: 0 }, quarter: Number(env.QUARTER ?? 0), zoom: env.ZOOM ? Number(env.ZOOM) : 5 });
       writeFileSync(join(ROOT, `${OUT}-area${template}.png`), Buffer.from(r.png.split(",")[1], "base64"));
       console.log(`compound ${template}: ${r.calls} draw calls, ${r.triangles} triangles`);
     }
@@ -112,9 +112,10 @@ try {
         const hq = { cellX: cell.x, cellY: cell.y, cacheResources: 0, evacActive: 1, evacTicks: 300, evacPaused: 0 };
         for (const [name, v, moment] of [
           ["shot", base, { shot: { ...shot, hit: 1 } }], ["after", base, { shot: { ...shot, hit: 1 }, after: 130 }], ["miss", base, { shot: { ...shot, hit: 0 }, after: 60 }],
+          ["mark", { ...base, rivals: [] }, { shot: { ...shot, hit: 0, targetAgentId: -1 }, landed: 1000 }],
           ["ship", { ...base, rivals: [] }, { ship: { offsetCells: 0, height: 0.875, phase: "hover" }, at: cell }], ["inbound", { ...base, rivals: [] }, { ship: { offsetCells: -0.8, height: 1.2, phase: "inbound" }, at: cell }],
           ["evac", { ...base, rivals: [], hq }, null], ["stunned", { ...base, rivals: [], patrols: [{ id: 3, ...cell, offX: 0, offY: 0, facing: 4, alerted: 0, disabled: 1 }] }, null]]) {
-          const r = await page.evaluate((o) => window.photo(o), { view: v, hour: { dark: 1, dusk: 0 }, zoom: env.ZOOM ? Number(env.ZOOM) : 2.6, w: W, h: H, moment });
+          const r = await page.evaluate((o) => window.photo(o), { view: v, hour: env.DAY === "1" ? { dark: 0, dusk: 0 } : { dark: 1, dusk: 0 }, rain: Number(env.RAIN ?? 0), zoom: env.ZOOM ? Number(env.ZOOM) : 2.6, w: W, h: H, moment });
           writeFileSync(join(ROOT, `${OUT}-moment-${name}.png`), Buffer.from(r.png.split(",")[1], "base64"));
         }
         continue;

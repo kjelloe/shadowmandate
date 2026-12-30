@@ -4,6 +4,7 @@
 // only: the camera, taps and everything the view holds stay as they are.
 
 import * as THREE from "three";
+import { CURVE, GRADE_UNIFORMS } from "./grade.js";
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
@@ -14,6 +15,7 @@ export function createPixelPass(renderer, cfg) {
   const material = new THREE.ShaderMaterial({
     depthTest: false, depthWrite: false,
     uniforms: {
+      ...GRADE_UNIFORMS,
       picture: { value: target.texture },
       grid: { value: new THREE.Vector2(1, 1) },
       steps: { value: cfg.steps },
@@ -24,9 +26,10 @@ export function createPixelPass(renderer, cfg) {
       uniform sampler2D picture;
       uniform vec2 grid;
       uniform float steps;
+      ${CURVE}
       const float bayer[16] = float[16](${BAYER.map((v) => `${v}.0`).join(", ")});
       void main() {
-        gl_FragColor = vec4(texture2D(picture, vAt).rgb, 1.0);
+        gl_FragColor = vec4(gradeMap(texture2D(picture, vAt).rgb), 1.0);
         #include <colorspace_fragment>
         ivec2 cell = ivec2(vAt * grid) % 4;
         float nudge = (bayer[cell.y * 4 + cell.x] + 0.5) / 16.0;
