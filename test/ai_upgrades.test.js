@@ -228,10 +228,11 @@ test("Q161: the money is gone when he stands at the counter: he leaves, and does
 test("Q161: he walks there, and does not creep after a job done in secret", (t) => {
   const world = shopper(t, { cache: enough(0) });
   man(world).stance = 0;
-  play(world, 40);
+  const turns = (stance) => { for (let i = 0; i < 100 && man(world).stance !== stance; i++) play(world, 1); };
+  turns(STANCE_MOVE);
   assert.equal(man(world).stance, STANCE_MOVE);
-  Object.assign(man(world), { detection: DET_NOTICED, detectTimer: 0 });
-  play(world, 11);
+  Object.assign(man(world), { detection: DET_NOTICED, detectTimer: -1000 });
+  turns(STANCE_SNEAK);
   assert.equal(man(world).stance, STANCE_SNEAK, "and creeps while somebody looks his way");
 });
 

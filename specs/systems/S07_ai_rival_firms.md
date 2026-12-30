@@ -1,6 +1,6 @@
 # S07 — AI Rival Firms
 
-*Feeds: M5 · Depends on: S03–S06 · Status: **AS BUILT** to `sm-era-17`; what an AI Firm still does badly is at the end*
+*Feeds: M5 · Depends on: S03–S06 · Status: **AS BUILT** to `sm-era-19`; what an AI Firm still does badly is at the end*
 
 ## Purpose
 
@@ -41,9 +41,9 @@ with gameplay-grade rigor).
 ### Which Firms (D80/Q106, `sm-era-9`)
 
 On a server the AI Firms have random numbers and names, handed in by the server
-(`seatFirms`, S11); so are the tick of the first landing and `firm.aiOffset`, the tick of
-the ten-tick cadence it decides on. Batteries, probes and most tests use `spawnAiFirms`:
-the lowest numbers, the first names, landing ticks from the seed, offset = number.
+(`seatFirms`, S11); so are the tick of the first landing and the server's part of the city's dice.
+Batteries, probes and most tests use `spawnAiFirms`: the lowest numbers, the first names, landing ticks
+and dice from the seed. When it decides: once in `decisionCadence` (10) ticks on the whole, at no beat (era 19).
 The number itself changes nothing: over 40 seeds and 12000 ticks, low against random
 numbers gave 129 and 131 completed contracts, 274 and 272 captures.
 On era 12, 150 worlds of three AI Firms with one temperament: 3.3, 2.9 and 3.0 completed for the lowest,
@@ -165,7 +165,7 @@ person's (`BUY_ITEM`), and so are the price, the walk, the door and every refusa
 - **What a rival could notice** (D68). No field, event or refusal tells what another Firm owns. Three things could have:
   - *An upgrade that no AI Firm ever has*: a man who carries something at full speed would be a person. So all three temperaments want all three.
   - *The time in the shop*: in, bought and out in the same two seconds every time. He buys at one decision in `counterDecisions` (6), a few seconds up to half a minute, by the
-    dice of the city and not by its seed and tick, which everybody is sent.
+    dice of the city. Since era 19 a pass takes him as long.
   - *A new era*: people keep what they paid for (Q162), so AI Firms do too (`carried.ai`, S10).
 - What it knows about its own upgrades: nothing. It walks and hides as before, except that `waitingPlace` asks `perceivedBy`, which counts them.
 - What it is worth to them: S14.
@@ -241,8 +241,8 @@ Found by following 64 single cities for 100 minutes each; none of it showed in a
 - **Its burns count on the way back too**: with goods in hand it still goes through with it, but in a locked-down district, after more than
   `burned.givesUp` burns, it lets the job go like any other.
 - **It goes in at the door of its own job** (S06), and out again if it finds itself in another's compound.
-- **It gives itself up** when it lies there with nobody else of the Firm on his feet, at a moment nobody can foretell between `surrender.minTicks` and
-  `maxTicks`, and sometimes not at all: then it is found. If only people did it, whoever saw it would know one (D68).
+- **It gives itself up** when it lies there with nobody else of the Firm on his feet, not before `surrender.minTicks` (300) and then at each decision with one chance in `surrender.oneIn` (65;
+  era 19), so sometimes not at all: then it is found. If only people did it, whoever saw it would know one (D68).
 - It does not go for a man whose Firm is shielded.
 - Not a fault: six minutes in one place is a surveillance pass, three a wait at a defended post.
 
@@ -255,7 +255,28 @@ Goods out of a compound stay in his hands when their job is over. In the compoun
 again, and in again, once a second until something happened to him. In 10 of 64 cities on era 16. Now it asks `carriesFor` (S06, engine/goods.js), as the contract machine does: he goes to the goods
 of this job, the old ones go back to their place as he takes them (`carryDropped`), and he goes home. `test/ai_lets_go.test.js`.
 
-**Still there:** a Firm with an empty tent whose board holds almost nothing but jobs that ask for a pass waits, on its feet, for up to three quarters of an hour (city 29907).
+A Firm with an empty tent whose board holds almost nothing but jobs that ask for a pass waited, on its feet, for up to three quarters of an hour (city 29907): era 19, next section.
+
+## AS BUILT — it puts a patrol out, and goes by no beat (AI-3, 2026-12-30, `sm-era-19`; D95/Q182, D68)
+
+**The disruptor** (`patrolInTheWay`). By a person's orders (draw, use, holster), with his three charges, his reach of two cells and his line. For two reasons only:
+
+- a patrol within reach while he is noticed or burned, on his way or at a post;
+- a patrol within reach that keeps him from planting his charge (the window of S06), seen or not.
+
+He goes after none, waits for no refill and puts it away again. At each decision he takes it out with one chance in `disruptor.oneIn` (8): with a patrol within reach
+for the three seconds between noticed and burned he does it about one time in five. How often that is in a city: S14. If he never did, a stunned patrol would mean a person; if he always did, an AI. The rate stays until the playtest (D98/Q193).
+
+The old errand for a badge (`security.json`, `aiSeeksCredentials`) stays off. Measured anew on era 18, one run of 300: 1.3 badges a world for 2.9 ± 0.8 more captures and 1.5 ± 0.5 fewer jobs.
+
+**What a rival can tell** (D68). When it decides, how long it is in a shop, when it gives itself up and when it takes the disruptor out go by the dice of the city, which nobody is sent (S11).
+It weighs the heat of a district by the band a person is shown (D20). `test/ai_habits.test.js` compares cities that look the same to everybody in them.
+What still differs is in what it does, not when: an AI Firm lands with an empty tent and no bank, so it can buy nothing before its first job. Ruled, not built: one landing in four begins with a look into the nearest market (D98/Q192), with the next era that touches the AI.
+
+**A board that asks for passes** he cannot pay for, and nothing else he would take: after some three minutes (`patience.boardOneIn` 90, once to go home and once to call the ship) he flies home and tries another landing.
+
+**At the door of a site he has to watch.** Burned more than once on a job he goes through with it (above), but burned he may not go in to watch, and in sight of the camera at the door he does not cool: since era 17
+he could stand there for good, 33 minutes in one city of 64. Now he walks away from there and cools like anybody, and after more than `burned.givesUp` burns the job goes back.
 
 ## The slow street (CE-1, 2026-12-29, `sm-era-16`)
 

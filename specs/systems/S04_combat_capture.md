@@ -164,7 +164,7 @@ shot. A miss is a use. Holstering brings nothing back; a landing or a new operat
 `disruptor: { charges, of, nextIn }` (ticks to the next, 0 when full); nobody else is told. No other item has charges until WH-3.
 
 **Why 120 seconds (Q183):** a stun lasts 300 ticks. A charge that is back sooner than that keeps one patrol out for as long as somebody stands beside it (60 and 90 seconds:
-always). With 1200, one patrol can be held for four minutes at a stretch and 80% of the time, two at once 4% (20 minutes, the patrols kept on their cells). AI Firms fire none yet (Q182). `test/disruptor_charge.test.js`.
+always). With 1200, one patrol can be held for four minutes at a stretch and 80% of the time, two at once 4% (20 minutes, the patrols kept on their cells). AI Firms fire it now and then since era 19 (S07). `test/disruptor_charge.test.js`.
 
 ## AS BUILT — in the hand (WH-1, 2026-12-25, era `sm-era-6`; D75: Q72, Q76, Q79)
 

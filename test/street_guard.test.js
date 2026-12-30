@@ -30,7 +30,7 @@ import { World } from "../server/world.js";
 import { LedgerStore } from "../server/ledger.js";
 import { streetAttacksSetting } from "../server/ruleset.js";
 import { admitCommand } from "../server/admit.js";
-import { makeWorld, placeAgent, centralDropZone, runTicks, tickCollecting, RULES, SEATS } from "./helpers.js";
+import { DECIDES_NOW, makeWorld, placeAgent, centralDropZone, runTicks, tickCollecting, RULES, SEATS } from "./helpers.js";
 
 const PROTECT = RULES.hq.landingProtectionTicks;
 const SIDEARM = RULES.combat.items.sidearm;
@@ -485,7 +485,7 @@ test("the AI keeps to the setting and to the protection, without a single refusa
     const types = [];
     let w = s;
     for (let i = 0; i < 40; i++) {
-      const ai = stepAiFirms(w, RULES, apply);
+      const ai = stepAiFirms(w, DECIDES_NOW, apply);
       w = apply(ai.state, { type: CMD_ADVANCE_TICK });
       types.push(...ai.events.map((e) => e.type));
     }

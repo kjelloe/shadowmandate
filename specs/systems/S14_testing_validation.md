@@ -551,6 +551,29 @@ before the first; ± is 95%, city by city. Nothing was tuned. The runs of era 17
 - 64 cities of 100 minutes: nobody on one spot for 20 minutes, nobody more than 7 times into one compound in 20 minutes, nobody bailed more than twice on one job. AI rejections 0 at 12000 and 60000
   ticks on four seeds.
 
+**Era 19, the same instrument** (AI-3, 2026-12-30: AI Firms use the disruptor, act at no beat and no longer wait burned at a door): the finished era against era 18, the same dice, 8 runs of 300
+each, the number fixed before the first; ± is 95%, city by city. What is counted by kind of job, and the shots: 4 runs. Nothing was tuned by its outcome.
+
+| Mean of a world | Era 18 | Era 19 | Difference |
+|---|---|---|---|
+| **never tier 3**, runs of 300 | 2, 0, 3, 2, 1, 0, 1, 4: **0.54%** | 2, 0, 3, 1, 1, 2, 3, 2: **0.58%** | 0.0 ± 0.3 points (7 worlds worse, 6 better) |
+| Tier 2, tier 3 first reached, minutes | 16.5, 44.2 | 16.3, 43.6 | −0.2 ± 0.2, −0.6 ± 0.4 |
+| Jobs completed, failed | 27.0, 11.2 | 27.5, 10.4 | +0.5 ± 0.2, −0.8 ± 0.2 |
+| … courier, surveillance, extraction | 4.3, 8.7, 6.3 | 4.5, 8.7, 6.4 | +0.2 ± 0.1, +0.1 ± 0.1, 0.0 ± 0.1 |
+| … sabotage, acquisition, defend | 1.8, 1.2, 4.7 | 1.8, 1.2, 5.0 | 0.0 ± 0.1, 0.0 ± 0.1, +0.2 ± 0.1 |
+| Sabotage taken and not finished | 1.6 | 1.5 | −0.1 ± 0.1 |
+| Burns, caught | 41.2, 14.4 | 40.3, 13.4 | −0.8 ± 0.4, **−1.0 ± 0.3** |
+| … on sabotage | 3.6, 1.3 | 3.3, 1.2 | −0.3 ± 0.2, −0.1 ± 0.1 |
+| … caught at a post | 3.7 | 3.2 | −0.4 ± 0.1 |
+| Bail, landings, banked | 1.6, 12.9, 5456 | 1.5, 12.6, 5566 | −0.1 ± 0.1, −0.3 ± 0.1, +110 ± 54 |
+| Shots with the disruptor | 0 | 22.4 | 7 for a Firm in 100 minutes; 0.4 of them at a site |
+
+- **The disruptor alone** (4 runs): never tier 3 7 → 5 of 1200, caught −0.8 ± 0.3, jobs +0.2 ± 0.2. The rest on top of it moves little.
+- **At the door of a site to watch** (S07; the finished era against the same without it, 8 runs): 10 → 14 of 2400 never arrive (6 worse, 2 better, within chance), everything else the same. Without it one Firm of
+  the 64 cities stood burned for 33 minutes.
+- 64 cities of 100 minutes, finished era: nobody on one spot for 20 minutes, nobody more than 7 times into one compound in 20 minutes, nobody bailed more than twice on one job. AI rejections 0 at 12000 and
+  60000 ticks on four seeds.
+
 **A first evening** (Q172, the number that asks how it is for a person). `debugging/dbg_first_evening.mjs` does only what the page says; its policy, ported to node without the page (a new Firm, no
 rivals, 12 minutes), ran in 300 cities:
 

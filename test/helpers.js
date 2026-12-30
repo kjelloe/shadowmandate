@@ -19,6 +19,8 @@ export function testRuleset() {
 }
 
 export const RULES = testRuleset();
+// An AI Firm decides at ticks of its own (S07). For a test that needs it to decide at this one.
+export const DECIDES_NOW = { ...RULES, ai_firms: { ...RULES.ai_firms, decisionCadence: 1 } };
 export const REFERENCE_SEEDS = [4711, 90210];
 
 // Options for a World whose test names Firms by number: AI Firms on `ai`, the lowest unless

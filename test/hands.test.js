@@ -184,7 +184,7 @@ test("the hands are in both hashes", () => {
 
 const TEMPER = (policy) => RULES.ai_firms.personalities.findIndex((p) => p.standoffPolicy === policy);
 function aiPlays(s, firmId, policy) {
-  Object.assign(s.firms[firmId], { isAi: 1, aiPersonality: TEMPER(policy), aiOffset: 0 });
+  Object.assign(s.firms[firmId], { isAi: 1, aiPersonality: TEMPER(policy) });
   s.hqs.push(createHq(s.nextHqId++, firmId, 2, 2));
 }
 function play(state, n) {

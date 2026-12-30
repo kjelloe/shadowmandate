@@ -31,7 +31,7 @@ export function hashStateLocal(state) {
     w.writeI32LE(f.tierUnlocked); w.writeI32LE(f.completedThisTier ?? 0);
     w.writeI32LE(f.cacheResources);
     w.writeI32LE(f.isAi); w.writeI32LE(f.aiPersonality);
-    w.writeI32LE(f.aiNextDeployTick ?? 0); w.writeI32LE(f.aiOffset); w.writeI32LE(f.graceTicks);
+    w.writeI32LE(f.aiNextDeployTick ?? 0); w.writeI32LE(f.graceTicks);
     w.writeI32LE(f.protectedUntil); w.writeI32LE(f.shieldUntil); w.writeI32LE(f.fightUntil); w.writeI32LE(f.leadId);
     for (const h of (f.heatIntel ?? [])) { w.writeI32LE(h.districtId); w.writeI32LE(h.expiresTick); }
     for (const id of (f.knownRivalHqs ?? [])) w.writeI32LE(id);

@@ -55,7 +55,7 @@ city once more. It takes a damaged file on the server's own disk to get there; a
 ### After a restart
 
 - The state is the one that was saved, to the hash, and plays on to the same future.
-  Names, AI seats, `aiOffset` and landing ticks are in it and are not drawn again.
+  Names, AI seats, landing ticks and dice are in it and are not drawn again.
 - Nobody is connected. If somebody's agent is in the city it runs at once, with or
   without him, as it does when he disconnects. If nobody's is, it sleeps, since the save, and
   AI Firms that were in it go home (`fallAsleep`, below).

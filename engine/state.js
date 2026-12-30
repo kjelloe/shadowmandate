@@ -108,7 +108,6 @@ export function createFirm(id) {
     isAi: 0,
     aiPersonality: 0,
     aiNextDeployTick: 0,
-    aiOffset: id,             // S07: which tick of the cadence it decides on
     heatIntel: [],            // S09: bought knowledge, expires
     knownRivalHqs: [],
     upgrades: [],

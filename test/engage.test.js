@@ -131,7 +131,7 @@ const TEMPER = (policy) => RULES.ai_firms.personalities.findIndex((p) => p.stand
 function played(s, tempers) {
   tempers.forEach((policy, firmId) => {
     if (!policy) return;
-    Object.assign(s.firms[firmId], { isAi: 1, aiPersonality: TEMPER(policy), aiOffset: 3 + firmId });
+    Object.assign(s.firms[firmId], { isAi: 1, aiPersonality: TEMPER(policy) });
     s.hqs.push(createHq(s.nextHqId++, firmId, 2 + 20 * firmId, 2));
   });
   return s;

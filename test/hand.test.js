@@ -22,7 +22,7 @@ import {
 } from "../engine/state.js";
 import { ITEM_SUPPRESSOR, ITEM_DISRUPTOR, ITEM_SIDEARM, itemCatalog } from "../engine/combat.js";
 import { CHOICE_ENGAGE, CHOICE_WITHDRAW, CHOICE_NONE } from "../engine/standoff.js";
-import { makeWorld, placeAgent, quietCell, centralDropZone, runTicks, tickCollecting, RULES } from "./helpers.js";
+import { DECIDES_NOW, makeWorld, placeAgent, quietCell, centralDropZone, runTicks, tickCollecting, RULES } from "./helpers.js";
 
 const { drawTicks, holsterTicks } = RULES.combat.hand;
 const SIDEARM = RULES.combat.items.sidearm;
@@ -313,7 +313,7 @@ function confronted(policy, { drawn = true, condition = 100 } = {}) {
   const events = [];
   let w = s;
   for (let i = 0; i < 60; i++) {
-    const ai = stepAiFirms(w, RULES, apply);
+    const ai = stepAiFirms(w, DECIDES_NOW, apply);
     events.push(...ai.events);
     w = apply(ai.state, { type: CMD_ADVANCE_TICK });
     events.push(...w.events);

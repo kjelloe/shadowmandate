@@ -419,7 +419,7 @@ test("D68: a restart, in the same era or another, tells nobody who is a person",
 
 test("Q108: the AI Firms are the ones they were, and land when they would have", (t) => {
   const { open, world } = played(t);
-  const ai = (w) => w.state.firms.filter((f) => f.isAi).map((f) => [f.id, f.nameId, f.aiPersonality, f.aiOffset, f.aiNextDeployTick]);
+  const ai = (w) => w.state.firms.filter((f) => f.isAi).map((f) => [f.id, f.nameId, f.aiPersonality, f.aiNextDeployTick]);
   const starts = world.ledger.seatingOf("w").starts;
   world.save();
   const after = open();

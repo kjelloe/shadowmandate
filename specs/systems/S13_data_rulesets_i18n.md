@@ -53,9 +53,22 @@ M0: layout exists with firepower-derived seed values where reused; ruleset
 manifest hash test; i18n parity test; D8 grep test. Every later slice adds
 its keys here first.
 
-## Era 18 (2026-12-30) — the current ruleset
+## Era 19 (2026-12-30) — the current ruleset
 
-`data/ruleset.json` is **`sm-era-18`** (slice SL-1: D75/Q75, Q78). Rules in S03 and S04, the reading in S14. No number changed, no new state, no new command. The era is new because the same
+`data/ruleset.json` is **`sm-era-19`** (slice AI-3: D95/Q182, D68, D98/Q191). Rules in S07 and S11, the reading in S14.
+
+| File | Key | Change |
+|---|---|---|
+| `ai_firms.json` | `disruptor.oneIn` 8 | new, starting value |
+| `ai_firms.json` | `surrender.oneIn` 65 | instead of `maxTicks` 1500; as many as before are found and not surrendered |
+| `ai_firms.json` | `patience.boardOneIn` 90 | new, starting value |
+| `ai_firms.json` | `decisionCadence` 10 | the same number, now an average and not a beat |
+
+`firm.aiOffset` is gone from the hashed state; `seatFirms` (63) takes `dice`, four whole numbers, instead of `offset`. A save of era 18 is put aside as S10 says; bank, tier and paid upgrades stay.
+
+## Era 18 (2026-12-30)
+
+`data/ruleset.json` was `sm-era-18` (slice SL-1: D75/Q75, Q78). Rules in S03 and S04, the reading in S14. No number changed, no new state, no new command. The era is new because the same
 commands give another city: a save of era 17 is put aside as S10 says; bank, tier and paid upgrades stay.
 
 ## Era 17 (2026-12-29)

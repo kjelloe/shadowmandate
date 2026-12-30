@@ -18,7 +18,7 @@ import { stepAiFirms } from "../engine/ai_firms.js";
 import { buildView } from "../engine/view.js";
 import { missionBanner, activeRows, objectiveCell } from "../client/js/models.js";
 import { cellToWorld } from "../shared/fixedmath.js";
-import { RULES, makeWorld, placeAgent } from "./helpers.js";
+import { DECIDES_NOW, RULES, makeWorld, placeAgent } from "./helpers.js";
 
 const HOME = { cellX: 2, cellY: 2 }, TYPES = RULES.contracts.types;
 
@@ -235,11 +235,10 @@ test("Q133: the page points to the job whose goods he has, and says of the other
 test("Q133: an AI goes on with the job whose goods it has", () => {
   const s = city();
   const waiting = on(s, KIND_COURIER, { siteId: s.sites[2].id }), first = LOADED.courier(s);
-  Object.assign(s.firms[0], { isAi: 1, aiPersonality: 0, aiOffset: 0 });
+  Object.assign(s.firms[0], { isAi: 1, aiPersonality: 0 });
   s.agents[0].stance = 1;
   put(s, s.sites[3]);
-  s.tick = RULES.ai_firms.decisionCadence;
-  const { state } = stepAiFirms(s, s.rules, apply), end = state.agents[0].route.at(-1), to = siteOf(s, jobIn(s, first).siteIdB);
+  const { state } = stepAiFirms(s, { ...s.rules, ai_firms: DECIDES_NOW.ai_firms }, apply), end = state.agents[0].route.at(-1), to = siteOf(s, jobIn(s, first).siteIdB);
   assert.ok(jobIn(s, waiting));
   assert.deepEqual(end, { x: to.cellX, y: to.cellY });
 });

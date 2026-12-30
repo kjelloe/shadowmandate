@@ -98,7 +98,7 @@ test("the FULL errand, through the real reducer: walk, enter, buy, leave, work",
   assert.ok(s.agents[agent.id].insideBuildingId >= 0, "enter must land");
 
   // 3. Inside: BUY — through the reducer, cache route and all.
-  d = aiDecide(s, 0, RULES);
+  for (let i = 0; i < 100 && !(d = aiDecide(s, 0, RULES)).command; i++) s = { ...s, tick: s.tick + 1 };   // he looks round first (D68)
   assert.equal(d.command?.type, source.cmd, "inside the shop, the decide must BUY");
   s = apply(s, d.command);
   assert.ok(hasCredential(s, agent.id, 1), "the badge must actually be granted");

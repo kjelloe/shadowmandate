@@ -23,7 +23,7 @@ function city() {
   s.patrols = []; s.cameras = []; s.beams = []; s.civilians = [];
   s.rules = { ...RULES, contracts: { ...RULES.contracts, poolPerSlot: 0 } };
   for (const site of s.sites) site.securityTier = 0;
-  Object.assign(s.firms[0], { isAi: 1, aiPersonality: 0, aiOffset: 0, tierUnlocked: 4 });
+  Object.assign(s.firms[0], { isAi: 1, aiPersonality: 0, tierUnlocked: 4 });
   const home = s.buildings.find((b) => b.kind === 0);
   s.hqs.push(createHq(s.nextHqId++, 0, home.entranceX, home.entranceY, home.id));
   placeAgent(s, { agentId: 1, firmId: 0, cellX: home.entranceX, cellY: home.entranceY });
@@ -142,12 +142,12 @@ test("Q132: he does not wait where a guard is looking at him", () => {
   const first = agentCell(at.agents[1]);
   assert.ok(!onTheMove(at.agents[1]), "the test needs him to wait");
   // A guard who stands there and does not go away.
-  at.patrols = [{ id: 0, districtId: 0, x: first.x, y: first.y, route: [{ x: first.x, y: first.y }], routeIdx: 0, targetX: -1, targetY: -1, alertTicks: 0, stunnedUntil: 0, moveProgress: 0 }];
+  at.patrols = [{ id: 0, districtId: 0, x: first.x, y: first.y, route: [{ x: first.x, y: first.y }], routeIdx: 0, targetX: -1, targetY: -1, alertTicks: 0, stunnedUntil: 0, offX: 0, offY: 0, facing: 0 }];
   const heat = () => at.districts[districtAt(at, first.x, first.y)].heat;
   assert.ok(perceivedBy(at, RULES.detection, RULES.agents, at.agents[1], heat()));
   at.districts.forEach((d) => { d.heat = 0; });
   let orders = 0;
-  at = play(at, 1500, (_, events) => { orders += events.filter((e) => e.reason === "stepping_away").length; });
+  at = play(at, 1500, (now, events) => { now.agents[1].detectTimer = -5000; orders += events.filter((e) => e.reason === "stepping_away").length; });
   assert.equal(orders, 1, "he goes to a place nobody looks at, not from one bad place to the next");
   const second = agentCell(at.agents[1]);
   assert.notDeepEqual(second, first);

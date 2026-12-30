@@ -46,10 +46,16 @@ export function drawSeating({ secret, worldId, season, firms, names, aiCount, ta
   };
 }
 
-// For one start of the city: when each AI Firm lands first, and on which tick of the
-// cadence it decides. New at every restart, or whoever lands at the same tick twice
-// would be an AI's.
-export function drawLandings({ secret, worldId, season, start, count, withinTicks, cadence }) {
+// For one start of the city: when each AI Firm lands first. New at every restart, or whoever
+// lands at the same tick twice would be an AI's.
+export function drawLandings({ secret, worldId, season, start, count, withinTicks }) {
   const below = stream(secret, "landings", worldId, season, start);
-  return [...Array(count)].map(() => ({ deployTick: below(withinTicks + 1), offset: below(cadence) }));
+  return [...Array(count)].map(() => below(withinTicks + 1));
+}
+
+// The server's part of the city's dice. Without it they would follow from the seed, which
+// every player is sent.
+export function drawDice({ secret, worldId, season, start }) {
+  const below = stream(secret, "dice", worldId, season, start);
+  return [...Array(4)].map(() => below(0x100000000));
 }

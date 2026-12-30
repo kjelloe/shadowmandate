@@ -131,7 +131,7 @@ function play(state, n) {
 }
 const lostHim = (cache) => {
   const s = city();
-  Object.assign(s.firms[0], { isAi: 1, aiPersonality: 0, aiOffset: 0, tierUnlocked: 1 });
+  Object.assign(s.firms[0], { isAi: 1, aiPersonality: 0, tierUnlocked: 1 });
   s.agents[0].state = 0;
   inCustody(s, 3);
   s.hqs[0].cacheResources = cache;

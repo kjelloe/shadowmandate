@@ -458,6 +458,20 @@ test("whoever empties a tent is told what he got, his victim what is gone and no
   assert.equal(relevantTo({ type: "cacheLooted", firmId: 5, byFirmId: 9, amount: 70 }, 3), false);
 });
 
+test("Q191: the alarm at his tent says that somebody is there and not who, an AI Firm or a person; the man himself he sees", () => {
+  for (const ai of [0, 1]) {
+    const { base, put, tick, told, world } = city({ ai }), who = ai ? 0 : 9;
+    assert.equal(world.state.firms[who].isAi, ai);
+    const tent = base(5, X, Y);
+    base(who, X + 8, Y);
+    put(1, who, X + 1, Y);
+    tick(1);
+    assert.deepEqual(of(told[5], "perimeterAlarm"), [{ type: "perimeterAlarm", firmId: 5, hqId: tent.id }]);
+    assert.deepEqual(of(told[9], "perimeterAlarm"), []);
+    assert.ok(world.viewFor(5).rivals.some((r) => r.id === 1 && r.firmId === who), "whoever stands in sight is named, as anywhere");
+  }
+});
+
 test("police drawn to a post are told to whoever holds it, and to nobody else", () => {
   const { world, tick, told, step } = post();
   step(8);

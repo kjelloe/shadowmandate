@@ -1,6 +1,6 @@
 {
- "version": "sm-era-18",
- "note": "Era 18 (2026-12-30, slice SL-1; D75 Q75 Q78): sight and shots cross water, and a line between two cells is clear both ways or not at all. No new state, no new number.",
+ "version": "sm-era-19",
+ "note": "Era 19 (2026-12-30, slice AI-3; D95 Q182, D68): AI Firms put a patrol out with the disruptor now and then, by a person's order, charges and reach. They decide at no beat, take their time for a pass as for an upgrade, give themselves up by the dice, and weigh a district by the band a person sees. A board that asks for passes they cannot pay for sends them home. Burned at the door of a site they have to watch they walk away to cool. State: firm.aiOffset is gone; the server puts dice of its own into the city.",
  "files": [
   "terrain.json",
   "agents.json",

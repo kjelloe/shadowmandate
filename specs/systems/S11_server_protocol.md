@@ -153,7 +153,7 @@ Firms are an AI's.
   server; a shorter one stops the server. Without it, the default everywhere, each start
   makes a random one. On a public server leave it out, or keep it like a password.
 - **The engine is told in one command**, `seatFirms` (63): names, AI Firms, the tick each
-  of them first lands and the tick of the cadence it decides on. It is the first entry of
+  of them first lands, and four numbers of the server's own for the city's dice (era 19). It is the first entry of
   every city's log, so a replay needs the city as it was then (`World.base`) and the log,
   and never the secret. Only the server can send it, only while nobody plays, only once.
 - **A restart** goes on with the saved city (S10), landing ticks included. When the city
@@ -229,6 +229,7 @@ is not told about someone else's deployment — asserted.
 | only agents | the Firms of `agentId`, `byAgentId` and `targetAgentId` |
 | `shotFired` | those, and every Firm that can see the shooter's cell |
 | `agentCaptured`, `cacheLooted` | the Firm that lost him or it, and `byFirmId`, which has him (PL-0b) or it (era 15). Whoever is looted gets it without `byFirmId` (D96, era 18), an AI's doing or a person's |
+| `perimeterAlarm` | the Firm whose HQ it is, without `byFirmId` (D98/Q191). Somebody it can see is named by the view, and a partner who breaks the pact by `pactBroken` |
 | `postContested`, `postDeadlocked` | by `firmId` the Firm whose man stands at somebody's post (S06). The site, never the job |
 | `contractContested` | every Firm racing for the job, without `firmIds`: that there is a rival, never which. It reached nobody before PL-0b |
 | `heatChanged` | with intel: every change, with exact `heat` and `delta`. Everybody else: `heatBand`, and only when it is another one (D20, SV-3): a change within the band said that something had just happened there |

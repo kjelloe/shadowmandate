@@ -7,11 +7,12 @@ import { World } from "../server/world.js";
 import { aiDecide } from "../engine/ai_firms.js";
 import { CMD_ABANDON_CONTRACT, CMD_EXIT_AREA, CMD_MOVE, CMD_SURRENDER } from "../engine/commands.js";
 import { AGENT_ABSENT, AGENT_ACTIVE, AGENT_DOWNED, AGENT_HELD, DET_BURNED } from "../engine/state.js";
+import { grantCredential } from "../engine/access.js";
 import { createHq } from "../engine/hq.js";
 import { captureAgent, downAgent } from "../engine/combat.js";
 import { areaFor, CARRY_AREA_ASSET } from "../engine/areas.js";
 import { KIND_COURIER, KIND_DEFEND, KIND_EXTRACTION, KIND_SURVEILLANCE, STAGE_OFFERED, STAGE_RETURN, STAGE_TRAVEL, STAGE_WORK } from "../engine/contracts.js";
-import { districtAt } from "../engine/detection.js";
+import { agentCell, districtAt } from "../engine/detection.js";
 import { RULES, SEATS, makeWorld, placeAgent, quietCell, reachableDestination } from "./helpers.js";
 
 const { patience: PATIENCE, surrender: SURRENDER } = RULES.ai_firms;
@@ -163,7 +164,7 @@ test("Q163, D68: an AI operative gives himself up as people do, at no fixed mome
   const waited = [];
   for (let since = 0; since < 60; since++) {
     const { world, man } = city();
-    world.state.tick += since;
+    world.state.rng.a = since;                              // dice of its own for every one of them
     downAgent(world.state, man(), RULES.detection);
     let ticks = 0, events = [];
     while (man().state === AGENT_DOWNED) { events = world.tick(); ticks++; }
@@ -186,4 +187,67 @@ test("Q163: with somebody else of the Firm on his feet nobody gives himself up",
     assert.notEqual(command?.type, CMD_SURRENDER);
     world.tick();
   }
+});
+
+test("with an empty tent and a board that asks for passes he cannot pay he flies home after a while, and not at once", () => {
+  const after = [];
+  for (let dice = 0; dice < 12; dice++) {
+    const { world, until } = city({ kind: KIND_EXTRACTION, siteId: 0, siteIdB: -1, reservedBy: 0 });
+    placeAgent(world.state, { agentId: 0, firmId: 0, cellX: other.x, cellY: other.y });
+    world.state.sites[0].securityTier = 1;
+    world.state.hqs[0].cacheResources = 0;
+    world.state.offers = [{ firmId: 0, contractIds: [world.state.contractPool[0].id], teaserId: -1 }];
+    world.state.rng.a = dice;
+    const from = world.state.tick, events = until(has("evacStarted"), 9000);
+    assert.ok(!has("contractAccepted")(events) && !has("rejected")(events));
+    after.push(world.state.tick - from);
+  }
+  assert.ok(new Set(after).size >= 10 && Math.max(...after) > 900, after.join());
+});
+
+test("with money for the pass, or with other work on the board, he stays", () => {
+  for (const [tier, cache] of [[1, 500], [0, 0]]) {
+    const { world, until } = city({ kind: KIND_EXTRACTION, siteId: 0, siteIdB: -1, reservedBy: 0 });
+    world.state.sites[0].securityTier = tier;
+    world.state.hqs[0].cacheResources = cache;
+    world.state.offers = [{ firmId: 0, contractIds: [world.state.contractPool[0].id], teaserId: -1 }];
+    assert.ok(!has("evacStarted")(until(has("contractAccepted"), 200)));
+  }
+});
+
+test("what he leaves alone for a while is no reason to fly home: it asks for no pass, or he has one", () => {
+  for (const tier of [0, 1]) {
+    const { world } = city({ kind: KIND_EXTRACTION, siteId: 0, siteIdB: -1, reservedBy: 0 }), [job] = world.state.contractPool;
+    world.state.sites[0].securityTier = tier;
+    if (tier) grantCredential(world.state, 0, tier, "test");
+    world.state.hqs[0].cacheResources = 0;
+    world.state.firms[0].staysAway = [{ siteId: -1, contractId: job.id, untilTick: 1_000_000 }];
+    world.state.offers = [{ firmId: 0, contractIds: [job.id], teaserId: -1 }];
+    const events = [];
+    for (let i = 0; i < 3000; i++) events.push(...world.tick());
+    assert.ok(!has("evacStarted")(events) && !has("contractAccepted")(events));
+  }
+});
+
+test("burned at the door of a site he has to watch, in sight of its camera, he goes away to cool and comes back", () => {
+  const { world, job, man } = city({ kind: KIND_SURVEILLANCE, siteId: 0, siteIdB: -1, stage: STAGE_WORK, acceptedBy: 0, reservedBy: 0, burnsTaken: 2 }), s = world.state;
+  Object.assign(placeAgent(s, { agentId: 0, firmId: 0, cellX: other.x, cellY: other.y }), { contractIds: [job().id], detection: DET_BURNED });
+  s.cameras = [{ id: 0, siteId: 0, cellX: other.x, cellY: other.y, baseFacing: 0, span: 1, dwellTicks: 100, phase: 0, arc: 1, range: 8, disabledUntil: 0 }];
+  let cooled = false, back = false, away = 0;
+  for (let i = 0; i < 9000 && !back; i++) {
+    world.tick();
+    const cell = agentCell(man());
+    if (Math.abs(cell.x - other.x) + Math.abs(cell.y - other.y) > 1) away++;
+    cooled ||= man().detection !== DET_BURNED;
+    back = cooled && man().insideAreaId >= 0 || job()?.stage === STAGE_OFFERED;
+  }
+  assert.ok(away > 0, "he stands there for ever");
+  assert.ok(cooled && back, `cooled ${cooled}, went in or let the job go ${back}`);
+});
+
+test("burned again on the way to a site he has to watch he goes through with it, as with any job", () => {
+  const { world, job, man } = city({ kind: KIND_SURVEILLANCE, siteId: 0, siteIdB: -1, stage: STAGE_WORK, acceptedBy: 0, reservedBy: 0, burnsTaken: 2 });
+  Object.assign(man(), { contractIds: [job().id], detection: DET_BURNED });
+  const order = decide(world);
+  assert.deepEqual([order?.type, order?.cellX, order?.cellY], [CMD_MOVE, other.x, other.y]);
 });

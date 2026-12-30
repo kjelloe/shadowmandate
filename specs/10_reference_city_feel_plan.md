@@ -1239,7 +1239,8 @@ people.** Until he has walked, only work that does not hang on his answer is sta
 | 3e | A figure of about 150 triangles for the crowd (440 now) | page | no | if a measurement on a graphics card or a phone asks for it | Frame time with forty people |
 | 3c | **NV-0 to NV-7** The neon upgrade (D97) | page | no | **built 2026-12-30** | `11_neon_upgrade_plan.md`; the look is pinned anew, 16 pictures |
 | 4 | **SL-1** Honest lines (Q75, Q78); the looter's name leaves the wire (Q180, D96) | engine | `sm-era-18` | **built 2026-12-30** | No one-way pair of street cells over 20 seeds; eight runs of 300 against era 17: never tier 3 in 13 of 2400 worlds against 18, port districts no harder |
-| 4b | **AI-3** AI Firms use the disruptor (Q182, D95), and the other habits by which one can be told from a person (D68; the list is in the private log) | engine | bump | **next** | They stun by the command and limits people have; for each habit a test that a rival cannot tell; S14's reading |
+| 4b | **AI-3** AI Firms use the disruptor (Q182, D95), and most of the habits by which one could be told from a person are gone (D68); the alarm at a tent names no Firm (Q191, D98) | engine | `sm-era-19` | **built 2026-12-30** | Eight runs of 300 against era 18: never tier 3 in 14 of 2400 worlds against 13; captures 14.4 to 13.4 |
+| 4c | **AI-4** A look into the market after one landing in four (Q192, D98); two rules of the AI that read the heat finer than a person sees it | engine | bump | with the next era that touches the AI | S14's reading |
 | 5 | What the playtest asks for: pace (Q173), rounds (Q174), prices, sound | both | bump only if a number of the engine moves | after 2 | 14.3 |
 | 6 | **OP-1** The deploy | owner, with help | no | after 2 and 5 | 12.3 all ticked |
 | 7 | **CE-2** The crowd, the engine's half | engine | bump | after 2, 3 | 8.2 |
@@ -1315,10 +1316,8 @@ wanted on an ordinary screen (3.4) that does not hold.
 | Defend is the one kind of job that got harder in era 16: 5.4 done a world on era 15, 4.6 on 16, 4.7 on 17. The cause is not found | Left until a person feels it |
 | At 24 of 317 sites with a charge to plant a round never leaves | Q175 helps whoever has a disruptor; the rest is Q174 |
 | "Nobody stands still" (FX-1, CE-1) counted going in and out of one compound as moving. On era 16 a man did only that in 10 of 64 cities | Mended in era 17; the check counts entries too (S14) |
-| In one city an AI Firm with an empty tent waits up to 45 minutes, because the jobs on its board need a pass it cannot pay for | AI-3 |
 | People on one pavement walk through each other, and where ten stand their shade adds up to black | CE-2 decides where they walk |
 | With rivals and patrols in every state in one picture 960x540 needs 131 draw calls; the limit is 120 | With the crowd (CE-2) |
-| Whoever is looted can still learn by whom in three other ways | Q191 |
 | City 4711, the default, is the one where a new player's nearest job lies behind four patrols (Q172) | Another `SEED` for the first public city (Q186, D96), chosen on the era that is deployed: those in which the script of a first evening gets home in most runs, then walked by the owner |
 | 19 numbers in `data/` without a reader | With the slice that touches the file, as in 13.7 |
 | Q54, a band for the time to tier 3 | After step 5, when the pace is final |

@@ -21,12 +21,12 @@ import { agentCell, districtAt, heatBandFor, perceivedBy } from "./detection.js"
 import { nearestStandableCell } from "./agents.js";
 import { hqOf, leadAgent, dropIn, activateEvac, extract } from "./hq.js";
 import { acceptContract, KIND_NAMES, requiresCredential, objectiveCellOf, goalCellOf,
-  KIND_DEFEND, STAGE_WORK, STAGE_RETURN, STAGE_DONE, STAGE_FAILED } from "./contracts.js";
+  KIND_DEFEND, KIND_SABOTAGE, KIND_SURVEILLANCE, STAGE_WORK, STAGE_RETURN, STAGE_DONE, STAGE_FAILED } from "./contracts.js";
 import { asSeenBy, isOn, keepsAwayFrom } from "./jobs.js";
 import { loadedFirst } from "./goods.js";
 import { hasCredential, isDisrupted } from "./access.js";
 import {
-  aimedAt, bailQuote, drawRefusal, handsRefusal, itemRefusal, reachRefusal, ITEM_DISRUPTOR, ITEM_SIDEARM,
+  aimedAt, bailQuote, disruptorCharge, drawRefusal, handsRefusal, itemRefusal, reachRefusal, ITEM_DISRUPTOR, ITEM_SIDEARM,
 } from "./combat.js";
 import { raidBy, RAID_INBOUND } from "./raids.js";
 import { abandonedAgents } from "./hq.js";
@@ -163,6 +163,13 @@ export function credentialSourceFor(payloads, need) {
   return out.sort((a, b) => a.cost - b.cost)[0] ?? null;
 }
 
+function needsPassHeCannotPay(state, view, contract, rules) {
+  const need = requiresCredential(contract.kind) ? state.sites.find((x) => x.id === contract.siteId)?.securityTier ?? 0 : 0;
+  if (need <= 0 || hasCredential(state, view.agent.id, need)) return false;
+  const source = credentialSourceFor(rules.payloads, need);
+  return !source || source.cost > view.hq.cacheResources;
+}
+
 // The upgrade a Firm would buy now, or null: the next one its temperament wants, between two
 // jobs, when what it keeps back is left over (Q161). Asked on the way and again at the counter.
 function upgradeWanted({ firm, hq, myContracts }, { wants, keepsBack }, payloads) {
@@ -189,10 +196,31 @@ function marketFor(state, here, rules) {
 }
 
 // How long he looks round before he buys. Nobody is out of a shop again after the same two
-// seconds every time, and whoever watches the door would know him by it (D68). From the dice,
-// not the seed and the tick: those are sent to everybody, who could work it out.
-function hasMadeUpHisMind(state, agent, { counterDecisions }) {
-  return mix32((mix32((state.rng.a ^ state.tick) >>> 0) + agent.id) >>> 0) % counterDecisions === 0;
+// seconds every time, and whoever watches the door would know him by it (D68).
+const hasMadeUpHisMind = (state, agent, { counterDecisions }) => throws(state, FOR_THE_SHOP + agent.id, counterDecisions);
+
+// One throw in `sides`, another for every tick and every purpose. From the city's stream, without
+// moving it: seed and tick are sent to everybody, the stream has the server's own dice in it (S11).
+const FOR_AN_ORDER = 0, FOR_THE_SHOP = 100, FOR_GIVING_UP = 200, FOR_A_PATROL = 300, FOR_GOING_HOME = 400;
+function throws(state, purpose, sides) {
+  const { a, b, c, d } = state.rng;
+  return [a, b, c, d, purpose].reduce((h, word) => mix32((h ^ word) >>> 0), mix32(state.tick)) % sides === 0;
+}
+
+// The patrol he puts out with the disruptor, or null (Q182): one within reach that has a part in it
+// when he is seen, or that keeps him from planting his charge (windowOpen, S06). He goes after none, and
+// waits for no refill. Now and then he lets it be, as people do.
+function patrolInTheWay(state, agent, job, rules) {
+  if (disruptorCharge(state, agent, rules.combat).charges === 0) return null;
+  const { patrolWindow } = rules.contracts;
+  const site = job?.kind === KIND_SABOTAGE && job.stage === STAGE_WORK ? state.sites.find((s) => s.id === job.siteId) : null;
+  const plants = !!site && patrolWindow.enabled && arrivedAt(agentCell(agent), { x: site.cellX, y: site.cellY });
+  if (agent.detection === DET_UNSEEN && !plants) return null;
+  const patrol = state.patrols.find((p) => !isDisrupted(p, state.tick)
+    && (agent.detection !== DET_UNSEEN || Math.abs(p.x - site.cellX) + Math.abs(p.y - site.cellY) <= patrolWindow.radius)
+    && reachRefusal(state, agent, ITEM_DISRUPTOR, { x: p.x, y: p.y, victim: null }, rules.combat) === null);
+  if (!patrol || (agent.drawn !== ITEM_DISRUPTOR + 1 && !throws(state, FOR_A_PATROL + agent.id, rules.ai_firms.disruptor.oneIn))) return null;
+  return { patrol, plants };
 }
 
 export function personalityOf(rules, idx) {
@@ -203,19 +231,19 @@ export function personalityOf(rules, idx) {
 // server. Once, while nobody plays: whoever is an AI's never changes under way. No
 // player sees a refusal. The tick may be past 0: a city begun again keeps its season's
 // day (S10).
-export function seatFirms(state, { names, ai }) {
+export function seatFirms(state, { names, ai, dice }) {
   if (state.firms.some((f) => f.isAi || f.nameId >= 0 || f.state !== FIRM_UNDEPLOYED)) {
     return "seated";
   }
   if (names.length !== state.firms.length) return "misfit";
   if (ai.some((a) => !state.firms[a.firmId])) return "misfit";
   for (const firm of state.firms) firm.nameId = names[firm.id];
+  ["a", "b", "c", "d"].forEach((word, i) => { state.rng[word] = (state.rng[word] ^ dice[i]) >>> 0; });
   for (const seat of ai) {
     const firm = state.firms[seat.firmId];
     firm.isAi = 1;
     firm.aiPersonality = seat.personality;
     firm.aiNextDeployTick = seat.deployTick;
-    firm.aiOffset = seat.offset;
   }
   return null;
 }
@@ -328,7 +356,9 @@ export function scoreContract(state, view, contract, personality, rules, agent =
   // baseSpeed units per tick.
   const ticksPerCell = Math.max(1, Math.trunc(256 / Math.max(1, rules?.agents?.baseSpeed ?? 9)));
   const workCells = Math.trunc(workTicksFor(spec) / ticksPerCell);
-  const heat = state.districts[contract.districtId]?.heat ?? 0;
+  // By the band, as a person is shown it (D20): the heat at which it begins.
+  const { fuzzBands } = rules.detection.heat;
+  const heat = [0, ...fuzzBands][heatBandFor(state.districts[contract.districtId]?.heat ?? 0, rules.detection)];
   const risk = 1 + distance + workCells + (heat * personality.riskWeight) / 32;
   // The badge's price comes straight off the payout: a 120 pass on a 150
   // contract makes it nearly worthless, which is the truth.
@@ -437,7 +467,10 @@ export function aiDecide(state, firmId, rules) {
   // ── Out of action ──
   if (agent.state === AGENT_DOWNED) {
     // Nobody else of the Firm is on his feet, or he would be the one who is played.
-    const givesUp = agent.downTicks >= waitsLying(state, agent, rules);
+    // At no fixed moment, and now and then not at all before his two minutes end: if only people did it,
+    // everybody who saw it would know one (D68).
+    const { minTicks, oneIn } = rules.ai_firms.surrender;
+    const givesUp = agent.downTicks >= minTicks && throws(state, FOR_GIVING_UP + agent.id, oneIn);
     debug(givesUp ? "surrenders" : "agent_downed");
     return { command: givesUp ? { type: 49, agentId: agent.id } : null, telemetry };
   }
@@ -462,6 +495,7 @@ export function aiDecide(state, firmId, rules) {
           // live run had a firm sitting in the safehouse spamming a buy it
           // could no longer pay for, for ten thousand ticks.
           if ((view.hq?.cacheResources | 0) >= (source.cost | 0)) {
+            if (!hasMadeUpHisMind(state, agent, rules.ai_firms.market)) return { command: null, telemetry };
             debug("buying_credential", { tier: need, cost: source.cost });
             return { command: source.cmd === 36
               ? { type: 36, agentId: agent.id, optionIdx: source.idx }
@@ -514,6 +548,11 @@ export function aiDecide(state, firmId, rules) {
       return { command: useFromHand(state, agent, ITEM_SIDEARM, threat, rules), telemetry };
     }
     if (agent.handsOn >= 0) return { command: null, telemetry };             // Q77: he stands still for it
+    const inTheWay = patrolInTheWay(state, agent, view.myContracts[0], rules);
+    if (inTheWay) {
+      debug(inTheWay.plants ? "stuns_at_site" : "stuns_on_way", { patrolId: inTheWay.patrol.id });
+      return { command: useFromHand(state, agent, ITEM_DISRUPTOR, inTheWay.patrol, rules), telemetry };
+    }
     const onErrand = agent.drawn === ITEM_DISRUPTOR + 1
       && firm.state !== FIRM_EVACUATING && (agent.contractIds ?? []).length === 0
       && wantsPassFor(state, view, rules);
@@ -931,7 +970,9 @@ export function aiDecide(state, firmId, rules) {
   const { hides, givesUp } = rules.ai_firms.burned;
   // Burned more often than that on ONE job, something sees him every time he comes: he goes
   // through with it. In a locked-down district he would stay burned, so there he gives it up.
-  const pressesOn = job && job.burnsTaken > hides && !locked;
+  // Nobody watches a site from its door while he is burned (below): waiting there, in sight of its camera, he never cooled.
+  const place = job?.kind === KIND_SURVEILLANCE && job.stage === STAGE_WORK ? goalCellOf(state, job, firmId) : null;
+  const pressesOn = job && job.burnsTaken > hides && !locked && !(place && arrivedAt(cell, place));
   const abandons = (reason) => {
     debug(reason, { contractId: job.id });
     return { command: { type: 41, agentId: agent.id, contractId: job.id }, telemetry };
@@ -1123,6 +1164,15 @@ export function aiDecide(state, firmId, rules) {
     }
     if (best) return { command: { type: 40, agentId: agent.id, contractId: best.id }, telemetry }; // ACCEPT_CONTRACT
     debug("board_unscorable");
+    // Work on the board and none of it for him, mostly for want of a pass he cannot pay: after a while he
+    // flies home, as a person does, and tries his luck from another landing.
+    if (view.hq && view.offered.some((c) => needsPassHeCannotPay(state, view, c, rules))
+      && throws(state, FOR_GOING_HOME + firmId, rules.ai_firms.patience.boardOneIn)) {
+      const home = { x: view.hq.cellX, y: view.hq.cellY };
+      debug("gives_up_board");
+      if (arrivedAt(from, home)) return { command: { type: 11, firmId }, telemetry };   // ACTIVATE_EVAC
+      if (reachable(state, from, home)) return { command: { type: 20, agentId: agent.id, cellX: home.x, cellY: home.y }, telemetry };
+    }
   }
 
   // ── Aggressive temperaments raid a visible rival HQ when work is thin ──
@@ -1146,15 +1196,6 @@ export function aiDecide(state, firmId, rules) {
 function doorIsClear(state, hq, rules) {
   return (state.districts[districtAt(state, hq.cellX, hq.cellY)]?.heat ?? 0) < rules.detection.arrest.burnedAtHeat
     && state.patrols.every((p) => Math.abs(p.x - hq.cellX) + Math.abs(p.y - hq.cellY) >= rules.hq.dropZoneMinClearRadius);
-}
-
-// How long he lies there before he gives himself up. People do it when they like, so an AI Firm does
-// it too, at no fixed moment: if only people did, everybody who saw it would know one (D68).
-// Now and then he waits for his two minutes to end.
-function waitsLying(state, agent, rules) {
-  const { minTicks, maxTicks } = rules.ai_firms.surrender;
-  const since = state.tick - agent.downTicks;
-  return minTicks + (mix32((mix32((state.worldSeed ^ since) >>> 0) + agent.id) >>> 0) % (maxTicks - minTicks + 1));
 }
 
 // Where somebody who is burned goes to cool down, or null when he is there or on his way: no
@@ -1194,8 +1235,8 @@ function reachable(state, here, target) {
   return findPath(state.map, here.x, here.y, target.x, target.y).length > 0;
 }
 
-// The scheduler: staggered so the AI never costs a whole tick at once, and so
-// two Firms never move in lockstep.
+// The scheduler: each Firm decides once in `decisionCadence` ticks on the whole, at no beat, or
+// whoever watched it walk could tell it by the beat (D68).
 //
 // RETURNS THE EVENTS IT CAUSED. Each apply() starts a fresh event list, so a
 // caller that only reads the state afterwards sees the LAST command's events
@@ -1209,7 +1250,7 @@ export function stepAiFirms(state, rules, applyFn) {
   const cadence = rules.ai_firms.decisionCadence ?? 10;
   for (const firm of state.firms) {
     if (!firm.isAi) continue;
-    if ((next.tick + firm.aiOffset) % cadence !== 0) continue;
+    if (!throws(next, FOR_AN_ORDER + firm.id, cadence)) continue;
     const { command, telemetry } = aiDecide(next, firm.id, rules);
     for (const t of telemetry) events.push(t);
     if (!command) continue;

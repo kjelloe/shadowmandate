@@ -29,7 +29,7 @@ import { steady as steadyClock } from "./clock.js";
 import { Ground } from "./ground.js";
 import { homeward } from "./homeward.js";
 import { issueIdentity } from "./identity.js";
-import { drawLandings, drawSeating, seatSecret as newSeatSecret } from "./seating.js";
+import { drawDice, drawLandings, drawSeating, seatSecret as newSeatSecret } from "./seating.js";
 
 // The next season's city, derived from this one. Deterministic on purpose: a
 // world is meant to be reproducible from its config, and a random seed here
@@ -224,12 +224,12 @@ export class World {
       taken: Object.keys(this.ledger?.keptIn(this.id) ?? {}).map(Number) });
     const starts = (recorded?.starts ?? 0) + 1;
     this.ledger?.recordSeating(this.id, { ...seating, starts });
-    const { personalities, deployment, decisionCadence } = this.rules.ai_firms;
+    const { personalities, deployment } = this.rules.ai_firms;
     const landings = drawLandings({ ...draw, start: starts, count: seating.ai.length,
-      withinTicks: deployment.minGapTicks, cadence: decisionCadence });
-    const command = { type: CMD_SEAT_FIRMS, names: seating.names,
+      withinTicks: deployment.minGapTicks });
+    const command = { type: CMD_SEAT_FIRMS, names: seating.names, dice: drawDice({ ...draw, start: starts }),
       ai: seating.ai.map((firmId, i) => ({ firmId, personality: i % personalities.length,
-        deployTick: this.state.tick + landings[i].deployTick, offset: landings[i].offset })) };
+        deployTick: this.state.tick + landings[i] })) };
     this.state = apply(this.state, command);
     if (this.state.events.length) throw new Error(`world ${this.id} cannot be seated: ${this.state.events[0].reason}`);
     this.commandLog.push(command);
@@ -868,8 +868,8 @@ export class World {
     if (event.type === "contractLost") { const { toFirmId, ...rest } = event; return rest; }
     // By whom, only an AI Firm can be (engine/raids.js), so it is not said (D68).
     if (RAID_EVENTS.includes(event.type)) { const { byFirmId, ...rest } = event; return rest; }
-    // By whom he is not told (D96); the looter is, or his page would not know that it was he.
-    if (event.type === "cacheLooted" && event.firmId === firmId) { const { byFirmId, ...rest } = event; return rest; }
+    // By whom he is not told (D96, D98); the looter is, or his page would not know that it was he.
+    if (["cacheLooted", "perimeterAlarm"].includes(event.type) && event.firmId === firmId) { const { byFirmId, ...rest } = event; return rest; }
     if (event.type !== "heatChanged") return event;
     if (hasHeatIntel(this.state, this.state.firms[firmId], event.districtId)) return event;
     // Within its band it says nothing, or he would know that something has just happened there.

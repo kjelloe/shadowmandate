@@ -87,8 +87,7 @@ function populatedWorld() {
   Object.assign(s.contractPool[1], { contested: 1, acceptedBy: 1, stage: 1, runs: [{ ...newRun(s.contractPool[1], 1), breachTicks: 13, timesTaken: 2 }] });
   s.firms[0].fightUntil = 88;
   s.firms[0].shieldUntil = 99;
-  // Q106: a name before anybody plays the Firm, and an offset that is not its number.
-  s.firms[0].aiOffset = 6;
+  // Q106: a name before anybody plays the Firm.
   s.firms[9].nameId = 11;
   const areaErr = enterArea(s, insider, RULES.areas);
   if (areaErr) throw new Error(`fixture enterArea failed: ${areaErr}`);
@@ -126,8 +125,8 @@ test("the populated world actually populates — otherwise this file proves noth
     "nobody has his hands on anybody, or no Firm has an upgrade — the era-14 fields go uncompared at their defaults");
   assert.ok(s.streetAttacks > 0 && s.firms.some((f) => f.protectedUntil > 0 && f.shieldUntil > 0 && f.graceTicks > 0 && f.fightUntil > 0),
     "no Firm is shielded or fighting — protectedUntil, shieldUntil, graceTicks and fightUntil go uncompared at their defaults");
-  assert.ok(s.firms.some((f) => f.nameId >= 0 && f.state === 0 && !f.isAi) && s.firms.some((f) => f.isAi && f.aiOffset !== f.id),
-    "no named Firm that nobody plays, or no offset of its own — both writers go uncompared");
+  assert.ok(s.firms.some((f) => f.nameId >= 0 && f.state === 0 && !f.isAi),
+    "no named Firm that nobody plays — its writer goes uncompared");
   const marked = (r) => r.breachTicks > 0 && r.timesTaken > 0;
   assert.ok(s.firms.some((f) => f.staysAway.length > 1) && s.contractPool.some(marked) && s.contractPool.some((c) => c.runs.some(marked)),
     "no Firm keeps away from anything, or no post is contested — the era-15 fields go uncompared at their defaults");

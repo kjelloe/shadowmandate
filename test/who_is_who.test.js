@@ -123,11 +123,11 @@ test("Q106: seating is one command, taken once, and a replay needs nothing but t
 
 test("Q106: two worlds that differ only in who is who do not hash alike", () => {
   const s = makeWorld({ size: 48 });
-  const seated = (more) => apply(s, { type: CMD_SEAT_FIRMS, names: NAMES,
-    ai: [{ firmId: 5, personality: 1, deployTick: 90, offset: 4 }], ...more });
+  const seated = (more) => apply(s, { type: CMD_SEAT_FIRMS, names: NAMES, dice: [1, 2, 3, 4],
+    ai: [{ firmId: 5, personality: 1, deployTick: 90 }], ...more });
   const hashes = [seated({}), seated({ names: [1, 0, ...NAMES.slice(2)] }),
-    seated({ ai: [{ firmId: 5, personality: 1, deployTick: 90, offset: 3 }] }),
-    seated({ ai: [{ firmId: 6, personality: 1, deployTick: 90, offset: 4 }] })];
+    seated({ dice: [1, 2, 3, 5] }),
+    seated({ ai: [{ firmId: 6, personality: 1, deployTick: 90 }] })];
   assert.equal(new Set(hashes.map(hashState)).size, 4);
   for (const state of hashes) assert.equal(hashState(state), hashStateLocal(state));
 });
@@ -331,27 +331,4 @@ test("D96, Q180: whoever is looted is sent the sum and not by whom, an AI Firm o
     assert.deepEqual(world.eventFor({ ...looted, byFirmId }, 5), looted);
     assert.deepEqual(world.eventFor({ ...looted, byFirmId }, byFirmId), { ...looted, byFirmId });
   }
-});
-
-test("Q106: the tick an AI Firm acts on is not its number", () => {
-  const phases = new Set(), other = [];
-  for (const secret of secrets(12)) {
-    const world = new World({ id: "w", seed: 4711, size: 48, rules: RULES, ledger: null, seatSecret: secret });
-    world.start = () => {};
-    world.seat(world.freeFirm().id, () => {});
-    const cadence = RULES.ai_firms.decisionCadence;
-    const seen = new Set();
-    for (const f of world.state.firms.filter((x) => x.isAi)) { f.aiNextDeployTick = 0; seen.add(f.id); }
-    for (let i = 0; i < cadence * 2 && seen.size; i++) {
-      const { tick } = world.state;
-      for (const e of world.tick()) {
-        if (e.type !== "firmDeployed" || !seen.delete(e.firmId)) continue;
-        const phase = tick % cadence;
-        phases.add(phase);
-        if ((phase + e.firmId) % cadence !== 0) other.push(e.firmId);
-      }
-    }
-  }
-  assert.ok(phases.size >= 7, [...phases].join());
-  assert.ok(other.length >= 20, `${other.length} of 36`);
 });

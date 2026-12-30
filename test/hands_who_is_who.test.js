@@ -25,7 +25,7 @@ function sent(ai, meanwhile) {
   const world = new World({ id: "w", seed: 4711, size: 64, rules: RULES, ledger: null, now: () => 1_000_000, ...SEATS(1, { ai }) });
   world.start = () => {};
   Object.assign(world.state, { patrols: [], cameras: [], civilians: [] });
-  world.state.firms.forEach((f) => { f.aiNextDeployTick = 1e9; f.aiOffset = 0; });
+  world.state.firms.forEach((f) => { f.aiNextDeployTick = 1e9; });
   const got = [];
   for (const id of [VICTIM, LOOKS_ON]) world.seat(id, (m) => got.push([id, m]));
   placeAgent(world.state, { agentId: 0, firmId: VICTIM, cellX: x, cellY: y });

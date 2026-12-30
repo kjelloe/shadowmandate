@@ -17,7 +17,7 @@ import { CMD_ADVANCE_TICK, CMD_USE_ITEM, CMD_DROP_IN } from "../engine/commands.
 import { AGENT_ACTIVE, AGENT_DOWNED, AGENT_ABSENT, AGENT_HELD } from "../engine/state.js";
 import { ITEM_SUPPRESSOR, ITEM_DISRUPTOR, ITEM_SIDEARM } from "../engine/combat.js";
 import { findDropZones } from "../engine/citygen.js";
-import { makeWorld, placeAgent, runTicks, centralDropZone, RULES } from "./helpers.js";
+import { DECIDES_NOW, makeWorld, placeAgent, runTicks, centralDropZone, RULES } from "./helpers.js";
 
 const BLOCK = 4, WATER = 10;
 const walkable = (s, x, y) => ![undefined, BLOCK, WATER].includes(s.map.cells[y * s.size + x]);
@@ -185,7 +185,7 @@ test("your own remaining ticks are in the view; a rival's never are", () => {
 // The badge errand is the AI's only use of an item, and it is off by default,
 // so the ordinary rejection probe never exercises it. Switched on here.
 function mugger({ blocked }) {
-  const rules = structuredClone(RULES);
+  const rules = structuredClone(DECIDES_NOW);
   rules.security.access.aiSeeksCredentials = 1;
   const s = makeWorld();
   s.rules = rules;
@@ -209,7 +209,7 @@ test("the AI obeys the same line and the same cadence, without a single refusal"
   const drew = stepAiFirms(open.w, open.rules, apply);
   assert.ok(drew.events.some((e) => e.type === "weaponDrawn"), "the AI used an item it never drew");
   const ready = copyState(drew.state);
-  ready.tick += open.rules.ai_firms.decisionCadence;
+  ready.tick += open.rules.combat.hand.drawTicks;
   const shot = stepAiFirms(ready, open.rules, apply);
   assert.ok(shot.events.some((e) => e.type === "sensorDisrupted"), "the AI never took the clear shot");
 

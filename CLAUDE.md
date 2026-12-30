@@ -4,15 +4,15 @@ Drop-in/drop-out covert-ops game. Sibling of Fireline Command
 (`~/GIT/firepower` — the fork source, never modified from here).
 
 **Status (2026-12-29): M0–M6 and M8 complete, M7 done but for the deploy (7e) and native GPU perf (7f),
-which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1635 green, era
-`sm-era-18`**, plus four browser gates (`smoke`, `ui`, `mobile`, `gallery`). **What is next, in which order,
+which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1653 green, era
+`sm-era-19`**, plus four browser gates (`smoke`, `ui`, `mobile`, `gallery`). **What is next, in which order,
 and what a public server still needs: `specs/10`, section 14 (the plan) and 12.3 (the deploy).** What was built when, and why: `dev-log.md`;
 which ruling is which: `specs/01` (D1–D98).
 
 **All battery baselines before era 12 are void.** The last battery ran on era 3; `0006-pacing` was withdrawn
-(D90), and the same instrument ran here for eras 12 to 18, several runs of 300 (HS-1, S14). The 36% that never
-reached tier 3 is 0.5% on era 18 (0.75% on 17, 0.8% on 16, 1.9% on 15) and **ruled acceptable** (D90): it holds nothing up.
-**Ruled and not built**: Q182 (AI Firms use the disruptor), AI-3 in `specs/10`, 14.1. Q54 (the band for D19's time unit) is open;
+(D90), and the same instrument ran here for eras 12 to 19, several runs of 300 (HS-1, S14). The 36% that never
+reached tier 3 is 0.6% on era 19 (0.5% on 18, 0.75% on 17, 0.8% on 16, 1.9% on 15) and **ruled acceptable** (D90): it holds nothing up.
+**Ruled and not built**: Q192 (a look into a market after some landings), D98, with the next era that touches the AI. Q54 (the band for D19's time unit) is open;
 `unlockCompletions` stays untouched until then, and D42 stands: no reward is cut for being popular.
 
 ## The eras
@@ -37,6 +37,7 @@ players, not only to baselines.
 | `sm-era-16` | CE-1: D75 (Q62), D77 (Q80) | The street at a person's pace: patrols and passers-by walk in 256ths, all speeds in `data/pace.json`; rounds without gaps; a patrol has half its sight behind its back; called out it goes by the streets; put out it stands (S02, S03) |
 | `sm-era-17` | AI-2: D91 (Q161), D94 (Q175), D95 (Q181, Q183) | AI Firms buy upgrades between two jobs, by a person's order, out of the cache; kept over an era in `carried.ai`; a stunned patrol does not keep a charge from being planted; the disruptor holds three charges, all back in 120 s (`no_charge`); in sight and out of it are counted apart, so a glimpse does not burn and nobody cools while watched; an AI no longer goes in and out of a compound for ever with old goods (S03, S04, S06, S07, S10) |
 | `sm-era-18` | SL-1: D75 (Q75, Q78) | Honest lines: a line between two cells is clear both ways or not at all, and sight and shots cross water (S03, S04). With it, without needing an era: whoever is looted is not sent by whom (D96, Q180, S11) |
+| `sm-era-19` | AI-3: D95 (Q182), D68, D98 (Q191) | AI Firms put a patrol out now and then, with a person's charges and reach; they act at no beat, by dice the server puts into the city (`seatFirms.dice`; `aiOffset` is gone); a board of passes they cannot pay for sends them home; burned at the door of a site to watch they walk away to cool; the alarm at a tent does not say who is there (S05, S07, S11) |
 
 ## Where a rule lives (one home each; ask there, restate it nowhere)
 
@@ -402,7 +403,7 @@ is undeclared. A missed mirror field silently invalidates every future battery.
 - **Check a number was ever COMPUTED before calling it mis-chosen (D69).** D53 priced pay per WORK-tick; courier has none, so it was
   skipped in SILENCE and its stale 69 read as a balance problem. A documented intention is not evidence of execution.
 - **Ask what the harness never does (D69).** A world-day never extracts through a ledger, so it is blind to every cost paid at a
-  session boundary. AI Firms never shoot first, never meet two alike, never carry a disruptor.
+  session boundary. AI Firms never shoot first, never meet two alike.
 - **Balance attractiveness with OPPOSITION, not price (D42).** Extraction read 1.43x over-chosen; with the opposition built it read
   1.03x, its pay never touched. A cut made early has to be undone later.
 - **Every hash-inert collection must be POPULATED in `test/fixture_populated.test.js`.** An empty one writes no bytes, so the twin
@@ -450,7 +451,7 @@ what) · `admit`, `socket`, `session`, `population` (seats, tabs, the band) ·
 `clock`, `one_server`, `hostile` (SV-3) · `copies`, `requests`, `preflight`, `deploy` (OP-1a) · `keyboard` (CF-9, CF-10) · `upgrades`,
 `hands`, `aim_by_name`, `engage`, `debts`, `page_era14` (era 14) · `kept_upgrades` (SV-4) · `hands_who_is_who` (D68 with a man on the ground),
 `rulings_era14` · `nobody_stands_still`, `ai_lets_go`, `refusals_say_no_more` (era 15) · `street_pace` (era 16: pace, rounds, a patrol's back, how it is drawn) · `page_cf11`, `page_cf12`, `page_cf13`, `page_cf15`, `page_nv7`, `crowd` (passers-by as instances), `marks_win` (every mark against every ground), `wet_ground`, `glow_pass`, `neon`, `moments`, `mist` (D97), `gates` (the harness of `ui` and `mobile`) · `docs_current` (ruling ranges and eras in the documents)
-· `ai_upgrades` (era 17: AI Firms at the market, what a rival could notice, `carried.ai`; a stunned patrol and a charge), `disruptor_charge`, `sight_count` (S03: in sight and out of it) · `honest_lines` (era 18: lines clear both ways, water, the page's mark against the shot).
+· `ai_upgrades` (era 17: AI Firms at the market, what a rival could notice, `carried.ai`; a stunned patrol and a charge), `disruptor_charge`, `sight_count` (S03: in sight and out of it) · `honest_lines` (era 18: lines clear both ways, water, the page's mark against the shot) · `ai_disruptor`, `ai_habits` (era 19).
 
 ## Workflow
 

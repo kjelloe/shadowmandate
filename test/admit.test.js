@@ -32,7 +32,7 @@ test("the pump's own commands are refused from a seat", () => {
   // A seat that could send its own disconnect would buy 120 seconds of grace.
   for (const raw of [{ type: CMD_ADVANCE_TICK }, { type: CMD_DORMANCY_TICK, elapsedMs: 259_200_000 },
     { type: CMD_DISCONNECT, firmId: seat }, { type: CMD_RECONNECT, firmId: seat },
-    { type: CMD_SEAT_FIRMS, names: [0], ai: [] }, { type: CMD_RESUME }, { type: CMD_FALL_ASLEEP }]) {
+    { type: CMD_SEAT_FIRMS, names: [0], ai: [], dice: [1, 2, 3, 4] }, { type: CMD_RESUME }, { type: CMD_FALL_ASLEEP }]) {
     assert.ok(validate(raw), "the forged frame must be WELL-FORMED, or this tests nothing");
     assert.deepEqual(admitCommand(raw, seat, world, store), { error: "server_only" });
   }

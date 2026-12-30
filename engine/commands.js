@@ -75,7 +75,7 @@ export const CMD_FALL_ASLEEP = 65;
 
 const INT = (v) => Number.isInteger(v);
 const MAYBE = (v) => v === undefined || INT(v);
-const isAiSeat = (a) => INT(a?.firmId) && INT(a.personality) && INT(a.deployTick) && INT(a.offset);
+const isAiSeat = (a) => INT(a?.firmId) && INT(a.personality) && INT(a.deployTick);
 
 // Validation is an allowlist: an unknown type or a malformed field is rejected
 // before the reducer sees it. Server-side frames are validated again at the
@@ -144,7 +144,8 @@ export function validate(command) {
         && INT(command.choice) && command.choice >= 0 && command.choice <= 2;
     case CMD_SEAT_FIRMS:
       return Array.isArray(command.names) && command.names.every(INT)
-        && Array.isArray(command.ai) && command.ai.every(isAiSeat);
+        && Array.isArray(command.ai) && command.ai.every(isAiSeat)
+        && Array.isArray(command.dice) && command.dice.length === 4 && command.dice.every(INT);
     case CMD_DORMANCY_TICK:
       // Note the bound: a 28-day season is ~2.4e9 ms, past i32. Validate as a
       // safe integer, never by narrowing.
