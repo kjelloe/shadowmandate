@@ -1,6 +1,6 @@
 # 10 — Plan: a street worth walking down
 
-*Change plan, 2026-12-25, **ruled and partly built**. The rulings are D75–D99; where one of them and this
+*Change plan, 2026-12-25, **ruled and partly built**. The rulings are D75–D100; where one of them and this
 text differ, the ruling holds. **Built:** CF-0 to CF-16, CE-1, SL-1, AI-2, AI-3, WH-0, WH-1, the street guard WH-1b to WH-1f and WH-3a, and the look of `11` and `12`.
 **Not built:** AI-4, CE-2, CE-3, WH-2, WH-3, WH-4. **The current plan is section 14.**  Sections 1 to 7 are the plan as written, with the
 numbers of the day before the first slice; **section 8.4 says what was built instead, and section 12 has the
@@ -1236,9 +1236,10 @@ people.** What could be built without his answer is built. What is built, with i
 
 | Step | Slice | Who | Era | Starts | Done when |
 |---|---|---|---|---|---|
-| 1 | **A fifth audit**, of eras 17 to 19 and of the new look, by two who built none of it | audit | — | **running** | Every finding reproduced; faults of the page repaired at once, faults of the engine collected for step 3 |
+| 1 | **A fifth audit**, of eras 17 to 19 and of the new look, by two who built none of it | audit | — | engine **done 2026-12-30**, page **running** | Every finding reproduced; faults of the page repaired at once |
+| 1b | **RL-2** A full city: at most four men to a Firm (Q196, D100), five jobs for everybody who is there (D18), a building ends the count towards a burn (Q197); AI-4 and what else the audit found | engine | `sm-era-20` | **running**, ahead of the playtest: a public server must not start without it | 14.4; a city awake for 28 hours in which everybody can land |
 | 2 | **The playtest** | owner | — | **now**: nothing stands before it | 14.3 |
-| 3 | **What the playtest and the audit ask for**, in one era: pace (Q173), rounds (Q174), prices, and AI-4 | engine, page | one bump | after 1 and 2 | 14.4 |
+| 3 | **What the playtest asks for**, in one era: pace (Q173), rounds (Q174), prices | engine, page | one bump | after 1b and 2 | 14.4 |
 | 4 | **The first public city** (Q186): the script of a first evening in many cities on the era of step 3 | engine | no | after 3 | Home with pay in most runs; walked by the owner |
 | 5 | **OP-1** The deploy | owner, with help | no | after 3 and 4 | 12.3 all ticked; a small evening with friends |
 | 6 | **CE-2** The crowd, the engine's half | engine | bump | after 2; before 5 if he finds the street empty | 14.5 |
@@ -1281,13 +1282,13 @@ Half an hour, better with a second person, on the newest version; with sound; be
 | 5, 6 | The next slice of the page |
 | 7, 8 | Prices in `data/`, levels in the tokens |
 
-### 14.4 The era of step 3
+### 14.4 The eras of steps 1b and 3
 
-One era, its parts separable, a reading for each and one for the whole (eight runs of 300, fixed beforehand, against era 19):
+Parts separable, a reading for the whole of each era (eight runs of 300, fixed beforehand). Points 1 to 3 are step 1b, against era 19; point 4 is step 3:
 
 1. **AI-4**: one landing in four of an AI Firm begins with a look into the nearest market (Q192, D98). Measured roughly: 0.4 ± 0.3 minutes later at tier 2.
 2. **Heat by the band a person sees** in the two rules that still read the number: when to break off at a hot post, and when to pay bail. Measured roughly: 1.4 to 1.1 bails a world, nothing else beyond chance.
-3. What the audit finds in the engine.
+3. **A full city.** After four to ten hours awake every one of the 64 places was taken by men in custody, and whoever landed then had an HQ and no operative, for the rest of the season. It was so before era 16. A Firm has four men at most. Rescues no longer eat the jobs of the pool, the pool is filled for the tiers that are there, and an AI Firm with an empty board goes home. **New in the readings: a city awake for 28 hours**, since 100 minutes never showed it. The smaller findings go with it (`dev-log.md`).
 4. The pace and the rounds, as he answers. The rate at which AI Firms stun is set by what people do (Q193).
 
 ### 14.5 CE-2, the engine's half

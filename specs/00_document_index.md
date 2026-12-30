@@ -227,6 +227,7 @@ but for the deploy, the street plan (`10`) mostly built on the client's side; er
 | D97 | The neon upgrade (Q187–Q190) | Half as strong as the painting, new limits of colour, damp nights, an overcast day, own glyphs and Firm names; the owner sees the pictures after NV-3 before the look is pinned |
 | D98 | After eras 18 and 19 (Q191–Q193) | The alarm names no Firm: era 19. A look into the market after one AI landing in four: next era of the AI. The rate of the disruptor stays until the playtest |
 | D99 | Drawn detail (Q194, Q195) | Relief on roofs and walls approved; an upright phone starts at 2.5 cells; tall things in yards only |
+| D100 | After the fifth audit (Q196, Q197) | At most four men to a Firm, the longest held is let go; a building ends the count towards a burn. With `sm-era-20` |
 
 **Open owner questions:** Q173 (the pace) and Q174 (four patrols on one round), both for the playtest; Q54 (a band for time to tier 3) after the playtest. **No battery has been run since era 3**; the one
 for era 12 was withdrawn (D90), and local runs of the same instrument stand in for it (`systems/S14`).
