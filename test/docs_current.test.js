@@ -35,3 +35,12 @@ test("the three documents that count the suite and name the era agree with each 
   assert.match(read("specs/00_document_index.md").slice(0, 900), new RegExp(`\`${version}\``));
   assert.match(read("plan-implementation-order.md").slice(0, 1200), new RegExp(`era \`${version}\``));
 });
+
+test("the plan names no slice as not built that its own list has as built, and ends with the last ruling", () => {
+  const plan = read("specs/10_reference_city_feel_plan.md"), head = plan.slice(0, 1500);
+  assert.equal(Number(head.match(/rulings are D75–D(\d+)/)[1]), last);
+  const open = head.match(/\*\*Not built:\*\* ([^.]+)\./)[1].split(", ");
+  assert.ok(open.length > 0);
+  const built = plan.slice(plan.indexOf("### 12.1"), plan.indexOf("### 12.2"));
+  for (const slice of open) assert.ok(!built.includes(`| **${slice}** |`), slice);
+});

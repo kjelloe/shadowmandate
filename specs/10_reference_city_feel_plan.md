@@ -1,8 +1,8 @@
 # 10 — Plan: a street worth walking down
 
-*Change plan, 2026-12-25, **ruled and partly built**. The rulings are D75–D94; where one of them and this
-text differ, the ruling holds. **Built:** CF-0 to CF-12, CE-1, WH-0, WH-1, the street guard WH-1b to WH-1f and WH-3a.
-**Not built:** CE-2, CE-3, SL-1, WH-2, WH-3, WH-4. **The current plan is section 14.**  Sections 1 to 7 are the plan as written, with the
+*Change plan, 2026-12-25, **ruled and partly built**. The rulings are D75–D99; where one of them and this
+text differ, the ruling holds. **Built:** CF-0 to CF-16, CE-1, SL-1, AI-2, AI-3, WH-0, WH-1, the street guard WH-1b to WH-1f and WH-3a, and the look of `11` and `12`.
+**Not built:** AI-4, CE-2, CE-3, WH-2, WH-3, WH-4. **The current plan is section 14.**  Sections 1 to 7 are the plan as written, with the
 numbers of the day before the first slice; **section 8.4 says what was built instead, and section 12 has the
 rest: what was built since, the order of what is left, and the list before a public deploy.** Follows
 `09_reference_squad_city_lessons.md`, which compared the whole game; this one covers the feel of the
@@ -1041,8 +1041,15 @@ here only the subjects are named). Sizes are S, M, L relative to the slices alre
 | **FX-1** | Nobody stands still for good: the twelve rules of 13.2 (D92, D91 on Q160). 64 cities of 100 minutes with no Firm still for 20 and nobody bailed more than twice on one job; the reading of 300 cities in S14 | `b39482a` | 2026-12-29 | `sm-era-15` |
 | **CE-1** | The street at a person's pace, rounds without gaps, a patrol that has a back and shows which way it looks (3.2, Q62, Q80). Era 16; AI Firms are caught a fifth less often and do otherwise as before | `ca8b402` | 2026-12-29 | `sm-era-16` |
 | **CF-12** | Messages that keep clear of the operative in a low window, prices and pay in columns, what is missing for a purchase, plainer texts in both languages; `ui` in 66 s and `mobile` in 138 s with the same checks as before (it took 23 minutes) | `ca8b402` | 2026-12-29 | — |
+| **CF-13** | The warning beside PAY BAIL, the disruptor's charges, the radar's marks for patrols; gates that cannot be green over nothing (Q176, D95) | `ab5bc1d` | 2026-12-30 | — |
+| **AI-2** | AI Firms buy upgrades; a stunned patrol does not keep a charge from being planted; three charges in 120 seconds; in sight and out of it counted apart; nobody goes in and out of a compound for ever (D91, D94, D95) | `ab5bc1d` | 2026-12-30 | `sm-era-17` |
+| **CF-14 to CF-16** | Passers-by as instances (forty people 100 calls on a tall phone, 462 before), coloured sleeves, a new era said beforehand (`NEW_ERA_AT`), the right district's heat (D96) | `b9b2a0e` | 2026-12-30 | — |
+| **NV-0 to NV-7** | The neon upgrade: `11_neon_upgrade_plan.md` (D97) | `03f04f2`, `510e963` | 2026-12-30 | — |
+| **SL-1** | A line is clear both ways or not at all, water stops neither sight nor shots; whoever is looted is not told by whom (D75, D96) | `97e2b79` | 2026-12-30 | `sm-era-18` |
+| **AI-3** | AI Firms use the disruptor and keep no beat; a man leaves the door where he cannot cool; the alarm at a tent names no Firm (D95, D98) | `7d0b176` | 2026-12-30 | `sm-era-19` |
+| **FD-1 to FD-4, BD-1 to BD-5** | Drawn detail of people and houses: `12_visual_review.md` (D99) | `027c0bc`, `5abb761` | 2026-12-30 | — |
 
-With that CF-0 to CF-12 are built. The stop of 8.3 was held on pictures (the look is approved,
+With that CF-0 to CF-16 are built. The stop of 8.3 was held on pictures (the look is approved,
 D83); **nobody but its makers has walked in the city since, and nobody has listened to the sound.**
 
 ### 12.2 What is left, in the recommended order
@@ -1220,105 +1227,87 @@ Nineteen numbers in `data/` without a reader and a dozen unused exports: each go
 Large pictures in the repository: only on the owner's word, because taking them out of the history rewrites it. Q54, a
 band for the time to tier 3: after CE-1, when the pace is final.
 
-## 14. The plan from here (2026-12-30, after era 18 and the neon upgrade)
+## 14. The plan from here (2026-12-30, after era 19 and the drawn detail)
 
 Goal: **the owner walks in the city and says what it lacks, a few friends play on a real server, and the street fills with
-people.** Until he has walked, only work that does not hang on his answer is started.
+people.** What could be built without his answer is built. What is built, with its commits: 12.1.
 
 ### 14.1 Order
 
 | Step | Slice | Who | Era | Starts | Done when |
 |---|---|---|---|---|---|
-| 1a | **AI-2** AI Firms buy upgrades (Q161, D91); a stunned patrol does not keep a charge from being planted, and the disruptor has three charges in 120 seconds (Q175, Q181, Q183, D95); in sight and out of it are counted apart, as S03 says; an AI Firm with the goods of an earlier job no longer goes in and out of a compound for ever | engine | `sm-era-17` | **built 2026-12-30** | Eight runs of 300 against era 16, fixed beforehand: never tier 3 in 18 of 2400 worlds against 19; jobs done 25.1 to 26.9; the rest in S14 |
-| 1b | **CF-13** The warning beside PAY BAIL (Q176), the disruptor's charges on the page, the radar's marks for patrols, leftovers of small screens; gates that cannot be green over nothing | page | no | **built 2026-12-30** | Suite, four gates and look set on both together |
-| 1c | **A fourth audit**, of era 16 and CF-12, by somebody who built neither | audit | — | **done 2026-12-29** | Every finding reproduced. A fault in the engine is repaired inside era 17, before it is pushed, so that it costs no era of its own |
-| 2 | **The playtest** | owner | — | **now** | 14.3 |
-| 3 | **CF-14** People that cost little to draw: the client's half of CE-2 | page | no | **built 2026-12-30** | 14.4; forty people cost at most 100 calls on a tall phone (462 before) |
-| 3b | **CF-15, CF-16** Sleeves in the colour of the coat (Q184), a new era said on the splash (Q185, `NEW_ERA_AT`), a district too hot to come home to, the heat of the right district along borders | page, server | no | **built 2026-12-30** | S12, S15, S11 |
-| 3d | **FD-1 to FD-4, BD-1 to BD-5** Drawn detail of people and houses (D99) | page | no | **built 2026-12-30** | `12_visual_review.md` |
-| 3e | A figure of about 150 triangles for the crowd (440 now) | page | no | if a measurement on a graphics card or a phone asks for it | Frame time with forty people |
-| 3c | **NV-0 to NV-7** The neon upgrade (D97) | page | no | **built 2026-12-30** | `11_neon_upgrade_plan.md`; the look is pinned anew, 16 pictures |
-| 4 | **SL-1** Honest lines (Q75, Q78); the looter's name leaves the wire (Q180, D96) | engine | `sm-era-18` | **built 2026-12-30** | No one-way pair of street cells over 20 seeds; eight runs of 300 against era 17: never tier 3 in 13 of 2400 worlds against 18, port districts no harder |
-| 4b | **AI-3** AI Firms use the disruptor (Q182, D95), and most of the habits by which one could be told from a person are gone (D68); the alarm at a tent names no Firm (Q191, D98) | engine | `sm-era-19` | **built 2026-12-30** | Eight runs of 300 against era 18: never tier 3 in 14 of 2400 worlds against 13; captures 14.4 to 13.4 |
-| 4c | **AI-4** A look into the market after one landing in four (Q192, D98); two rules of the AI that read the heat finer than a person sees it | engine | bump | with the next era that touches the AI | S14's reading |
-| 5 | What the playtest asks for: pace (Q173), rounds (Q174), prices, sound | both | bump only if a number of the engine moves | after 2 | 14.3 |
-| 6 | **OP-1** The deploy | owner, with help | no | after 2 and 5 | 12.3 all ticked |
-| 7 | **CE-2** The crowd, the engine's half | engine | bump | after 2, 3 | 8.2 |
-| 8 | WH-2, WH-3, CE-3, WH-4 | — | as in 12.2 | in that order | as in 12.2 |
+| 1 | **A fifth audit**, of eras 17 to 19 and of the new look, by two who built none of it | audit | — | **running** | Every finding reproduced; faults of the page repaired at once, faults of the engine collected for step 3 |
+| 2 | **The playtest** | owner | — | **now**: nothing stands before it | 14.3 |
+| 3 | **What the playtest and the audit ask for**, in one era: pace (Q173), rounds (Q174), prices, and AI-4 | engine, page | one bump | after 1 and 2 | 14.4 |
+| 4 | **The first public city** (Q186): the script of a first evening in many cities on the era of step 3 | engine | no | after 3 | Home with pay in most runs; walked by the owner |
+| 5 | **OP-1** The deploy | owner, with help | no | after 3 and 4 | 12.3 all ticked; a small evening with friends |
+| 6 | **CE-2** The crowd, the engine's half | engine | bump | after 2; before 5 if he finds the street empty | 14.5 |
+| 7 | **WH-2** The street reacts | engine, page | bump | after 6 | 8.2 |
+| 8 | **WH-3** Push and cover, then **CE-3** Street plan, then **WH-4** Weapons | — | a bump each | after 7, in that order | 8.2, 12.2 |
 
-**What changed against 12.2, and why.** SL-1 goes before the crowd: it is small, ruled, and right whatever the playtest
-says. CE-2 is cut in two, because drawing forty people is its biggest risk and needs no rule of the engine. WH-3 stands
-before CE-3 as before.
+**Why this order.** Three eras in one day cost nothing while nobody plays; from step 5 on each ends the sorties of real people (S10). So
+everything known goes into one era before it, and afterwards one a week at most, said on the splash the day before (`NEW_ERA_AT`); a fault that
+can be exploited does not wait (D96). The crowd changes how full a server's tick is and how the street plays: better before strangers know the city, if he misses people.
 
-**Eras and the deploy.** From step 6 on every era ends the sorties of real people (S10). So SL-1 and what the playtest moves
-come before it, and afterwards eras are collected instead of pushed one by one. At most one a week, said on the splash the day before; a fault that can be exploited does not wait (Q185, D96).
+### 14.2 What waits for whom
 
-### 14.2 What waits for the owner, and what does not
-
-- **Waits for the playtest:** the pace and the rounds, CE-2's engine half, the deploy.
-- **Waits for the owner's hands:** the machine, `deploy.env`, the daily copies fetched by another machine, the key in a
-  password manager (12.3).
-- **Waits for nothing:** steps 1, 3, 4 and 4b.
+- **For the owner's playtest:** steps 3 to 6.
+- **For the owner's hands:** the machine, `deploy.env`, the daily copies fetched by another machine, the key in a password manager (12.3).
+- **For nobody:** step 1, and repairs of the page.
 - **Stops the line and is asked:** a red gate that is no fault of the gate; arrival at tier 3 worse beyond chance; anything
-  that goes further than a ruling.
+  that goes further than a ruling; a change of the pinned look that he has not seen.
 
 ### 14.3 The playtest
 
-Half an hour, better with a second person. First two minutes of walking in era 15 and two in era 16, with sound, then:
+Half an hour, better with a second person, on the newest version; with sound; begin by day and stay into the night.
 
 1. **The pace of the street (Q173).** Pleasant, too slow, too empty? Beside the number as built (6) stand 4, 9 and 12.
 2. **The quiet edges (Q174).** Four patrols walk nearly one round, so three quarters of the streets never see one. Right, or dead?
 3. **Waiting for a gap.** At a site that patrols pass, the longest wait is a minute at the median and almost ten in one of ten. Tense, or dull?
-4. One job from the board to the bank. Was it always clear where to go?
-5. A fight with ENGAGE; going down once; a rescue or a bail. Clear what happened and what could be done?
-6. The shop: is any upgrade worth its price?
-7. The sound after ten minutes: does anything tire?
-8. A phone, upright and sideways. Safari or Firefox once.
+4. **The new look, in motion.** Too dark, too strong, too busy? Is he, his ring and a patrol found at a glance, by night and in rain? Mist and trees: do they please or disturb?
+5. One job from the board to the bank. Was it always clear where to go?
+6. A fight with ENGAGE; going down once; a rescue or a bail. Clear what happened and what could be done?
+7. The shop: is any upgrade worth its price? The disruptor with its three charges: useful, or fiddly?
+8. The sound after ten minutes: does anything tire? Is the city too quiet behind an open pane?
+9. A phone, upright (it starts nearer now) and sideways. Safari or Firefox once.
 
 | Answer | What follows |
 |---|---|
-| 1: faster or slower | `data/pace.json`, one era, one reading |
-| 1: too empty | CE-2 goes before the deploy |
-| 2: dead | Two patrols in the middle and two round the edge; one era, a reading of its own, because the first way of a new player changes |
+| 1: faster or slower | `data/pace.json`, in the era of step 3 |
+| 1: too empty | Step 6 goes before step 5 |
+| 2: dead | Two patrols in the middle and two round the edge, with a reading of its own, because the first way of a new player changes |
 | 3: dull | The same change, or the distance at which a patrol keeps a charge from being planted |
-| 4, 5 | The next slice of the page |
-| 6, 7 | Prices in `data/`, levels in the tokens |
+| 4 | Values in `style_tokens.json`, no era; then the look is pinned again |
+| 5, 6 | The next slice of the page |
+| 7, 8 | Prices in `data/`, levels in the tokens |
 
-### 14.4 CF-14, people that cost little
+### 14.4 The era of step 3
 
-Today a figure costs 8 to 15 draw calls and a tall phone passes the limit of 120 in 10 of 384 views. With 3 to 6 people
-wanted on an ordinary screen (3.4) that does not hold.
+One era, its parts separable, a reading for each and one for the whole (eight runs of 300, fixed beforehand, against era 19):
 
-1. Passers-by are drawn as instances: one call for each part or for each look, whatever their number. Operatives and patrols
-   stay as they are, because rings, weapons and hands hang on them.
-2. The walk keeps CE-1's promise: feet hold the ground, each at his own pace and phase.
-3. Twelve looks (3.4) from the parts that exist, chosen by id, the same in every browser.
-4. Proof before there is a crowd: a stage scene with forty people. At most 120 calls in every view of the look set's places
-   at 390x844, the time of a frame not worse than today's with the few there are, and the look set unmoved where nobody walks.
+1. **AI-4**: one landing in four of an AI Firm begins with a look into the nearest market (Q192, D98). Measured roughly: 0.4 ± 0.3 minutes later at tier 2.
+2. **Heat by the band a person sees** in the two rules that still read the number: when to break off at a hot post, and when to pay bail. Measured roughly: 1.4 to 1.1 bails a world, nothing else beyond chance.
+3. What the audit finds in the engine.
+4. The pace and the rounds, as he answers. The rate at which AI Firms stun is set by what people do (Q193).
 
-**Built** (2026-12-29, no era), one call for each part. The figures measured are in the dev-log. Beside the text:
+### 14.5 CE-2, the engine's half
 
-- Whoever is seen for the first time starts at a phase of his own. Before, people who came into view together marched in step.
-- The five colours of coats became four new ones. Two of the five were nearly `coatDark`, which rivals and patrols wear.
-- The legs and the hem are the same grey for all twelve looks, as they were. The sleeves take the colour of the coat (CF-15, Q184).
-
-### 14.5 SL-1, honest lines
-
-1. Sight and shots cross water (Q78 and Q75 as ruled); a line between two cells is clear both ways or not at all.
-2. One function for both, read by the engine and the page, so that an aim line never promises a shot that is refused.
-3. Proof: no one-way pair of cells over 20 seeds; then S14's reading against era 17 with the same dice, with burns and
-   captures in port districts apart. If those rise beyond chance, tune sight there, not the rule.
+As in 3.4 and 8.2, with what is known now: drawing is solved (forty people, 102 calls on a tall phone), so what is left is where they walk. They keep to
+pavements, stand, turn aside for one another and for him, and never stand on one spot: today they walk through each other and their shade adds up to black. Nobody
+hides a patrol: its ring is drawn over the crowd. The tick with 960 walkers and 16 seats stays under 10 ms at the 99th percentile, and a view does not grow by them. A simpler
+figure (150 triangles, about 700 now) only if a phone asks for it.
 
 ### 14.6 Noticed, and where it goes
 
 | What | Where |
 |---|---|
-| Defend is the one kind of job that got harder in era 16: 5.4 done a world on era 15, 4.6 on 16, 4.7 on 17. The cause is not found | Left until a person feels it |
-| At 24 of 317 sites with a charge to plant a round never leaves | Q175 helps whoever has a disruptor; the rest is Q174 |
-| "Nobody stands still" (FX-1, CE-1) counted going in and out of one compound as moving. On era 16 a man did only that in 10 of 64 cities | Mended in era 17; the check counts entries too (S14) |
-| People on one pavement walk through each other, and where ten stand their shade adds up to black | CE-2 decides where they walk |
-| With rivals and patrols in every state in one picture 960x540 needs 131 draw calls; the limit is 120 | With the crowd (CE-2) |
-| City 4711, the default, is the one where a new player's nearest job lies behind four patrols (Q172) | Another `SEED` for the first public city (Q186, D96), chosen on the era that is deployed: those in which the script of a first evening gets home in most runs, then walked by the owner |
-| 19 numbers in `data/` without a reader | With the slice that touches the file, as in 13.7 |
-| Q54, a band for the time to tier 3 | After step 5, when the pace is final |
+| Defend is the one kind of job that got harder in era 16: 5.4 done a world on era 15, 4.6 on 16, 5.0 on 19. The cause is not found | Closed, unless a person feels it |
+| At 24 of 317 sites with a charge to plant a round never leaves | The disruptor helps; the rest is Q174 |
+| Compounds are 67% plain (goal 35%); more would have to stand on the floor and would read as cover | Left; the engine would have to give cover there |
+| Whoever lies with his feet to the camera shows a black hem | The next slice of the page |
+| No large signs in residential streets: every wall that could carry one has balconies | Asked in passing, not wished for so far |
+| Fences round yards that stop walking and let sight pass; more grass | CE-3 (`12`, section 5) |
+| Compounds and yards in the look set: no pinned picture guards them | The next pinning |
+| 19 numbers in `data/` and some fifty exports without a reader | With the slice that touches the file, as in 13.7 |
+| Q54, a band for the time to tier 3 | After step 3, when the pace is final |
 | Pictures in the history of the repository | Only on the owner's word: it rewrites history |

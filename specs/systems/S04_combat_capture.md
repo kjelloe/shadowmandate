@@ -1,6 +1,6 @@
 # S04 — Combat, Downed & Capture
 
-*Feeds: M2, M4 (exits) · Depends on: S02, S03 · Status: **AS BUILT** to FX-1 (`sm-era-15`). The first part is the design; where an AS BUILT section differs, that section holds*
+*Feeds: M2, M4 (exits) · Depends on: S02, S03 · Status: **AS BUILT** to `sm-era-19` (the disruptor's charges: era 17). The first part is the design; where an AS BUILT section differs, that section holds*
 
 ## Purpose
 

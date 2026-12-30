@@ -2,7 +2,7 @@
 
 ```bash
 npm install          # ws and three; playwright for the browser gates only
-npm test             # about 1500 tests
+npm test             # about 1700 tests
 npm start            # http://localhost:8080
 ```
 

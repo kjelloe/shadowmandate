@@ -1,7 +1,7 @@
 # S15 — Art & Assets
 
 *Feeds: M7 (full set), earlier milestones use placeholders · Depends on: — ·
-Status: **AS BUILT** (7a-1…7a-4); the look pinned by D48 was opened by D75 and **pinned again after CF-3** (`debugging/look/`, below), and **approved by the owner with ruling D83** (2026-12-26); pinned again after the signage slice, as D84 says, and after the loudest corners were trimmed, D85 (2026-12-27). Splash styling open.*
+Status: **AS BUILT** (7a-1…7a-4); the look pinned by D48 was opened by D75 and **pinned again after CF-3** (`debugging/look/`, below), and **approved by the owner with ruling D83** (2026-12-26); pinned again after the signage slice, as D84 says, and after the loudest corners were trimmed, D85 (2026-12-27); replaced by the neon light (D97) and the drawn detail (D99), pinned with 16 pictures (2026-12-30). **The last sections hold where an older one differs.***
 
 ## Purpose
 

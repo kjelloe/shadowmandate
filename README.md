@@ -16,12 +16,12 @@ weapons you draw and holster, the Field HQ session loop with a world ledger, six
 contract types, guarded compounds, AI rival Firms, seasons, and site security
 (alarms, cameras, sensor beams, junction boxes, credentials). The client is a
 three.js diorama whose art is code: streets you can see yourself walk down, in
-six districts, with traffic, weather, signs and sound, all made in code. People and patrols walk at a
-person's pace. Next: the owner's playtest, a public server, and a crowd (`specs/10`, section 14).
+six districts, wet at night and lit by neon, with traffic, weather, signs and sound, all made in code. People and
+patrols walk at a person's pace. Next: the owner's playtest, a public server, and a crowd (`specs/10`, section 14).
 
 ```bash
 npm install && npm start     # then open http://localhost:8080 and play
-npm test                     # about 1500 tests
+npm test                     # about 1700 tests
 npm run gallery              # every visual and portrait -> reports/gallery.png
 ```
 

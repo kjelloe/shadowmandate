@@ -1,6 +1,6 @@
 # S11 — Server & Protocol
 
-*Feeds: M3–M7 · Depends on: S05, S10 · Status: **AS BUILT** to `sm-era-12`, SV-3 and OP-1a; what a public server still needs is in `specs/10`, 12.3*
+*Feeds: M3–M7 · Depends on: S05, S10 · Status: **AS BUILT** to `sm-era-19`; what a public server still needs is in `specs/10`, 12.3*
 
 ## Purpose
 

@@ -1,6 +1,6 @@
 # S06 — Contracts & Economy
 
-*Feeds: M4 (tier 1), M6 (tier 2–3) · Depends on: S01, S05 · Status: **AS BUILT** to `sm-era-15`; the first part is the design, where an AS BUILT section differs that section holds*
+*Feeds: M4 (tier 1), M6 (tier 2–3) · Depends on: S01, S05 · Status: **AS BUILT** to `sm-era-17`; the first part is the design, where an AS BUILT section differs that section holds*
 
 ## Purpose
 

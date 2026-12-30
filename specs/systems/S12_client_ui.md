@@ -1,6 +1,6 @@
 # S12 — Client & UI
 
-*Feeds: M3–M7 · Depends on: all systems · Status: **AS BUILT** to CF-12 (2026-12-29); the oldest sections are history, "The layout" and what follows it hold*
+*Feeds: M3–M7 · Depends on: all systems · Status: **AS BUILT** to FD-4 (2026-12-30); the oldest sections are history, "The layout" and what follows it hold*
 
 ## Purpose
 

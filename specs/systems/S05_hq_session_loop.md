@@ -1,6 +1,6 @@
 # S05 — HQ & Session Loop (Drop-in / Evac)
 
-*Feeds: M3 · Depends on: S01 · Status: **AS BUILT** to `sm-era-15`*
+*Feeds: M3 · Depends on: S01 · Status: **AS BUILT** to `sm-era-19`*
 
 ## Purpose
 

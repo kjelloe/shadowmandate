@@ -1,6 +1,6 @@
 # S10 — Persistence, Ledger, Identity & Seasons
 
-*Feeds: M3 (ledger), M6 (dormancy), M7 (identity/seasons) · Depends on: S05 · Status: **AS BUILT** to SV-3 and `sm-era-12`*
+*Feeds: M3 (ledger), M6 (dormancy), M7 (identity/seasons) · Depends on: S05 · Status: **AS BUILT** to `sm-era-19`*
 
 ## Purpose
 
