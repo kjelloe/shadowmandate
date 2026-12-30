@@ -1,9 +1,9 @@
 # 11 — Plan: the neon upgrade
 
-*Change plan, 2026-12-30, **not ruled**. A designer painted over six pictures of era 16 and wrote a brief. This document says
+*Change plan, 2026-12-30, **ruled (D97) and being built**. A designer painted over six pictures of era 16 and wrote a brief. This document says
 what the painting does that the game does not, takes or refuses every point of the brief with a reason, and cuts what is taken
-into slices. Page only: no rule, no era, nothing in a view. What it would change in rulings is in section 6; until those are
-answered the approved look (D83) and the limits of D84 and D85 hold. The painting and the pairs are private (`reports/neon/`).*
+into slices. Page only: no rule, no era, nothing in a view. The rulings are in section 6, the way it is built in section 7.
+The approved look (D83) holds until the owner has seen the pictures after NV-3. The painting and the pairs are private (`reports/neon/`).*
 
 ## 1. What the painting really changes
 
@@ -167,7 +167,7 @@ in picture 6 for a security beam: it is the mark of the objective. It takes the 
 | **NV-6** | Air and green | Mist, shrubs, sway, perhaps smog shadows | M | Nobody hidden: contrast of people in mist as without |
 | **NV-7** | The page | Edge, darkening behind the board, quieter behind a panel | S | `ui` and `mobile` |
 
-**Order.** NV-0 now, in a scratch copy. NV-1 to NV-3 after era 17, CF-14 and CF-15 are in, because they touch the same shaders. After
+**Order.** Section 7. After
 NV-3 the look is shown to the owner and pinned again; after NV-4 once more. NV-5 to NV-7 in any order. None of it holds up
 the playtest or the deploy, and none costs an era. The crowd (CE-2) goes beside it: figures must be judged in the new light.
 
@@ -175,11 +175,40 @@ the playtest or the deploy, and none costs an era. The crowd (CE-2) goes beside 
 patrol's. A deeper toe may swallow people in dark coats: they are the darkest thing on a pale paving, and must stay so. Tired eyes: loud corners
 are limited, not only averages. Two looks: low quality must still look like the same city.
 
-## 6. For the owner, with the pictures of NV-0
+## 6. Ruled by the owner (D97, 2026-12-30)
 
-| | Question | Proposal |
+| | Question | Ruling, as proposed |
 |---|---|---|
 | Q187 | How strong? Today a commercial district may average 1–1.5% strong colour, one view 3% (D84, D85). The painting has 12% there and 4–5% in industry | Count signs and light apart. Signs: average 2.5%, one view 5%. Light and its reflections: average 5%. That is about half the painting |
 | Q188 | Is the ground wet every night? Today it is wet in and after a shower, 4 minutes in 20, and hardly damp otherwise | Yes, damp every night, puddles in rain, dry by day |
 | Q189 | And the day? The painting has none | It stays an overcast day, with the new curve and paler signs, so that the hour is seen at once |
 | Q190 | Real words on signs? | No: own glyphs, and the names of the game's own Firms on the large ones |
+
+## 7. How it is built
+
+Two lines of work side by side, each in a copy of its own, put together one piece at a time.
+
+| Line | Owns | In this order |
+|---|---|---|
+| **Light** | `citylook.js`, `glow.js`, `atmosphere.js`, `quality.js`, the lights and the drawing in `scene.js`, a new file for curve and pass, `attract.js`; tokens `lighting*`, `look`, `road.lamp*`, `windows` | NV-0, NV-1, NV-2, NV-3, then NV-6 |
+| **Things** | `signage.js`, `signs.js`, `dressing.js`, `loudness.js`, `area3d.js`, roofs in `terrain3d.js`, `effects.js`, `handlayer.js`, `style.css`, sound; tokens `dressing`, `effects`, `shot`, `areaPalette` | after CF-15: NV-7, NV-4, NV-5 |
+
+**What goes in, and when**
+
+1. Era 17 with CF-13, then CF-14, then CF-15. Each with suite, four gates and look set.
+2. NV-1, NV-2 and NV-3 together, on top of those. Between them the picture is half changed, so they are shown as one. **The owner sees before and
+   after for six places, day and night, before the look is pinned and pushed.** Strength B of the trial is what he ruled.
+3. NV-7, which moves no pinned picture, whenever it is ready.
+4. NV-4 and NV-5 on top of 2, with the new limits, `loudness.js` fitted again, and the look pinned a second time after he has seen it.
+5. NV-6 last; its smog shadows only if the street looks as if it lacked them.
+
+**Gates for each slice, beside the usual ones**
+
+- `marks_win`: every mark against every ground, wet and in light, by day and night, computed from tokens and curve; and measured in pictures.
+- `dbg_six_views.mjs`: the six places with their numbers. Goals at night: darkest 5% at 22–26, brightest 1% above 205, strong colour by the limits of D97.
+- Order of brightness for every district; people 40 steps darker than paving, damp ground included.
+- 120 draw calls on a tall phone. Frame time on low and medium not above today's, on high at most 2 ms more on the owner's card.
+- Everything still under reduced motion, and no flash of the whole picture.
+
+**If something does not hold.** Marks before mood: a lamp gives way to a ring. Phones before glow: a pass that is too dear stays off below
+high. If the inline curve and the pass cannot be made to look alike, the pass goes and the halos stay.

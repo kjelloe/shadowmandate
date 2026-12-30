@@ -1235,7 +1235,7 @@ people.** Until he has walked, only work that does not hang on his answer is sta
 | 2 | **The playtest** | owner | — | **now** | 14.3 |
 | 3 | **CF-14** People that cost little to draw: the client's half of CE-2 | page | no | **built**, goes in after 1a | 14.4; forty people cost at most 100 calls on a tall phone (462 before) |
 | 3b | **CF-15** Figures for a crowd: sleeves in the colour of the coat (Q184, D96), and a figure of about 150 triangles if a measurement on a graphics card or a phone asks for it (440 now) | page | no | after 3 | Twelve looks told apart in the pictures; the look set pinned again on the owner's word |
-| 3c | **NV-0 to NV-7** The neon upgrade | page | no | the trial (NV-0) now, in a scratch copy; the rest after 3b and the owner's answers to Q187–Q190 | `11_neon_upgrade_plan.md`. It holds up neither the playtest nor the deploy |
+| 3c | **NV-0 to NV-7** The neon upgrade (D97) | page | no | **running** in copies of its own; goes in after 3b | `11_neon_upgrade_plan.md`, section 7. The owner sees the pictures after NV-3 before the look is pinned. It holds up neither the playtest nor the deploy |
 | 4 | **SL-1** Honest lines (Q75, Q78); with it the looter's name leaves the wire (Q180, D96) | engine | bump | after 1a is pushed | 14.5 |
 | 4b | **AI-3** AI Firms use the disruptor (Q182, D95), and the other habits by which one can be told from a person (D68; the list is in the private log) | engine | bump | after 4 is read | They stun by the command and limits people have; for each habit a test that a rival cannot tell; S14's reading |
 | 5 | What the playtest asks for: pace (Q173), rounds (Q174), prices, sound | both | bump only if a number of the engine moves | after 2 | 14.3 |
