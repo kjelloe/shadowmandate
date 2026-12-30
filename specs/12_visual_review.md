@@ -107,8 +107,8 @@ All of them page only, no era. Order within a line; the two lines run side by si
 |---|---|---|---|---|
 | **FD-1** | Free the figure (**built 2026-12-30**) | Drawn before his ring (a patrol's point moves outward); a smaller, shorter ball of light and arms thrown up at a hit; ring round the middle of whoever lies; feet not swallowed by road paint | S | Ring covers at most 2%; `marks_win` green; 0 calls |
 | **FD-2** | Drawn cloth (**built 2026-12-30**) | Folds, light upper side, dark hem, pale edging, dark rim in the same mesh; front and back different | M | Largest tone at most 45%; rim −0.2 by day, −0.15 at night; no call more. The limit of 700 triangles becomes 1,000 |
-| **FD-3** | A shape for each kind | Hem to the calf and narrow waist; broad shoulders, belt and boots for patrols; heights and two more cuts for passers-by | M | Patrol against passer-by at least 0.25 by outline; at most 2 calls for the crowd |
-| **FD-4** | Poses | Kneeling at work, three ways to lie, a real crawl, a case while he carries | M | Each state told by its outline |
+| **FD-3** | A shape for each kind (**built 2026-12-30**) | Hem to the calf and narrow waist; broad shoulders, belt and boots for patrols; heights and two more cuts for passers-by | M | Patrol against passer-by at least 0.25 by outline; at most 2 calls for the crowd |
+| **FD-4** | Poses (**built 2026-12-30**) | Kneeling at work, three ways to lie, a real crawl, a case while he carries | M | Each state told by its outline |
 | **BD-1** | Relief on roofs (**built 2026-12-30**) | Ribs, plates, raised edges, one kind to a house; part of its mesh, so that it opens with it; nothing higher than its distance from the edge | M | Roof shapes at least 40 by day, 30 at night |
 | **BD-2** | Relief on walls (**built 2026-12-30**) | Ledge, eaves, piers between windows, two tones; at most 0.035 cell out | M | Wall shapes at least 75 by day; no window covered |
 | **BD-3** | Compounds, and yards that look like cover (**built 2026-12-30**) | Wall tops as roofs, piers, lanes, one large thing for each plan. Yards: tanks, pipes, frames in groups (Q195) | M | Plain under 35%; nothing seems to watch; crates stay the only cover in compounds |
@@ -137,6 +137,8 @@ passers-by; blood; grain as dense as the reference's, which hides small people.
 | Largest tone of the operative's cloth, day | 80% | 44% | 45% |
 | Rim against the ground, day / night | −0.12 / −0.08 | −0.21 / −0.15 | −0.2 / −0.15 |
 | Covered by his own ring; alarmed patrol | 17%; 26% | 1%; 1% | 2% |
+| Patrol against passers-by, by outline | 0.09–0.13 | 0.34–0.42 | 0.25 |
+| A person on an upright phone | 16 px | 22 px (12 with a weapon drawn, as before: a target at full range must be in the picture) | |
 
 Roofs were 59 by day at first; the owner's choice was the calmer state. On a tall phone two of 16 views take one or two draw calls more, the most is 90 as before.
 

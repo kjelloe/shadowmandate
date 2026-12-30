@@ -17,7 +17,7 @@ const WHOLE = "varying vec2 vAt; void main() { vAt = uv; gl_Position = vec4(posi
 
 export function createGlowPass(renderer, { strength, near }) {
   const plain = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
-  const picture = new THREE.WebGLRenderTarget(1, 1, { ...plain, samples: 4, stencilBuffer: true, colorSpace: THREE.SRGBColorSpace });
+  const picture = new THREE.WebGLRenderTarget(1, 1, { ...plain, samples: 4, stencilBuffer: true, resolveDepthBuffer: false, resolveStencilBuffer: false, colorSpace: THREE.SRGBColorSpace });
   picture.isXRRenderTarget = true;
   const [half, across, down] = [0, 1, 2].map(() => new THREE.WebGLRenderTarget(1, 1, { ...plain, depthBuffer: false }));
   const step = (uniforms, body) => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms, vertexShader: WHOLE, fragmentShader: `varying vec2 vAt; uniform sampler2D from; ${body}` });

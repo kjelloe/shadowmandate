@@ -307,7 +307,7 @@ function buildStage(canvas) {
     bodyPose({ going: gait.going, crouch, hurry: 0, swing: legs.leg, phase: gait.phase, fall: 0, time: now / 1000, seed: key.length, cfg: tokens.walk, still }, pose);
     who.position.set(x, legs.lift + 0.045, z);
     who.rotation.y = gait.heading;
-    applyPose(who, pose, legs.leg, 0);
+    applyPose(who, pose);
   }
   function frame(now) {
     if (!still) {

@@ -62,6 +62,16 @@
    "procedural": "civilianHat",
    "class": "figure",
    "tint": "civilian"
+  },
+  "civilianSkirt": {
+   "procedural": "civilianSkirt",
+   "class": "figure",
+   "tint": "civilian"
+  },
+  "civilianCoat": {
+   "procedural": "civilianCoat",
+   "class": "figure",
+   "tint": "civilian"
   }
  },
  "markers": {

@@ -46,6 +46,7 @@ test("the pictures that are drawn before the screen have the same bits", () => {
   const targets = [], renderer = { info: { reset() {} }, getDrawingBufferSize: (v) => v.set(8, 8), getSize: (v) => v.set(8, 8), setRenderTarget: (t) => { if (t) targets.push(t); }, render() {} };
   createGlowPass(renderer, tokens.look.glow.pass).render(null, null);
   assert.ok(targets[0].stencilBuffer && targets.slice(1).every((t) => !t.stencilBuffer));
+  assert.ok(!targets[0].resolveDepthBuffer && !targets[0].resolveStencilBuffer, "depth and stencil are copied out of the smoothed picture, and nobody reads them");
   targets.length = 0;
   createPixelPass(renderer, tokens.pixelPass).render(null, null);
   assert.ok(targets[0].stencilBuffer);
@@ -143,7 +144,10 @@ test("a man thrown back is no other man: nothing of the pose is left when it is 
   assert.deepEqual(bodyPose({ ...calm, thrown: 0 }), bodyPose(calm));
   const up = bodyPose({ ...calm, thrown: 1, push: { ahead: -1, side: 0 } });
   assert.ok(up.throwArms > 2 && up.lean < -0.3 && up.nod < -0.2);
-  assert.ok(Math.abs(bodyPose({ ...calm, thrown: 1, push: { ahead: -1, side: 0 }, fall: 1 }).throwArms) < 1e-9);
+  for (const way of [0, 1, 2]) {
+    const [hit, not] = [1, 0].map((thrown) => bodyPose({ ...calm, thrown, push: { ahead: -1, side: 0 }, fall: 1, way }));
+    for (const n of ["armL", "armR", "armOut", "lean", "nod", "legL"]) assert.ok(Math.abs(hit[n] - not[n]) < 1e-9, `${n}, way ${way}`);
+  }
 });
 
 // ── Whoever lies ───────────────────────────────────────────────────────────

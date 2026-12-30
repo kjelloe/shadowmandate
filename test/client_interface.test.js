@@ -11,6 +11,7 @@ import { pictureShift } from "../client/js/panes.js";
 import { isLate } from "../client/js/smooth.js";
 import { CITY_TABS, legendRows } from "../client/js/models.js";
 import { createMinimap } from "../client/js/minimap.js";
+import { FIGURE_HEIGHT } from "../client/js/asset_factory.js";
 import { json, openScene, operative, streetView } from "./feel_scene.js";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -56,7 +57,9 @@ test("a wheel's notch is one step, and a touchpad needs a stroke for one", () =>
 
 test("before he chooses, the zoom suits the screen", () => {
   const zoom = (w, h) => defaultZoom(steps, TOKENS.camera.default, w / h);
-  for (const [w, h] of [[1280, 720], [1920, 1080], [640, 360], [390, 844], [360, 640]]) assert.equal(zoom(w, h), 3.5, `${w}x${h}`);
+  for (const [w, h] of [[1280, 720], [1920, 1080], [640, 360], [768, 1024], [900, 900]]) assert.equal(zoom(w, h), 3.5, `${w}x${h}`);
+  // An upright phone, the widest and the one inside a browser's bars too (D99): on it he was 16 pixels high.
+  for (const [w, h] of [[390, 844], [360, 640], [430, 932], [412, 650], [320, 568]]) assert.equal(zoom(w, h), 2.5, `${w}x${h}`);
   for (const [w, h] of [[844, 390], [932, 430], [3440, 1440]]) assert.equal(zoom(w, h), 5, `${w}x${h}: too low a picture for 3.5`);
 });
 
@@ -95,13 +98,26 @@ test("SCENE: a turned phone gets the zoom of its new shape, unless he has chosen
   for (const chosen of [false, true]) {
     const stage = await flat(390, 844);
     settle(stage);
-    assert.equal(stage.client.inspect().shownCells, 3.5);
-    if (chosen) stage.client.zoomStep(1), stage.client.zoomStep(1);
+    assert.equal(stage.client.inspect().shownCells, 2.5);
+    if (chosen) for (let i = 0; i < 3; i++) stage.client.zoomStep(1);
     Object.assign(stage.canvas, { clientWidth: 844, clientHeight: 390 });
     stage.client.resize();
     settle(stage);
     assert.equal(stage.client.inspect().shownCells, chosen ? 8 : 5);
+    Object.assign(stage.canvas, { clientWidth: 390, clientHeight: 844 });
+    stage.client.resize();
+    settle(stage);
+    assert.equal(stage.client.inspect().shownCells, chosen ? 8 : 2.5, "turned back");
   }
+});
+
+test("SCENE: an upright phone goes as far out as before, step by step, and he is a third larger on it", async () => {
+  const stage = await flat(390, 844), cells = () => stage.client.inspect().shownCells, seen = [];
+  settle(stage);
+  const { feet, head } = stage.client.figureOnScreen("agent:0");
+  assert.ok(feet.sy - head.sy > 1.35 * ((FIGURE_HEIGHT * TOKENS.scale.figure * Math.SQRT1_2 * 390) / 3.5), `${(feet.sy - head.sy).toFixed(1)} pixels`);
+  for (let i = 0; i < steps.length; i++) { seen.push(cells()); stage.client.zoomStep(1); }
+  assert.deepEqual(seen, [...steps.filter((s) => s >= 2.5), 70]);
 });
 
 // ── Where he stands beside a pane ──────────────────────────────────────────

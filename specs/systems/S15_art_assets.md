@@ -468,11 +468,11 @@ shot. A patrol that has been put out, and a rival who is down, lie on the ground
   frame time is judged: over 24 ms twice running is a step down, under 18.5 ms six times a step up. A level left
   twice for being slow is not tried again. Low: fewer pixels and drops; no halo, reflection, steam or litter.
 - **Colours of vertices are four bytes.** Three to a corner cost 38 ms a frame where four cost 3 (guarded).
-- **Passers-by are drawn all at once** (`crowd.js`, CF-14): one draw call for each part (legs, two arms, hem, three
-  trunks, three heads, umbrellas, shade), twelve at most, whatever their number. Operatives and patrols stay figures of
+- **Passers-by are drawn all at once** (`crowd.js`, CF-14): one draw call for each part (legs, two arms, three hems, three
+  trunks, three heads, umbrellas, shade), fourteen at most (twelve before FD-3), whatever their number. Operatives and patrols stay figures of
   their own. The scene poses one puppet per shape by the same lines as every other figure and writes down where its joints
   are, so the walk cannot drift from CE-1's. Whoever is out of the picture is not sent, but walks on.
-- **Twelve looks:** three shapes in the four coats of `body.streetwear`, from the id alone (`lookOf`), so the same person
+- **Twenty looks** (twelve before FD-3): five shapes in the four coats of `body.streetwear`, from the id alone (`lookOf`), so the same person
   is the same in every browser. Trunk and sleeves have the coat's colour (Q184), hem and legs are grey. No long coat, no cap in a colour of its own, no colour near a mark or an operative's coat
   (`test/crowd.test.js`).
 - **Not built:** more people than today (CE-2, the engine's half), a drone, shutters, going inside seen as one movement.
@@ -734,11 +734,36 @@ Page only. Operatives, rivals, patrols, guards in compounds and passers-by. No d
   the foot, darker behind. No texture. `look_order` holds the palest fold under the paving and the deepest above the rim at night: the coat is never black.
 - **Everybody has a dark rim** (`rimmed`, `body.rim`): each large part once more, a little larger and inside out, poured into the mesh of its joint. About a pixel at
   street zoom, thinner on head, arms, legs and boots, and gone by itself on a phone. No pass, no call, about 240 triangles.
-- **The outline behind walls is made of the rims alone** (`joint.userData.outline`), so a figure of 936 triangles draws an outline of 450. In a view
+- **The outline behind walls is made of the rims alone** (`joint.userData.outline`), so a figure of 972 triangles draws an outline of 450. In a view
   he costs as many triangles as before.
 - **Before and behind differ.** Operative and rival: open collar and a pale edge down the front, a seam and the slit of the coat behind; pale hem. Patrol and guard: a broad bar
   of their state on the back. Passers-by: a jacket open on a pale shirt.
 - **The band of a state is never shaded**, or it would say it in two colours. A passer-by's jacket and sleeves are, and come to his coat's colour on average.
-- `triBudget.figure` is 1,000 (before 700): operative and rival 936, patrol and guard 708, passers-by 692 to 728. A passer-by is not the 150 of `specs/10`,
+- `triBudget.figure` is 1,000 (before 700): operative and rival 972, patrol and guard 816, passers-by 692 to 728 (with FD-3). A passer-by is not the 150 of `specs/10`,
   7.3: forty of them are about a tenth of a view's triangles. That waits for a measurement that asks for it (14, 3d).
 - Guarded by `test/cloth.test.js`, `crowd.test.js`, `look_order.test.js`.
+
+## An outline for each kind (FD-3, 2026-12-30; specs/12)
+
+Page only. Two draw calls more for the whole crowd, none for anybody else.
+
+- **Each kind has a build of its own** (`BUILD` in `asset_factory.js`): how far apart legs and arms are, how thick, and the trunk at chest, waist and hips.
+- **Operative and rival**: the coat ends at the calf, narrow at the waist, wide at the hem. Nobody else has a hem so low.
+- **Patrol and guard**: broad, legs apart, heavy boots, pouches round the belt, pieces on the shoulders in the colour of the state, a wider cap.
+- **Passers-by**: slighter, of seven heights from 0.9 to 1.0 of everybody else's (`body.heights`), with two more cuts: a skirt to the knee, a coat that stands off. A shorter man
+  takes shorter steps and more of them, so no foot slides; his umbrella is as much smaller.
+- By outline alone, as the player sees it, a patrol differs from any passer-by by at least a quarter (`test/shapes.test.js`; before, an eighth).
+
+## What somebody is at is seen (FD-4, 2026-12-30; specs/12)
+
+Page only, `figure.js` and `drawPerson`. Nothing here is told to the page that it was not told before.
+
+- **Hands at work** (on a man who lies there, `hands` and `atHands`): down on one knee, both hands before him. Your own looks at the man he works on. Before, he stood
+  about as if he sneaked. Legs have no knee: the one in front is drawn shorter by as much as he is lower.
+- **Three ways to lie**, by his number (`wayToLie`): on his back, on his side, on his front. For operatives, rivals, patrols and guards. Ring and shade go with the middle of him.
+- **A crawl** (S04: whoever is down crawls away): he turns over onto his front and round to where he is going (`walk.turnOver`), and goes head first, one arm ahead
+  and the other drawn in, by turns with the way he makes. He stays on his front when he stops. Before, he slid feet first on his back.
+- **A case in his left hand** while he carries goods by hand (`carryKind` 1, 2, 7; a man who was freed walks). One draw call while he has it. On others it is shown in
+  a compound, where the view says so. **On the street it is not, because the page is not told** (D18), and must not be.
+- Under reduced motion he lies, kneels and turns over at once and his arms keep still.
+- Guarded by `test/poses.test.js`.

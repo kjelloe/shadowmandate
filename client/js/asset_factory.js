@@ -150,38 +150,53 @@ function rimmed(mesh, thick = RIM) {
 // Lies on another part: a figure's outline does without it.
 function on(mesh) { mesh.userData.rimmed = true; return mesh; }
 
-function leg(name, x) {
-  const C = body(), boot = rimmed(place(box(0.095, 0.07, 0.16, C.visor), x, 0.035, 0.015), FINE);
+// EACH KIND HAS A BUILD OF ITS OWN (FD-3, specs/12), because at street size the outline speaks first.
+// How far apart legs and arms are, how thick, and the trunk at chest, waist and hips.
+const BUILD = {
+  operative: { stance: 0.07, leg: 1, boot: 1, arm: 0.181, sleeve: 1, chest: 0.166, waist: 0.126, hips: 0.132 },
+  patrol: { stance: 0.105, leg: 1.34, boot: 1.42, arm: 0.178, sleeve: 1.16, chest: 0.186, waist: 0.17, hips: 0.176 },
+  street: { stance: 0.056, leg: 0.84, boot: 0.86, arm: 0.147, sleeve: 0.92, chest: 0.142, waist: 0.125, hips: 0.131 },
+};
+const OPEN = { open: true };
+
+function leg(name, side, { stance, leg: thick, boot: size }) {
+  const C = body(), x = side * stance, boot = rimmed(place(box(0.095 * size, 0.07 * size, 0.16 * Math.sqrt(size), C.visor), x, 0.035 * size, 0.015), FINE);
   boot[1].position.y += FINE;                                    // nothing of him is under the ground
   return joint(name, x, FIGURE_HIP, 0, ...boot,
-    ...rimmed(place(folded(drum(0.062, 0.05, 0.38, 1.15, C.trouser, "paintedMatte", { sides: 6, open: true }), C.folds.legs), x, 0.255, 0), FINE));
+    ...rimmed(place(folded(drum(0.062 * thick, 0.05 * thick, 0.38, 1.15, C.trouser, "paintedMatte", { sides: 6, open: true }), C.folds.legs), x, 0.255, 0), FINE));
 }
 
-// `long`: the operatives' coat. Everybody else wears a jacket, so the coat stays their mark.
+// What hangs from the waist. The long coat is the operatives' mark and ends at the calf; whoever lives
+// here has the hem of a jacket, a skirt to the knee or a coat that stands off, and nobody else a hem so low.
+const HEMS = {
+  coat: (hex, { hips }) => { const C = body(); return [
+    ...rimmed(place(folded(drum(hips, 0.224, 0.555, 0.76, hex, "paintedMatte", OPEN)), 0, 0.4425, 0)),
+    on(place(drum(0.222, 0.227, 0.03, 0.76, C.trim, "paintedMatte", OPEN), 0, 0.183, 0)),
+    // In front the edge of the coat that lies over, behind the slit it walks with.
+    on(place(tilt(box(0.02, 0.535, 0.016, C.trim), -0.126), 0.022, 0.443, 0.137)),
+    on(place(tilt(box(0.036, 0.36, 0.016, C.rim), 0.126), 0, 0.355, -0.151))]; },
+  jacket: (hex, { hips }, folds) => rimmed(place(folded(drum(hips, hips * 1.07, 0.18, 0.74, hex, "paintedMatte", OPEN), folds), 0, 0.64, 0)),
+  skirt: (hex, { hips }, folds) => rimmed(place(folded(drum(hips, hips * 1.32, 0.33, 0.8, hex, "paintedMatte", OPEN), folds), 0, 0.565, 0)),
+  flared: (hex, { hips }, folds) => rimmed(place(folded(tintable(drum(hips * 1.1, 0.212, 0.29, 0.8, "#ffffff", "paintedMatte", OPEN)), folds), 0, 0.6, 0)),
+};
+
 // `dyed`: sleeves that take the tint, a passer-by's (Q184).
-function personCore(coatHex, { long = true, dyed = false } = {}) {
-  const g = new THREE.Group(), C = body(), folds = dyed ? C.folds.street : C.folds.coat, OPEN = { open: true };
-  g.add(leg("legL", -0.075), leg("legR", 0.075));
-  const skirt = long
-    ? joint("skirt", 0, WAIST, 0,
-      ...rimmed(place(folded(drum(0.152, 0.212, 0.44, 0.76, coatHex, "paintedMatte", OPEN)), 0, 0.5, 0)),
-      on(place(drum(0.211, 0.216, 0.03, 0.76, C.trim, "paintedMatte", OPEN), 0, 0.297, 0)),
-      // In front the edge of the coat that lies over, behind the slit it walks with.
-      on(place(tilt(box(0.02, 0.42, 0.016, C.trim), -0.105), 0.022, 0.5, 0.141)),
-      on(place(tilt(box(0.034, 0.27, 0.016, C.rim), 0.105), 0, 0.42, -0.151)))
-    : joint("skirt", 0, WAIST, 0, ...rimmed(place(folded(drum(0.152, 0.163, 0.18, 0.74, coatHex, "paintedMatte", OPEN), folds), 0, 0.64, 0)));
-  const sleeve = (top, foot, h, lids) => { const m = folded(drum(top, foot, h, 1.1, dyed ? "#ffffff" : coatHex, "paintedMatte", { sides: 6, open: !lids }), folds); return dyed ? tintable(m) : m; };
-  const arm = (name, x) => joint(name, x, SHOULDER, 0,
-    ...rimmed(place(tilt(sleeve(0.04, 0.047, 0.25, true), 0, 0, x < 0 ? -0.06 : 0.06), x * 0.95, 0.95, 0), FINE),
-    ...rimmed(place(tilt(sleeve(0.043, 0.037, 0.22), -0.16, 0, 0), x * 0.965, 0.745, 0.016), FINE),
-    place(box(0.05, 0.07, 0.065, C.skin), x * 0.97, 0.605, 0.036));
+function personCore(coatHex, { build = "operative", hem = "coat", dyed = false } = {}) {
+  const g = new THREE.Group(), C = body(), B = BUILD[build], folds = dyed ? C.folds.street : C.folds.coat;
+  g.add(leg("legL", -1, B), leg("legR", 1, B));
+  const skirt = joint("skirt", 0, WAIST, 0, ...HEMS[hem](coatHex, B, folds));
+  const sleeve = (top, foot, h, lids) => { const m = folded(drum(top * B.sleeve, foot * B.sleeve, h, 1.1, dyed ? "#ffffff" : coatHex, "paintedMatte", { sides: 6, open: !lids }), folds); return dyed ? tintable(m) : m; };
+  const arm = (name, side) => joint(name, side * B.arm, SHOULDER, 0,
+    ...rimmed(place(tilt(sleeve(0.04, 0.047, 0.25, true), 0, 0, side * 0.06), side * B.arm * 0.95, 0.95, 0), FINE),
+    ...rimmed(place(tilt(sleeve(0.043, 0.037, 0.22), -0.16, 0, 0), side * B.arm * 0.965, 0.745, 0.016), FINE),
+    place(box(0.05, 0.07, 0.065, C.skin), side * B.arm * 0.97, 0.605, 0.036));
   const upper = joint("upper", 0, WAIST, 0,
     skirt,
-    ...rimmed(place(folded(drum(0.166, 0.146, 0.34, 0.68, coatHex, "paintedMatte", OPEN), folds), 0, 0.87, 0)),
-    on(place(drum(0.156, 0.156, 0.035, 0.74, C.trouser, "paintedMatte", OPEN), 0, WAIST + 0.005, 0)),        // belt
-    arm("armL", 0.185),
+    ...rimmed(place(folded(drum(B.chest, B.waist, 0.34, 0.68, coatHex, "paintedMatte", OPEN), folds), 0, 0.87, 0)),
+    on(place(drum(B.waist + 0.01, B.waist + 0.01, 0.035, 0.74, C.trouser, "paintedMatte", OPEN), 0, WAIST + 0.005, 0)),        // belt
+    arm("armL", 1),
     // His right arm goes away when a drawn weapon raises the other one (holding, below).
-    arm("armDown", -0.185));
+    arm("armDown", -1));
   g.add(upper);
   return { figure: g, upper };
 }
@@ -228,7 +243,16 @@ function holding({ figure, upper }, coatHex) {
     raised.add(held);
   }
   upper.add(raised);
+  // What he brings back, in his other hand: hidden until he has it.
+  const goods = joint("case", 0, 0, 0,
+    ...rimmed(place(box(0.055, 0.15, 0.22, C.case), 0, -0.545, 0.036), FINE), place(box(0.02, 0.03, 0.09, C.rim), 0, -0.455, 0.036));
+  goods.visible = false;
+  figure.getObjectByName("armL").add(goods);
   return figure;
+}
+export function setCase(figure, carries) {
+  const goods = figure.getObjectByName("case");
+  if (goods) goods.visible = !!carries;
 }
 
 // `drawn` as the engine reports it: 0, or the item's slot + 1. A figure without
@@ -258,10 +282,10 @@ function operative(coatHex, collarHex) {
     on(place(box(0.15, 0.10, 0.03, collarHex), 0, 1.2, -0.062)),
     // Before him the coat is open at the neck; behind him a seam runs down from the collar.
     ...[-1, 1].map((s) => on(place(tilt(box(0.034, 0.17, 0.014, collarHex), -0.24, 0, s * -0.42), s * 0.036, 1.09, 0.139))),
-    on(place(box(0.05, 0.05, 0.014, C.trim), 0, WAIST + 0.012, 0.122)),
+    on(place(box(0.05, 0.05, 0.014, C.trim), 0, WAIST + 0.012, 0.108)),
     on(place(tilt(box(0.016, 0.19, 0.014, collarHex), 0.23), 0, 1.075, -0.139)),
     // The state again on belt and hem: from behind and above, the head covers half the yoke.
-    on(place(tintable(drum(0.16, 0.16, 0.03, 0.76, "#ffffff", "firmPanel", { open: true })), 0, WAIST + 0.015, 0)),
+    on(place(tintable(drum(0.14, 0.14, 0.03, 0.76, "#ffffff", "firmPanel", OPEN)), 0, WAIST + 0.015, 0)),
     headOf(...rimmed(place(sphere(0.105, 7, 4, C.visor), 0, 1.34, -0.024), FINE),       // hair
       on(place(box(0.16, 0.03, 0.05, C.visor), 0, 1.325, 0.086))));                // glasses
   return holding(core, coatHex);
@@ -275,46 +299,47 @@ function buildRival() { const C = body(); return operative(C.coatDark, C.trouser
 // A patrol is a thing that is LOOKING. The peaked cap and visor give it a
 // direction-reading silhouette that a person figure does not have.
 function buildPatrol() {
-  const C = body(), core = personCore(C.coatDark, { long: false });
+  const C = body(), core = personCore(C.coatDark, { build: "patrol", hem: "jacket" });
   // Tinted torso AND cap: an alerted patrol has to be unmissable across a
   // street, which a hat brim alone is not.
   wear(core.upper, ...yoke(1.06),
     on(place(box(0.2, 0.2, 0.05, C.visor), 0, 0.92, 0.1)),                         // vest
     on(place(tintable(box(0.2, 0.03, 0.02, "#ffffff", "firmPanel")), 0, 0.9, 0.128)),
     on(place(tintable(box(0.21, 0.075, 0.02, "#ffffff", "firmPanel")), 0, 0.88, -0.118)),   // and a broad bar on his back
-    place(box(0.07, 0.06, 0.07, C.bars), -0.16, 1.16, 0.05),                       // shoulder lamp
-    place(cyl(0.02, 0.02, 0.05, 6, C.visor), -0.16, 1.2, 0.05),
-    place(box(0.05, 0.12, 0.06, C.bars), 0.16, 0.76, 0.02),                        // radio
-    headOf(...rimmed(place(tintable(cyl(0.145, 0.112, 0.085, 10, "#ffffff", "firmPanel")), 0, 1.405, 0), FINE),
+    // What he wears over it makes him broad: pieces on the shoulders, in the colour of his state, pouches round the belt.
+    ...[-1, 1].flatMap((s) => rimmed(place(tilt(tintable(box(0.12, 0.055, 0.17, "#ffffff", "firmPanel")), 0, 0, s * -0.22), s * 0.166, 1.105, 0), FINE)),
+    ...[[-0.17, 0.03], [0.17, 0.03], [-0.07, -0.135], [0.07, -0.135]].flatMap(([x, z]) => rimmed(place(box(0.075, 0.1, 0.07, C.visor), x, 0.69, z), FINE)),
+    place(box(0.05, 0.05, 0.05, C.trim), -0.15, 1.155, 0.06),                      // shoulder lamp
+    headOf(...rimmed(place(tintable(cyl(0.158, 0.116, 0.095, 10, "#ffffff", "firmPanel")), 0, 1.412, 0), FINE),
       place(box(0.2, 0.022, 0.12, C.visor), 0, 1.362, 0.12)));
   return core.figure;
 }
 
-// People who live here. No long coat, that is the operatives' mark; three shapes, and
+// People who live here. No long coat, that is the operatives' mark; three heads and trunks over three hems, and
 // the scene gives each a colour of tokens.body.streetwear. What they carry or wear on
 // the head has the colour of their mark in the legend.
 const carried = () => TOKENS?.marks?.civilian;
-function passerby(extra) {
-  const C = body(), core = personCore(C.coatDark, { long: false, dyed: true });
-  const jacket = folded(tintable(drum(0.174, 0.166, 0.37, 0.72, "#ffffff")), C.folds.street);
+function passerby(extra, hem = "jacket") {
+  const C = body(), core = personCore(C.coatDark, { build: "street", hem, dyed: true });
+  const jacket = folded(tintable(drum(0.146, 0.138, 0.37, 0.76, "#ffffff")), C.folds.street);
   // Before him it is open on a paler shirt.
-  wear(core.upper, ...rimmed(place(jacket, 0, 0.93, 0)), on(place(tilt(box(0.045, 0.32, 0.014, C.shirt), 0.02), 0, 0.94, 0.122)), ...extra(C));
+  wear(core.upper, ...rimmed(place(jacket, 0, 0.93, 0)), on(place(tilt(box(0.045, 0.32, 0.014, C.shirt), 0.02), 0, 0.94, 0.108)), ...extra(C));
   return core.figure;
 }
-function buildCivilian() {
-  return passerby((C) => [on(place(drum(0.10, 0.15, 0.06, 0.8, C.trouser), 0, 1.14, 0)),
-    place(box(0.07, 0.13, 0.05, carried()), 0.19, 0.66, 0.06),                       // a bag
-    headOf(...rimmed(place(sphere(0.112, 8, 5, C.hair), 0, 1.34, -0.028), FINE))]);
-}
+const plainly = (C) => [on(place(drum(0.09, 0.125, 0.06, 0.8, C.trouser), 0, 1.14, 0)),
+    place(box(0.07, 0.13, 0.05, carried()), 0.15, 0.66, 0.06),                       // a bag
+    headOf(...rimmed(place(sphere(0.112, 8, 5, C.hair), 0, 1.34, -0.028), FINE))];
+const inHat = (C) => [on(place(drum(0.085, 0.12, 0.05, 0.8, C.shirt), 0, 1.13, 0)),
+    headOf(place(cyl(0.09, 0.105, 0.105, 9, carried()), 0, 1.4125, 0), ...rimmed(place(cyl(0.16, 0.16, 0.018, 10, carried()), 0, 1.365, 0.004), FINE))];
+function buildCivilian() { return passerby(plainly); }
+function buildCivilianSkirt() { return passerby(plainly, "skirt"); }
+function buildCivilianCoat() { return passerby(inHat, "flared"); }
 function buildCivilianHood() {
   return passerby((C) => [...rimmed(place(tintable(sphere(0.13, 8, 6, "#ffffff")), 0, 1.33, -0.034), FINE),
-    ...rimmed(place(box(0.16, 0.19, 0.07, carried()), 0, 0.96, -0.14), FINE),                         // a rucksack
+    ...rimmed(place(box(0.16, 0.19, 0.08, carried()), 0, 0.96, -0.135), FINE),                         // a rucksack
     headOf()]);
 }
-function buildCivilianHat() {
-  return passerby((C) => [on(place(drum(0.09, 0.14, 0.05, 0.8, C.shirt), 0, 1.13, 0)),
-    headOf(place(cyl(0.09, 0.105, 0.105, 9, carried()), 0, 1.4125, 0), ...rimmed(place(cyl(0.16, 0.16, 0.018, 10, carried()), 0, 1.365, 0.004), FINE))]);
-}
+function buildCivilianHat() { return passerby(inHat); }
 // Opened when it rains, over whoever carries one.
 function buildUmbrella() {
   const g = new THREE.Group(), C = body();
@@ -672,6 +697,8 @@ const BUILDERS = {
   civilian: buildCivilian,
   civilianHood: buildCivilianHood,
   civilianHat: buildCivilianHat,
+  civilianSkirt: buildCivilianSkirt,
+  civilianCoat: buildCivilianCoat,
   umbrella: buildUmbrella,
   camera: buildCamera,
   dropship: buildDropship,
@@ -796,11 +823,12 @@ export function buildOutline(figure) {
   const own = (o) => /^leg[LR]$|^armRaised$/.test(o.name), upper = figure.getObjectByName("upper") ?? figure;
   const parts = [upper];
   figure.traverse((o) => { if (own(o)) parts.push(o); });
+  // Whatever is his is drawn after his outline, or the outline shows on it. What he carries has none.
+  figure.traverse((o) => { if (o.isMesh) o.renderOrder = 4; });
   for (const part of parts) {
     const inverse = part.matrixWorld.clone().invert(), positions = [];
     const collect = (o) => {
-      if (o !== part && own(o)) return;
-      if (o.isMesh) o.renderOrder = 4;
+      if (o !== part && own(o) || o.name === "case") return;
       const drawn = o.userData.outline;
       if (drawn) { const v = new THREE.Vector3(); for (let i = 0; i < drawn.length; i += 3) positions.push(...v.fromArray(drawn, i).applyMatrix4(o.matrixWorld).applyMatrix4(inverse)); }
       if (o.isMesh && !o.parent.userData.outline) {

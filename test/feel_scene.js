@@ -71,7 +71,8 @@ export async function openScene({ tiles, size, seed = 4711, districts = null, wi
         const size = Math.hypot(e[0], e[1], e[2]), turn = Math.atan2(-e[2], e[0]);
         const swing = ({ elements: q }) => Math.atan2((Math.sin(turn) * q[4] + Math.cos(turn) * q[6]) / size, q[5] / size);
         // Trunks are kept by shape; his is the one that stands on his hem.
-        const hem = read(of.skirt[0], i), over = of.upper.flatMap((o) => Array.from({ length: o.count }, (_, k) => read(o, k))).find((u) => Math.hypot(u.elements[12] - hem.elements[12], u.elements[13] - hem.elements[13], u.elements[14] - hem.elements[14]) < 1e-6);
+        // Hems are kept by cut: his is the one over his shade.
+        const near = (m) => Math.hypot(m.elements[12] - shade.x, m.elements[14] - shade.z), hem = of.skirt.flatMap((o) => Array.from({ length: o.count }, (_, k) => read(o, k))).reduce((a, b) => (near(b) < near(a) ? b : a)), over = of.upper.flatMap((o) => Array.from({ length: o.count }, (_, k) => read(o, k))).find((u) => Math.hypot(u.elements[12] - hem.elements[12], u.elements[13] - hem.elements[13], u.elements[14] - hem.elements[14]) < 1e-6);
         return { trunk: over, position: shade, rotation: { y: turn }, joints: { legs, skirt: hem }, legs: legs.map(swing), scale: size };
       });
     },

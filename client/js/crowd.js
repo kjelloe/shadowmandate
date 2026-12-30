@@ -1,8 +1,8 @@
 // client/js/crowd.js — passers-by, drawn all at once (CF-14, S15).
 //
 // A figure of its own costs eight draw calls and a patch of shade. Here each PART of a passer-by is
-// one call for everybody: legs, two arms, the hem, a trunk and a head for each of the three shapes,
-// umbrellas, shade. Twelve calls at most, whether three are about or three hundred.
+// one call for everybody: legs, two arms, three hems, a trunk and a head for each of three, umbrellas,
+// shade. Fourteen calls at most, whether three are about or three hundred.
 //
 // NOBODY IS POSED TWICE. The scene poses a puppet, which is the very figure of asset_factory.js
 // without its meshes, by the same lines as an operative or a patrol, and `add` writes down where its
@@ -13,14 +13,17 @@ import { buildProcedural } from "./asset_factory.js";
 import { resolveVisual } from "./asset_resolver.js";
 import { softDisc } from "./terrain3d.js";
 
-// Three shapes in four coats. By his number, so that he is the same man in every browser; five and
-// twelve have no common divisor, so the twelve come round evenly and neighbours differ in both.
-export const SHAPES = ["civilian", "civilianHood", "civilianHat"];
-const COATS = 4;
+// Five shapes in four coats: three trunks with their heads, and three hems (FD-3). By his number, so that he is
+// the same man in every browser; seven and twenty have no common divisor, so the twenty come round
+// evenly and neighbours differ in both. `size`: 0 to 1 between the least and the greatest height, in seven steps that come round on their own.
+export const SHAPES = ["civilian", "civilianHood", "civilianHat", "civilianSkirt", "civilianCoat"];
+const LIKE = { civilianSkirt: "civilian", civilianCoat: "civilianHat" };        // whose trunk and head it has
+const HEM_OF = { civilianHood: "civilian", civilianHat: "civilian" };           // and whose hem
+const COATS = 4, HEIGHTS = 7;
 export const LOOKS = SHAPES.length * COATS;
 export function lookOf(id) {
-  const n = (id * 5) % LOOKS;
-  return { shape: n % SHAPES.length, coat: Math.floor(n / SHAPES.length) };
+  const n = (id * 7) % LOOKS;
+  return { shape: n % SHAPES.length, coat: Math.floor(n / SHAPES.length), size: ((id * 3) % HEIGHTS) / (HEIGHTS - 1) };
 }
 
 // The meshes that hang on this joint itself, as one: the colour of each corner, and whether it is of
@@ -83,6 +86,7 @@ function createBatch(parent, geometry, material, role, part) {
 }
 
 export function createCrowd(parent, { tokens, manifest }) {
+  const { least, most } = tokens.body.heights, tallOf = ({ size }) => least + (most - least) * size;       // as a share of everybody else's
   const scaleOf = (entry) => entry.scale ?? tokens.scale[entry.class];
   const figure = (role) => { const { key, entry } = resolveVisual(manifest, role); return { group: buildProcedural(key), scale: scaleOf(entry) }; };
   const paint = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: tokens.materials.paintedMatte.roughness, metalness: tokens.materials.paintedMatte.metalness });
@@ -102,10 +106,13 @@ export function createCrowd(parent, { tokens, manifest }) {
 
   const puppets = SHAPES.map((role) => figure(role)), first = puppets[0].group;
   const of = (joint, part) => batch(bake(joint), "civilian", part);
-  const everybody = ["armL", "armDown", "skirt"].map((name) => [name, of(first.getObjectByName(name), name)]);
+  const everybody = ["armL", "armDown"].map((name) => [name, of(first.getObjectByName(name), name)]);
   const legs = of(first.getObjectByName("legL"), "leg");           // the right one is the same
-  for (const p of puppets) {
-    p.own = ["upper", "head"].map((name) => [p.group.getObjectByName(name), of(p.group.getObjectByName(name), name)]);
+  const made = new Map();
+  const ofRole = (role, name) => { const key = `${role} ${name}`; if (!made.has(key)) made.set(key, of(puppets[SHAPES.indexOf(role)].group.getObjectByName(name), name)); return made.get(key); };
+  for (const [i, p] of puppets.entries()) {
+    const role = SHAPES[i], like = LIKE[role] ?? role, hem = HEM_OF[role] ?? role;
+    p.own = [["upper", like], ["head", like], ["skirt", hem]].map(([name, whose]) => [p.group.getObjectByName(name), ofRole(whose, name)]);
     p.shared = [...everybody, ["legL", legs], ["legR", legs]].map(([name, b]) => [p.group.getObjectByName(name), b]);
     p.group.userData.held = 0;
   }
@@ -131,7 +138,8 @@ export function createCrowd(parent, { tokens, manifest }) {
     },
     seen(x, y, z) { ball.center.set(x, y + 0.1, z); return lens.intersectsSphere(ball); },
     // To be posed like any figure, and then added.
-    puppet({ shape }) { const { group, scale } = puppets[shape]; group.scale.setScalar(scale); return group; },
+    tallOf,
+    puppet(look) { const { group, scale } = puppets[look.shape]; group.scale.setScalar(scale * tallOf(look)); return group; },
     add({ shape, coat }, x, y, z) {
       const { group, own, shared } = puppets[shape], dye = colourOf(tokens.body.streetwear[coat]);
       group.updateMatrixWorld(true);

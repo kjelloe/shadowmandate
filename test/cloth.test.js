@@ -10,7 +10,7 @@ import { json } from "./feel_scene.js";
 
 const tokens = json("client/assets/metadata/style_tokens.json"), { body } = tokens;
 setStyleTokens(tokens);
-const KINDS = ["agent", "rival", "patrol", ...SHAPES], CALLS = { agent: 11, rival: 11, patrol: 9, civilian: 10, civilianHood: 10, civilianHat: 10 };
+const KINDS = ["agent", "rival", "patrol", ...SHAPES], CALLS = { agent: 11, rival: 11, patrol: 9, civilian: 10, civilianHood: 10, civilianHat: 10, civilianSkirt: 10, civilianCoat: 11 };
 const light = (r, g, b) => 0.2126 * r + 0.7152 * g + 0.0722 * b, rim = new THREE.Color(body.rim), RIM = light(rim.r, rim.g, rim.b);
 // Every triangle of a joint's own meshes: its corners there, its colour, its area, and the way it is turned.
 function faces(joint) {
@@ -43,7 +43,7 @@ test("cloth is painted: folds side by side, lighter above than at the foot, and 
 test("everybody has a dark rim, round every part of him, thin on head, hands and boots, and it is not a mesh more", () => {
   for (const kind of KINDS) {
     const figure = buildProcedural(kind);
-    let meshes = 0; figure.traverse((o) => { if (o.isMesh) meshes++; });
+    let meshes = 0; figure.traverse((o) => { if (o.isMesh && o.parent.name !== "case") meshes++; });       // what he carries is drawn while he does
     assert.ok(meshes <= CALLS[kind], `${kind} is ${meshes} draw calls`);
     for (const name of ["legL", "legR", "skirt", "armL", "armDown", "upper", "head"]) {
       const all = faces(jointOf(figure, name)), dark = all.filter((f) => f.dark);

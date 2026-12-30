@@ -154,7 +154,9 @@ const bothOpen = (stage, [width, height], him, mark, note) => {
 
 test("SCENE: the camera keeps him and the mark in the open part of the picture, in all four views, and goes back", async () => {
   for (const size of [[640, 360], [1280, 720], [390, 844]]) {
-    const stage = await flat(...size), usual = stage.client.inspect().shownCells, home = {};
+    const stage = await flat(...size), home = {};
+    settle(stage, view());
+    const usual = stage.client.inspect().shownCells;
     for (let turn = 0; turn < 4; turn++) {
       settle(stage, view());
       home[turn] = stage.client.groundOnScreen(16.5, 16.5);

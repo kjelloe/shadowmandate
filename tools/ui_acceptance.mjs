@@ -511,8 +511,8 @@ async function aWeapon(tools) {
   const quiet = await street();
   await askFor(server.proc, "crowd", await evalT(() => window.__smDebug.firmId, undefined, "his Firm"));
   const arrived = await until(street, (x) => x.people >= 30), crowded = await until(street, (x) => x.frames > arrived.frames + 2);
-  check("forty people in the street cost at most twelve draw calls more, and the picture stays under its limit",
-    crowded.people >= 30 && crowded.calls > 0 && crowded.calls <= quiet.calls + 12 && crowded.calls <= CALLS, JSON.stringify({ quiet, crowded }));
+  check("forty people in the street cost at most fourteen draw calls more, and the picture stays under its limit",
+    crowded.people >= 30 && crowded.calls > 0 && crowded.calls <= quiet.calls + 14 && crowded.calls <= CALLS, JSON.stringify({ quiet, crowded }));
 
   // Off he goes, for the shot at the end of this gate: a rival who comes to his
   // HQ is attacking it, and that ends the rival's own protection.

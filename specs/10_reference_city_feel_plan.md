@@ -1235,7 +1235,7 @@ people.** Until he has walked, only work that does not hang on his answer is sta
 | 2 | **The playtest** | owner | — | **now** | 14.3 |
 | 3 | **CF-14** People that cost little to draw: the client's half of CE-2 | page | no | **built 2026-12-30** | 14.4; forty people cost at most 100 calls on a tall phone (462 before) |
 | 3b | **CF-15, CF-16** Sleeves in the colour of the coat (Q184), a new era said on the splash (Q185, `NEW_ERA_AT`), a district too hot to come home to, the heat of the right district along borders | page, server | no | **built 2026-12-30** | S12, S15, S11 |
-| 3d | **FD-1 to FD-4, BD-1 to BD-5** Drawn detail of people and houses | page | no | next | `12_visual_review.md`, section 5. The owner sees the pictures before the look is pinned |
+| 3d | **FD-1 to FD-4, BD-1 to BD-5** Drawn detail of people and houses (D99) | page | no | **built 2026-12-30** | `12_visual_review.md` |
 | 3e | A figure of about 150 triangles for the crowd (440 now) | page | no | if a measurement on a graphics card or a phone asks for it | Frame time with forty people |
 | 3c | **NV-0 to NV-7** The neon upgrade (D97) | page | no | **built 2026-12-30** | `11_neon_upgrade_plan.md`; the look is pinned anew, 16 pictures |
 | 4 | **SL-1** Honest lines (Q75, Q78); the looter's name leaves the wire (Q180, D96) | engine | `sm-era-18` | **built 2026-12-30** | No one-way pair of street cells over 20 seeds; eight runs of 300 against era 17: never tier 3 in 13 of 2400 worlds against 18, port districts no harder |

@@ -28,13 +28,13 @@ import { setTerrainTokens, surfaceHeightAt, roadFeatures, softDisc, hash2, TRAIT
 import { buildCity } from "./cityscape.js";
 import { weatherAt, hourAt } from "./atmosphere.js";
 import { createQuality, startLevel, LEVELS } from "./quality.js";
-import { bodyPose, applyPose } from "./figure.js";
+import { bodyPose, applyPose, layDown, wayToLie, WAYS, CURLED, KNEEL_DROP } from "./figure.js";
 import { createSprites } from "./glow.js";
 import { createEffects } from "./effects.js";
 import { buildArea, setAreaTokens } from "./area3d.js";
 import { siteRoles, objectiveCell, buildingRole, siteVisual, burnedGuidance, coverShops, pinnedCells, hqInBuilding, moveTarget, walkOffset, pavementOffset, doorFront, ARRIVE_CLAMP, areaView, evacDisplay } from "./models.js";
-import { buildProcedural, applyTint, buildOutline, setHeld, FIGURE_HIP, FIGURE_HEIGHT } from "./asset_factory.js";
-import { slewAlpha, smoothTo, startGait, advanceGait, gaitPose, onPavement } from "./motion.js";
+import { buildProcedural, applyTint, buildOutline, setHeld, setCase, FIGURE_HIP, FIGURE_HEIGHT } from "./asset_factory.js";
+import { slewAlpha, smoothTo, easeAngle, startGait, advanceGait, gaitPose, onPavement } from "./motion.js";
 import { createPlayback, createFollow, springTo, startTrack, noteTrack, playTrack, startStrider, stride } from "./smooth.js";
 import { createPixelPass } from "./pixelpass.js";
 import { createGlowPass } from "./glowpass.js";
@@ -167,7 +167,7 @@ export const RING_RADIUS = 0.62, RING_TUBE = 0.07, RING_EDGE = 0.045, RING_DARK 
 // How far out the point of a patrol's ring lies: at the ring, unless he would stand on it. On the
 // screen he covers a strip of ground behind him, as wide as he is and, from 45 degrees above, as long
 // as he is tall. `away`: the angle between his look and straight up the picture; all in cells.
-const STRIP = { wide: 0.032, long: 0.2 };
+const STRIP = { wide: 0.034, long: 0.212 };
 export function pointFoot(away, radius) {
   const s = Math.abs(Math.sin(away)), c = Math.cos(away), half = 0.57 * radius + 1.9 * RING_EDGE * (radius / RING_RADIUS);
   const past = STRIP.wide * s + STRIP.long * Math.max(0, c), beside = s > 0.02 ? (STRIP.wide + half * Math.max(0, c)) / s : Infinity;
@@ -178,6 +178,7 @@ export function pointFoot(away, radius) {
 const STOOD_ON = 1;
 const standsOut = (m) => Object.assign(m, { stencilWrite: true, stencilRef: STOOD_ON, stencilZPass: THREE.ReplaceStencilOp });
 const POSTURE = ["sneak", null, "hurry"];
+const CARRY_AGENT = 3;              // engine/agents.js; the page takes nothing from there
 
 export function createScene(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true });
@@ -250,7 +251,7 @@ export function createScene(canvas) {
   }
 
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 500);
-  let zoomCells = 3.5;          // how many cells fit across the view — the
+  let zoomCells = 3.5;          // until the picture has a size (zoom.js): how many cells fit across the view — the
                                // playtest-12 ruling: figures ~50px at default,
                                // the full 8x at closest zoom, buildings 4x on
                                // screen; overview is a zoom-out or the minimap
@@ -404,39 +405,52 @@ export function createScene(canvas) {
   const crowd = createCrowd(markers, { tokens, manifest });
   // `look`: a passer-by, one of the crowd; everybody else is a figure of his own.
   function drawPerson(key, role, x, z, { mark = null, posture = null, facing = null, looks = true,
-    heading = 0, ground = () => 0, down = false, drawn = 0, cells = false, look = null, seed = 0 } = {}) {
+    heading = 0, ground = () => 0, down = false, drawn = 0, cells = false, look = null, seed = 0, work = false, carries = false } = {}) {
     const p = cells ? stridePos(key, x, z) : { x, z };
-    const walk = tokens.walk;
+    const walk = tokens.walk, tall = look ? crowd.tallOf(look) : 1;
     const before = gaits.get(key);
     facing = hand.facing(key, frameAt, placeOf) ?? facing;
     // A crowd that comes into view together does not march in step.
     const gait = advanceGait(before ?? { ...startGait(p.x, p.z, facing ?? heading), phase: look ? 2 * hash2(0x57e9, seed, 1) : 0 },
-      p.x, p.z, frameDt, walk, { snap: SNAP_CELLS, facing });
+      p.x, p.z, frameDt, walk, { snap: SNAP_CELLS, facing, tall });
     gait.crouch = smoothTo(before?.crouch, posture === "sneak" ? 1 : 0, frameAlpha, 2);
     gait.hurry = smoothTo(before?.hurry, posture === "hurry" ? 1 : 0, frameAlpha, 2);
     gait.level = smoothTo(before?.level, ground(p.x, p.z), slewAlpha(frameDt, 0.04), 1);
     // Going down and getting up take a moment; whoever is first seen lying, lies.
     const fell = before?.fallen ?? (down ? 1 : 0), step = stillLegs ? 1 : frameDt / walk.fallSeconds;
     gait.fallen = down ? Math.min(1, fell + step) : Math.max(0, fell - step);
+    gait.kneel = smoothTo(before?.kneel, work && !down ? 1 : 0, stillLegs ? 1 : slewAlpha(frameDt, 0.1), 2);
+    seed ||= hashOf(key);
+    // How he lies is his own (figure.js). Whoever moves on the ground turns on his front and round to where
+    // he is going, and stays on it.
+    const way = wayToLie(seed), forward = WAYS[way] === "front";
+    if (!gait.fallen) { gait.prone = 0; gait.head = gait.heading + (forward ? 0 : Math.PI); }
+    else {
+      const crawls = down && gait.fallen >= 1 && gait.going > 0.2, share = stillLegs ? 1 : slewAlpha(frameDt, walk.turnOver / 3);
+      gait.head = crawls ? easeAngle(before?.head ?? gait.heading, gait.heading, before ? share : 1) : before?.head ?? gait.heading + (forward ? 0 : Math.PI);
+      gait.prone = crawls ? (before?.prone ?? 1) + (1 - (before?.prone ?? 1)) * share : before?.prone ?? 0;
+    }
     gaits.set(key, gait);
     // Whoever lies has his boots where he stood; `mid` is under the middle of him, as he goes down.
-    const fall = 1 - (1 - gait.fallen) ** 2, back = (fall * FIGURE_HEIGHT * figureScale) / 2, mid = { x: p.x - Math.sin(gait.heading) * back, z: p.z - Math.cos(gait.heading) * back };
+    const fall = 1 - (1 - gait.fallen) ** 2, half = (fall * FIGURE_HEIGHT * figureScale) / 2, aside = WAYS[way] === "side" ? 2 * half * CURLED * (1 - gait.prone) : 0;
+    const mid = { x: p.x + Math.sin(gait.head) * half - Math.cos(gait.head) * aside, z: p.z + Math.cos(gait.head) * half + Math.sin(gait.head) * aside };
     placed.set(key, { x: p.x, y: gait.level, z: p.z, mid });
     if (look && !crowd.seen(p.x, gait.level, p.z)) return { ...p, y: gait.level, mid };
     const g = look ? crowd.puppet(look) : takeVisual(role, mark);
     if (!g) return { ...p, y: gait.level, mid };
     setHeld(g, down ? 0 : drawn);
+    if (!look) setCase(g, carries && !down);
     const legs = stillLegs ? NO_LEGS : gaitPose(gait, walk, FIGURE_HIP * figureScale);
     const hit = hand.thrown(key, frameAt, placeOf), s = Math.sin(gait.heading), c = Math.cos(gait.heading);
     const pose = bodyPose({ going: gait.going, crouch: gait.crouch, hurry: gait.hurry, swing: legs.leg, phase: gait.phase, fall,
-      time: clockSeconds, seed: seed || hashOf(key), cfg: walk, still: stillLegs, looks, armed: drawn > 0,
+      time: clockSeconds, seed, cfg: walk, kneel: gait.kneel, laden: carries ? 1 : 0, way, prone: gait.prone, still: stillLegs, looks, armed: drawn > 0,
       thrown: hit?.by ?? 0, push: hit && { ahead: hit.x * s + hit.z * c, side: hit.x * c - hit.z * s } }, poseNow);
     const thrown = hit ? tokens.shot.step * hit.by * (1 - fall) : 0;
-    g.position.set(p.x + thrown * (hit?.x ?? 0), gait.level + (1 - fall) * legs.lift + fall * 0.012, p.z + thrown * (hit?.z ?? 0));
-    g.rotation.order = "YXZ";
-    g.rotation.set(fall ? -fall * Math.PI / 2 : 0, gait.heading, 0);
+    g.position.set(p.x + thrown * (hit?.x ?? 0), gait.level + (1 - fall) * legs.lift - gait.kneel * KNEEL_DROP * figureScale, p.z + thrown * (hit?.z ?? 0));
+    if (fall) g.position.y += layDown(g.quaternion, { head: gait.head, fall, way, prone: gait.prone }) * figureScale;
+    else g.rotation.set(0, gait.heading, 0);
     g.scale.y *= 1 - (1 - walk.sneakHeight) * gait.crouch;
-    applyPose(g, pose, legs.leg, fall);
+    applyPose(g, pose);
     if (g.userData.outline) g.userData.outline.color.set(tokens.marks[mark ?? role]);
     if (look) crowd.add(look, p.x, gait.level, p.z); else takeDisc(tokens.ground.shade, mid.x, gait.level, mid.z);
     return { ...p, y: gait.level, heading: gait.heading, mid };
@@ -466,6 +480,13 @@ export function createScene(canvas) {
     if (!me || !target || (gaits.get(key)?.going ?? 0) > 0.3) return null;
     const p = placeOf(target.at) ?? target.spot;
     return Math.atan2(p.x - me.x, p.z - me.z);
+  }
+  // What is carried by hand. A man who was freed walks.
+  const inHand = (kind) => kind > 0 && kind !== CARRY_AGENT;
+  // Hands on a man who lies there: he looks at him.
+  function atWork(key, hands, keyFor) {
+    const me = placeOf(key) ?? tracks.get(key), him = hands && placeOf(keyFor(hands.targetAgentId));
+    return me && him ? Math.atan2(him.mid.x - me.x, him.mid.z - me.z) : null;
   }
   let aimed = [];                 // the marks drawn last frame, for a tap to hit
 
@@ -1143,7 +1164,7 @@ export function createScene(canvas) {
     for (const r of view.rivals) {
       const seen = smoothPos(`rival:${r.id}`, r.x / CELL, r.y / CELL);
       const sr = drawPerson(`rival:${r.id}`, "rival", seen.x, seen.z,
-        { posture: r.atHands ? "sneak" : null, heading: octantToRadians(r.facing), ground: onStreet, drawn: r.drawn, down: r.state === 2 });
+        { work: !!r.atHands, heading: octantToRadians(r.facing), ground: onStreet, drawn: r.drawn, down: r.state === 2 });
       at(takeRing(tokens.marks.rival, npcRing), sr.mid.x, sr.mid.z, sr.y);
       if (r.protected) at(takeRing(tokens.marks.protected, npcRing * 1.45, true), sr.mid.x, sr.mid.z, sr.y);
     }
@@ -1155,9 +1176,9 @@ export function createScene(canvas) {
         { posture: c.fleeing ? "hurry" : null, heading: octantToRadians(c.facing), ground: onStreet,
           look: lookOf(c.id), seed: c.id + 1 });
       // Whoever has an umbrella opens it, unless he is running for his life.
-      const at_ = placed.get(key);
+      const at_ = placed.get(key), tall = crowd.tallOf(lookOf(c.id));
       if (weather.rain > 0.25 && !c.fleeing && hash2(0x5ee7, c.id, 1) < 0.6 && crowd.seen(at_.x, at_.y, at_.z)) {
-        crowd.umbrella(at_.x, at_.y, at_.z, Math.min(1, (weather.rain - 0.2) * 4), c.id, tokens.look.umbrellas[c.id % tokens.look.umbrellas.length]);
+        crowd.umbrella(at_.x, at_.y, at_.z, Math.min(1, (weather.rain - 0.2) * 4) * tall, c.id, tokens.look.umbrellas[c.id % tokens.look.umbrellas.length]);
       }
     }
     const dest = moveTarget(view);
@@ -1175,8 +1196,8 @@ export function createScene(canvas) {
       drawDoorway(a, way, tokens.marks[stateMark]);
       if (way.share >= 1) continue;                    // he is inside
       const p = drawPerson(`agent:${a.id}`, "agent", at.x + lane.x + way.dx, at.z + lane.z + way.dz,
-        { mark: stateMark, posture: a.hands ? "sneak" : POSTURE[a.stance], heading: octantToRadians(a.facing), ground: onStreet,
-          facing: a === own ? facingAim(`agent:${a.id}`, aims) : null, drawn: a.drawn, down: a.state === 2 });
+        { mark: stateMark, posture: POSTURE[a.stance], work: !!a.hands, carries: inHand(a.carryKind), heading: octantToRadians(a.facing), ground: onStreet,
+          facing: atWork(`agent:${a.id}`, a.hands, (id) => (view.agents.some((o) => o.id === id) ? `agent:${id}` : `rival:${id}`)) ?? (a === own ? facingAim(`agent:${a.id}`, aims) : null), drawn: a.drawn, down: a.state === 2 });
       if (a === own) hero = p;
       if (a.protectedTicks > 0) put(takeRing(tokens.marks.protected, figureRing * 1.35, true), p.mid.x, p.mid.z, p.y);
       // The ring is how you find your own operative in a busy street. It is a
@@ -1405,12 +1426,12 @@ export function createScene(canvas) {
     }
     for (const t of area.terminals) at(takeVisual("terminal"), t.x, t.y);
     for (const o of area.occupants ?? []) {
-      const p = drawPerson(`aocc:${area.id}:${o.id}`, "rival", ...inArea(o.x, o.y), { down: o.state === 2, cells: true });
+      const p = drawPerson(`aocc:${area.id}:${o.id}`, "rival", ...inArea(o.x, o.y), { down: o.state === 2, cells: true, carries: inHand(o.carrying) });
       ring(tokens.marks.rival, s.rings.npc, p);
     }
     const stateMark = detectionMark(self.detection);
     const sp = drawPerson(selfKey, "agent", walked.x, walked.z,
-      { mark: stateMark, posture: POSTURE[self.stance] });
+      { mark: stateMark, posture: POSTURE[self.stance], work: !!self.hands, facing: atWork(selfKey, self.hands, (id) => `aocc:${area.id}:${id}`), carries: inHand(self.carryKind) });
     thingCut.open(1);
     thingCut.aim(sp.x, sp.y + (FIGURE_HEIGHT * figureScale) / 2, sp.z, drawnAzimuth, PITCH);
     toward.x = Math.sin(drawnAzimuth); toward.z = Math.cos(drawnAzimuth);

@@ -587,8 +587,9 @@ state, on two phones, upright and sideways, with and without a notch, in both la
 - **Zoom steps** are tokens (`camera.steps`: 1.5, 2.5, 3.5, 5, 8, 14, 24, 40, 70 cells across). Wheel,
   buttons and keys go to the next one that looks different; a pinch follows the fingers and
   ends on the nearest. The picture glides there. Until he has chosen, the first step
-  that shows 3.5 cells across and 1.9 down: 3.5 on a phone upright and on 16:9, 5 on a phone of
-  844x390 or an ultrawide screen. What he chose stays, through drawing and turning the phone.
+  that shows 3.5 cells across and 1.9 down: 3.5 on 16:9, 5 on a phone of 844x390 or an ultrawide
+  screen. **An upright phone starts at 2.5** (D99, Q194; `camera.default.upright`: narrower than 0.7 of its height), where a
+  person is 22 pixels high and not 16. It goes as far out as before. With a weapon drawn it shows 4.5 as ever, because a target at full range has to be in it. What he chose stays, through drawing and turning the phone.
 - **The radar shows the frame of the picture** at its true size, in `marks.viewFrame`.
 - **The legend's swatches have the shape of the mark** (dot, ring, line, dashes, frame, triangle,
   diamond, square), because several marks share a colour.

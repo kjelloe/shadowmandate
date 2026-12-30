@@ -17,8 +17,11 @@ export function nextStep(steps, from, by) {
 export const nearestStep = (steps, from) =>
   steps.reduce((best, s) => (Math.abs(Math.log(s / from)) < Math.abs(Math.log(best / from)) ? s : best));
 
-export const defaultZoom = (steps, { across, down }, aspect) =>
-  steps.find((s) => s >= across && s >= down * aspect) ?? steps.at(-1);
+// `upright`: a picture that is narrower than so much of its height is a phone held upright, and starts nearer (D99).
+export const defaultZoom = (steps, { across, down, upright }, aspect) => {
+  const least = aspect < upright.aspect ? upright.across : across;
+  return steps.find((s) => s >= least && s >= down * aspect) ?? steps.at(-1);
+};
 
 // A mouse wheel sends one large number a notch, a touchpad many small ones: both come out
 // as whole steps. A pinch on a touchpad arrives as a wheel with ctrl held, and smaller.

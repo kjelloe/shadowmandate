@@ -64,7 +64,7 @@
   "viewFrame": "#B9BDC4",
   "keyMark": "#5CB8FF"
  },
- "note_body": "Body colours are the PAINTED part — the part a tint never touches. Keeping them separate from marks is what lets detection state stay readable: the coat stays the coat while the state band changes colour. trim: the pale edging of an operative's coat. shirt: under a passer-by's open jacket. rim: the dark edge round everybody. folds: how cloth is painted on the corners of its parts, times its own colour: the sides by turns deep and high, from top to foot, and behind.",
+ "note_body": "Body colours are the PAINTED part — the part a tint never touches. Keeping them separate from marks is what lets detection state stay readable: the coat stays the coat while the state band changes colour. trim: the pale edging of an operative's coat. shirt: under a passer-by's open jacket. case: what somebody carries. heights: of passers-by, as shares of everybody else's. rim: the dark edge round everybody. folds: how cloth is painted on the corners of its parts, times its own colour: the sides by turns deep and high, from top to foot, and behind.",
  "body": {
   "coat": "#3C424A",
   "coatDark": "#2C3138",
@@ -86,11 +86,13 @@
   "headlight": "#F4E2B4",
   "taillight": "#FF2F5A",
   "streetwear": ["#4A2A30", "#323D2A", "#463724", "#3B2F47"],
+  "heights": { "least": 0.9, "most": 1.0 },
   "trim": "#8D97A4",
+  "case": "#A9A493",
   "shirt": "#7C7F84",
   "rim": "#07080A",
   "folds": {
-   "coat": { "deep": 0.6, "high": 1.8, "top": 1.15, "foot": 0.7, "behind": 0.82 },
+   "coat": { "deep": 0.56, "high": 1.95, "top": 1.15, "foot": 0.7, "behind": 0.82 },
    "street": { "deep": 0.84, "high": 1.42, "top": 1.12, "foot": 0.86, "behind": 0.88 },
    "legs": { "deep": 0.7, "high": 1.9, "top": 0.9, "foot": 1.2, "behind": 0.9 }
   }
@@ -521,7 +523,7 @@
   "marker": 0.5,
   "structure": 1.0
  },
- "note_walk": "How figures move (specs/10, 3.1). turnSeconds: time to face a new direction. steps: [speed in cells a second, step in cells] for SNEAK, MOVE and HURRY; steps follow distance, never time. maxSwing: the furthest a leg swings, radians. bob: lift of the body in cells. leanHurry and leanSneak: degrees forward. sneakHeight: how far a sneaking figure keeps down, as a share of its height. sway, breathe, glance: radians, of somebody who stands about. fallSeconds: going down and getting up. doorOpens: how near, in cells, the player's own people have to come for a door to open. doorSeconds: how long he takes through it, in or out; the panel of the house waits for that. behindTicks: how far behind the newest view everybody is drawn, so that they walk at an even pace. laneSeconds: about how long a change of pavement takes. laden: his speed with something in his hands, as a share. The speeds in steps and laden are the engine's on a street (data/agents.json), which walking times are told by; a test holds them to it.",
+ "note_walk": "How figures move (specs/10, 3.1). turnSeconds: time to face a new direction. steps: [speed in cells a second, step in cells] for SNEAK, MOVE and HURRY; steps follow distance, never time. maxSwing: the furthest a leg swings, radians. bob: lift of the body in cells. leanHurry and leanSneak: degrees forward. sneakHeight: how far a sneaking figure keeps down, as a share of its height. sway, breathe, glance: radians, of somebody who stands about. fallSeconds: going down and getting up. turnOver: somebody on the ground who begins to crawl, onto his front and round. doorOpens: how near, in cells, the player's own people have to come for a door to open. doorSeconds: how long he takes through it, in or out; the panel of the house waits for that. behindTicks: how far behind the newest view everybody is drawn, so that they walk at an even pace. laneSeconds: about how long a change of pavement takes. laden: his speed with something in his hands, as a share. The speeds in steps and laden are the engine's on a street (data/agents.json), which walking times are told by; a test holds them to it.",
  "walk": {
   "turnSeconds": 0.1,
   "behindTicks": 1.25,
@@ -536,14 +538,15 @@
   "breathe": 0.02,
   "glance": 0.85,
   "fallSeconds": 0.6,
+  "turnOver": 0.9,
   "doorOpens": 0.45,
   "doorSeconds": 0.7,
   "laden": 0.78
  },
- "note_camera": "follow: how the camera goes after the operative (specs/10, 4.3): steps shorter than deadZone cells do not move it, it looks lead cells ahead of him while he walks, and both glide. Q93. drawn: the least the picture shows while a weapon is drawn, in cells: across on a narrow screen, down on a wide one (measured on the screen, not along the ground). A target at full range (2 cells) stands 1.0 to 1.2 cells up or down the picture, and a head is 0.13 more. overscroll: how far past its usual stop at the edge of the map the camera may go meanwhile, in cells. easeSeconds: time to get there and back. The player's own zoom is never overruled (S12). steps: the zooms there are, in cells across; wheel, buttons and keys go from one to the next, a pinch ends on the nearest. default: before he has chosen, the first step that shows at least so many cells across and down, so a very wide, low window begins one step out. stepSeconds: how fast the picture goes there.",
+ "note_camera": "follow: how the camera goes after the operative (specs/10, 4.3): steps shorter than deadZone cells do not move it, it looks lead cells ahead of him while he walks, and both glide. Q93. drawn: the least the picture shows while a weapon is drawn, in cells: across on a narrow screen, down on a wide one (measured on the screen, not along the ground). A target at full range (2 cells) stands 1.0 to 1.2 cells up or down the picture, and a head is 0.13 more. overscroll: how far past its usual stop at the edge of the map the camera may go meanwhile, in cells. easeSeconds: time to get there and back. The player's own zoom is never overruled (S12). steps: the zooms there are, in cells across; wheel, buttons and keys go from one to the next, a pinch ends on the nearest. default: before he has chosen, the first step that shows at least so many cells across and down, so a very wide, low window begins one step out; upright: a picture narrower than aspect of its height is a phone held upright and begins nearer, or a person on it is 16 pixels high (D99, Q194). stepSeconds: how fast the picture goes there.",
  "camera": {
   "steps": [1.5, 2.5, 3.5, 5, 8, 14, 24, 40, 70],
-  "default": { "across": 3.5, "down": 1.9 },
+  "default": { "across": 3.5, "down": 1.9, "upright": { "aspect": 0.7, "across": 2.5 } },
   "stepSeconds": 0.08,
   "follow": {
    "deadZone": 0.03,

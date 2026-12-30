@@ -70,7 +70,9 @@ const HEADING_AFTER = 0.01; // cells walked before a new direction is believed
 // One frame of walking to (x, z). `phase` counts steps; `going` fades the legs
 // in and out so that stopping ends in a stand, not in a frozen stride.
 // `facing` pins the direction for a figure whose facing the engine reports.
-export function advanceGait(gait, x, z, dt, walk, { snap = Infinity, facing = null } = {}) {
+// `tall`: his height as a share of the others'. A shorter man takes shorter steps, and more of them; his
+// legs are shorter by the same share, so they swing as far (gaitPose).
+export function advanceGait(gait, x, z, dt, walk, { snap = Infinity, facing = null, tall = 1 } = {}) {
   const moved = Math.hypot(x - gait.x, z - gait.z);
   if (moved > snap) return startGait(x, z, facing ?? gait.wanted);
   const speedNow = dt > 0 ? moved / dt : 0;
@@ -85,7 +87,7 @@ export function advanceGait(gait, x, z, dt, walk, { snap = Infinity, facing = nu
     x, z, fromX, fromZ, wanted, speed,
     // An exponential is 95% there after three time constants.
     heading: easeAngle(gait.heading, wanted, slewAlpha(dt, walk.turnSeconds / 3)),
-    phase: gait.phase + moved / stepLength(speed, walk.steps),
+    phase: gait.phase + moved / (tall * stepLength(speed, walk.steps)),
     going: gait.going + ((speedNow > MOVING ? 1 : 0) - gait.going) * slewAlpha(dt, 0.07),
   };
 }

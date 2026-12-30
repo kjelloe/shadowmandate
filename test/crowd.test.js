@@ -17,7 +17,7 @@ import { json, openScene, operative, streetView } from "./feel_scene.js";
 const tokens = json("client/assets/metadata/style_tokens.json"), { body, marks, walk, ground } = tokens;
 const SIZE = 16, STREETS = new Array(SIZE * SIZE).fill(1);
 const flat = async (zoom = 1) => { const stage = await openScene({ tiles: STREETS, size: SIZE }); stage.client.zoomBy(zoom); return stage; };
-const him = [operative(8, 8)];
+const him = [operative(8, 8)], tallOf = (id) => body.heights.least + (body.heights.most - body.heights.least) * lookOf(id).size;
 // `n` of them in the middle of the picture, whatever `n` is.
 const people = (n, more = {}) => Array.from({ length: n }, (_, id) => ({ id, x: 8 + (id % 2), y: 8 - (id % 3 === 0), offX: ((id * 37) % 200) - 100, offY: 0, facing: 0, fleeing: 0, ...more }));
 // As a socket would bring it: ten views a second, each drawn for six frames.
@@ -32,11 +32,11 @@ const along = (from, units, id = 0) => (tick) => { const u = units * tick + id *
 const parts = (stage) => { const out = []; stage.scene.traverseVisible((o) => { if (o.userData.part) out.push(o); }); return out; };
 const callsOf = (stage, view, rain = 0) => { stage.client.stage({ rain }); for (let i = 0; i < 3; i++) stage.draw(view); return stage.client.inspect().renderer.info.render.calls; };
 
-test("SCENE: three passers-by or three hundred cost the same twelve calls", async () => {
+test("SCENE: three passers-by or three hundred cost the same fourteen calls", async () => {
   const stage = await flat(), cost = (n, rain) => callsOf(stage, streetView(SIZE, { agents: him, civilians: people(n) }), rain);
   for (const rain of [0, 1]) {
-    const none = cost(0, rain), all = [12, 40, 300].map((n) => cost(n, rain) - none);
-    assert.ok(all[0] > 5 && all[0] <= 12, `${all[0]} calls for them, rain ${rain}`);
+    const none = cost(0, rain), all = [20, 40, 300].map((n) => cost(n, rain) - none);
+    assert.ok(all[0] > 5 && all[0] <= 14, `${all[0]} calls for them, rain ${rain}`);
     assert.deepEqual(all, [all[0], all[0], all[0]]);
     assert.equal(stage.crowd().length, 300, "somebody is not drawn");
   }
@@ -100,7 +100,7 @@ test("SCENE: each has a phase and a pace of his own, and is posed as the very sa
     const gait = stage.client.walker(`civ:${id}`);
     assert.ok(Math.abs(p.rotation.y - gait.heading) < 1e-4);
     assert.ok(Math.abs(p.legs[0] + p.legs[1]) < 1e-4, "one leg goes back as the other comes forward");
-    assert.ok(Math.abs(p.scale - tokens.scale.figure) < 1e-6);
+    assert.ok(Math.abs(p.scale - tokens.scale.figure * tallOf(id)) < 1e-6);
   });
 });
 
@@ -125,15 +125,15 @@ test("SCENE: he looks where the engine says until he walks, leans when he runs, 
   try { assert.equal((await go(0)).most, 0); } finally { delete globalThis.matchMedia; }
 });
 
-test("there are twelve looks, every one of them comes round, and neighbours differ", () => {
+test("there are twenty looks, every one of them comes round, and neighbours differ", () => {
   const name = (id) => { const { shape, coat } = lookOf(id); return `${shape}/${coat}`; };
-  assert.equal(LOOKS, 12);
+  assert.equal(LOOKS, 20);
   assert.equal(body.streetwear.length, LOOKS / SHAPES.length);
-  for (const from of [0, 7, 960]) assert.equal(new Set(Array.from({ length: 12 }, (_, i) => name(from + i))).size, 12);
-  for (let id = 0; id < 24; id++) assert.ok(lookOf(id).shape !== lookOf(id + 1).shape && lookOf(id).coat !== lookOf(id + 1).coat, `${id} and the next`);
+  for (const from of [0, 7, 960]) assert.equal(new Set(Array.from({ length: 20 }, (_, i) => name(from + i))).size, 20);
+  for (let id = 0; id < 40; id++) assert.ok(lookOf(id).shape !== lookOf(id + 1).shape && lookOf(id).coat !== lookOf(id + 1).coat && lookOf(id).size !== lookOf(id + 1).size, `${id} and the next`);
 });
 
-test("none of the twelve can be taken for an operative, a patrol or a rival", () => {
+test("none of the twenty can be taken for an operative, a patrol or a rival", () => {
   const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)), far = (a, b) => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]));
   for (const [i, hex] of body.streetwear.entries()) {
     for (const coat of ["coat", "coatDark", "trouser"]) assert.ok(far(hex, body[coat]) > 18, `${hex} is the ${coat} of an operative or a patrol`);
@@ -171,7 +171,8 @@ test("SCENE: his coat has his colour and his face has not", async () => {
     const share = dyed.reduce((sum, i) => sum + color.getX(i), 0) / dyed.length;
     assert.ok(share > 0.88 && share < 1.12, `his sleeve is ${share.toFixed(2)} of his coat's colour`);
   }
-  for (const part of ["skirt", "leg"]) assert.ok(byPart(part).every((o) => !o.instanceColor), part);
+  assert.ok(byPart("leg").every((o) => !o.instanceColor));
+  assert.equal(byPart("skirt").filter((o) => o.instanceColor).length, 1, "of the three hems only the coat that stands off has his coat's colour");
   const shader = { vertexShader: "#include <common>\n#include <color_vertex>" };
   trunk.material.onBeforeCompile(shader);
   assert.match(shader.vertexShader, /mix\(vec3\(1\.0\), instanceColor, worn\)/);
@@ -220,12 +221,12 @@ function room() {
 }
 const corners = (geometry, matrix) => { const p = geometry.attributes.position, i = geometry.index; return Array.from({ length: i ? i.count : p.count }, (_, k) => new THREE.Vector3().fromBufferAttribute(p, i ? i.getX(k) : k).applyMatrix4(matrix)); };
 
-test("each of the three shapes has every corner of the figure it was, in its place and turned to the same light", () => {
-  for (const id of [0, 1, 2]) {
+test("each of the five shapes has every corner of the figure it was, in its place and turned to the same light", () => {
+  for (const id of [0, 1, 2, 3, 4]) {
     const { crowd, one, parent } = room(), shape = SHAPES[lookOf(id).shape], was = buildProcedural(shape), want = [], got = [], m = new THREE.Matrix4(), up = [], ups = [];
     const lit = (geometry, matrix, out) => { const flat = geometry.index ? geometry.toNonIndexed() : geometry, turn = new THREE.Matrix3().getNormalMatrix(matrix), n = flat.attributes.normal; for (let i = 0; i < n.count; i++) out.push(new THREE.Vector3().fromBufferAttribute(n, i).applyMatrix3(turn).normalize()); };
     one(id, 1); crowd.send();
-    was.scale.setScalar(tokens.scale.figure); was.position.x = 1; was.updateMatrixWorld(true);
+    was.scale.setScalar(tokens.scale.figure * tallOf(id)); was.position.x = 1; was.updateMatrixWorld(true);
     was.traverse((o) => { if (o.isMesh) { want.push(...corners(o.geometry, o.matrixWorld)); lit(o.geometry, o.matrixWorld, up); } });
     for (const o of parent.children) if (o.visible && o.userData.role === "civilian") for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); got.push(...corners(o.geometry, m)); lit(o.geometry, m, ups); }
     assert.equal(got.length, want.length, shape);

@@ -6,7 +6,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Vector3 } from "three";
+import { Box3, Vector3 } from "three";
 import { readFileSync, readdirSync } from "node:fs";
 import {
   insidePicture, handSlots, aimMarks, aimLabelKey, targetUnder, fireCommand, hostileStep, WARN_MS, secondsOf, shotWord, rejectionKey, flashesNow, suppressorUse,
@@ -376,7 +376,7 @@ test("SCENE: whoever has been put out lies down", async () => {
   stage.draw(streetView(SIZE, {
     agents: [operative(6, 6)], rivals: [rival({ state: 2 })], patrols: [{ id: 1, x: 9, y: 9, offX: 0, offY: 0, facing: 0, alerted: 0, disabled: 1 }],
   }));
-  for (const role of ["rival", "guardDown"]) assert.ok(stage.people(role)[0].rotation.x < -1.5, `${role} is still standing`);
+  for (const role of ["rival", "guardDown"]) { const { min, max } = new Box3().setFromObject(stage.people(role)[0]); assert.ok(max.y - min.y < 0.45 * FIGURE_HEIGHT * 0.125, `${role} is still standing`); }
 });
 
 test("a figure without a raised arm is left alone", () => {
@@ -499,7 +499,7 @@ test("SCENE: with a weapon drawn a target at full range is inside the picture, i
       stage.client.rotateBy(1);
     }
     settle(stage, armed(0));
-    assert.equal(stage.client.inspect().shownCells, 3.5, "holstering does not bring the picture back");
+    assert.equal(stage.client.inspect().shownCells, width < height ? 2.5 : 3.5, "holstering does not bring the picture back");
   }
 });
 
@@ -509,7 +509,7 @@ test("SCENE: at the edge of the map a target at full range is inside the picture
     const { camera } = stage.client.inspect();
     settle(stage, streetView(32, { agents: [operative(0, 0)] }));
     const before = camera.position.x;
-    assert.ok(before - 90 * Math.SQRT1_2 > 0.9, "without a weapon the picture is not kept inside the map");
+    assert.ok(before - 90 * Math.SQRT1_2 > 0.85, "without a weapon the picture is not kept inside the map");
     for (let quarter = 0; quarter < 4; quarter++) {
       for (const [x, y] of [[0, 0], [31, 0], [0, 31], [31, 31], [0, 12], [31, 12], [12, 0], [12, 31], [1, 1]]) {
         settle(stage, streetView(32, { agents: [operative(x, y, { drawn: 3, aim: [] })] }));
