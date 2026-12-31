@@ -84,6 +84,13 @@ export function ticksUntilNight(tick, dn) {
   return day - pos;
 }
 
+// How long it has been dark, or -1 by day.
+export function ticksSinceNightfall(tick, dn) {
+  if (!dn || !lightPhase(tick, dn).night) return -1;
+  const day = Math.max(1, dn.dayTicks | 0), cycle = day + Math.max(1, dn.nightTicks | 0);
+  return ((tick | 0) % cycle + cycle) % cycle - day;
+}
+
 // The watcher-side sight percentage for this tick: 100 by day, the ruled
 // nightSightPct after dark. ONE home — detection and cameras both read this,
 // so the two watcher classes can never disagree about what night means.

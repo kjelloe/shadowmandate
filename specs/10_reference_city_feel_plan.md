@@ -1,8 +1,8 @@
 # 10 — Plan: a street worth walking down
 
-*Change plan, 2026-12-25, **ruled and partly built**. The rulings are D75–D101; where one of them and this
-text differ, the ruling holds. **Built:** CF-0 to CF-16, CE-1, SL-1, AI-2, AI-3, WH-0, WH-1, the street guard WH-1b to WH-1f and WH-3a, and the look of `11` and `12`.
-**Not built:** AI-4, CE-2, CE-3, WH-2, WH-3, WH-4. **The current plan is section 14.**  Sections 1 to 7 are the plan as written, with the
+*Change plan, 2026-12-25, **ruled and partly built**. The rulings are D75–D102; where one of them and this
+text differ, the ruling holds. **Built:** CF-0 to CF-16, CE-1, SL-1, AI-2, AI-3, AI-4, RL-2, WH-0, WH-1, the street guard WH-1b to WH-1f and WH-3a, and the look of `11` and `12`.
+**Not built:** CE-2, CE-3, WH-2, WH-3, WH-4. **The current plan is section 14.**  Sections 1 to 7 are the plan as written, with the
 numbers of the day before the first slice; **section 8.4 says what was built instead, and section 12 has the
 rest: what was built since, the order of what is left, and the list before a public deploy.** Follows
 `09_reference_squad_city_lessons.md`, which compared the whole game; this one covers the feel of the
@@ -1237,7 +1237,7 @@ people.** What could be built without his answer is built. What is built, with i
 | Step | Slice | Who | Era | Starts | Done when |
 |---|---|---|---|---|---|
 | 1 | **A fifth audit**, of eras 17 to 19 and of the new look, by two who built none of it | audit | — | **done 2026-12-30**; eleven of twelve faults of the page repaired, the premises went in on their own (D101) | Every finding reproduced; a phone still draws 128 calls in the fullest street staged (city 2025, 29,17; forty people), 114 without them: the patrols are 27 |
-| 1b | **RL-2** A full city: at most four men to a Firm (Q196, D100), five jobs for everybody who is there (D18), a building ends the count towards a burn (Q197); AI-4 and what else the audit found | engine | `sm-era-20` | **running**, ahead of the playtest: a public server must not start without it | 14.4; a city awake for 28 hours in which everybody can land |
+| 1b | **RL-2** A full city: at most four men to a Firm (Q196, D100), five jobs for everybody who is there (D18), a building ends the count towards a burn (Q197); AI-4 and what else the audit found | engine | `sm-era-20` | **built 2026-12-31** | Never tier 3: 1 of 2400 (14 on era 19); 50 cities awake for 28 hours, everybody lands with a man and has five jobs (S14) |
 | 1c | **IN-0 to IN-8** Interiors that are places (D101) | page; IN-6 and IN-8 engine | IN-6, IN-8: bump | IN-0 **done**, look approved; IN-1 and IN-2 **running** | `13_interiors_plan.md`. It holds up neither the playtest nor the deploy |
 | 2 | **The playtest** | owner | — | **now**: nothing stands before it | 14.3 |
 | 3 | **What the playtest asks for**, in one era: pace (Q173), rounds (Q174), prices | engine, page | one bump | after 1b and 2 | 14.4 |
@@ -1283,7 +1283,7 @@ Half an hour, better with a second person, on the newest version; with sound; be
 | 5, 6 | The next slice of the page |
 | 7, 8 | Prices in `data/`, levels in the tokens |
 
-### 14.4 The eras of steps 1b and 3
+### 14.4 The eras of steps 1b (built) and 3
 
 Parts separable, a reading for the whole of each era (eight runs of 300, fixed beforehand). Points 1 to 3 are step 1b, against era 19; point 4 is step 3:
 

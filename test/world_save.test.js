@@ -66,36 +66,43 @@ function played(t, more) {
   return { ...d, world, he };
 }
 const plain = ({ rules, events, ...state }) => state;
+// With the dice and the pauses of the one that was saved: those are new at every start (S10).
+const asSaved = (state, saved) => ({ ...state, rng: saved.rng,
+  firms: state.firms.map((f, i) => (f.isAi && f.state === 0 ? { ...f, aiNextDeployTick: saved.firms[i].aiNextDeployTick } : f)) });
 
 // ── What was saved is what goes on ─────────────────────────────────────────
 
-test("Q108: the city goes on as it was saved: the same hash, and not a field different", (t) => {
+test("Q108: the city goes on as it was saved: but for the dice the same hash, and not a field different", (t) => {
   const { open, world, clock } = played(t);
   assert.ok(world.save());
   const saved = world.state;
   clock.now += 5000;
   const after = open();
-  assert.equal(hashState(after.base), hashState(saved));
-  assert.equal(hashStateLocal(after.base), hashState(saved));
+  const same = asSaved(after.base, saved);
+  assert.equal(hashState(same), hashState(saved));
+  assert.equal(hashStateLocal(same), hashState(saved));
+  assert.equal(after.loadedHash, hashState(saved));
   // The hash leaves things out on purpose. A restart may not.
-  assert.deepStrictEqual(plain(after.base), plain(saved));
+  assert.deepStrictEqual(plain(same), plain(saved));
   assert.equal(after.base.rules, RULES);
   assert.equal(after.sleepingSince, null, "somebody is in the field, so it runs");
 });
 
-test("Q108: it goes on to the same future as if there had been no restart", (t) => {
+test("Q108: what was saved goes on to the same future; a server that starts from it goes on to one of its own", (t) => {
   const { open, world } = played(t);
   world.save();
-  const after = open();
+  const after = open(), another = open();
   const onward = (from) => {
     let s = from;
     for (let i = 0; i < 3000; i++) s = apply(stepAiFirms(s, RULES, apply).state, { type: CMD_ADVANCE_TICK });
     return s;
   };
-  const [one, other] = [onward(world.state), onward(after.base)];
+  const [one, other] = [onward(world.state), onward(asSaved(after.base, world.state))];
   assert.notEqual(hashState(one), hashState(world.state));
   assert.equal(hashState(other), hashState(one));
   assert.deepStrictEqual(plain(other), plain(one));
+  assert.equal(new Set([one, onward(after.base), onward(another.base)].map((s) => JSON.stringify(s.agents))).size, 3);
+  assert.equal(new Set([world.state, after.base, another.base].map((s) => JSON.stringify(s.rng))).size, 3);
 });
 
 test("Q108: who comes back finds his agent, his cache and his orders where they were", (t) => {
@@ -202,15 +209,15 @@ test("Q108: a damaged save is never loaded half-way: the one before it, else a f
     writeFileSync(path, bytes); writeFileSync(`${path}.prev`, previous);
     said.length = 0;
     const after = open();
-    assert.equal(hashState(after.base), older, what);
+    assert.equal(after.loadedHash, older, what);
     assert.match(said.join("\n"), /damaged/);
     assert.match(said.join("\n"), /the one before it/);
     assert.deepEqual(readFileSync(`${path}.refused`), bytes, "it is put aside, to be looked at");
     after.save();
-    assert.equal(hashState(open().base), hashState(after.base), "and the next save is a good one");
+    assert.equal(open().loadedHash, hashState(after.base), "and the next save is a good one");
   }
   writeFileSync(path, good); writeFileSync(`${path}.prev`, "nonsense");
-  assert.equal(hashState(open().base), newer);
+  assert.equal(open().loadedHash, newer);
   writeFileSync(path, "nonsense"); writeFileSync(`${path}.prev`, "nonsense");
   said.length = 0;
   const fresh = open();
@@ -224,7 +231,7 @@ test("Q108: the newest save missing, as after a crash between two renames: the o
   const hash = world.stateHash();
   world.save();
   rmSync(path);
-  assert.equal(hashState(open().base), hash);
+  assert.equal(open().loadedHash, hash);
 });
 
 test("Q108: a save that is whole but says something else than its own hash is not loaded", (t) => {
@@ -417,14 +424,18 @@ test("D68: a restart, in the same era or another, tells nobody who is a person",
   }
 });
 
-test("Q108: the AI Firms are the ones they were, and land when they would have", (t) => {
+test("Q108: the AI Firms are the ones they were, and whoever is at home lands after a new pause", (t) => {
   const { open, world } = played(t);
-  const ai = (w) => w.state.firms.filter((f) => f.isAi).map((f) => [f.id, f.nameId, f.aiPersonality, f.aiNextDeployTick]);
+  const ai = (w) => w.state.firms.filter((f) => f.isAi).map((f) => [f.id, f.nameId, f.aiPersonality]);
   const starts = world.ledger.seatingOf("w").starts;
+  const [away] = world.state.firms.filter((f) => f.isAi);
+  Object.assign(away, { state: 0, hqId: -1, aiNextDeployTick: world.state.tick + 1 });
   world.save();
-  const after = open();
+  const after = open(), { pauseMinTicks, pauseMaxTicks } = RULES.ai_firms.deployment;
   assert.deepEqual(ai(after), ai(world));
-  assert.equal(after.ledger.seatingOf("w").starts, starts, "the city was not begun again");
+  assert.equal(after.ledger.seatingOf("w").starts, starts + 1);
+  const lands = [after, open(), open()].map((w) => w.state.firms[away.id].aiNextDeployTick - w.state.tick);
+  assert.ok(lands.every((wait) => wait >= pauseMinTicks && wait <= pauseMaxTicks) && new Set(lands).size === 3, lands.join());
   assert.ok(!after.commandLog.some((c) => c.type === CMD_SEAT_FIRMS));
 });
 

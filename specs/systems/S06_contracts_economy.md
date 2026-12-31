@@ -1,6 +1,6 @@
 # S06 — Contracts & Economy
 
-*Feeds: M4 (tier 1), M6 (tier 2–3) · Depends on: S01, S05 · Status: **AS BUILT** to `sm-era-17`; the first part is the design, where an AS BUILT section differs that section holds*
+*Feeds: M4 (tier 1), M6 (tier 2–3) · Depends on: S01, S05 · Status: **AS BUILT** to `sm-era-20`; the first part is the design, where an AS BUILT section differs that section holds*
 
 ## Purpose
 
@@ -178,6 +178,13 @@ burned already.
 again. The window is asked at the end of the 60 seconds, not all through them: whoever has done his minute beside a patrol that stays puts it out then, and the
 charge is planted the same moment. So a site whose round never leaves the seven cells (24 of 317, S07) can be worked by whoever has a charge left in the disruptor (three, S04).
 Sabotage alone asks for the window. AI Firms carry no disruptor, so no reading of theirs moves by it.
+
+## Five jobs for everybody (RL-2, 2026-12-30, era `sm-era-20`; D18)
+
+- **What is owed for men in custody takes no place in the pool.** `refillPool` counts work only. The jobs of 40 men in custody had eaten half of it.
+- **Nobody has fewer than five.** The pool is one for everybody, and the higher tiers in it are nothing to a newcomer, so with many Firms in the city it ran out of work he might take. When a board is short
+  after both rounds of `rebuildOffers`, jobs up to that Firm's tier are made for it until it has five. They stay in the pool when it leaves, so it can be larger than its target, by five for each Firm at most.
+- A job for a man who has been let go (S04) is gone at once, from the pool, every board and whoever was on it (`dropRecovery`).
 
 ## To pin
 

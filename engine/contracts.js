@@ -140,18 +140,23 @@ function putFirst(state, firmId, contractId) {
 export function refillPool(state, cfg, detCfg) {
   const target = poolTarget(state, cfg);
   let guard = 0;
-  while (state.contractPool.length < target && guard++ < target * 4) {
+  // What the Firms owe for their men stands beside the pool and takes no place in it (D18, D51).
+  let work = state.contractPool.filter((c) => !isRecovery(c)).length;
+  while (work < target && guard++ < target * 4) {
     const contract = generateContract(state, cfg, detCfg);
     // A failed roll (e.g. a courier whose two sites collided) must not abort
     // the refill — it is one wasted attempt, not the end of the pool.
     if (!contract) continue;
     state.contractPool.push(contract);
+    work += 1;
   }
 }
 
-function generateContract(state, cfg, detCfg) {
+// `tier`: nothing above it.
+function generateContract(state, cfg, detCfg, tier = cfg.phases.length) {
   if (!state.sites.length) return null;
-  const kind = roll(state, 0, KIND_COUNT - 1);
+  const kinds = [...Array(KIND_COUNT).keys()].filter((k) => tierOf(cfg, k) <= tier);
+  const kind = kinds[roll(state, 0, kinds.length - 1)];
   const site = state.sites[roll(state, 0, state.sites.length - 1)];
   let siteB = -1;
   // Courier needs a destination; sabotage needs a second charge site (D41);
@@ -312,6 +317,15 @@ export function rebuildOffers(state, cfg, detCfg) {
     };
     fill((c) => phaseFor(state, cfg, firm.id, c) <= firm.tierUnlocked);
     fill(() => true);
+    // The pool is one for everybody, and the higher tiers in it are nothing to a newcomer: with
+    // many Firms in the city it runs out of work he may take. He gets five all the same (D18).
+    const short = () => board.contractIds.length < cfg.offersShown + owed;
+    for (let tries = 0; poolTarget(state, cfg) > 0 && short() && tries < cfg.offersShown * 4; tries++) {
+      const contract = generateContract(state, cfg, detCfg, firm.tierUnlocked);
+      if (!contract) continue;
+      state.contractPool.push(contract);
+      fill(() => true);
+    }
 
     // D29: one greyed next-tier teaser, visible but not acceptable.
     board.teaserId = -1;
@@ -370,6 +384,8 @@ export function acceptContract(state, agent, contractId, cfg) {
   contract.stage = STAGE_TRAVEL;
   contract.stageTicks = 0;
   agent.contractIds.push(contract.id);
+  const hq = hqOf(state, agent.firmId);
+  if (hq) hq.looks = 0;
   state.events.push({
     type: "contractAccepted", contractId, firmId: agent.firmId,
     agentId: agent.id, kind: contract.kind, contested: contested ? 1 : 0,
@@ -443,13 +459,21 @@ function isOver(state, contract) {
   return true;
 }
 
+// Nobody is owed for any more: off every board, and nobody goes on for him.
+export function dropRecovery(state, agentId) {
+  const [debt] = state.contractPool.filter((c) => c.recoverAgentId === agentId);
+  if (!debt) return;
+  for (const a of state.agents) if (a.contractIds.includes(debt.id)) letGo(state, debt, a);
+  state.contractPool = state.contractPool.filter((c) => c !== debt);
+  for (const o of state.offers) o.contractIds = o.contractIds.filter((id) => id !== debt.id);
+}
+
 export function abandonContract(state, agent, contractId) {
   const contract = state.contractPool.find((c) => c.id === contractId);
   if (!agent.contractIds.includes(contractId)) return "not_yours";      // nor whether there is one (D68)
   if (!contract) return "no_such_contract";
-  const { timesTaken, burnsTaken } = jobOf(contract, agent.firmId);
-  const { patience, burned } = state.rules.ai_firms;
-  if (timesTaken >= patience.timesTaken || burnsTaken > burned.givesUp) stayAway(state, agent.firmId, { contractId });
+  const job = jobOf(contract, agent.firmId), { patience, burned } = state.rules.ai_firms;
+  if (job.timesTaken >= patience.timesTaken || job.burnsTaken > burned.givesUp || hasWaitedTooLong(contract.kind, job, patience)) stayAway(state, agent.firmId, { contractId });
   letGo(state, contract, agent);
   giveBack(state, contract, agent.firmId);
   state.events.push({ type: "contractAbandoned", contractId, firmId: agent.firmId });
@@ -488,6 +512,9 @@ function siteCell(state, siteId) {
   const s = state.sites.find((x) => x.id === siteId);
   return s ? { x: s.cellX, y: s.cellY } : null;
 }
+
+// At a site with a charge to plant, for `waitTicks` without a gap.
+export const hasWaitedTooLong = (kind, { stage, stageTicks }, { waitTicks }) => kind === KIND_SABOTAGE && stage === STAGE_WORK && stageTicks > waitTicks;
 
 // D41: the patrol window. An objective cannot be worked while a patrol is
 // within `patrolWindow.radius`, so a contract is a matter of TIMING, not only

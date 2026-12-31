@@ -21,7 +21,7 @@ import { agentCell, districtAt, heatBandFor, perceivedBy } from "./detection.js"
 import { nearestStandableCell } from "./agents.js";
 import { hqOf, leadAgent, dropIn, activateEvac, extract } from "./hq.js";
 import { acceptContract, KIND_NAMES, requiresCredential, objectiveCellOf, goalCellOf,
-  KIND_DEFEND, KIND_SABOTAGE, KIND_SURVEILLANCE, STAGE_WORK, STAGE_RETURN, STAGE_DONE, STAGE_FAILED } from "./contracts.js";
+  hasWaitedTooLong, windowOpen, KIND_DEFEND, KIND_SABOTAGE, KIND_SURVEILLANCE, STAGE_WORK, STAGE_RETURN, STAGE_DONE, STAGE_FAILED } from "./contracts.js";
 import { asSeenBy, isOn, keepsAwayFrom } from "./jobs.js";
 import { loadedFirst } from "./goods.js";
 import { hasCredential, isDisrupted } from "./access.js";
@@ -35,8 +35,8 @@ import { findPath } from "./pathfind.js";
 import { inStandoff, pactBetween, aiStandoffChoice, CHOICE_NONE } from "./standoff.js";
 import { cellToWorld, worldToCellFloor } from "../shared/fixedmath.js";
 import { protectionTicksLeft } from "./protection.js";
-import { mix32, sfc32Next } from "../shared/prng.js";
-import { ticksUntilNight } from "./season.js";
+import { mix32, sfc32Next, stirred } from "../shared/prng.js";
+import { ticksSinceNightfall, ticksUntilNight } from "./season.js";
 import { areaGridFor, areaEntryDoors, AT_WALL, AT_COVER } from "./areas.js";
 import { carriesFor } from "./goods.js";
 
@@ -163,13 +163,6 @@ export function credentialSourceFor(payloads, need) {
   return out.sort((a, b) => a.cost - b.cost)[0] ?? null;
 }
 
-function needsPassHeCannotPay(state, view, contract, rules) {
-  const need = requiresCredential(contract.kind) ? state.sites.find((x) => x.id === contract.siteId)?.securityTier ?? 0 : 0;
-  if (need <= 0 || hasCredential(state, view.agent.id, need)) return false;
-  const source = credentialSourceFor(rules.payloads, need);
-  return !source || source.cost > view.hq.cacheResources;
-}
-
 // The upgrade a Firm would buy now, or null: the next one its temperament wants, between two
 // jobs, when what it keeps back is left over (Q161). Asked on the way and again at the counter.
 function upgradeWanted({ firm, hq, myContracts }, { wants, keepsBack }, payloads) {
@@ -201,7 +194,8 @@ const hasMadeUpHisMind = (state, agent, { counterDecisions }) => throws(state, F
 
 // One throw in `sides`, another for every tick and every purpose. From the city's stream, without
 // moving it: seed and tick are sent to everybody, the stream has the server's own dice in it (S11).
-const FOR_AN_ORDER = 0, FOR_THE_SHOP = 100, FOR_GIVING_UP = 200, FOR_A_PATROL = 300, FOR_GOING_HOME = 400;
+const FOR_AN_ORDER = 0, FOR_THE_SHOP = 100, FOR_GIVING_UP = 200, FOR_A_PATROL = 300, FOR_GOING_HOME = 400,
+  FOR_A_LOOK = 500, FOR_THE_DARK = 600, FOR_THE_RING = 700, FOR_THE_GAP = 800;
 function throws(state, purpose, sides) {
   const { a, b, c, d } = state.rng;
   return [a, b, c, d, purpose].reduce((h, word) => mix32((h ^ word) >>> 0), mix32(state.tick)) % sides === 0;
@@ -238,7 +232,7 @@ export function seatFirms(state, { names, ai, dice }) {
   if (names.length !== state.firms.length) return "misfit";
   if (ai.some((a) => !state.firms[a.firmId])) return "misfit";
   for (const firm of state.firms) firm.nameId = names[firm.id];
-  ["a", "b", "c", "d"].forEach((word, i) => { state.rng[word] = (state.rng[word] ^ dice[i]) >>> 0; });
+  state.rng = stirred(state.rng, dice);
   for (const seat of ai) {
     const firm = state.firms[seat.firmId];
     firm.isAi = 1;
@@ -248,11 +242,26 @@ export function seatFirms(state, { names, ai, dice }) {
   return null;
 }
 
+// Q192: now and then the first way after a landing is into a market, to look round. An AI Firm has
+// nothing to spend then, and if none ever went, whoever did would be a person (D68).
+export function looksRoundFirst(state, firm, hq, { looksOneIn }) {
+  hq.looks = firm.isAi && throws(state, FOR_A_LOOK + firm.id, looksOneIn) ? 1 : 0;
+}
+
 // Q114: how long it stays away before the next sortie. Rolled when it leaves, so nobody
 // can time it by the last one.
 export function restBetweenSorties(state, firm, { pauseMinTicks, pauseMaxTicks }) {
   if (!firm.isAi) return;
   firm.aiNextDeployTick = (state.tick + roll(state, pauseMinTicks, pauseMaxTicks)) | 0;
+}
+
+// S10: the city goes on from a save, maybe one that is a minute old. With the server's new dice,
+// and new pauses for the AI Firms at home.
+export function goesOnAnew(state, dice, { pauseMinTicks, pauseMaxTicks }) {
+  state.rng = stirred(state.rng, dice);
+  for (const firm of state.firms) {
+    if (firm.state === FIRM_UNDEPLOYED) restBetweenSorties(state, firm, { pauseMinTicks, pauseMaxTicks });
+  }
 }
 
 // Seat AI Firms into a fresh world for a battery or a test: on the lowest numbers, from
@@ -489,7 +498,8 @@ export function aiDecide(state, firmId, rules) {
         && !hasCredential(state, agent.id, need)) {
         const source = credentialSourceFor(rules?.payloads, need);
         const b = state.buildings.find((x) => x.id === agent.insideBuildingId);
-        if (source && b && b.kind === source.buildingKind) {
+        // Hot meanwhile, and the seller has fallen silent: he goes, and looks for another (below).
+        if (source && b && b.kind === source.buildingKind && (state.districts[b.districtId]?.heat ?? 0) < source.quietAtHeat) {
           // Affordability is re-checked at the COUNTER, not just at accept:
           // the cache resets on extraction and drains on bail, and the first
           // live run had a firm sitting in the safehouse spamming a buy it
@@ -513,6 +523,7 @@ export function aiDecide(state, firmId, rules) {
       debug("buying_upgrade", { slot: upgrade.slot });
       return { command: { type: 37, agentId: agent.id, itemIdx: upgrade.itemIdx }, telemetry };   // BUY_ITEM
     }
+    if (view.hq?.looks && !hasMadeUpHisMind(state, agent, rules.ai_firms.market)) return { command: null, telemetry };
     return { command: { type: 35, agentId: agent.id }, telemetry };  // EXIT_BUILDING
   }
 
@@ -737,11 +748,11 @@ export function aiDecide(state, firmId, rules) {
         && Math.max(Math.abs(g.x - sx), Math.abs(g.y - stagingY)) <= sight);
       // ...and a backstop, because a compound is allowed to be genuinely hard.
       // If a plan never offers a gap at this column the AI must still act rather
-      // than stand in the doorway for the rest of the season: a periodic commit
-      // window, derived from the tick so it stays pure and needs no new state
-      // (and therefore no four-places entry).
-      const forced = (state.tick % 200) < 80;
-      const ringClear = !watched || forced;
+      // than stand in the doorway for the rest of the season: he goes at some
+      // decision, by the dice and at no beat (D68), and once on his way he runs.
+      const end = routeDone ? null : agent.route.at(-1);
+      const crosses = end?.x === goal.x && end?.y === goal.y;
+      const ringClear = !watched || crosses || throws(state, FOR_THE_RING + agent.id, rules.ai_firms.ring.oneIn);
       if (!ringClear) {
         const atStaging = agent.areaRow === stagingY
           && Math.abs(agent.areaCol - sx) <= 1;
@@ -980,6 +991,9 @@ export function aiDecide(state, firmId, rules) {
   // Taken on the same job again and again: something on that road takes him every time.
   if (job && job.timesTaken >= rules.ai_firms.patience.timesTaken) return abandons("giving_up_taken");
   if (agent.detection === DET_BURNED && !holdsPost && !pressesOn && job?.burnsTaken > givesUp) return abandons("giving_up_burned");
+  // Four patrols on one round leave no gap at some sites (Q174, Q175): he does not wait there for good.
+  if (job && hasWaitedTooLong(job.kind, job, rules.ai_firms.patience) && !windowOpen(state, job.siteId, rules.contracts)
+    && throws(state, FOR_THE_GAP + firmId, rules.ai_firms.patience.waitOneIn)) return abandons("giving_up_waiting");
   if (agent.detection === DET_BURNED && !holdsPost && job?.stage !== STAGE_RETURN && !pressesOn) {
     const wait = waitingPlace(state, agent, cell, rules);
     if (!wait) { debug("cooling_off"); return { command: null, telemetry }; }
@@ -988,7 +1002,7 @@ export function aiDecide(state, firmId, rules) {
   }
 
   // ── Burned at his post and the district is hot: break off ──
-  if (holdsPost && agent.detection === DET_BURNED && heatHere >= personality.abortAtHeat) {
+  if (holdsPost && agent.detection === DET_BURNED && heatBandFor(heatHere, rules.detection) >= personality.abortAtBand) {
     if (view.hq) {
       const home = { x: view.hq.cellX, y: view.hq.cellY };
       // Already walking home: let it walk. This path had NO in-progress check,
@@ -1009,7 +1023,8 @@ export function aiDecide(state, firmId, rules) {
 
   // ── Between two jobs with money to spare: the market, if one is near (Q161) ──
   // Before going home, because what is banked an AI Firm cannot spend any more.
-  const market = upgradeWanted(view, personality, rules.payloads) ? marketFor(state, cell, rules) : null;
+  // Or to look round, once after some landings.
+  const market = upgradeWanted(view, personality, rules.payloads) || (view.hq?.looks && !job) ? marketFor(state, cell, rules) : null;
   if (market) {
     if (cell.x === market.entranceX && cell.y === market.entranceY) {
       return { command: { type: 34, agentId: agent.id }, telemetry };   // ENTER_BUILDING
@@ -1118,6 +1133,9 @@ export function aiDecide(state, firmId, rules) {
               }
               return { command: null, telemetry };
             }
+            // Dark at last. He does not go in on the stroke of it, whoever has waited (D68).
+            const { spreadTicks, oneIn } = rules.ai_firms.nightfall, dark = ticksSinceNightfall(state.tick, dn);
+            if (dark >= 0 && dark < spreadTicks && !throws(state, FOR_THE_DARK + agent.id, oneIn)) return { command: null, telemetry };
           }
           return { command: { type: 45, agentId: agent.id }, telemetry };   // ENTER_AREA
         }
@@ -1164,15 +1182,15 @@ export function aiDecide(state, firmId, rules) {
     }
     if (best) return { command: { type: 40, agentId: agent.id, contractId: best.id }, telemetry }; // ACCEPT_CONTRACT
     debug("board_unscorable");
-    // Work on the board and none of it for him, mostly for want of a pass he cannot pay: after a while he
-    // flies home, as a person does, and tries his luck from another landing.
-    if (view.hq && view.offered.some((c) => needsPassHeCannotPay(state, view, c, rules))
-      && throws(state, FOR_GOING_HOME + firmId, rules.ai_firms.patience.boardOneIn)) {
-      const home = { x: view.hq.cellX, y: view.hq.cellY };
-      debug("gives_up_board");
-      if (arrivedAt(from, home)) return { command: { type: 11, firmId }, telemetry };   // ACTIVATE_EVAC
-      if (reachable(state, from, home)) return { command: { type: 20, agentId: agent.id, cellX: home.x, cellY: home.y }, telemetry };
-    }
+  }
+  // Nothing on the board, or none of it for him (no pass and no money for one, or set aside for a while):
+  // after a while he flies home, as a person does, and tries his luck from another landing.
+  if (view.hq && !view.myContracts.length
+    && throws(state, FOR_GOING_HOME + firmId, rules.ai_firms.patience.boardOneIn)) {
+    const home = { x: view.hq.cellX, y: view.hq.cellY };
+    debug("gives_up_board");
+    if (arrivedAt(cell, home)) return { command: { type: 11, firmId }, telemetry };   // ACTIVATE_EVAC
+    if (reachable(state, cell, home)) return { command: { type: 20, agentId: agent.id, cellX: home.x, cellY: home.y }, telemetry };
   }
 
   // ── Aggressive temperaments raid a visible rival HQ when work is thin ──
@@ -1194,7 +1212,7 @@ export function aiDecide(state, firmId, rules) {
 // not a district where whoever is seen is taken. Without this a man was bought out and caught
 // again on the doorstep, 26 times in a row, until the cache was empty.
 function doorIsClear(state, hq, rules) {
-  return (state.districts[districtAt(state, hq.cellX, hq.cellY)]?.heat ?? 0) < rules.detection.arrest.burnedAtHeat
+  return heatBandFor(state.districts[districtAt(state, hq.cellX, hq.cellY)]?.heat ?? 0, rules.detection) === 0
     && state.patrols.every((p) => Math.abs(p.x - hq.cellX) + Math.abs(p.y - hq.cellY) >= rules.hq.dropZoneMinClearRadius);
 }
 

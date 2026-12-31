@@ -1,6 +1,6 @@
 # S07 — AI Rival Firms
 
-*Feeds: M5 · Depends on: S03–S06 · Status: **AS BUILT** to `sm-era-19`; what an AI Firm still does badly is at the end*
+*Feeds: M5 · Depends on: S03–S06 · Status: **AS BUILT** to `sm-era-20`; what an AI Firm still does badly is at the end*
 
 ## Purpose
 
@@ -271,12 +271,27 @@ The old errand for a badge (`security.json`, `aiSeeksCredentials`) stays off. Me
 
 **What a rival can tell** (D68). When it decides, how long it is in a shop, when it gives itself up and when it takes the disruptor out go by the dice of the city, which nobody is sent (S11).
 It weighs the heat of a district by the band a person is shown (D20). `test/ai_habits.test.js` compares cities that look the same to everybody in them.
-What still differs is in what it does, not when: an AI Firm lands with an empty tent and no bank, so it can buy nothing before its first job. Ruled, not built: one landing in four begins with a look into the nearest market (D98/Q192), with the next era that touches the AI.
+What still differs is in what it does, not when: an AI Firm lands with an empty tent and no bank, so it can buy nothing before its first job. So one landing in four begins with a look round a market (next section).
 
-**A board that asks for passes** he cannot pay for, and nothing else he would take: after some three minutes (`patience.boardOneIn` 90, once to go home and once to call the ship) he flies home and tries another landing.
+**A board that asks for passes** he cannot pay for, and nothing else he would take: after some three minutes (`patience.boardOneIn` 90, once to go home and once to call the ship) he flies home and tries another landing. Since era 20 whatever the reason (next section).
 
 **At the door of a site he has to watch.** Burned more than once on a job he goes through with it (above), but burned he may not go in to watch, and in sight of the camera at the door he does not cool: since era 17
 he could stand there for good, 33 minutes in one city of 64. Now he walks away from there and cools like anybody, and after more than `burned.givesUp` burns the job goes back.
+
+## AS BUILT — a look round, a band, and no stroke of the clock (AI-4 in RL-2, 2026-12-30, `sm-era-20`; D98/Q192, D20, D68)
+
+- **One landing in four (`market.looksOneIn`) begins with a look round the nearest market** that it would go to for an upgrade. `hq.looks` (hashed, sent to nobody) says so until he comes out or takes a job. He stays as
+  long as somebody who buys, and buys nothing.
+- **Heat by the band** a person is shown, in the last two rules that read the number: burned at its post the cautious Firm breaks off when the district is tense, the other two in lockdown (`abortAtBand`), and a man
+  is bought out only while the band at the HQ says calm.
+- **Nightfall**: whoever has waited at a door for the dark goes in at some moment of its first minute (`nightfall`), half a minute in the middle.
+- **A guard in sight of the way** in a compound: he goes all the same at one decision in `ring.oneIn` (4), as long as before on the whole, and once on his way he does not turn round.
+- **A board with nothing for him** sends him home, whatever the reason: a pass he cannot pay, jobs he leaves alone for a while, no jobs at all. Until era 19 only the passes did, and one Firm of 128 cities stood for
+  26 minutes, on its feet, before five jobs it had all given up.
+- **A gap that does not come**: at a site with a charge to plant, where the round of the patrols leaves none, he waits a quarter of an hour (`patience.waitTicks` 9000) and then lets the job go, at one decision in
+  `waitOneIn` (45), and leaves it alone for an hour. Without it one Firm in 50 long cities stood there for more than 20 minutes. A person may wait as long as they like.
+- **The seller falls silent while he looks round**: an informant in a district that has gone into lockdown sells nothing, so he leaves. Since era 19 he could stand there and send an order that was refused.
+- Four men, and who makes room: S04. The same for an AI Firm.
 
 ## The slow street (CE-1, 2026-12-29, `sm-era-16`)
 

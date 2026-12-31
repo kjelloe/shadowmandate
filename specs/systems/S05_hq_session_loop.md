@@ -1,6 +1,6 @@
 # S05 — HQ & Session Loop (Drop-in / Evac)
 
-*Feeds: M3 · Depends on: S01 · Status: **AS BUILT** to `sm-era-19`*
+*Feeds: M3 · Depends on: S01 · Status: **AS BUILT** to `sm-era-20`*
 
 ## Purpose
 
@@ -223,6 +223,8 @@ is saved with the world (S10): it outlives a restart, unless a new version chang
   from it: sites (also those added near an HQ), areas, buildings, cameras, beams, junctions,
   patrols, civilians, holding sites. Contracts, standoffs and raids had counters. Vehicles
   are never made (V2).
+
+**Whoever lands has a man (era 20, D100/Q196).** `dropIn` finds the place first and only then puts up the HQ; without one it refuses (`no_place_left`) and nothing has changed. Who makes room: S04, "four men".
 
 ## Leaving the city (2026-12-26, era `sm-era-11`; D81/Q115, Q120)
 

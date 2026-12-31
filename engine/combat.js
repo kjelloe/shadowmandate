@@ -130,6 +130,7 @@ export function captureAgent(state, target, byFirmId, detCfg, cfg, why = byFirmI
   if (!site) return "no_holding_site";
   target.state = AGENT_HELD;
   target.holdingSiteId = site.id;
+  target.heldSince = state.tick;
   target.x = cellToWorld(site.cellX);
   target.y = cellToWorld(site.cellY);
   target.detection = DET_UNSEEN;
@@ -161,12 +162,17 @@ export function lyingOf(state, agent) {
   };
 }
 
-// Free a held agent — the Extraction contract's payoff, and what bail buys.
-export function releaseAgent(state, agent, cfg, atCellX, atCellY) {
-  if (agent.state !== AGENT_HELD) return "not_held";
+export function leaveCell(state, agent) {
   const site = state.holdingSites.find((h) => h.id === agent.holdingSiteId);
   if (site) site.heldAgentIds = site.heldAgentIds.filter((id) => id !== agent.id);
   agent.holdingSiteId = -1;
+  agent.heldSince = 0;
+}
+
+// Free a held agent — the Extraction contract's payoff, and what bail buys.
+export function releaseAgent(state, agent, cfg, atCellX, atCellY) {
+  if (agent.state !== AGENT_HELD) return "not_held";
+  leaveCell(state, agent);
   agent.state = AGENT_ACTIVE;
   agent.condition = Math.trunc(cfg.conditionMax / 2);
   if (atCellX >= 0) { agent.x = cellToWorld(atCellX); agent.y = cellToWorld(atCellY); }

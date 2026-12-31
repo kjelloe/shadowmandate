@@ -56,7 +56,7 @@ export function hashStateLocal(state) {
     w.writeU8(a.drawn); w.writeI32LE(a.standUntil); w.writeI32LE(a.retreatUntil);
     w.writeI32LE(a.downTicks);
     w.writeI32LE(a.handsOn); w.writeI32LE(a.handsTicks); w.writeI32LE(a.caughtId);
-    w.writeI32LE(a.holdingSiteId); w.writeI32LE(a.vehicleId);
+    w.writeI32LE(a.holdingSiteId); w.writeI32LE(a.heldSince); w.writeI32LE(a.vehicleId);
     for (const cid of a.contractIds) w.writeI32LE(cid);
     w.writeI32LE(a.routeIdx ?? 0);
     for (const c of (a.route ?? [])) { w.writeI32LE(c.x); w.writeI32LE(c.y); }
@@ -129,7 +129,7 @@ export function hashStateLocal(state) {
     w.writeI32LE(h.condition); w.writeI32LE(h.cacheResources);
     w.writeI32LE(h.evacActive); w.writeI32LE(h.evacTicks); w.writeI32LE(h.evacPaused);
     w.writeI32LE(h.alarmTicks); w.writeI32LE(h.lootTicks); w.writeI32LE(h.looterId);
-    w.writeI32LE(h.lootedBy);
+    w.writeI32LE(h.lootedBy); w.writeU8(h.looks);
   }
   for (const ar of state.areas ?? []) {
     w.writeI32LE(ar.id); w.writeI32LE(ar.siteId);

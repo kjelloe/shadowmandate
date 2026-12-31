@@ -19,7 +19,7 @@ import { hasHeatIntel } from "../engine/buildings.js";
 import { hashState } from "../engine/snapshot.js";
 import { bailQuote, itemCatalog } from "../engine/combat.js";
 import { refillPool, rebuildOffers } from "../engine/contracts.js";
-import { stepAiFirms } from "../engine/ai_firms.js";
+import { goesOnAnew, stepAiFirms } from "../engine/ai_firms.js";
 import { elapsedTicks, worldNews } from "../engine/dormancy.js";
 import { isSeasonOver, seasonStanding } from "../engine/season.js";
 import { worldToCellFloor } from "../shared/fixedmath.js";
@@ -169,11 +169,13 @@ export class World {
   goOn(save) {
     this.state = { ...save.state, rules: this.rules, events: [] };
     this.ground = new Ground(this.state, this.rules);
+    this.loadedHash = save.hash;             // of what was saved: the dice below are new
     this.seed = this.state.worldSeed;
     this.completedFor = new Map(save.completedFor);
     this.completedKindFor = new Map(save.completedKindFor);
     this.state.streetAttacks = this.streetAttacks === "on" ? 1 : 0;
     this.handOverUpgrades();
+    goesOnAnew(this.state, this.newDice(), this.rules.ai_firms.deployment);
     this.base = this.state;
     this.commandLog = [];
     // Whoever was connected left when the server did.
@@ -214,10 +216,18 @@ export class World {
     this.seatFirms();
   }
 
+  // Of this start and no other.
+  drawing() { return { secret: this.seatSecret, worldId: this.id, season: this.seasonNumber }; }
+  newDice() {
+    const recorded = this.ledger?.seatingOf(this.id), start = (recorded?.starts ?? 0) + 1;
+    if (recorded) this.ledger.recordSeating(this.id, { ...recorded, starts: start });
+    return drawDice({ ...this.drawing(), start });
+  }
+
   // Which Firms are an AI's and what they are all called (D80/Q106). The same for a
   // whole season, a restart included, because the Firms kept for people are.
   seatFirms() {
-    const draw = { secret: this.seatSecret, worldId: this.id, season: this.seasonNumber };
+    const draw = this.drawing();
     const recorded = this.ledger?.seatingOf(this.id);
     const seating = this.seating ?? recorded ?? drawSeating({ ...draw, firms: this.state.firms.length,
       names: this.rules.firms.firms.map((f) => f.id), aiCount: this.aiCount,

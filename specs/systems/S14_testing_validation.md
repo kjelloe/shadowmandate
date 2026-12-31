@@ -574,6 +574,42 @@ each, the number fixed before the first; ± is 95%, city by city. What is counte
 - 64 cities of 100 minutes, finished era: nobody on one spot for 20 minutes, nobody more than 7 times into one compound in 20 minutes, nobody bailed more than twice on one job. AI rejections 0 at 12000 and
   60000 ticks on four seeds.
 
+**Era 20, the same instrument** (RL-2, 2026-12-30: at most four men to a Firm, five jobs for everybody, a building ends the count towards a burn, and four habits of AI Firms): against era 19, the
+same dice, 8 runs of 300 each, the number fixed before the first; ± is 95%, city by city. No number was tuned by it. It was read three times, because the long cities below found two more faults: 0.04% each time.
+
+| Mean of a world | Era 19 | Era 20 | Difference |
+|---|---|---|---|
+| **never tier 3**, runs of 300 | 2, 0, 3, 1, 1, 2, 3, 2: **0.58%** | 0, 0, 0, 0, 0, 0, 0, 1: **0.04%** | **−0.5 ± 0.3 points** (1 world worse, 14 better, p 0.001) |
+| Tier 2, tier 3 first reached, minutes | 16.3, 43.6 | 16.5, 43.9 | +0.2 ± 0.2, +0.2 ± 0.4 |
+| Jobs completed, failed | 27.5, 10.4 | 27.4, 9.7 | −0.1 ± 0.2, −0.7 ± 0.2 |
+| … courier, surveillance, extraction | 4.5, 8.7, 6.4 | 4.6, 8.9, 6.0 | 0.0 ± 0.1, +0.2 ± 0.1, −0.4 ± 0.1 |
+| … sabotage, acquisition, defend | 1.8, 1.2, 5.0 | 1.9, 1.1, 5.0 | +0.1 ± 0.1, −0.1 ± 0.1, 0.0 ± 0.1 |
+| Rescues | 1.5 | 1.0 | −0.4 ± 0.1 |
+| Burns, caught | 40.3, 13.4 | 38.6, 12.3 | **−1.8 ± 0.4, −1.1 ± 0.2** |
+| Bail, landings, banked | 1.5, 12.6, 5566 | 1.1, 12.5, 5700 | −0.3 ± 0.1, −0.1 ± 0.1, +134 ± 52 |
+| Longest anybody stood with no job, minutes | 6.1 | 4.3 | −1.8 ± 0.4 |
+| Let go for want of a place | 0 | 3.9 | one or two for a Firm in 100 minutes |
+| Landings that begin with a look round a market | 0 | 3.1 | of 12.5 |
+
+- Fewer rescues, because whoever is let go leaves nobody to fetch. Which of the changes does what was not read apart.
+- 128 cities of 100 minutes: nobody on one spot for 20 minutes, nobody more than 7 times into one compound in 20 minutes, nobody bailed more than twice on one job. AI rejections 0 at 12000 and 60000
+  ticks on four seeds.
+
+**A city that is awake for 28 hours** (`debugging/dbg_long_city.mjs`, new). A hundred minutes, the length of every reading above, cannot show what fills up slowly. In era 19 a city with three AI Firms was full after 3.4 hours with
+people in it, and whoever landed then had a base and no man: 276 times in the next five and a half hours. The probe has 3 or 8 AI Firms, and the other seats are people who land about once in 40 minutes and walk about without a care. It ends
+with 1 if somebody lands without a man, a Firm has more than four or is in the city for five minutes with nobody in the field, a board has fewer than five jobs, an AI Firm stands for 20 minutes, goes in at
+one door more than 12 times in 20 minutes or sends an order that is refused.
+
+| Era 20, 28 hours | Cities | Landings | Let go | Places taken, of 64 | Jobs in the city, of 128 | Wrong |
+|---|---|---|---|---|---|---|
+| 3 AI Firms | 40 | 649 to 1007 | 251 to 929 | 29 to 62 | 121 to 128 | none |
+| 8 AI Firms | 8 | 795 to 1107 | 447 to 1151 | 49 to 61 | 117 to 126 | none |
+| 3 AI Firms, size 128 | 2 | 560 to 592 | 207 to 213 | 33 to 55 | 120 to 124 | none |
+
+- **It found what no other reading had**: a seller who fell silent, and a Firm that waited 21 minutes for a gap between patrols that did not come (S07). The 128 cities found one that stood for 26 minutes before a board of jobs it
+  had all given up. **Play a long city for every era that touches the AI, the places or the board**: about three minutes a city, 16 with three AI Firms and 8 with eight.
+- The places are the same for one seed every time: whoever writes a probe with a `World` sets `world.pick`, or people land somewhere else in every run and a finding cannot be played again.
+
 **A first evening** (Q172, the number that asks how it is for a person). `debugging/dbg_first_evening.mjs` does only what the page says; its policy, ported to node without the page (a new Firm, no
 rivals, 12 minutes), ran in 300 cities:
 

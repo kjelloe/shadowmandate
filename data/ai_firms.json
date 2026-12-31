@@ -10,7 +10,7 @@
    "riskWeight": 200,
    "raidThreshold": 0,
    "standoffPolicy": "withdraw",
-   "abortAtHeat": 3,
+   "abortAtBand": 1,
    "wants": ["sneak", "jammer", "carry"],
    "keepsBack": 200
   },
@@ -19,7 +19,7 @@
    "riskWeight": 128,
    "raidThreshold": 120,
    "standoffPolicy": "negotiate",
-   "abortAtHeat": 4,
+   "abortAtBand": 2,
    "wants": ["carry", "jammer", "sneak"],
    "keepsBack": 150
   },
@@ -28,7 +28,7 @@
    "riskWeight": 80,
    "raidThreshold": 60,
    "standoffPolicy": "engage",
-   "abortAtHeat": 5,
+   "abortAtBand": 2,
    "wants": ["jammer", "sneak", "carry"],
    "keepsBack": 120
   }
@@ -64,9 +64,11 @@
   "timesTaken": 2,
   "jobTicks": 36000,
   "siteTicks": 6000,
-  "boardOneIn": 90
+  "boardOneIn": 90,
+  "waitTicks": 9000,
+  "waitOneIn": 45
  },
- "note_patience": "Era 15 (FX-1): taken prisoner that often on ONE job, an AI Firm gives it up, and does not take it again for jobTicks, nor one it gave up burned; nor for siteTicks any job at a site where its post ended in deadlock (Q164). Starting values.",
+ "note_patience": "Era 15 (FX-1): taken prisoner that often on ONE job, an AI Firm gives it up, and does not take it again for jobTicks, nor one it gave up burned; nor for siteTicks any job at a site where its post ended in deadlock (Q164). Era 20 (RL-2): after waitTicks at a site with a charge to plant and no gap between the patrols it lets the job go, at each decision with one chance in waitOneIn. Starting values.",
  "surrender": {
   "minTicks": 300,
   "oneIn": 65
@@ -74,13 +76,25 @@
  "note_surrender": "Q163; era 19 (AI-3): an AI operative who lies there with nobody of his Firm on his feet gives himself up, not before minTicks and then at each decision with one chance in `oneIn`. One in four is still there when the Authority finds him (arrest.downedTicks, 1200), as before. If only people did it, it would show who is one (D68). Starting values.",
  "market": {
   "detourCells": 24,
-  "counterDecisions": 6
+  "counterDecisions": 6,
+  "looksOneIn": 4
  },
  "note_market": "Era 17 (AI-2, Q161): an AI Firm buys upgrades by a player's order, out of its cache. `wants`: in this order, one at a time. The cautious one wants not to be heard, then not to be filmed; the greedy one to carry faster; the aggressive one to get past the cameras. All three want all three in the end: one that no AI Firm ever has would name a person (D68). `keepsBack`: what is still in the cache afterwards, never less than the cheapest pass costs, so that bail and a badge stay possible. detourCells: how far off a market may be; from half of the safehouses the nearest is within 16, from three in four within 24. counterDecisions: he buys at one decision in that many, so that his stay differs. Starting values.",
  "disruptor": {
   "oneIn": 8
  },
  "note_disruptor": "Era 19 (AI-3, Q182): an AI operative puts out a patrol within reach that has a part in it when he is seen, or that keeps him from planting a charge. At each decision he takes it out with one chance in `oneIn`, so that he does it now and then: about 7 times in 100 minutes (S14). If he never did, a stunned patrol would name a person, and if he always did, an AI (D68). Starting value, chosen by how often it happens and not by what it brings.",
+ "nightfall": {
+  "spreadTicks": 600,
+  "oneIn": 30
+ },
+ "ring": {
+  "oneIn": 4
+ },
+ "note_ring": "Era 20: with a guard in sight of the way he crosses all the same at one decision in oneIn, after four seconds in the middle, as before.",
+ "note_nightfall": "Era 20: whoever has waited at a door for the dark goes in at some moment of its first spreadTicks, at each decision with one chance in oneIn: half a minute in the middle. Starting values.",
+ "note_band": "Era 20 (AI-4): abortAtBand is the band of heat (0 calm, 1 tense, 2 lockdown) at which a Firm burned at its post breaks off; it was the exact heat 3, 4 and 5, which a person is not shown (D20).",
+ "note_looks": "Era 20 (AI-4, Q192): market.looksOneIn: one landing in that many begins with a look round the nearest market, without buying.",
  "waitForNightTicks": 2400,
  "note_night": "S17/D63a follow-up (2026-08-27): when an area contract's entry decision lands in DAYLIGHT with night no more than waitForNightTicks away, the AI holds at the site door and enters after dark - the 30% watcher-sight cut prices a short wait cheaper than a lit approach. A LONG wait is never taken: contract timers keep running.",
  "redropDebtFloor": -12,

@@ -31,7 +31,10 @@ export function hasLineOfSight(map, x0, y0, x1, y1) {
   return isWalkClear(map, x0, y0, x1, y1) && isWalkClear(map, x1, y1, x0, y0);
 }
 function isWalkClear(map, x0, y0, x1, y1) {
-  return lineCells(x0, y0, x1, y1).slice(1, -1).every((c) => tileAt(map, c.x, c.y) !== T_BLOCK);
+  const isMass = (x, y) => tileAt(map, x, y) === T_BLOCK;
+  // From cell to cell across a corner where two houses touch there is no gap to look through.
+  return lineCells(x0, y0, x1, y1).every((c, i, cells) => i === 0
+    || !(isMass(cells[i - 1].x, c.y) && isMass(c.x, cells[i - 1].y)) && (i === cells.length - 1 || !isMass(c.x, c.y)));
 }
 
 // The effective distance at which this patrol can make this agent out, given
@@ -135,15 +138,16 @@ export function countSight(agent, inSight) {
   agent.inSight = inSight;
 }
 
+// Q197: indoors nobody sees him, so whoever sees him afterwards begins to count anew. What he has
+// waited out of sight stands still in there (D38): a burned man does not cool in a shop.
+export function loseSight(agent) {
+  if (agent.inSight) countSight(agent, 0);
+}
+
 // One tick of the detection machine for every deployed agent.
 export function stepDetection(state, cfg, agentsCfg) {
   for (const agent of state.agents) {
     if (agent.state !== AGENT_ACTIVE && agent.state !== AGENT_DOWNED) continue;
-    if (agent.insideBuildingId >= 0) {
-      // Inside a building an agent is off the street and cannot be perceived.
-      agent.detectTimer = 0;
-      continue;
-    }
     // S17: inside a mission area the GUARDS are the watchers (stepAreas);
     // the street must neither see them nor decay their indoor detection.
     if (agent.insideAreaId >= 0) continue;

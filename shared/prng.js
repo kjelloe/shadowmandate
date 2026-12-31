@@ -25,6 +25,11 @@ export function seedSfc32(rootSeed) {
   };
 }
 
+// Four whole numbers of somebody else's, folded in.
+export function stirred({ a, b, c, d }, [w, x, y, z]) {
+  return { a: (a ^ w) >>> 0, b: (b ^ x) >>> 0, c: (c ^ y) >>> 0, d: (d ^ z) >>> 0 };
+}
+
 export function sfc32Next(state) {
   const t = (state.a + state.b + state.d) >>> 0;
   const d = (state.d + 1) >>> 0;

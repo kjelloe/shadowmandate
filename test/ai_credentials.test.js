@@ -145,10 +145,11 @@ test("night close: hold at the door; night fallen: go in (owner-ruled wait-for-d
   d = aiDecide(s, 0, RULES);
   assert.equal(d.command?.type, 45, "a long wait is never taken");
 
-  // Night: straight in.
-  s.tick = DN.dayTicks + 50;
-  d = aiDecide(s, 0, RULES);
-  assert.equal(d.command?.type, 45, "after dark there is nothing to wait for");
+  // Night: in, but not all on the stroke of it (D68).
+  const { spreadTicks, oneIn } = RULES.ai_firms.nightfall, goes = (tick) => { s.tick = tick; return aiDecide(s, 0, RULES).command?.type === 45; };
+  const first = [...Array(spreadTicks).keys()].filter((i) => goes(DN.dayTicks + i)).length;
+  assert.ok(first > spreadTicks / oneIn / 3 && first < spreadTicks / oneIn * 3, `at ${first} of the first ${spreadTicks} ticks`);
+  for (const later of [0, 1, 500]) assert.ok(goes(DN.dayTicks + spreadTicks + later), "after that there is nothing to wait for");
 });
 
 test("D30 holds: a broke PLAYER never pays from the cache", () => {
@@ -164,4 +165,19 @@ test("D30 holds: a broke PLAYER never pays from the cache", () => {
   assert.ok(s.events.some((e) => e.type === "rejected" && e.reason === "cannot_afford"),
     "a player with no bank must be refused, not quietly billed to the at-risk cache");
   assert.equal(s.hqs[0].cacheResources, 200, "the cache must be untouched");
+});
+
+test("the seller falls silent while he looks round: he leaves without an order that would be refused", () => {
+  let { s, agent } = securedWorld({ cache: 500 });
+  const source = credentialSourceFor(RULES.payloads, 1), shop = s.buildings.find((b) => b.kind === source.buildingKind);
+  assert.ok(source.quietAtHeat < 99, "the test needs a seller who can fall silent");
+  Object.assign(s.agents[agent.id], { x: shop.entranceX * 256 + 128, y: shop.entranceY * 256 + 128, route: [], routeIdx: 0 });
+  s = apply(s, { type: 34, agentId: agent.id });
+  assert.equal(s.agents[agent.id].insideBuildingId, shop.id);
+  s.districts[shop.districtId].heat = source.quietAtHeat;
+  for (let i = 0; i < 400; i++) {
+    const { command } = aiDecide({ ...s, tick: s.tick + i }, 0, RULES);
+    assert.ok(command === null || command.type === 35, JSON.stringify(command));
+  }
+  assert.equal(aiDecide(s, 0, RULES).command.type, 35);
 });

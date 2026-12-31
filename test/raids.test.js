@@ -33,7 +33,7 @@ function raidWorld() {
     id: 0, firmId: 0, cellX: 20, cellY: 20, buildingId: -1,
     condition: 100, cacheResources: 100,
     evacActive: 0, evacTicks: 0, evacPaused: 0,
-    alarmTicks: 0, lootTicks: 0, looterId: -1, lootedBy: -1,
+    alarmTicks: 0, lootTicks: 0, looterId: -1, lootedBy: -1, looks: 0,
   });
   placeAgent(s, { agentId: 0, firmId: 0, cellX: 20, cellY: 20 });
   placeAgent(s, { agentId: 1, firmId: 1, cellX: 30, cellY: 30 });

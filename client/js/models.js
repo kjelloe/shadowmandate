@@ -385,6 +385,7 @@ const TOASTS = {
   carryDropped: { key: "toast.carryDropped", alarm: true },
   goodsLost: { key: "toast.goodsLost", alarm: true },
   recoveryOver: { key: "toast.recoveryOver" },
+  operativeLetGo: { key: "toast.letGo", alarm: true },
   surveillancePass: { key: "toast.surveillancePass", args: (e) => [e.pass ?? 1, e.of ?? 1] },
   coverBought: { key: "shop.newFace" },
   // S16 (M8). Every security event a player can be affected by must SAY so:
@@ -833,6 +834,7 @@ export function journalLine(e, firmId) {
     case "goodsLost": return { key: "journal.goodsLost", args: [] };
     case "recoveryOver": return { key: "journal.recoveryOver", args: [] };
     case "agentReleased": return { key: "journal.released", args: [] };
+    case "operativeLetGo": return { key: "journal.letGo", args: [] };
     case "coverBought": return { key: "journal.coverBought", args: [e.cost ?? 0] };
     case "itemBought": return { key: "journal.itemBought", args: [e.itemKey ?? "", e.cost ?? 0] };
     // The transcript half: record the RESPONSE line the NPC spoke.

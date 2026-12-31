@@ -174,3 +174,21 @@ test("what the page marks as in reach can be hit, and what it marks as blocked i
   }
   assert.ok(answers.clear > 30 && answers.blocked > 30, JSON.stringify(answers));
 });
+
+test("between two houses that touch at a corner nobody looks and nobody shoots, and past one house he does", () => {
+  const both = { "31,30": BLOCK, "30,31": BLOCK };
+  for (const [tiles, clear] of [[both, false], [{ "31,30": BLOCK }, true], [{ "30,31": BLOCK }, true], [{ "31,30": WATER, "30,31": BLOCK }, true]]) {
+    const s = plain(tiles), { map } = s, says = JSON.stringify(tiles);
+    for (const [far, near] of [[31, 30], [32, 29], [33, 28]]) {
+      assert.equal(hasLineOfSight(map, near, near, far, far), clear, says);
+      assert.equal(hasLineOfSight(map, far, far, near, near), clear, says);
+    }
+    placeAgent(s, { cellX: 31, cellY: 31, stance: 0 });
+    s.patrols = [patrolAt(30, 30)];
+    assert.equal(!!seenBy(s), clear, says);
+    s.patrols = [];
+    placeAgent(s, { agentId: 1, firmId: 1, cellX: 30, cellY: 30 });
+    const shot = apply(armed(s, ITEM_SIDEARM), { type: CMD_USE_ITEM, agentId: 0, slot: ITEM_SIDEARM, targetAgentId: 1 });
+    assert.equal(refusal(shot), clear ? null : "no_line_of_fire", says);
+  }
+});

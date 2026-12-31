@@ -333,7 +333,7 @@ http.listen(PORT, LISTEN, () => {
   console.log(`  http://${LISTEN && !LISTEN.includes(":") ? LISTEN : "localhost"}:${PORT}   (world "${WORLD_ID}", seed ${SEED}, ${SIZE}x${SIZE})`);
   try {
     const world = getWorld(WORLD_ID);
-    console.log(`  season ${world.seasonNumber}, tick ${world.base.tick}, hash ${hashState(world.base)}`);
+    console.log(`  season ${world.seasonNumber}, tick ${world.base.tick}, hash ${world.loadedHash ?? hashState(world.base)}`);
   } catch (err) {
     console.error(`the world cannot be opened: ${err.message}`);
     process.exit(1);

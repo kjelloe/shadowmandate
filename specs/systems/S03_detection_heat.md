@@ -1,6 +1,6 @@
 # S03 — Detection & Heat
 
-*Feeds: M2 · Depends on: S01, S02 · Status: **AS BUILT** to `sm-era-18` (honest lines)*
+*Feeds: M2 · Depends on: S01, S02 · Status: **AS BUILT** to `sm-era-20` (a building shakes off attention)*
 
 ## Purpose
 
@@ -94,6 +94,13 @@ with jammer II a camera has 80% of its reach, after the night's 70%. Both are as
 **A patrol has a back since `sm-era-16`** (D77/Q80; its pace: S02), below.
 **A line is clear both ways or not at all, and crosses water, since `sm-era-18`** (D75/Q75, Q78), below.
 
+## AS BUILT — a building shakes off attention (RL-2, 2026-12-30, era `sm-era-20`; D100/Q197)
+
+Whoever goes in at a door is out of sight that moment (`loseSight`), so whoever sees him when he is out again counts `burnTicks` from the beginning. Until era 19 the count stood still in there:
+ten minutes indoors and one glimpse burned a man who had been noticed for 2.9 seconds. What a burned man has waited out of sight he keeps, and it does not grow indoors (D38).
+
+**A corner where two houses touch** lets no line through (`isWalkClear`): from cell to cell across it both cells beside the step are building mass, so there is no gap. One house beside the step hides nothing.
+
 ## AS BUILT — honest lines (SL-1, 2026-12-30, era `sm-era-18`; D75/Q75, Q78)
 
 `hasLineOfSight` is the one function for patrols, cameras, the guards of a compound and every shot (S04).
@@ -117,7 +124,7 @@ compound, and a mark that says "in reach" is a shot that is not refused.
 - somebody noticed is forgotten after `noticedDecayTicks` (4 s) out of sight, as before.
 
 Until era 16 one count served both. Hidden time counted towards the burn: a glimpse after 30 to 39 ticks out of sight burned him on the first tick. And watched
-time counted towards the cooling: a burned man under a camera was merely noticed 30 seconds later, and burned anew three seconds after. Inside a building both stand still, as before (D38).
+time counted towards the cooling: a burned man under a camera was merely noticed 30 seconds later, and burned anew three seconds after. Inside a building the count towards a burn ends (era 20, below).
 Neither number is in the view: the page shows the state, not a countdown. `test/sight_count.test.js`.
 
 ## AS BUILT — a patrol has a back (CE-1, 2026-12-29, era `sm-era-16`; D77/Q80)

@@ -35,7 +35,8 @@ export const FIRM_DEPLOYED = 1;
 export const FIRM_EVACUATING = 2;
 
 export const MAX_FIRMS = 16;      // world slots (D18: pool = 5 x slots)
-export const MAX_AGENTS = 64;     // 16 firms x up to 4 agents (V2 headroom)
+export const MEN_PER_FIRM = 4;     // Q196: free, down or in custody
+export const MAX_AGENTS = 64;     // the places of 16 Firms
 
 // The default world size ships at 64 (D26); 128 must stay exercised in tests.
 export const DEFAULT_WORLD_SIZE = 64;
@@ -73,7 +74,7 @@ export function createAgent(id) {
     downTicks: 0,
     handsOn: -1, handsTicks: 0,   // S04/Q77: the man he helps up or takes prisoner, and since when
     caughtId: -1,             // S08: who held out his hand to this one's weapon (standoff.js)
-    holdingSiteId: -1,
+    holdingSiteId: -1, heldSince: 0,
     vehicleId: -1,
     contractIds: [],          // accepted contracts (D29: max 2)
   };

@@ -61,7 +61,7 @@ function land(world, { cache, temperament }) {
   Object.assign(world.state, { patrols: [], cameras: [], beams: [], civilians: [] });
   world.seat(WATCHER, () => {});
   for (let i = 0; i < 20 && !hqOf(world.state, AI); i++) world.tick();
-  hqOf(world.state, AI).cacheResources = cache;
+  Object.assign(hqOf(world.state, AI), { cacheResources: cache, looks: 0 });
   // Ten steps from a market.
   const [m] = markets(world), hq = hqOf(world.state, AI), { x, y } = findPath(world.state.map, m.entranceX, m.entranceY, hq.cellX, hq.cellY)[9];
   put(man(world), x, y);

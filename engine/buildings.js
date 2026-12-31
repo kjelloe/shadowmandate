@@ -11,7 +11,7 @@
 // waiting it out.
 
 import { AGENT_ACTIVE, AGENT_INSIDE, DET_UNSEEN, DET_BURNED } from "./state.js";
-import { agentCell } from "./detection.js";
+import { agentCell, loseSight } from "./detection.js";
 import { grantCredential } from "./access.js";
 import { cellToWorld } from "../shared/fixedmath.js";
 import { BUILDING_COVERSHOP, BUILDING_CUBBY } from "./citygen.js";
@@ -161,6 +161,7 @@ export function enterBuilding(state, agent) {
   if (agent.drawn !== 0) return "weapon_drawn";
 
   agent.insideBuildingId = building.id;
+  loseSight(agent);
   agent.state = AGENT_INSIDE;
   agent.route = [];
   agent.routeIdx = 0;
@@ -188,6 +189,8 @@ export function exitBuilding(state, agent, viaExit = false) {
   agent.insideBuildingId = -1;
   agent.waitUntilDark = 0;   // stepping out is changing your mind — one home, both exits
   agent.state = AGENT_ACTIVE;
+  const hq = state.hqs.find((h) => h.firmId === agent.firmId);
+  if (hq) hq.looks = 0;
   if (building && viaExit && building.exitX >= 0) {
     agent.x = cellToWorld(building.exitX);
     agent.y = cellToWorld(building.exitY);

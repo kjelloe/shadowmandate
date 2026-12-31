@@ -8,6 +8,7 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 import { preflight, STEPS } from "../server/preflight.js";
 import { LedgerStore } from "../server/ledger.js";
+import { loadRuleset } from "../server/ruleset.js";
 import { SaveFile } from "../server/save.js";
 import { freePort, tempDir } from "./live_server.js";
 
@@ -110,12 +111,21 @@ test("the world beside the ledger: of another city, under another name, or not b
   assert.equal(level("world"), "ok", "it has everything that is paid for");
   write(dir, "ledger.json", { ...ledger, version: 5 });
   assert.equal(level("world"), "warn", "upgrades were in the world then");
-  new SaveFile(join(dir, "ledger.world-sample.json")).write({ worldId: "sample", seed: 90210, size: 64 });
+  new SaveFile(join(dir, "ledger.world-sample.json")).write({ worldId: "sample", seed: 90210, size: 64, era: loadRuleset().version });
   assert.equal(level("world", { SEED: "90210" }), "ok");
   assert.equal(level("world", { SEED: "90210", SIZE: "128" }), "warn");
-  assert.match(found("world").says, /SEED=90210 SIZE=64/);
+  assert.match(found("world").says, /SEED=90210 SIZE=64.*"4\. The server's environment"/);
   assert.match(found("world", { WORLD: "other" }).says, /ledger\.world-sample\.json/);
   assert.equal(level("world", { WORLD: "other" }), "warn");
+  new SaveFile(join(dir, "ledger.world-sample.json")).write({ worldId: "sample", seed: 90210, size: 64, era: "sm-era-1" });
+  const { level: of, says } = found("world", { SEED: "90210" });
+  assert.equal(of, "warn");
+  assert.match(says, /sm-era-1, and this is sm-era-\d+: every sortie in it ends.*"A new version"/);
+});
+
+test("one setting that is wrong is said once, in its own line", (t) => {
+  const { look } = machine(t);
+  assert.deepEqual(look({ NEW_ERA_AT: "Wednesday" }).filter((f) => f.level === "stop").map((f) => f.item), ["NEW_ERA_AT"]);
 });
 
 test("the wrong user: root, whom no right stops, and one the files do not belong to", (t) => {

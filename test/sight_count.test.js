@@ -8,7 +8,7 @@ import { enterArea } from "../engine/areas.js";
 import { hashState } from "../engine/snapshot.js";
 import { hashStateLocal } from "./fixture_hash.js";
 import { AGENT_INSIDE, DET_BURNED, DET_NOTICED, DET_UNSEEN } from "../engine/state.js";
-import { CMD_ADVANCE_TICK } from "../engine/commands.js";
+import { CMD_ADVANCE_TICK, CMD_ENTER_BUILDING, CMD_EXIT_BUILDING } from "../engine/commands.js";
 import { cellToWorld } from "../shared/fixedmath.js";
 import { makeWorld, placeAgent, RULES } from "./helpers.js";
 
@@ -118,5 +118,31 @@ test("D38: a burned man does not cool in a shop: the count stands still in there
   w.tick(50);
   assert.equal(w.me().detection, DET_BURNED);
   Object.assign(w.me(), { state, insideBuildingId: -1, x: cellToWorld(32), y: cellToWorld(30) });
+  assert.equal(w.until(DET_NOTICED, 400), 5);
+});
+
+test("Q197: a building ends the count towards a burn, through its door, however short he was in it", () => {
+  for (const inside of [1, 600]) {
+    const w = scene(SCENES["in the street, a patrol"]), [shop] = w.s.buildings;
+    Object.assign(shop, { entranceX: 32, entranceY: 30 });
+    w.noticed(); w.tick(burnTicks - 1);
+    assert.equal(w.me().detection, DET_NOTICED, "the test needs him nearly burned");
+    w.s = apply(w.s, { type: CMD_ENTER_BUILDING, agentId: 0 });
+    assert.equal(w.me().state, AGENT_INSIDE);
+    w.tick(inside);
+    w.s = apply(w.s, { type: CMD_EXIT_BUILDING, agentId: 0 });
+    assert.equal(w.until(DET_BURNED, 60), burnTicks, `after ${inside} ticks inside`);
+  }
+});
+
+test("Q197, D38: what a burned man has waited out of sight he has still waited when he comes out", () => {
+  const w = scene(SCENES["in the street, a patrol"]), [shop] = w.s.buildings;
+  Object.assign(shop, { entranceX: 32, entranceY: 30 });
+  w.burned();
+  w.look(false); w.tick(burnCooldownTicks - 5);
+  w.s = apply(w.s, { type: CMD_ENTER_BUILDING, agentId: 0 });
+  w.tick(100);
+  assert.equal(w.me().detection, DET_BURNED);
+  w.s = apply(w.s, { type: CMD_EXIT_BUILDING, agentId: 0 });
   assert.equal(w.until(DET_NOTICED, 400), 5);
 });

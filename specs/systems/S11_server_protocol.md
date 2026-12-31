@@ -1,6 +1,6 @@
 # S11 — Server & Protocol
 
-*Feeds: M3–M7 · Depends on: S05, S10 · Status: **AS BUILT** to `sm-era-19`; what a public server still needs is in `specs/10`, 12.3*
+*Feeds: M3–M7 · Depends on: S05, S10 · Status: **AS BUILT** to `sm-era-20`; what a public server still needs is in `specs/10`, 12.3*
 
 ## Purpose
 
@@ -229,6 +229,7 @@ is not told about someone else's deployment — asserted.
 | only agents | the Firms of `agentId`, `byAgentId` and `targetAgentId` |
 | `shotFired` | those, and every Firm that can see the shooter's cell |
 | `agentCaptured`, `cacheLooted` | the Firm that lost him or it, and `byFirmId`, which has him (PL-0b) or it (era 15). Whoever is looted gets it without `byFirmId` (D96, era 18), an AI's doing or a person's |
+| `operativeLetGo` | his Firm (era 20, S04) |
 | `perimeterAlarm` | the Firm whose HQ it is, without `byFirmId` (D98/Q191). Somebody it can see is named by the view, and a partner who breaks the pact by `pactBroken` |
 | `postContested`, `postDeadlocked` | by `firmId` the Firm whose man stands at somebody's post (S06). The site, never the job |
 | `contractContested` | every Firm racing for the job, without `firmIds`: that there is a rival, never which. It reached nobody before PL-0b |

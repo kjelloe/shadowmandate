@@ -1,6 +1,6 @@
 # S04 — Combat, Downed & Capture
 
-*Feeds: M2, M4 (exits) · Depends on: S02, S03 · Status: **AS BUILT** to `sm-era-19` (the disruptor's charges: era 17). The first part is the design; where an AS BUILT section differs, that section holds*
+*Feeds: M2, M4 (exits) · Depends on: S02, S03 · Status: **AS BUILT** to `sm-era-20` (four men). The first part is the design; where an AS BUILT section differs, that section holds*
 
 ## Purpose
 
@@ -349,6 +349,15 @@ prisoner and a partner's tent emptied end it as well** (D91/Q160), when it is do
 - **Bail with the Firm at home**: he is free, waits there, and is the one who lands next. What he was working on is given up.
 - **A refusal tells no more than the view does** (D68). Whom he cannot see he gets one answer about, `no_target`, for capture and
   rescue as for a shot. The other orders: S11. Test `refusals_say_no_more`.
+
+## AS BUILT — four men (RL-2, 2026-12-30, era `sm-era-20`; D100/Q196)
+
+**A Firm has at most four men in the city**, free, down or in custody (`MEN_PER_FIRM`): the city has 64 places, sixteen Firms times four. When a fifth is needed, at a landing or for a replacement,
+`placeForAnother` (engine/hq.js) lets the one go who has been longest in custody (`agent.heldSince`, hashed; the lower number of two taken on one tick). He leaves the city: his cell, the job to fetch
+him and whatever he had himself go with him, without cost. His Firm gets `operativeLetGo` and a sentence. With four free men there is no fifth: `no_place_left`. No order of today comes to that, because
+a replacement needs that nobody is in the field, and whoever goes home takes his men with him.
+
+Before, men left in custody kept their places for the season. After 4 to 10 hours awake all 64 were taken, and whoever landed then had an HQ and no operative. `test/four_men.test.js`, `debugging/dbg_long_city.mjs` (S14).
 
 ## To pin
 

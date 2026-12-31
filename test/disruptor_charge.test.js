@@ -169,5 +169,5 @@ test("Q181: a restart of the server keeps what is left and the time to the next"
   world.save();
   const again = start();
   assert.deepEqual(own(again.state), { charges: 0, of: FULL, nextIn: 7 });
-  assert.equal(hashState(again.state), hashState(world.state));
+  assert.equal(again.loadedHash, hashState(world.state));
 });

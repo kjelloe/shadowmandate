@@ -1,6 +1,6 @@
 # S10 — Persistence, Ledger, Identity & Seasons
 
-*Feeds: M3 (ledger), M6 (dormancy), M7 (identity/seasons) · Depends on: S05 · Status: **AS BUILT** to `sm-era-19`*
+*Feeds: M3 (ledger), M6 (dormancy), M7 (identity/seasons) · Depends on: S05 · Status: **AS BUILT** to `sm-era-20`*
 
 ## Purpose
 
@@ -54,8 +54,9 @@ city once more. It takes a damaged file on the server's own disk to get there; a
 
 ### After a restart
 
-- The state is the one that was saved, to the hash, and plays on to the same future.
-  Names, AI seats, landing ticks and dice are in it and are not drawn again.
+- The state is the one that was saved, to the hash, and plays on. Names and AI seats are in it and are not drawn again. **The dice of the
+  city are new at every start, and so are the pauses of the AI Firms at home** (era 20, `goesOnAnew`): a server that was killed goes on from a save up to a minute old, and what happens in that
+  minute is not what happened before. `World.base` has them already, so a replay from it is exact. The line at the start names the hash of what was saved.
 - Nobody is connected. If somebody's agent is in the city it runs at once, with or
   without him, as it does when he disconnects. If nobody's is, it sleeps, since the save, and
   AI Firms that were in it go home (`fallAsleep`, below).

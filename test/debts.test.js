@@ -148,16 +148,16 @@ test("D17, D30: an AI Firm with nobody left buys its man out of its cache, and w
   assert.ok(!saw("evacStarted"));
 });
 
-test("he is not bought out into the arms of a patrol, nor into a district where he would be taken again", () => {
+test("he is not bought out into the arms of a patrol, nor into a district that is not calm, as a person is shown it", () => {
   const patrol = lostHim(400), { cellX, cellY } = patrol.hqs[0];
   const at = (x) => ({ id: 0, districtId: 0, x, y: cellY, route: [], routeIdx: 0, targetX: -1, targetY: -1, alertTicks: 0, stunnedUntil: 0 });
   patrol.patrols = [at(cellX + 3)];
   const hot = lostHim(400);
-  hot.districts.forEach((d) => { d.heat = RULES.detection.arrest.burnedAtHeat; });
+  hot.districts.forEach((d) => { d.heat = RULES.detection.heat.fuzzBands[0]; });
   for (const s of [patrol, hot]) assert.ok(!play(s, 20).saw("bailPaid"));
   const clear = lostHim(400);
   clear.patrols = [at(cellX + RULES.hq.dropZoneMinClearRadius)];
-  clear.districts.forEach((d) => { d.heat = RULES.detection.arrest.burnedAtHeat - 1; });
+  clear.districts.forEach((d) => { d.heat = RULES.detection.heat.fuzzBands[0] - 1; });
   assert.ok(play(clear, 20).saw("bailPaid"));
 });
 

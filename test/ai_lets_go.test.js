@@ -11,7 +11,7 @@ import { grantCredential } from "../engine/access.js";
 import { createHq } from "../engine/hq.js";
 import { captureAgent, downAgent } from "../engine/combat.js";
 import { areaFor, CARRY_AREA_ASSET } from "../engine/areas.js";
-import { KIND_COURIER, KIND_DEFEND, KIND_EXTRACTION, KIND_SURVEILLANCE, STAGE_OFFERED, STAGE_RETURN, STAGE_TRAVEL, STAGE_WORK } from "../engine/contracts.js";
+import { KIND_COURIER, KIND_DEFEND, KIND_EXTRACTION, KIND_SABOTAGE, KIND_SURVEILLANCE, STAGE_OFFERED, STAGE_RETURN, STAGE_TRAVEL, STAGE_WORK } from "../engine/contracts.js";
 import { agentCell, districtAt } from "../engine/detection.js";
 import { RULES, SEATS, makeWorld, placeAgent, quietCell, reachableDestination } from "./helpers.js";
 
@@ -41,6 +41,8 @@ function city(more = {}) {
   return { world, job, until, take, man: () => world.state.agents[0] };
 }
 const has = (type, more = {}) => (events) => events.some((e) => e.type === type && Object.entries(more).every(([k, v]) => e[k] === v));
+// One job in the city, and nobody goes home for want of another: for tests of how long he leaves it alone.
+const staysInTown = (world) => { world.rules = { ...world.rules, ai_firms: { ...world.rules.ai_firms, patience: { ...PATIENCE, boardOneIn: 1e9 } } }; };
 const decide = (world) => aiDecide(world.state, 0, world.state.rules).command;
 
 test("taken twice on one job it gives that job up with the second bail, and not with the first", () => {
@@ -61,6 +63,7 @@ test("taken twice on one job it gives that job up with the second bail, and not 
 
 test("it does not take that job again at once, and takes it again when the time is up", () => {
   const { until, take, world } = city();
+  staysInTown(world);
   until(has("contractAccepted"));
   for (let i = 0; i < 2; i++) { take(); until(has("bailPaid")); }
   until(has("contractAbandoned"));
@@ -71,6 +74,7 @@ test("it does not take that job again at once, and takes it again when the time 
 
 test("Q164: after a deadlock it takes no job at that site for a while, and then it does", () => {
   const { until, job, world } = city({ kind: KIND_DEFEND, siteId: 0, siteIdB: -1, stage: STAGE_WORK, acceptedBy: 0, reservedBy: 0 });
+  staysInTown(world);
   Object.assign(placeAgent(world.state, { agentId: 0, firmId: 0, cellX: other.x, cellY: other.y }), { contractIds: [job().id] });
   placeAgent(world.state, { agentId: 1, firmId: 7, cellX: other.x, cellY: other.y });
   world.state.agents[1].detection = 0;
@@ -215,17 +219,16 @@ test("with money for the pass, or with other work on the board, he stays", () =>
   }
 });
 
-test("what he leaves alone for a while is no reason to fly home: it asks for no pass, or he has one", () => {
+test("with everything on his board set aside for a while he flies home too, pass or no pass, and does not stand and wait for it", () => {
   for (const tier of [0, 1]) {
-    const { world } = city({ kind: KIND_EXTRACTION, siteId: 0, siteIdB: -1, reservedBy: 0 }), [job] = world.state.contractPool;
+    const { world, until } = city({ kind: KIND_EXTRACTION, siteId: 0, siteIdB: -1, reservedBy: 0 }), [job] = world.state.contractPool;
     world.state.sites[0].securityTier = tier;
     if (tier) grantCredential(world.state, 0, tier, "test");
     world.state.hqs[0].cacheResources = 0;
     world.state.firms[0].staysAway = [{ siteId: -1, contractId: job.id, untilTick: 1_000_000 }];
     world.state.offers = [{ firmId: 0, contractIds: [job.id], teaserId: -1 }];
-    const events = [];
-    for (let i = 0; i < 3000; i++) events.push(...world.tick());
-    assert.ok(!has("evacStarted")(events) && !has("contractAccepted")(events));
+    const events = until(has("evacStarted"), 9000);
+    assert.ok(!has("contractAccepted")(events) && !has("rejected")(events));
   }
 });
 
@@ -250,4 +253,47 @@ test("burned again on the way to a site he has to watch he goes through with it,
   Object.assign(man(), { contractIds: [job().id], detection: DET_BURNED });
   const order = decide(world);
   assert.deepEqual([order?.type, order?.cellX, order?.cellY], [CMD_MOVE, other.x, other.y]);
+});
+
+test("with nothing at all on his board he flies home after a while too, and with a job in hand he does not", () => {
+  const { world, until } = city({ kind: KIND_EXTRACTION, siteId: 0, siteIdB: -1 });
+  world.state.contractPool = [];
+  const events = until(has("evacStarted"), 9000);
+  assert.ok(!has("rejected")(events));
+  const busy = city({ kind: KIND_DEFEND, siteId: 0, siteIdB: -1, stage: STAGE_WORK, acceptedBy: 0, reservedBy: 0 });
+  Object.assign(placeAgent(busy.world.state, { agentId: 0, firmId: 0, cellX: other.x, cellY: other.y }), { contractIds: [busy.job().id] });
+  const more = [];
+  for (let i = 0; i < 1500; i++) more.push(...busy.world.tick());
+  assert.ok(!has("evacStarted")(more));
+  // One of which he does not know where to go on with it.
+  const lost = city({ kind: KIND_COURIER, siteId: -1, siteIdB: -1, stage: STAGE_TRAVEL, acceptedBy: 0, reservedBy: 0 });
+  lost.man().contractIds = [lost.job().id];
+  for (let i = 0; i < 1500; i++) assert.ok(![11, CMD_MOVE].includes(aiDecide({ ...lost.world.state, tick: 1000 + i }, 0, lost.world.state.rules).command?.type));
+});
+
+test("a gap that does not come: after waitTicks at a site with a charge to plant he lets the job go, at no fixed moment, and takes it up again later", () => {
+  const { world, job, man } = city({ kind: KIND_SABOTAGE, siteId: 0, siteIdB: -1, stage: STAGE_WORK, acceptedBy: 0, reservedBy: 0 }), s = world.state;
+  Object.assign(placeAgent(s, { agentId: 0, firmId: 0, cellX: other.x, cellY: other.y }), { contractIds: [job().id] });
+  const near = { id: 0, x: other.x + RULES.contracts.patrolWindow.radius, y: other.y, disruptedUntil: 0 };
+  // How many of 2000 moments, each with the same wait behind him, are the one at which he goes.
+  const goes = (waited, patrols) => [...Array(2000).keys()].filter((i) => {
+    job().stageTicks = waited;
+    return aiDecide({ ...s, tick: 1000 + i, patrols }, 0, s.rules).command?.type === CMD_ABANDON_CONTRACT;
+  }).length;
+  assert.equal(goes(PATIENCE.waitTicks, [near]), 0, "too soon");
+  const n = goes(PATIENCE.waitTicks + 1, [near]);
+  assert.ok(n > 2000 / PATIENCE.waitOneIn / 2 && n < 2000 / PATIENCE.waitOneIn * 2, `${n} of 2000`);
+  assert.equal(goes(PATIENCE.waitTicks * 2, []), 0, "the way is clear and he plants");
+  for (const other of [{ kind: KIND_COURIER }, { stage: STAGE_TRAVEL }]) {
+    const was = { ...job() };
+    Object.assign(job(), other);
+    assert.equal(goes(PATIENCE.waitTicks * 2, [near]), 0, "nothing of his waits for a gap");
+    Object.assign(job(), was);
+  }
+  for (const [waited, away] of [[PATIENCE.waitTicks + 1, 1], [100, 0]]) {
+    const again = city({ kind: KIND_SABOTAGE, siteId: 0, siteIdB: -1, stage: STAGE_WORK, acceptedBy: 0, reservedBy: 0, stageTicks: waited });
+    again.man().contractIds = [again.job().id];
+    again.world.run({ type: CMD_ABANDON_CONTRACT, agentId: 0, contractId: again.job().id });
+    assert.equal(again.world.state.firms[0].staysAway.length, away);
+  }
 });

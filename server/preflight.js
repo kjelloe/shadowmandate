@@ -25,7 +25,7 @@ const NODE_LEAST = 22, NODE_TESTED = 24;
 const MB = 1024 * 1024, SPACE_LEAST = 100 * MB, SPACE_ENOUGH = 1024 * MB;
 
 const MACHINE = "1. What the machine needs", USER = "2. The user, his folders and the checkout", SETTINGS = "4. The server's environment",
-  OLD = "7. An old ledger, if there is one", DEPLOY = "8. The first deploy", COPIES = "9. The copies and the key, somewhere else";
+  OLD = "7. An old ledger, if there is one", ERA = "A new version", BACK = "A daily copy put back", DEPLOY = "8. The first deploy", COPIES = "9. The copies and the key, somewhere else";
 // Where RUNNING.md says how each of them is put right.
 export const STEPS = {
   node: MACHINE, clock: MACHINE, space: MACHINE, user: USER, folder: USER,
@@ -34,7 +34,7 @@ export const STEPS = {
   key: OLD, world: OLD, "old ledgers": OLD, COMMIT: DEPLOY, COPIES_KEPT: COPIES,
 };
 
-const ok = (says) => ["ok", says], warn = (says) => ["warn", says], stop = (says) => ["stop", says];
+const ok = (says) => ["ok", says], warn = (says, step) => ["warn", says, step], stop = (says) => ["stop", says];
 
 // The folder itself, or the first one above it that is there.
 const standing = (folder) => (existsSync(folder) ? folder : standing(dirname(folder)));
@@ -68,14 +68,14 @@ function keyState({ key, ledger, copies }) {
 }
 
 // Whether the city goes on, and with it what a ledger from before version 6 does not know.
-function worldState({ ledger, world }, { seed, size }) {
+function worldState({ ledger, world }, { seed, size }, era) {
   const { version = 1 } = ledgerAt(ledger) ?? { version: 6 }, text = readIfThere(world);
   const lost = version < 6 ? "every sortie in it ends, and the upgrades bought in it are lost" : "every sortie in it ends";
   if (text !== null) {
     let save;
-    try { save = JSON.parse(text.slice(text.indexOf("\n") + 1)); } catch { return warn(`${world} is damaged: the one before it is tried`); }
-    return save.seed === seed && save.size === size ? ok("goes on, unless its era is another")
-      : warn(`${world} is a city of SEED=${save.seed} SIZE=${save.size}, and this is ${seed} and ${size}: ${lost}`);
+    try { save = JSON.parse(text.slice(text.indexOf("\n") + 1)); } catch { return warn(`${world} is damaged: the one before it is tried`, BACK); }
+    if (save.seed !== seed || save.size !== size) return warn(`${world} is a city of SEED=${save.seed} SIZE=${save.size}, and this is ${seed} and ${size}: ${lost}`, SETTINGS);
+    return save.era === era ? ok(`goes on, of era ${era}`) : warn(`${world} is of era ${save.era}, and this is ${era}: ${lost}`, ERA);
   }
   const stem = `${basename(ledger).replace(/\.json$/, "")}.world-`, folder = dirname(ledger);
   const others = existsSync(folder) ? readdirSync(folder).filter((name) => name.startsWith(stem) && name.endsWith(".json")) : [];
@@ -127,6 +127,8 @@ const freeOn = (folder) => { const { bavail, bsize } = statfsSync(folder); retur
 export function preflight({ env, root = ROOT, node = process.versions.node, clockIsRight = systemClock, freeBytes = freeOn,
   isTaken = hasListener, uid = process.getuid?.(), file = null }) {
   const rules = loadRuleset(), paths = serverPaths(env, root);
+  // The announcement has a line of its own, and what is wrong with it is said there and once.
+  const settings = () => serverSettings({ ...env, NEW_ERA_AT: "" });
   const checks = {
     node: () => {
       const major = Number(node.split(".")[0]);
@@ -134,13 +136,13 @@ export function preflight({ env, root = ROOT, node = process.versions.node, cloc
     },
     user: () => userState(paths, uid),
     ...(file && { environment: () => environmentIn(file) }),
-    settings: () => { const { port, seed, size } = serverSettings(env); return ok(`port ${port}, seed ${seed}, size ${size}`); },
+    settings: () => { const { port, seed, size } = settings(); return ok(`port ${port}, seed ${seed}, size ${size}`); },
     NEW_ERA_AT: () => {
       const { newEra } = serverSettings({ NEW_ERA_AT: env.NEW_ERA_AT });
       if (!newEra) return ok("not set: the splash announces nothing");
       return newEra.over > Date.now() ? ok(`the splash says that a new version comes ${env.NEW_ERA_AT}`) : warn(`${env.NEW_ERA_AT} is past: the splash says nothing`);
     },
-    port: () => portState(serverSettings(env).port, paths.ledger, isTaken),
+    port: () => portState(settings().port, paths.ledger, isTaken),
     limits: () => { serverLimits(rules, env); return ok("read"); },
     COMMIT: () => {
       const commit = commitName(env, root);
@@ -150,7 +152,7 @@ export function preflight({ env, root = ROOT, node = process.versions.node, cloc
     ADDRESS_HEADER: () => (env.ADDRESS_HEADER ? ok(`${env.ADDRESS_HEADER}. Players must not be able to reach the server past the proxy`)
       : warn("not set. Behind a proxy everybody would share one address and its limits; without one that is right")),
     LISTEN: () => {
-      const { listen } = serverSettings(env), everywhere = !listen || listen === "0.0.0.0" || listen === "::";
+      const { listen } = settings(), everywhere = !listen || listen === "0.0.0.0" || listen === "::";
       if (!everywhere) return ok(`only ${listen}`);
       return env.ADDRESS_HEADER ? warn("every address: whoever gets past the proxy can write his own address and has no limits. 127.0.0.1 if the proxy is on this machine")
         : ok("every address, and no proxy is named");
@@ -168,7 +170,7 @@ export function preflight({ env, root = ROOT, node = process.versions.node, cloc
     CODE_KEY_PATH: () => whereItIs(paths.key, root),
     COPIES_PATH: () => whereItIs(paths.copies, root, true),
     key: () => keyState(paths),
-    world: () => worldState(paths, serverSettings(env)),
+    world: () => worldState(paths, settings(), rules.version),
     folder: () => {
       const folder = dirname(paths.ledger);
       return existsSync(folder) && statSync(folder).mode & 0o007 ? warn(`everybody on this machine can look into ${folder}: chmod 700`) : ok("only for the server's user and group");
@@ -184,9 +186,9 @@ export function preflight({ env, root = ROOT, node = process.versions.node, cloc
     },
   };
   return Object.entries(checks).map(([item, check]) => {
-    let level, says;
-    try { [level, says] = check(); } catch (err) { [level, says] = stop(err.message); }
-    return { item, level, says: level === "ok" ? says : `${says} (RUNNING.md, "${STEPS[item]}")` };
+    let level, says, step;
+    try { [level, says, step] = check(); } catch (err) { [level, says] = stop(err.message); }
+    return { item, level, says: level === "ok" ? says : `${says} (RUNNING.md, "${step ?? STEPS[item]}")` };
   });
 }
 

@@ -9,15 +9,15 @@
 // banks it.
 
 import {
-  AGENT_ABSENT, AGENT_ACTIVE, AGENT_DOWNED, AGENT_HELD, vacateSlot,
+  AGENT_ABSENT, AGENT_ACTIVE, AGENT_DOWNED, AGENT_HELD, MEN_PER_FIRM, vacateSlot,
   FIRM_UNDEPLOYED, FIRM_DEPLOYED, FIRM_EVACUATING,
 } from "./state.js";
 import { agentCell, districtAt } from "./detection.js";
 import { clearCredentials } from "./access.js";
-import { captureAgent } from "./combat.js";
+import { captureAgent, leaveCell } from "./combat.js";
 import { endProtection, noteFight } from "./protection.js";
 import { leaveStandoff } from "./standoff.js";
-import { giveUpAll, recoveryContractFor } from "./contracts.js";
+import { dropRecovery, giveUpAll, recoveryContractFor } from "./contracts.js";
 import { cellToWorld, worldToCellFloor } from "../shared/fixedmath.js";
 import { isPassable } from "./terrain.js";
 import { tileAt } from "./state.js";
@@ -42,6 +42,7 @@ export function createHq(id, firmId, cellX, cellY, buildingId = -1) {
     lootTicks: 0,
     looterId: -1,          // whose time on the tent lootTicks is
     lootedBy: -1,
+    looks: 0,              // S07/Q192: an AI Firm that goes to have a look round a market first
   };
 }
 
@@ -148,6 +149,30 @@ function protectLanding(state, firm, cfg) {
   firm.protectedUntil = (state.tick + (cfg.landingProtectionTicks | 0)) | 0;
 }
 
+// An empty place for one more man of this Firm, or null. It has four, and the city sixteen times
+// four: men left in custody took them all in the end, and whoever landed then had an HQ and
+// nobody (Q196). The one longest in custody makes room.
+function placeForAnother(state, firmId) {
+  const men = state.agents.filter((a) => a.firmId === firmId && a.state !== AGENT_ABSENT);
+  if (men.length >= MEN_PER_FIRM) {
+    const [longest] = men.filter((a) => a.state === AGENT_HELD).sort((a, b) => a.heldSince - b.heldSince || a.id - b.id);
+    if (!longest) return null;
+    letGoFromCustody(state, longest);
+  }
+  const place = state.agents.find((a) => a.state === AGENT_ABSENT) ?? null;
+  if (place) vacateSlot(place);        // from a state saved before a place was emptied by whoever left it
+  return place;
+}
+
+// He leaves the city, and what the Firm owed for him with him: the next one has his number.
+function letGoFromCustody(state, agent) {
+  const { id, firmId } = agent;
+  leaveCell(state, agent);
+  dropRecovery(state, id);
+  flyHome(state, agent);
+  state.events.push({ type: "operativeLetGo", firmId, agentId: id });
+}
+
 // Drop-in: place the HQ and the Firm's lead agent. The dropship animation is
 // presentation only — the engine registers the placement and moves on.
 // The requested cell is validated as the player's INTENT (a garbage request
@@ -170,6 +195,9 @@ export function dropIn(state, firmId, cellX, cellY, cfg, agentsCfg, ledger = nul
     }
   }
 
+  const agent = placeForAnother(state, firmId);
+  if (!agent) return "no_place_left";
+
   const hq = createHq(state.nextHqId++, firmId, landing.cellX, landing.cellY, landing.buildingId);
   state.hqs.push(hq);
   firm.hqId = hq.id;
@@ -187,24 +215,20 @@ export function dropIn(state, firmId, cellX, cellY, cfg, agentsCfg, ledger = nul
   }
 
   // The lead agent lands with the HQ.
-  const agent = state.agents.find((a) => a.state === 0);
-  if (agent) {
-    vacateSlot(agent);
-    agent.state = AGENT_ACTIVE;
-    agent.firmId = firmId;
-    agent.x = cellToWorld(landing.cellX);
-    agent.y = cellToWorld(landing.cellY);
-    agent.targetX = agent.x;
-    agent.targetY = agent.y;
-    agent.condition = agentsCfg.conditionMax;
-    firm.leadId = agent.id;
-  }
+  agent.state = AGENT_ACTIVE;
+  agent.firmId = firmId;
+  agent.x = cellToWorld(landing.cellX);
+  agent.y = cellToWorld(landing.cellY);
+  agent.targetX = agent.x;
+  agent.targetY = agent.y;
+  agent.condition = agentsCfg.conditionMax;
+  firm.leadId = agent.id;
   // D51: anyone this Firm left in custody becomes a job waiting on arrival.
   offerRecoveries(state, firmId, state.rules?.contracts);
   state.events.push({
     type: "firmDeployed", firmId, hqId: hq.id,
     cellX: landing.cellX, cellY: landing.cellY, buildingId: landing.buildingId,
-    agentId: agent ? agent.id : -1,
+    agentId: agent.id,
   });
   return null;
 }
@@ -240,15 +264,14 @@ export function redropAgent(state, firmId, hqCfg, combatCfg, agentsCfg) {
   // because a downed one can still be rescued and is not a lost sortie — this
   // is for custody and absence, not for a bad tick.
   if (leadAgent(state, firmId)) return "agent_still_active";
-  const slot = state.agents.find((a) => a.state === AGENT_ABSENT);
-  if (!slot) return "no_agent_available";
+  const slot = placeForAnother(state, firmId);
+  if (!slot) return "no_place_left";
 
   const cost = combatCfg?.bail?.redropReputationHit ?? 0;
   firm.reputation = (firm.reputation - cost) | 0;
 
   // The replacement arrives clean: a fresh face is the whole point, and
   // inheriting the last operative's heat would make the option worthless.
-  vacateSlot(slot);
   slot.state = AGENT_ACTIVE;
   slot.firmId = firmId;
   slot.x = cellToWorld(hq.cellX);

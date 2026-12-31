@@ -50,7 +50,7 @@ import { lightPhase } from "./season.js";
 import { stepAssaults, stepRaids } from "./raids.js";
 import { liftCredentialFromGuard } from "./access.js";
 import { sightOf } from "./view.js";
-import { restBetweenSorties, seatFirms } from "./ai_firms.js";
+import { looksRoundFirst, restBetweenSorties, seatFirms } from "./ai_firms.js";
 import { applyDormancy, fallAsleep } from "./dormancy.js";
 import { sfc32Next } from "../shared/prng.js";
 
@@ -283,6 +283,7 @@ function applyDropIn(next, command) {
   if (err) return reject(next, command, err);
   // D35: make sure there is genuinely close work, so phase 1 means something.
   const hq = next.hqs[next.hqs.length - 1];
+  if (hq) looksRoundFirst(next, next.firms[command.firmId], hq, next.rules.ai_firms.market);
   if (hq) seedSitesNearHq(next, hq, next.rules.contracts, next.rules.citygen);
   return next;
 }

@@ -3,7 +3,7 @@
 **Project codename:** multisyndicate
 **Game title:** Shadow Mandate
 **Status:** In production — design of record established 2026-07-31; M0–M6 and M8 built, M7 built
-but for the deploy, the street plan (`10`) mostly built on the client's side; era `sm-era-19`, 1747 tests (updated 2026-12-30)
+but for the deploy, the street plan (`10`) mostly built on the client's side; era `sm-era-20`, 1774 tests (updated 2026-12-30)
 
 ## Reading order
 
@@ -230,6 +230,7 @@ but for the deploy, the street plan (`10`) mostly built on the client's side; er
 | D99 | Drawn detail (Q194, Q195) | Relief on roofs and walls approved; an upright phone starts at 2.5 cells; tall things in yards only |
 | D100 | After the fifth audit (Q196, Q197) | At most four men to a Firm, the longest held is let go; a building ends the count towards a burn. With `sm-era-20` |
 | D101 | Interiors that are places (Q210–Q215) | The trial's look approved; the board names the place; own floor plans after the furniture; guests who react, last, with an era; rooms behind panes; detailed informant, market and cover shop |
+| D102 | An AI Firm does not stand still for good (Q216) | It leaves a silent seller, a board with nothing for it, and after 15 minutes a site without a gap. With `sm-era-20` |
 
 **Open owner questions:** Q173 (the pace) and Q174 (four patrols on one round), both for the playtest; Q54 (a band for time to tier 3) after the playtest. **No battery has been run since era 3**; the one
 for era 12 was withdrawn (D90), and local runs of the same instrument stand in for it (`systems/S14`).

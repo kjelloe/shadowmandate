@@ -53,9 +53,23 @@ M0: layout exists with firepower-derived seed values where reused; ruleset
 manifest hash test; i18n parity test; D8 grep test. Every later slice adds
 its keys here first.
 
-## Era 19 (2026-12-30) — the current ruleset
+## Era 20 (2026-12-30) — the current ruleset
 
-`data/ruleset.json` is **`sm-era-19`** (slice AI-3: D95/Q182, D68, D98/Q191). Rules in S07 and S11, the reading in S14.
+`data/ruleset.json` is **`sm-era-20`** (slice RL-2: D100/Q196, Q197, D98/Q192, D18, D20). Rules in S03 to S07 and S10, the readings in S14.
+
+| File | Key | Change |
+|---|---|---|
+| `ai_firms.json` | `personalities[].abortAtBand` 1, 2, 2 | instead of `abortAtHeat` 3, 4, 5: the band, not the number |
+| `ai_firms.json` | `market.looksOneIn` 4 | new (Q192) |
+| `ai_firms.json` | `nightfall.spreadTicks` 600, `oneIn` 30; `ring.oneIn` 4 | new, starting values; they were beats in the code |
+| `ai_firms.json` | `patience.waitTicks` 9000, `waitOneIn` 45 | new, starting values: a gap between the patrols that does not come (S07) |
+
+New hashed state, none of it positional: `agent.heldSince`, `hq.looks`. New event `operativeLetGo`; the refusal `no_agent_available` is `no_place_left` now. That there are four men to a Firm is a constant (`MEN_PER_FIRM`), because the
+places are. A save of era 19 is put aside as S10 says; bank, tier and paid upgrades stay.
+
+## Era 19 (2026-12-30)
+
+`data/ruleset.json` was `sm-era-19` (slice AI-3: D95/Q182, D68, D98/Q191). Rules in S07 and S11, the reading in S14.
 
 | File | Key | Change |
 |---|---|---|
