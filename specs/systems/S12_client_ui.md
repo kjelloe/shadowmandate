@@ -561,7 +561,7 @@ state, on two phones, upright and sideways, with and without a notch, in both la
 | Place | What | Why there |
 |---|---|---|
 | Top row | detection, heat, day or night · the mission and its objective · bank, cache | only read. Upright the mission has a second row |
-| Left stack | stance, hand, then notices: withdrawing, protection, alarm, raid, pact | what he does himself. The most urgent notice first. On a phone the raid and the pact are short and two share a line, so that all five have room above the radar |
+| Left stack | stance, hand, then notices: withdrawing, what is at the door while he is in a house, protection, alarm, raid, pact | what he does himself. The most urgent notice first. On a phone the raid and the pact are short and two share a line, so that all five have room above the radar |
 | Right stack | camera (2 rows; the place for "back to him" is kept free), CITY INFO, what this place offers, EVAC or the running beacon | what the city offers |
 | Lower left | radar, 180px, 116 on a narrow screen, 108 on a low one, less with a weapon drawn | |
 | Lower edge | what a lost connection means, toasts, the standoff under them | below him |
@@ -809,6 +809,11 @@ standoff, weapon in the hand, down, custody.
   (`#pane-shade`, under everything of the page), and the city's sounds are at 0.45 (`sound.behindPane`). Not the splash, not a standoff.
   The dark ends 40 pixels or more before he stands (`paneShade`), so nobody walks up to him in it. Steps, sirens, shots and warnings keep their
   loudness: they are on other buses. It is a shadow that stands still, not a blur. A panel has a thin cold upper edge; the open tab glows a little.
+- **In a house he sees its room and not the street (IN-5, S15)**, so the first of the notices says what goes on within five cells of the
+  door: SHOTS OUTSIDE (for 4 seconds), PATROL ON ALERT OUTSIDE, A RIVAL IS OUTSIDE, PATROL OUTSIDE; the worst alone, only while it is so
+  (`createDoorWatch`). It is made of the view, so it says no more than the radar, which a phone does not show there. A man inside sees nothing
+  himself: what is known comes from his HQ or another of his men, and without them no line stands there, which does not mean that nobody is outside.
+  An encounter puts the street back. In a room the zoom is the room's own, dragging does nothing, and the four views turn it.
 - **A district too hot to come home to (CF-15)** is said there too, after the patrol: whoever is burned is taken from heat 3, and an AI
   Firm pays no bail then. The view tells everybody of a lockdown (4 and more); of heat 3 it tells only a Firm that has paid for the
   number (D20), so to others nothing is said at 3. Which district the HQ is in: below. The room for both sentences is kept from the start.

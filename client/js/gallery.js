@@ -33,6 +33,7 @@ const ROLES = [
   "siteCache", "siteVault", "siteLab", "siteRelay", "siteTransit", "siteWarehouse",
   "camera", "cameraDisabled", "junction", "junctionCut",
   "informant", "market", "coverShop", "cubby", "holding", "ownHq", "rivalHq", "dropship",
+  "roomInformant", "roomMarket", "roomCoverShop", "roomCubby",
 ];
 
 // Poses worth a look of their own: [role, what is in the hand].
@@ -87,6 +88,7 @@ async function main() {
       if (resolved.kind !== "procedural") throw new Error(`unresolved: ${resolved.kind}`);
       const group = buildProcedural(resolved.key);
       setHeld(group, drawn);
+      if (resolved.entry.class === "room") group.scale.setScalar(2.2);        // in cells; everybody else here is in units of a figure
       const tint = tintFor(tokens, resolved.entry, detectionMark(0));
       if (tint) applyTint(group, tint);
       const col = i % COLS, row = Math.floor(i / COLS);

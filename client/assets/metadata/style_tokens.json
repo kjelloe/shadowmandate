@@ -104,6 +104,19 @@
   "coverShop": { "wall": "#574856", "side": "#463A46", "floor": "#302830", "shelf": "#7A6A58", "rail": "#A2A8B0", "coats": ["#6A5E44", "#3A4660", "#58344A", "#74746E", "#2E2C34"], "wigs": ["#1E1A1C", "#9A8448", "#8E9096"], "frame": "#6A5A48", "mirror": "#8EA2B2", "lamp": "#F0DCA8", "shine": "#807A84" },
   "tent": { "floor": "#4A4A42", "table": "#6E5E44", "map": "#A0A690", "lamp": "#F4E6BC", "stool": "#262C34" }
  } },
+ "note_rooms": "The rooms behind the menus (IN-5, S15; roombuild.js, rooms.js). What the picture behind the same house's window has too is in panes.rooms and only there; `common` and `own` are what no window shows. ambient: the light no lamp gives. floor: how much paler the floor is than the strip of it behind the window, because he stands on it and his coat is dark. light: what falls on the people, who are the street's own figures. cut: the top of a wall. glass: what lies outside the window, by night and by day. wears: the clothes of whoever he talks to. ring: how wide the ring round his feet is, in cells to its own size.",
+ "rooms": {
+  "backdrop": "#07080C", "ambient": 0.5, "floor": 2.3, "halo": 0.3, "cut": "#34363C", "ring": 0.09,
+  "glass": { "night": "#1B2740", "day": "#A9B8C4" },
+  "grade": { "shadow": [0.95, 0.94, 1.1], "light": [1.03, 1.0, 0.95] },
+  "light": { "key": { "color": "#FFE2B8", "intensity": 1.7, "elevation": 52, "offset": -28 }, "ambient": { "color": "#8E8A94", "intensity": 1.2 }, "bounce": { "color": "#7C8CA8", "intensity": 0.9, "elevation": 30, "offset": 120 } },
+  "wears": { "informant": "#77785E", "market": "#5C4A34", "coverShop": "#58344A" },
+  "common": { "trim": "#2A2620", "door": "#4A4238", "stand": "#23262B", "rug": "#4E3A34" },
+  "own": {
+   "informant": {}, "market": {}, "coverShop": {},
+   "cubby": { "wall": "#4C514E", "side": "#414644", "floor": "#3C413F", "pipe": "#6E5F50", "crate": "#5E5040", "cloth": "#74746E", "lamp": "#F0DCA8" }
+  }
+ },
  "note_firms": "S15 palettes. Firm identity is carried by COLOUR AND SYMBOL together — colour alone fails for a colourblind player, which is the same reason the 7a silhouette pass exists.",
  "firms": [
   {
@@ -615,7 +628,8 @@
  "scale": {
   "figure": 0.125,
   "marker": 0.5,
-  "structure": 1.0
+  "structure": 1.0,
+  "room": 1.0
  },
  "note_walk": "How figures move (specs/10, 3.1). turnSeconds: time to face a new direction. steps: [speed in cells a second, step in cells] for SNEAK, MOVE and HURRY; steps follow distance, never time. maxSwing: the furthest a leg swings, radians. bob: lift of the body in cells. leanHurry and leanSneak: degrees forward. sneakHeight: how far a sneaking figure keeps down, as a share of its height. sway, breathe, glance: radians, of somebody who stands about. fallSeconds: going down and getting up. turnOver: somebody on the ground who begins to crawl, onto his front and round. doorOpens: how near, in cells, the player's own people have to come for a door to open. doorSeconds: how long he takes through it, in or out; the panel of the house waits for that. behindTicks: how far behind the newest view everybody is drawn, so that they walk at an even pace. laneSeconds: about how long a change of pavement takes. laden: his speed with something in his hands, as a share. The speeds in steps and laden are the engine's on a street (data/agents.json), which walking times are told by; a test holds them to it.",
  "walk": {
@@ -671,12 +685,14 @@
  "triBudget": {
   "figure": 1000,
   "marker": 420,
-  "structure": 900
+  "structure": 900,
+  "room": 5600
  },
  "triFloor": {
   "figure": 320,
   "marker": 100,
-  "structure": 220
+  "structure": 220,
+  "room": 2000
  },
  "note_lightingDusk": "The light between day and night: a low violet sky and a warm key. Mixed in by atmosphere.js, elevation and offset as at night, so the order of brightness holds here too.",
  "lightingDusk": {

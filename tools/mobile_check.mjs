@@ -33,7 +33,7 @@ const runs = [...SCREENS.map((s) => ({ ...s, locale: "en-GB" })), ...SCREENS.fil
 const longest = Object.values(JSON.parse(readFileSync("client/i18n/no.json", "utf8"))).filter((x) => /beskyttet i \{0\}/.test(x)).sort((a, b) => b.length - a.length)[0].replace("{0}", "58");
 const NOTCHED = ["hud", "city-0", "news", "standoff"];     // looked at again with a notch and a home bar
 // How often a walk looks. One less, and something is no longer asked: say here why.
-const LOOKS = { "en-GB": 62, "nb-NO": 60 };
+const LOOKS = { "en-GB": 67, "nb-NO": 65 };
 
 let chromium;
 try { ({ chromium } = await import("playwright")); }

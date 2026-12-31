@@ -47,6 +47,7 @@ import { createCutaway, figureBehindMass } from "./cutaway.js";
 import { defaultZoom, nextStep, nearestStep } from "./zoom.js";
 import { markSide, openHalf, cellsForBoth, farthestOut, middleFor } from "./keymark.js";
 import { createCrowd, lookOf } from "./crowd.js";
+import { createRooms } from "./rooms.js";
 import { resolveVisual, tintFor, detectionMark } from "./asset_resolver.js";
 import { art } from "./assets.js";
 
@@ -261,11 +262,21 @@ export function createScene(canvas) {
   let pixelPass = null;        // built the first time the pixel look is asked for
   let pixelLook = false;
   let glowPass = null;         // on the highest level only
-  function show() {
-    if (pixelLook) { pixelPass.render(scene, camera); return; }
-    if (quality.level === LEVELS.length - 1 && shines) { (glowPass ??= createGlowPass(renderer, tokens.look.glow.pass)).render(scene, camera); return; }
+  function show(what = scene, by = camera) {
+    if (pixelLook) { pixelPass.render(what, by); return; }
+    if (quality.level === LEVELS.length - 1 && shines) { (glowPass ??= createGlowPass(renderer, tokens.look.glow.pass)).render(what, by); return; }
     if (glowPass) { glowPass.free(); glowPass = null; }    // a slow machine wants its memory back
-    renderer.render(scene, camera);
+    renderer.render(what, by);
+  }
+  // While a menu is open its room is drawn and the street is not (rooms.js). Everything else about the street has
+  // been done by then: who walks where, what is heard, the frame on the radar.
+  function showRoom(view, dark) {
+    const him = view.agents?.find((a) => a.id === view.inside?.agentId) ?? view.agents?.find((a) => a.insideBuildingId >= 0) ?? view.agents?.[0];
+    renderer.setClearColor(rooms.backdrop);
+    setGrade(rooms.grade);
+    if (roomFrame.width !== width || roomFrame.height !== height) roomFrame = { ...roomFrame, width, height };
+    const drawn = rooms.draw({ detection: him?.detection, carries: inHand(him?.carryKind), dark, seconds: clockSeconds, dt: frameDt, azimuth: drawnAzimuth, frame: roomFrame });
+    show(drawn.scene, drawn.camera);
   }
   // A card that cannot draw into numbers above one has the picture without the glow.
   const shines = !!renderer.extensions.get("EXT_color_buffer_float") || !!renderer.extensions.get("EXT_color_buffer_half_float");
@@ -323,6 +334,8 @@ export function createScene(canvas) {
   const beakGeo = (pushed) => { const k = Math.ceil(pushed / BEAK_STEP - 1e-6); return (beaks[k] ??= edged(ringGeo, { radius: RING_RADIUS, tube: RING_TUBE, beak: true, out: k * BEAK_STEP })); };
   const ringEdgedGeo = edged(ringGeo, { radius: RING_RADIUS, tube: RING_TUBE });
   const ringSlimGeo = edged(new THREE.TorusGeometry(RING_RADIUS, 0.03, 6, 18), { radius: RING_RADIUS, tube: 0.03 });
+  const ROOM_STEP = 1.25, rooms = createRooms({ tokens, manifest, ringGeo: ringEdgedGeo, still: stillLegs, azimuthNow: () => azimuth });
+  let roomFrame = { boxes: [] };
   const haloGeo = edged(new THREE.TorusGeometry(1.25, 0.04, 6, 24), { radius: 1.25, tube: 0.04 });
   let beacon = null, halo = null;
   // The destination pin (playtest 6): where your move order is actually
@@ -1298,8 +1311,9 @@ export function createScene(canvas) {
     sweepTracks();
     drawMoments(view, now, streetNow(dark));
     drawCity(tick, dt, dark);
-    setGrade(gradeAt(tokens.look.grade, districtsRound(looksAt.x, looksAt.z, mapSize, districtAt), dark));
     fx.send(); dust.send();
+    if (rooms.kind()) { showRoom(view, dark); return; }
+    setGrade(gradeAt(tokens.look.grade, districtsRound(looksAt.x, looksAt.z, mapSize, districtAt), dark));
     show();
   }
 
@@ -1508,9 +1522,13 @@ export function createScene(canvas) {
   return {
     draw, resize, setTerrain, screenToCell, screenToAreaCell, setMoveHint, drawDropship,
     cameraDistance: () => CAMERA_DISTANCE,
-    zoomBy(f) { chooseZoom(shownCells * f); },             // under two fingers, until they let go
-    zoomStep(steps) { chooseZoom(nextStep(tokens.camera.steps, shownCells, steps)); },
-    settleZoom() { chooseZoom(nearestStep(tokens.camera.steps, shownCells)); },
+    // In a room the zoom is the room's own, and the street's is as he left it.
+    zoomBy(f) { if (rooms.kind()) rooms.zoomBy(1 / f); else chooseZoom(shownCells * f); },             // under two fingers, until they let go
+    zoomStep(steps) { if (rooms.kind()) rooms.zoomBy(ROOM_STEP ** -steps); else chooseZoom(nextStep(tokens.camera.steps, shownCells, steps)); },
+    settleZoom() { if (!rooms.kind()) chooseZoom(nearestStep(tokens.camera.steps, shownCells)); },
+    // The room behind the menu, by the role of the house, or null: the street. True when it is another one than before.
+    // `free`: the edges of the stacks beside and over it, in pixels.
+    showRoom(kind, boxes = []) { roomFrame = { boxes }; return rooms.show(kind); },
     // He stands `x`, `y` pixels from the middle of the picture instead of in it, because of
     // `over`, the pane that lies over the rest.
     shiftPicture(x, y, over = null) { shift.toX = x; shift.toY = y; pane = over; },
@@ -1549,6 +1567,7 @@ export function createScene(canvas) {
     // Screen pixels in, ground offset out. The renderer owns the projection, so
     // it owns the conversion — main.js only forwards the drag.
     panByPixels(dxPx, dyPx) {
+      if (rooms.kind()) return;            // there is nothing beside a room
       const w = canvas.clientWidth || 1;
       const d = panDelta(dxPx, dyPx, drawnAzimuth, PITCH, shownCells / w);
       pan = { dx: (pan?.dx ?? 0) + d.dx, dy: (pan?.dy ?? 0) + d.dy };
@@ -1587,6 +1606,7 @@ export function createScene(canvas) {
     },
     // What the page writes over the picture: aim marks and words, in pixels.
     overlay(buttons = []) {
+      if (rooms.kind()) return { aims: [], words: [] };        // they stand over people in the street
       return {
         aims: apart(aimed.map((a) => ({ ...a, ...insidePicture(onScreen(placeOf(a.at) ?? a.spot, 0.1), width, height, buttons) }))),
         words: hand.words(performance.now(), placeOf).map((w) => ({ ...w, ...insidePicture(onScreen(w.place, 0.26 + 0.08 * w.age), width, height) })),
@@ -1596,6 +1616,6 @@ export function createScene(canvas) {
     walker: (key) => gaits.get(key) ?? null,
     // Read by debugging/dbg_feel.mjs, which measures THIS renderer's picture
     // instead of rebuilding a scene of its own that could drift from it.
-    inspect: () => ({ show, scene, camera, renderer, shownCells, city, weather, looksAt }),
+    inspect: () => ({ rooms, show, scene, camera, renderer, shownCells, city, weather, looksAt }),
   };
 }

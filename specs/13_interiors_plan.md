@@ -161,5 +161,5 @@ All seventeen places, by the table of section 3 (`kitsOf`, `interior.js`; S15, S
 by a test: floor, light, and nothing large in common. At least two things of the place are in every view at 6 cells. At most 43 draw calls with one guard (the bank one more than the office that stood in for it) and 116,200 triangles; building one takes no longer than before.
 Mist only in the cold store. Board, banner and alarms call the site by its place, the house beside it has its sign and a shut door, and the legend says what cover is in a compound.
 
-**Open:** nobody who has not seen the places has named them yet; the floors are plain, most in studio, server hall and control room, and wait for IN-6; **IN-5 is not built**: shop windows one sees into from the street came first (S15), out of a misread order; the room behind the menu (section 3, Q213) is still to do; live play inside the nine;
+**Open:** nobody who has not seen the places has named them yet; the floors are plain, most in studio, server hall and control room, and wait for IN-6; **IN-5 is built** as windows seen from the street and as a room behind the menu (S15); a tent has no menu and so no room; live play inside the nine;
 no real phone, no graphics card.

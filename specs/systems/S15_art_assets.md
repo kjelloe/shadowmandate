@@ -912,3 +912,31 @@ flat sheets of colour on the wall, one 0.0003 over the other, in `ROOMS` of `ass
   pictures: the four houses are 832, 828, 888 and 274 triangles where they were 880, 764, 864 and 324, the tent 552 where it was 524.
 - The tent's picture is painted in the light of the hour and does not shine: a mesh that shines would cost a draw call for each tent.
 - Guarded by `test/panes.test.js`; to look at: `debugging/dbg_panes.mjs`, `debugging/dbg_fronts.mjs`.
+
+## The room behind the menu (IN-5, second half; D101 Q213, D45, D68)
+
+Page only: no command, no rule, no era. While the menu of a house is open the street behind it gives way to a room, seen at the angle of a compound. He stands in it, and whoever he talks to is there too.
+
+| House | Its room | Who |
+|---|---|---|
+| Safehouse | Desk with a lamp and papers, board, files, bookshelf, blind half down | The informant sits behind the desk |
+| Market | Counter with soles, harness and jammer, shelves to the ceiling under a tube | The vendor stands behind the counter |
+| Cover shop | Coats on a rail, wigs and a hat over them, a tall mirror, a stool | The tailor stands before the coats |
+| Cubby | A pipe, a lamp in its cage, a box | Nobody. He is on his knee |
+
+Nobody can go into a tent: it has no menu and so no room.
+
+- **Where it is.** `roombuild.js` builds, `rooms.js` shows, manifest section `rooms` (class `room`), paint in `tokens.rooms`. A colour that the window has too is in `tokens.panes.rooms` alone, so window and room cannot differ.
+- **A scene of its own** with a camera of its own. The scene of the street goes through its frame as always (who is where, steps and voices, the radar's frame) and is only not drawn (`show` in `scene.js`). So it is back in the very frame he steps out
+  or an encounter begins. In by the short fade of a compound, out without one.
+- **It says nothing** (D68): the same at any heat and for everybody; the market shows all three things always. Known to the page already and shown: his detection (ring and coat), what he carries, day or night in the window. Whoever he talks to has no ring.
+- **What goes on outside** is told by a line (S12), the radar, messages, alarms and sounds. The words over people in the street are not written over the room.
+- **Light is in the paint** (`litBy`): lamps never move, so the corners have it and the room is drawn unlit. The floor round him is 15 brighter than his coat or more; no lamp is near a mark.
+- **Walls** on the camera's side are put away with what hangs on them; as he comes in the two furnished ones are the far ones, whichever of the four views he had.
+- **Size and place** (`placeRoom`): as large as can be with nothing of its outline within 8 pixels of the menu, the radar, a button or the top row, wherever on the page that is. The page tells it the boxes
+  (`overRoom` in `main.js`); one line of the notices has its place kept, the others and the messages may lie over the room for as long as they last. A menu that grows moves it over in a tenth of a second or two.
+  In a window of 1280x720 it is 544 to 613 pixels wide with its walls and on a phone of 390x844 257 to 277. Where the whole would be under 210 wide between the walls (360x640, and the low screens, whose menu lies across the middle)
+  it is up to 210 wide, bare walls and corners go under the menu and the controls, and he, whoever he talks to and the desk or counter between them (`heartOf`) still do not. The dark round a pane and the arrow to his job are put away meanwhile.
+  `covered` in `tools/layout.mjs` asks this of the real page.
+- **Cost**: 13 to 28 draw calls with the people, where the street behind the same menus took 39 to 64; 2 500 to 5 100 triangles for a room. It is built as he comes in and freed as he goes.
+- Guarded by `test/room_behind_menu.test.js` and the state `door` of the `mobile` gate; to look at: `debugging/dbg_rooms.mjs` (`CLIENT=` for before, `WITH=alertOutside`).

@@ -26,6 +26,26 @@ export function crowdRound(state, x, y, n = 40) {
 }
 
 const homeOf = (state, firmId) => { const hq = state.hqs.find((h) => h.firmId === firmId); return state.districts[districtAt(state, hq.cellX, hq.cellY)]; };
+const leadOf = (state, firmId) => state.agents.find((a) => a.firmId === firmId && a.state === 1);
+function goInto(state, firmId, kind) {
+  const me = leadOf(state, firmId), house = state.buildings.find((b) => b.kind === kind), x = house.entranceX * 256 + 128, y = house.entranceY * 256 + 128;
+  Object.assign(me, { x, y, targetX: x, targetY: y, route: [], routeIdx: 0, drawn: 0, insideAreaId: -1, insideBuildingId: house.id });
+  // His HQ is in the next street, or nobody would see for him what goes on out there.
+  Object.assign(state.hqs.find((h) => h.firmId === firmId), { cellX: house.entranceX + 1, cellY: house.entranceY });
+  state.patrols = []; state.standoffs = [];
+}
+function patrolBy(state, firmId, alertTicks) {
+  const { size, map } = state, me = leadOf(state, firmId), x = me.x >> 8, y = me.y >> 8, cells = [];
+  for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (dx * dy === 0 && dx + dy && map.cells[(y + dy) * size + x + dx] === 1) cells.push({ x: x + dx, y: y + dy, far: Math.abs(dx) + Math.abs(dy) });
+  const at = cells.sort((a, b) => a.far - b.far)[0];
+  state.patrols = [{ ...patrolAt(at.x, at.y), alertTicks }];
+}
+// The middle of the next day or night.
+function toPhase(state, night) {
+  const { dayTicks, nightTicks } = state.rules.season.dayNight, cycle = dayTicks + nightTicks;
+  const wanted = night ? dayTicks + (nightTicks >> 1) : dayTicks >> 1;
+  state.tick += (((wanted - (state.tick % cycle)) % cycle) + cycle) % cycle;
+}
 const SCENES = {
   crowd(state, firmId) {
     const me = state.agents.find((a) => a.firmId === firmId && a.state === 1);
@@ -49,6 +69,12 @@ const SCENES = {
   // As it is just after the last of three quick shots: the longest its button has to say.
   noCharge(state, firmId) { for (const a of state.agents) if (a.firmId === firmId) a.disruptorFullTick = state.tick + state.rules.combat.items.disruptor.refillTicks; },
   doorClear(state) { state.patrols = []; },
+  // He is in a house of each kind (IN-5): informant, market, cover shop, cubby. Nobody is outside, or a patrol, or one that has been called out.
+  ...Object.fromEntries([0, 1, 2, 3].map((kind) => [`house${kind}`, (state, firmId) => goInto(state, firmId, kind)])),
+  patrolOutside: (state, firmId) => patrolBy(state, firmId, 0),
+  alertOutside: (state, firmId) => patrolBy(state, firmId, 1e6),
+  day(state) { toPhase(state, 0); },
+  night(state) { toPhase(state, 1); },
   hotAtHome(state, firmId) { homeOf(state, firmId).heat = state.rules.detection.heat.max; },
   coolAtHome(state, firmId) { homeOf(state, firmId).heat = 0; },
 };

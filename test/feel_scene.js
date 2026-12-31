@@ -12,10 +12,11 @@ import { Matrix4, Vector3 } from "three";
 const root = new URL("../", import.meta.url);
 export const json = (path) => JSON.parse(readFileSync(new URL(path, root), "utf8"));
 
-function standInContext() {
+// `floats`: a card that can draw into numbers above one, so that the highest level has its glow.
+function standInContext(floats) {
   const answers = {
     getContextAttributes: () => ({ alpha: false, antialias: false }),
-    getExtension: () => null,
+    getExtension: (name) => (floats && name === "EXT_color_buffer_float" ? {} : null),
     getShaderPrecisionFormat: () => ({ precision: 23, rangeMin: 127, rangeMax: 127 }),
     getSupportedExtensions: () => [],
     getProgramInfoLog: () => "", getShaderInfoLog: () => "",
@@ -35,7 +36,7 @@ function standInContext() {
 
 let clock = 1000;
 
-export async function openScene({ tiles, size, seed = 4711, districts = null, sites = null, width = 640, height = 360 }) {
+export async function openScene({ tiles, size, seed = 4711, districts = null, sites = null, width = 640, height = 360, floats = false }) {
   globalThis.window ??= { devicePixelRatio: 1 };
   globalThis.self ??= globalThis;
   performance.now = () => clock;
@@ -43,7 +44,7 @@ export async function openScene({ tiles, size, seed = 4711, districts = null, si
   const { loadArt } = await import("../client/js/assets.js");
   const { createScene } = await import("../client/js/scene.js");
   await loadArt();
-  const context = standInContext();
+  const context = standInContext(floats);
   const canvas = {
     width, height, clientWidth: width, clientHeight: height, style: {},
     getContext: (_, asked) => { canvas.asked = asked; return context; }, addEventListener() {}, removeEventListener() {},

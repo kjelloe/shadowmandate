@@ -75,6 +75,25 @@ export function raidLine(view, short = false) {
     ? { key: short ? "raid.warningShort" : "raid.warning", args: [clock(raid.ticksToDispatch)] }
     : { key: short ? "raid.inboundShort" : "raid.inbound", args: [clock(raid.ticksLeft)] };
 }
+// What goes on at the door while he is in a house and sees a room instead of the street (IN-5, S15). Out of the view
+// alone, and so no more than the radar has; the worst comes first. A shot is over in a tick and is told for a while.
+export const AT_DOOR = 5;
+const SHOT_TICKS = 40;
+export function createDoorWatch() {
+  let shotAt = -Infinity;
+  return (view, events = []) => {
+    const him = view?.inside && (view.agents ?? []).find((a) => a.id === view.inside.agentId);
+    if (!him) { shotAt = -Infinity; return null; }
+    const x = him.x >> 8, y = him.y >> 8, near = (cx, cy) => Math.abs(cx - x) + Math.abs(cy - y) <= AT_DOOR;
+    if (events.some((e) => e.type === "shotFired" && (near(e.cellX, e.cellY) || near(e.fromX >> 8, e.fromY >> 8)))) shotAt = view.tick;
+    if (view.tick - shotAt < SHOT_TICKS) return { key: "outside.shots" };
+    const patrols = (view.patrols ?? []).filter((p) => !p.disabled && near(p.x, p.y));
+    if (patrols.some((p) => p.alerted)) return { key: "outside.alert" };
+    if ((view.rivals ?? []).some((r) => r.state === 1 && near(r.x >> 8, r.y >> 8))) return { key: "outside.rival" };
+    return patrols.length ? { key: "outside.patrol" } : null;
+  };
+}
+
 // The pact that lasts longest, and how many more. In short without the name: FIRMS has it.
 export function pactLine(view, nameOf, short = false) {
   const [pact, ...more] = pactRows(view);

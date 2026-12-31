@@ -19,7 +19,7 @@ import {
   kitPanel, placesPanel, districtsPanel, historyPanel,
   legendRows, LEGEND_STANCES, LEGEND_COVER,
   cuttableJunction, liftableGuard, dropshipFlight, MAX_PINS,
-  beginMission, areaView, areaActions, handsLine, captureSituation, pixelLookOn,
+  beginMission, areaView, areaActions, buildingRole, handsLine, captureSituation, pixelLookOn,
   HEAT_CLASS as HEAT_CLASSES,
 } from "./models.js";
 
@@ -29,7 +29,7 @@ import {
 } from "./hand.js";
 import {
   rescueCommand, captureCommand, capturePress, cancelEvacCommand, abandonCommand, raidLine, pactRows,
-  downPanel, downLine, surrenderPress, pactLine, alarmLine, createAlarmWatch, standoffAnswer, hotDistricts, contestedLine, firmLabel, newSeasonLines, sortieLostLines, newEraLine, firmNewsLines,
+  downPanel, downLine, surrenderPress, pactLine, alarmLine, createAlarmWatch, createDoorWatch, standoffAnswer, hotDistricts, contestedLine, firmLabel, newSeasonLines, sortieLostLines, newEraLine, firmNewsLines,
 } from "./controls.js";
 import { createAttract } from "./attract.js";
 import { createSound } from "./sound.js";
@@ -128,6 +128,9 @@ $("#drop-in").textContent = t("splash.dropIn");
 // would have been under it (`paned`, `city-open`). The city moves over so that he still
 // stands in the free part of the picture.
 let arranged = "", arrowMiddle = { x: 0, y: 0 };
+const boxOf = (el) => { const { left, right, top, bottom } = el.getBoundingClientRect(); return { left, right, top, bottom }; };
+// Where a pane will stand: it is still coming in, a few pixels below its place.
+const placeOfPane = ({ offsetLeft: left, offsetTop: top, offsetWidth, offsetHeight }) => ({ left, top, right: left + offsetWidth, bottom: top + offsetHeight });
 function arrange() {
   const open = ["cityinfo", "building", "captured"].filter((id) => !$(`#${id}`).hidden);
   const inWorld = !$("#world").hidden;
@@ -139,11 +142,8 @@ function arrange() {
   $("#app").classList.toggle("city-open", city);
   // Behind something modal there is nothing to press, by finger or by Tab.
   $("#splash").inert = city;
-  const boxOf = (id) => { const { left, right, top, bottom } = $(id).getBoundingClientRect(); return { left, right, top, bottom }; };
-  // Where it will stand: it is still coming in, a few pixels below its place.
-  const placeOfPane = ({ offsetLeft: left, offsetTop: top, offsetWidth, offsetHeight }) => ({ left, top, right: left + offsetWidth, bottom: top + offsetHeight });
   const pane = inWorld && open.length ? placeOfPane($(`#${open[0]}`)) : null;
-  const at = pictureShift({ width: innerWidth, height: innerHeight, left: pane ? boxOf("#hud-left").right : 0, pane });
+  const at = pictureShift({ width: innerWidth, height: innerHeight, left: pane ? boxOf($("#hud-left")).right : 0, pane });
   renderer?.shiftPicture(at.x, at.y, pane);
   const shade = paneShade({ width: innerWidth, height: innerHeight, at, pane }), dark = $("#pane-shade");
   dark.hidden = !shade;
@@ -473,6 +473,8 @@ session.onChange((s, events) => {
     const half = (at.feet.sy - at.head.sy) * 0.4;
     return { left: at.feet.sx - half, right: at.feet.sx + half, top: at.head.sy, bottom: at.feet.sy };
   };
+  // The room behind the menu: where it stands, what must not be covered in it, and the outline it was fitted by.
+  window.__smRoom = () => renderer?.inspect().rooms.place() ?? null;
   // And his ring, all of it.
   window.__smRing = () => { const own = ownAgent(lastView); return (own && !lastView.inside && renderer?.ringOnScreen(`agent:${own.id}`)) || null; };
   // CF-9: the mark of the arrow keys, or the target that Tab has chosen.
@@ -597,7 +599,7 @@ function paint(s, events) {
     $(id).hidden = !command;
     $(id).disabled = atIt;
   }
-  renderNews(view);
+  renderNews(view, events);
   renderDown(view);
   renderActive(view);
   renderArea(view);
@@ -609,6 +611,7 @@ function paint(s, events) {
   renderCaptured(view);
   renderEvac(view);
   arrange();
+  renderRoom(view);
   renderStep(view);
   printHints();
   if (!canMark()) clearMark();
@@ -623,11 +626,13 @@ function say(id, line) {
   el.hidden = !line;
   if (line) el.textContent = t(line.key, ...(line.args ?? []));
 }
-function renderNews(view) {
+const atTheDoor = createDoorWatch();
+function renderNews(view, events) {
   const short = narrow.matches;
   // Where he lies, what he can do about it counts; the pact stands in FIRMS too.
   const lies = !!downPanel(view);
   say("#alarm", lies ? null : alarmLine(view));
+  say("#outside", atTheDoor(view, events));
   say("#raid", raidLine(view, short));
   say("#man-down", downLine(view, short));
   say("#pact", lies ? null : pactLine(view, (id) => firmLabel(session.content, view, id, t), short));
@@ -1410,7 +1415,7 @@ const sayTheWay = createWayInWords();
 function renderObjectiveArrow(view) {
   const agent = ownAgent(view), here = agent && { x: Math.floor(agent.x / 256), y: Math.floor(agent.y / 256) };
   const bearing = here && objectiveBearing(view, here.x, here.y);
-  arrowTo = bearing && bearing.distance > 6 && onHisFeet(view) ? bearing : null;
+  arrowTo = bearing && bearing.distance > 6 && onHisFeet(view) && !renderer.inspect().rooms.kind() ? bearing : null;   // in a room there is no way to point along
 }
 // What of the page stands over the picture, from the arrow's middle. It changes rarely, and
 // asking costs a layout.
@@ -1504,6 +1509,31 @@ function renderArea(view) {
   $("#exit-area-btn").hidden = !acts.exit;
   $("#takedown-btn").hidden = !acts.takedown;
   $("#hack-btn").hidden = !acts.hack;
+}
+
+// The room behind the menu: as long as the menu is open, and never over an encounter in the street (IN-5).
+// It is as large as the page leaves room for: a menu that grows or a button that comes moves it over.
+const OVER_ROOM = "#hud button, #hud-top .pill, #mission-banner, #evac, #minimap, #building", DOOR_LINE = 44;
+function overRoom() {
+  const boxes = [...document.querySelectorAll(OVER_ROOM)].filter((el) => !el.closest(".overlay") && el.checkVisibility()).map((el) => boxOf(el));
+  // Messages come and go, and the room does not hop for each: one has its place kept, under his gait and his weapons.
+  const line = boxOf($("#notices"));
+  return [...boxes, placeOfPane($("#building")), { ...line, right: boxOf($("#hud-left")).right, bottom: line.top + DOOR_LINE }].map((b) => Object.fromEntries(Object.entries(b).map(([k, v]) => [k, Math.round(v)])));
+}
+let roomAs = "", roomReadAt = 0;
+function renderRoom(view) {
+  const kind = view.inside && !$("#building").hidden && !view.standoff ? buildingRole(view.inside.kind) : null;
+  if (roomAs.startsWith(`${kind}:${arranged}:`) && (!kind || Date.now() - roomReadAt < 250)) return;
+  roomReadAt = Date.now();
+  $("#app").classList.toggle("in-room", !!kind);
+  const boxes = kind ? overRoom() : [], as = `${kind}:${arranged}:${JSON.stringify(boxes)}`;
+  if (as === roomAs) return;
+  roomAs = as;
+  if (!renderer.showRoom(kind, boxes)) return;
+  // He is let in slowly and is out at once.
+  const canvas = $("#view");
+  canvas.classList.remove("area-fade");
+  if (kind) { void canvas.offsetWidth; canvas.classList.add("area-fade"); }
 }
 
 function renderBuilding(view) {
@@ -1879,7 +1909,7 @@ $("#view").addEventListener("pointermove", (ev) => {
   if (panning && renderer) {
     renderer.panByPixels(ev.clientX - panning.x, ev.clientY - panning.y);
     panning = { x: ev.clientX, y: ev.clientY };
-    $("#recentre").hidden = false;
+    $("#recentre").hidden = !renderer.isPanned();
   }
 });
 for (const type of ["pointerup", "pointercancel", "pointerleave"]) {
@@ -1949,7 +1979,7 @@ $("#view").addEventListener("pointermove", (ev) => {
   if (!gesture.dragging && Math.hypot(moved.x, moved.y) < DRAG_FROM) return;
   if (gesture.dragging) {
     renderer.panByPixels(moved.x, moved.y);
-    $("#recentre").hidden = false;
+    $("#recentre").hidden = !renderer.isPanned();
   }
   gesture.dragging = true;
   gesture.mid = mid;

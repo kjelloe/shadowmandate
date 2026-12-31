@@ -130,7 +130,7 @@ export async function wireOf(page) {
 }
 
 // What can be wrong with a state, by the name of its list in `readLayout`.
-export const FAULTS = ["overlaps", "small", "outside", "cut", "tiny", "unseen"];
+export const FAULTS = ["overlaps", "small", "outside", "cut", "tiny", "unseen", "covered"];
 // The least size of a letter, in CSS pixels (S12).
 export const LEAST_TEXT = 11;
 
@@ -193,8 +193,17 @@ export const readLayout = (page, { show = [], tap = 44 } = {}) => page.evaluate(
   for (const el of document.querySelectorAll("[data-key]")) { const after = getComputedStyle(el, "::after"); if (there(el) && !/^(none|normal)$/.test(after.content)) { sized(el, after); hints++; } }
   // A line that is there for the page and that nobody can see, because its stack is full.
   const unseen = [...document.querySelectorAll("#notices .pill")].filter(there).filter((el) => { const a = boxOf(el), b = seen(el); return !real(b) || (b.right - b.left) * (b.bottom - b.top) < 0.98 * (a.right - a.left) * (a.bottom - a.top); }).map(nameOf);
+  // The room behind a menu: nothing on the page may stand over what matters in it, nor over any of it where there is space for the whole.
+  const room = window.__smRoom?.(), covered = [];
+  if (room && !window.__smView.standoff) {
+    const line = (room.whole ? room.outline : room.heart).map(([x, y]) => [room.x + x * room.scale, room.y + y * room.scale]);
+    const within = (x, y) => line.every(([a, b], i) => { const [c, d] = line[(i + 1) % line.length]; return (c - a) * (y - b) - (d - b) * (x - a) >= 0; });
+    const over = ({ el, box }) => { for (let y = box.top; y <= box.bottom; y += 2) for (let x = box.left; x <= box.right; x += 2) if (within(x, y)) return !el.closest("#notices"); return false; };
+    if (line.some(([x, y]) => !(x >= 0 && y >= 0 && x <= innerWidth && y <= innerHeight))) covered.push("the room by the edge");
+    covered.push(...things.filter((x) => !x.el.matches(".toast") && x.kind !== "him" && over(x)).map((x) => `the room by ${x.name}`));
+  }
   const out = {
-    text, tiny: [...tiny], unseen, hints,
+    text, covered, tiny: [...tiny], unseen, hints,
     controls: controls.length, smallest: controls.length ? Math.min(...controls.flatMap(size)) : null,
     small, overlaps, outside: things.filter(whole).map((x) => x.name), cut: things.filter(cutOff).map((x) => x.name),
     sideways: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
@@ -374,6 +383,25 @@ export async function walkThrough(page, proc, url, look, { tap = false, wire = n
   await settled();
   await visit("city-owed");
   await press("#cityinfo .close");
+  await quiet();
+  // A menu with its room behind it, and the longest line about what goes on at the door meanwhile (IN-5).
+  for (const kind of [0, 2, 3, 1]) {
+    await askFor(proc, `house${kind}`, firm);
+    await page.waitForFunction((k) => window.__smView.inside?.kind === k, kind, { timeout: LONG });
+    await seen("#building");
+    await settled();
+    await page.waitForFunction(() => window.__smRoom()?.scale > 0, null, { timeout: LONG });
+    await visit(`room-${kind}`);
+  }
+  await askFor(proc, "alertOutside", firm);
+  await seen("#building");
+  await seen("#outside");
+  await settled();
+  await visit("door");
+  await askFor(proc, "doorClear", firm);
+  await gone("#outside");
+  await press("#building .close");
+  await gone("#building");
   await quiet();
 
   const drawn = () => page.evaluate(() => window.__smView.agents.find((a) => a.state === 1)?.drawn > 0);

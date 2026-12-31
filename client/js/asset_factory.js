@@ -25,6 +25,7 @@
 // feature can silently do nothing" is this project's signature failure.
 
 import * as THREE from "three";
+import { ROOM_KINDS, buildRoom } from "./roombuild.js";
 
 let TOKENS = null;
 
@@ -840,6 +841,7 @@ const BUILDERS = {
   kioskNook: buildKioskNook, kioskPeak: buildKioskPeak,
   holdingPen: buildHoldingPen,
   fieldHq: buildFieldHq,
+  ...Object.fromEntries(ROOM_KINDS.map((kind) => [`room${kind[0].toUpperCase()}${kind.slice(1)}`, () => buildRoom(kind, TOKENS)])),
 };
 
 export function proceduralKeys() {

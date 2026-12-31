@@ -10,6 +10,7 @@ export function manifestEntry(manifest, visualKey) {
   return manifest?.figures?.[visualKey]
     ?? manifest?.markers?.[visualKey]
     ?? manifest?.structures?.[visualKey]
+    ?? manifest?.rooms?.[visualKey]
     ?? null;
 }
 

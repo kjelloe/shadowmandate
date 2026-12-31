@@ -37,7 +37,7 @@ All of them are variables of the environment.
 | `COPIES_KEPT` | 14 | Days of which a copy of the ledger is kept (below); 0 makes none |
 | `COPIES_PATH` | `<ledger>.copies/` | The folder of the copies |
 | `COPY_LOOK_SECONDS` | 60 | How often the server looks whether the day has a copy; at least 1 |
-| `REQUESTS_PER_SECOND` | 20 | HTTP requests of one address, a new socket counted as one. One page load is 69: 68 files and the socket |
+| `REQUESTS_PER_SECOND` | 20 | HTTP requests of one address, a new socket counted as one. One page load is 71: 70 files and the socket |
 | `REQUEST_BURST` | 1200 | So many at once before the rate counts: 17 page loads |
 | `HEADER_SECONDS`, `REQUEST_SECONDS` | 10, 20 | How long a request's header, and all of it, may take |
 | `IDLE_SECONDS` | 20 | How long an HTTP connection may stand still. Not a player's socket |
