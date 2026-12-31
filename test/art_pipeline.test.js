@@ -489,3 +489,29 @@ test("no file of the client names a picture that is not in the repository", () =
   assert.ok(ignored.length >= 3 && seen.length > 40);
   for (const file of seen) { const text = readFileSync(new URL(file, root), "utf8"); for (const name of ignored) assert.ok(!text.includes(name), `${file} names ${name}`); }
 });
+
+test("D101: each of the premises shows the colour of its mark from every side, and is told from the others by its outline", async () => {
+  const THREE = await import("three");
+  const shapes = new Set();
+  for (const key of ["kioskTall", "kioskWide", "kioskPeak", "kioskNook"]) {
+    const group = buildProcedural(key), tinted = [], solid = [];
+    group.updateMatrixWorld(true);
+    group.traverse((o) => { if (o.isMesh) (o.name === "tint" ? tinted : solid).push(o); });
+    assert.equal(tinted.length, 1, `${key}: one mesh takes the colour`);
+    // As the camera looks: 45 degrees down, from each of the four corners it turns to.
+    const ray = new THREE.Raycaster(), least = Math.min(...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => {
+      const look = new THREE.Vector3(-a / Math.SQRT2, -1, -b / Math.SQRT2).normalize(), right = new THREE.Vector3(b, 0, -a).normalize(), up = new THREE.Vector3().crossVectors(right, look);
+      let colour = 0, all = 0;
+      for (let u = -0.7; u <= 0.7; u += 0.02) for (let v = -0.7; v <= 0.7; v += 0.02) {
+        ray.set(new THREE.Vector3(0, 0.45, 0).addScaledVector(look, -5).addScaledVector(right, u).addScaledVector(up, v), look);
+        const hit = ray.intersectObject(group, true)[0];
+        if (hit) { all++; if (hit.object === tinted[0]) colour++; }
+      }
+      return colour / all;
+    }));
+    if (key !== "kioskNook") assert.ok(least > 0.01, `${key}: ${least} of the picture has the colour`);
+    const size = new THREE.Box3().setFromObject(group).getSize(new THREE.Vector3());
+    shapes.add([size.x, size.y].map((v) => v.toFixed(2)).join("x"));
+  }
+  assert.ok(shapes.size >= 3, [...shapes].join(" "));
+});

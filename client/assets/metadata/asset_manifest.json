@@ -158,7 +158,7 @@
    "note": "Over passers-by the view shows, while it rains."
   },
   "cubby": {
-   "procedural": "kioskPeak",
+   "procedural": "kioskNook",
    "class": "marker",
    "tint": "cubby",
    "note": "S09/Q45: the paid hide-until-dark recess. Kiosk silhouette on purpose - street furniture, not a destination, until you need it."

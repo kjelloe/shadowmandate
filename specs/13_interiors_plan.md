@@ -1,6 +1,6 @@
 # 13 — Plan: interiors that are places
 
-*Design plan, 2026-12-30, **not ruled**; the trial (IN-0) comes first, with pictures. The owner's order: update the insides of buildings with "more relevant
+*Design plan, 2026-12-30, **ruled (D101)**; the trial (IN-0) is done and its look approved, results in section 7. The owner's order: update the insides of buildings with "more relevant
 and interesting interiors that make sense for what kind of missions and location it is", offices, restaurant, disco, warehouse, shop front and
 others, "and keep the style". Pictures of today: `reports/interiors/` (private). Rules it builds on: S17, S15, D23, D59, D64, D83, D97, D99.*
 
@@ -31,7 +31,7 @@ others, "and keep the style". Pictures of today: `reports/interiors/` (private).
 | Floor | Flat things only: carpet, tiles, a lit dance floor, lines, a rug, a drain; and what is under the knee at the edge of the cell |
 | Door | A frame that fits the place: swing doors, shutters, ticket gates |
 
-4. **Nobody is there but guards.** The places are closed: chairs on tables, a sign switched off, lights left on for the cleaners. The engine knows no guests, and a painted witness would lie.
+4. **Nobody is there but guards, until guests can react (IN-8).** Till then the places are closed: chairs on tables, a sign switched off, lights left on for the cleaners. The engine knows no guests, and a painted witness would lie.
 5. **Nothing seems to watch or sweep** (D83). A dance floor may change its colours slowly, still under reduced motion; no beams.
 6. **The style stays**: the same walls, figures, marks and light, art in code, own glyphs, the names of the game's own Firms. A theme brings its own paint, floor, one accent and lamps, inside the
    limits of D97. No gambling and no drugs (D23); a bar has bottles.
@@ -103,9 +103,10 @@ park or watch the objective, cover on both ways in, the AI gets home. Six new pl
 | **IN-4** | Outside and words | Fronts, signs, names on the board and the banner | no | M | `ui`, `mobile`, Norwegian |
 | **IN-5** | Rooms behind panes | Safehouse, market, cover shop, cubby, tent; the houses themselves get relief (fifth audit) | no | M | The pane stays readable, one draw of a small scene |
 | **IN-6** | Plans of their own | Section 4 | bump | L | S14; never tier 3 no worse beyond chance |
+| **IN-8** | Guests who react (D101) | People of the engine in places that would be open: they notice an intruder, flee or raise the alarm. To be ruled first: how many, by which hours, whether they hide anybody, how the AI treats them | bump | L | S14; no guest who does nothing |
 | **IN-7** | Sound | A bed for each kit: hum, dripping, a fridge, a bass through a wall | no | S | Nothing unseen is heard |
 
-**Order:** IN-0, then IN-1 and IN-2 as one picture, IN-3, IN-4, IN-5; IN-6 with another era of the engine; IN-7 at the end. None of it holds up the playtest or the deploy.
+**Order:** IN-0, then IN-1 and IN-2 as one picture, IN-3, IN-4, IN-5; IN-6 with another era of the engine, then IN-8; IN-7 at the end. None of it holds up the playtest or the deploy.
 
 **Budgets.** A compound takes 25 to 43 draw calls today and may take 60; at most 120,000 triangles; static things in three meshes as now, lit ones in the sign mesh. Built once on the way in: under 80 ms on
 a slow machine, during the fade.
@@ -120,11 +121,36 @@ a slow machine, during the fade.
 | A place reads as open, with people to be expected | Chairs up, shutters down, a sign that is off |
 | Seventeen kits, all alike in the end | The test of IN-2 with somebody who has not seen them |
 
-## 6. For the owner, with the pictures of IN-0
+## 6. What the owner ruled (D101)
 
-| | Question | Proposal |
+| | Question | Ruling |
 |---|---|---|
-| Q210 | Closed and empty but for guards, or with guests? | Closed. Guests would be witnesses, and the engine has none; perhaps later, as a rule of its own |
-| Q211 | Does the board name the place? | Yes: "nightclub in Commercial". It tells what one will meet inside, nothing about others |
-| Q212 | Floor plans of their own (IN-6), at the price of an era and a reading? | Yes, after the dress is in |
-| Q213 | Rooms behind the panes of shops and safehouses? | Yes, as a picture; walking about in them would be another game |
+| Q210 | Closed and empty but for guards, or with guests? | **Guests who react**, as a rule and an era of their own (IN-8); closed until then |
+| Q211 | Does the board name the place? | Yes: "nightclub in Commercial" |
+| Q212 | Floor plans of their own (IN-6), at the price of an era and a reading? | Yes, after the dress is in; office, club and restaurant first |
+| Q213 | Rooms behind the panes of shops and safehouses? | Yes, as a picture |
+| Q214 | The look of the trial? | Approved |
+| Q215 | The detailed informant, market and cover shop? | Yes; the recess stays plain |
+
+## 7. What the trial found (IN-0, 2026-12-30)
+
+Four kits in the real renderer on today's plans. Pictures: `reports/interiors/` (private). **They change section 2 and 5 where they differ:**
+
+- **Walls may be hollowed** up to 0.74 of a cell, with a back left standing, so sight stays blocked as the engine says. Bar, stage, kitchen, racks and docks stand there. Glass only inside a niche;
+  windows, shutters and docks on outer walls only. Things may stand within 0.28 of a wall.
+- **Low things** (up to 0.055 cell) go into the square of 0.6 where four floor cells meet, which nobody crosses; not to the edge of a cell.
+- **Colours:** the club has no violet and no cyan (objective and drop zone) and no black floor, which swallows the man. A floor is at least 15 brighter than his coat, better 28; the dance floor has 15 to 22.
+- **"Plain share under 45%" cannot be reached with furniture**: median 84% before, 80% after, at 3.5 cells; three quarters of the cells are bare floor. Goal of IN-1 and IN-2 instead: something of the place in
+  every view at 6 cells. The rest is IN-6.
+- **By kit:** club and restaurant the strongest, the warehouse fits its plan, the office's hall stays empty: it is first in IN-6.
+
+| | Before | Kits |
+|---|---|---|
+| Nearest thing to a walked line (cells) | -0.36 | 0.204 |
+| Man in cover hidden by the thing he hides in | 100% | 0% |
+| Draw calls, nobody there / with four people | 25 to 27 / 70 | 24 to 29 / 70 |
+| Triangles, most | 70,000 | 118,000 |
+| Time to build one, median, loaded machine | 57 to 69 ms | 98 to 132 ms |
+
+A budget of 60 draw calls was broken before the trial: four people cost about 45. It holds for the place without people. Not checked: a slow machine, a phone, the two lower qualities, reduced motion in a picture,
+live play, whether a stranger names the places.

@@ -437,12 +437,38 @@ function buildSiteWarehouse() {
 // is that" has to be answerable without reading a label. The detail pass hangs
 // working-city furniture on all three: corner posts, a framed doorway with an
 // awning, a shuttered window, a wall vent.
-function kiosk(roofBuilder) {
-  const g = new THREE.Group();
-  const C = body();
-  g.add(place(box(0.72, 0.52, 0.72, C.kiosk), 0, 0.26, 0));
-  for (const [x, z] of [[-0.36, -0.36], [0.36, -0.36], [-0.36, 0.36], [0.36, 0.36]]) {
-    g.add(place(cyl(0.03, 0.035, 0.56, 6, C.post), x, 0.28, z));
+// Parts in one colour each, poured into one mesh with painted corners: however much stands on premises, it is one draw call.
+function poured(parts, tint = false) {
+  const position = [], color = [], v = new THREE.Vector3();
+  for (const m of parts) {
+    m.updateMatrix();
+    const geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry, p = geo.attributes.position, { r, g, b } = m.material.color, k = m.userData.k ?? 1;
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrix); position.push(v.x, v.y, v.z); color.push(...(tint ? [k, k, k] : [r * k, g * k, b * k])); }
+  }
+  const geometry = new THREE.BufferGeometry(), material = mat("#ffffff", tint ? "signal" : "paintedMatte");
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(position, 3)); geometry.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
+  geometry.computeVertexNormals(); material.vertexColors = true;
+  const mesh = new THREE.Mesh(geometry, material);
+  return tint ? tintable(mesh) : mesh;
+}
+const shaded = (mesh, k) => { mesh.userData.k = k; return mesh; };
+
+// `roof(C)`: { parts, tint }: what stands on the walls, and what of it has the colour of its mark, which has to be seen from above and from all
+// four sides. `plain`: a recess and no shop: walls without joints.
+function kiosk(roof, { plain = false } = {}) {
+  const g = new THREE.Group(), C = body(), parts = [place(box(0.72, 0.52, 0.72, C.kiosk), 0, 0.26, 0)], sides = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+  for (const [x, z] of [[-0.36, -0.36], [0.36, -0.36], [-0.36, 0.36], [0.36, 0.36]]) parts.push(place(box(0.07, 0.54, 0.07, C.post), x, 0.27, z));
+  // The door side has no plinth before the door, and every wall a course over the windows.
+  for (const [dx, dz] of sides) {
+    const on = (along, up, out, w, h, d, hex, k = 1) => parts.push(shaded(place(box(dx ? d : w, h, dx ? w : d, hex), dx * (0.36 + out) + dz * along, up, dz * (0.36 + out) + dx * along), k));
+    on(0, 0.47, 0.012, 0.72, 0.03, 0.024, C.post);
+    if (plain) continue;
+    if (dz !== 1) {
+      on(0, 0.03, 0.01, 0.72, 0.06, 0.02, C.plinth);
+      for (const x of [-0.12, 0.12]) on(x, 0.25, 0.008, 0.035, 0.42, 0.016, C.kioskRoof, 1.15);
+      if (dz === 0) { on(0, 0.3, 0.004, 0.17, 0.15, 0.008, C.visor); on(0, 0.215, 0.012, 0.19, 0.016, 0.024, C.post); on(0, 0.3, 0.009, 0.012, 0.15, 0.008, C.post); }
+    }
+    for (const x of [-0.24, 0.24]) if (dz !== 1 || x < 0) on(x, 0.25, 0.002, 0.012, 0.42, 0.004, C.visor);
   }
   // A doorway with somebody at home: light behind two leaves that slide apart when
   // the operative comes (scene.js moves them).
@@ -453,44 +479,51 @@ function kiosk(roofBuilder) {
     leaf.add(place(box(0.012, 0.09, 0.012, C.bars), -side * 0.045, 0, 0.02));
     g.add(leaf);
   }
-  g.add(place(box(0.32, 0.04, 0.05, C.post), 0, 0.36, 0.37));           // lintel
-  g.add(place(box(0.04, 0.34, 0.05, C.post), -0.15, 0.17, 0.37));       // jambs
-  g.add(place(box(0.04, 0.34, 0.05, C.post), 0.15, 0.17, 0.37));
-  g.add(place(tilt(box(0.40, 0.03, 0.22, C.canvas), 0.5), 0, 0.44, 0.44));  // awning
-  g.add(place(box(0.24, 0.16, 0.03, C.visor), 0, 0.30, -0.365));        // rear window
-  g.add(place(box(0.28, 0.03, 0.04, C.kioskRoof), 0, 0.40, -0.365));    // shutter
-  g.add(place(box(0.10, 0.10, 0.03, C.bars), 0.26, 0.40, 0.365));       // wall vent
-  const roof = roofBuilder(C);
-  g.add(roof);
-  g.add(place(tintable(box(0.76, 0.08, 0.10, "#ffffff", "signal")), 0, 0.56, 0.34));
+  parts.push(place(box(0.32, 0.04, 0.05, C.post), 0, 0.36, 0.37), place(box(0.04, 0.34, 0.05, C.post), -0.15, 0.17, 0.37), place(box(0.04, 0.34, 0.05, C.post), 0.15, 0.17, 0.37),   // lintel, jambs
+    place(tilt(box(0.40, 0.03, 0.22, C.canvas), 0.5), 0, 0.44, 0.44),                                                      // awning
+    place(box(0.24, 0.16, 0.03, C.visor), 0, 0.30, -0.365), place(box(0.28, 0.03, 0.04, C.kioskRoof), 0, 0.40, -0.365),      // rear window, shutter
+    place(box(0.10, 0.10, 0.03, C.bars), 0.26, 0.40, 0.365));                                                               // wall vent
+  const top = roof(C);
+  g.add(poured([...parts, ...top.parts]), poured([place(box(0.76, 0.08, 0.10, "#ffffff"), 0, 0.56, 0.34), ...top.tint], true));
   return g;
 }
+const ringOf = (n, make) => Array.from({ length: n }, (_, i) => make((i / n) * Math.PI * 2, i));
+// The informant: a turret in the middle of a roof of plates, with a parapet and ears.
 function buildKioskTall() {
-  return kiosk((C) => {
-    const g = new THREE.Group();
-    g.add(place(cyl(0.14, 0.16, 0.44, 10, C.post), 0, 0.74, 0));
-    g.add(place(sphere(0.07, 8, 6, C.bars), 0, 0.99, 0));
-    return g;
-  });
+  return kiosk((C) => ({
+    parts: [place(box(0.8, 0.03, 0.8, C.kioskRoof), 0, 0.535, 0), ...[-0.27, 0.27].flatMap((v) => [place(box(0.72, 0.008, 0.014, C.visor), 0, 0.553, v), place(box(0.014, 0.008, 0.72, C.visor), v, 0.553, 0)]),
+      ...[-1, 1].flatMap((s) => [shaded(place(box(0.8, 0.05, 0.04, C.post), 0, 0.56, s * 0.38), 1.1), shaded(place(box(0.04, 0.05, 0.72, C.post), s * 0.38, 0.56, 0), 1.1)]),
+      place(cyl(0.2, 0.22, 0.06, 10, C.post), 0, 0.58, 0), place(cyl(0.14, 0.16, 0.44, 10, C.post), 0, 0.76, 0), place(cyl(0.17, 0.155, 0.04, 10, C.kioskRoof), 0, 0.97, 0),
+      place(sphere(0.07, 6, 4, C.bars), 0, 1.02, 0),
+      place(box(0.012, 0.3, 0.012, C.bars), -0.27, 0.7, -0.27), place(box(0.1, 0.01, 0.01, C.bars), -0.27, 0.8, -0.27), place(box(0.07, 0.01, 0.01, C.bars), -0.27, 0.75, -0.27), place(box(0.14, 0.08, 0.1, C.bars), 0.26, 0.59, -0.26)],
+    tint: [place(cyl(0.16, 0.162, 0.07, 10, "#ffffff"), 0, 0.86, 0)],
+  }));
 }
+// The market: a striped canopy over the whole house, and goods on it.
 function buildKioskWide() {
-  return kiosk((C) => {
-    const g = new THREE.Group();
-    g.add(place(box(0.88, 0.08, 0.88, C.kioskRoof), 0, 0.56, 0));
-    g.add(place(box(0.92, 0.04, 0.92, C.post), 0, 0.62, 0));           // roof lip
-    g.add(place(box(0.16, 0.10, 0.16, C.bars), 0.22, 0.69, -0.18));    // rooftop unit
-    g.add(place(cyl(0.05, 0.05, 0.06, 8, C.visor), 0.22, 0.77, -0.18)); // its fan
-    return g;
-  });
+  return kiosk((C) => ({
+    parts: [place(box(0.92, 0.04, 0.92, C.post), 0, 0.55, 0), ...ringOf(4, (a, i) => shaded(place(box(i % 2 ? 0.03 : 0.95, 0.055, i % 2 ? 0.95 : 0.03, C.post), i % 2 ? (i - 2) * 0.46 : 0, 0.565, i % 2 ? 0 : (i - 1) * 0.46), 1.25)),
+      ...[-3, -1, 1, 3].map((k) => shaded(tilt(place(box(0.124, 0.014, 0.88, C.canvas), k * 0.124, 0.588, 0), 0, 0, 0), 0.8)),
+      place(box(0.16, 0.10, 0.16, C.bars), 0.24, 0.645, -0.2), place(cyl(0.05, 0.05, 0.03, 8, C.visor), 0.24, 0.71, -0.2),
+      place(box(0.16, 0.09, 0.13, C.kioskRoof), -0.24, 0.64, -0.24), place(box(0.17, 0.02, 0.03, C.post), -0.24, 0.65, -0.24), place(box(0.1, 0.07, 0.1, C.post), -0.24, 0.72, -0.24), place(box(0.12, 0.07, 0.12, C.canvas), -0.05, 0.63, -0.28)],
+    tint: [-2, 0, 2].map((k) => place(box(0.124, 0.022, 0.88, "#ffffff"), k * 0.124, 0.592, 0)),
+  }));
 }
-function buildKioskPeak() {
-  return kiosk((C) => {
-    const g = new THREE.Group();
-    g.add(place(cone(0.56, 0.40, 8, C.kioskRoof), 0, 0.72, 0));
-    g.add(place(sphere(0.05, 8, 6, C.bars), 0, 0.94, 0));              // finial
-    return g;
-  });
-}
+// The cover shop: a round roof in three courses with ribs, every other panel of the lowest in the colour of its mark. The recess to hide in: the same outline, bare.
+// Panels and no ring: rings are marks (S15).
+const everyOther = (geometry) => { geometry.setIndex(Array.from(geometry.index.array).filter((_, i) => Math.floor(i / 6) % 2)); return new THREE.Mesh(geometry, mat("#ffffff")); };
+const peak = (rich) => (C) => {
+  const course = (r0, r1, y0, y1, k) => shaded(place(new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, y1 - y0, 8), mat(C.kioskRoof)), 0, (y0 + y1) / 2, 0), k), slope = Math.atan2(0.56, 0.4);
+  if (!rich) return { parts: [place(cone(0.56, 0.40, 8, C.kioskRoof), 0, 0.72, 0), place(sphere(0.05, 6, 4, C.bars), 0, 0.94, 0)], tint: [] };
+  return {
+    parts: [course(0.5, 0.36, 0.56, 0.68, 0.95), course(0.4, 0.2, 0.67, 0.81, 1.1), course(0.24, 0.03, 0.8, 0.93, 1.25), place(cyl(0.05, 0.06, 0.05, 8, C.post), 0, 0.92, 0), place(sphere(0.05, 8, 6, C.bars), 0, 0.97, 0),
+      ...ringOf(8, (a) => { const rib = box(0.022, 0.63, 0.022, C.post); rib.rotation.set(-slope, a, 0, "YXZ"); return shaded(place(rib, Math.sin(a) * 0.27, 0.745, Math.cos(a) * 0.27), 1.2); }),
+      place(box(0.1, 0.14, 0.1, C.post), 0.22, 0.79, -0.2), place(box(0.12, 0.02, 0.12, C.bars), 0.22, 0.865, -0.2)],
+    tint: [place(everyOther(new THREE.CylinderGeometry(0.367, 0.507, 0.12, 8, 1, true)), 0, 0.622, 0)],
+  };
+};
+function buildKioskPeak() { return kiosk(peak(true)); }
+function buildKioskNook() { return kiosk(peak(false), { plain: true }); }
 
 // Where your people are held: a PRISON BLOCK (playtest 5 — the anchors get
 // architecture). Perimeter walls, corner watchtowers, a barred gate, and the
@@ -717,7 +750,7 @@ const BUILDERS = {
   siteWarehouse: buildSiteWarehouse,
   kioskTall: buildKioskTall,
   kioskWide: buildKioskWide,
-  kioskPeak: buildKioskPeak,
+  kioskNook: buildKioskNook, kioskPeak: buildKioskPeak,
   holdingPen: buildHoldingPen,
   fieldHq: buildFieldHq,
 };
