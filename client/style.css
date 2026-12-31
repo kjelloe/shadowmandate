@@ -120,6 +120,10 @@ button:disabled { color: var(--dim); text-shadow: none; }
   box-shadow: 0 0 34px rgba(8,6,20,.55), inset 0 0 40px rgba(63,232,255,.035);
   padding: 1.2rem 1.6rem; border-radius: var(--cut); white-space: pre;
   backdrop-filter: blur(2px); }
+/* The glyph of this city: beside the first two lines, which leave the room, so it costs none. */
+.city-glyph { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+#splash-terminal .city-glyph { position: absolute; top: .55em; right: .8em; width: 3em; height: 3em; color: var(--type-menu-glow); }
+.val .city-glyph { width: 1.5em; height: 1.5em; margin-right: .5em; vertical-align: -.35em; }
 button { font: inherit; min-height: 44px; padding: 0 1.1rem; cursor: pointer;
   background: var(--glass-solid); color: var(--ink); border: 1px solid var(--line);
   border-radius: var(--cut); box-shadow: var(--rim);

@@ -1078,10 +1078,12 @@ export function sortiePanel(view, journal) {
   ];
 }
 
-export function cityPanel(view, briefing) {
+// `name`: citylook.js cityOf, null before a view has said which city it is.
+export function cityPanel(view, briefing, name = null) {
   const st = briefing?.standing ?? null;
   const districts = view?.districts ?? [];
   return [
+    ["city.city.name", name ?? "—"],
     ["city.city.world", briefing?.worldId ?? "—"],
     ["city.city.season", st ? `${st.season ?? 1}` : "—"],
     // Endless seasons report 0 days; saying "day 4 of 0" is the interpolated

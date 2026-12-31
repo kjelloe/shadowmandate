@@ -23,7 +23,7 @@ export const PICTURES = ["ring", "bowl", "moon", "leaf", "gear", "bolt", "hook",
 const SOLID = 32 + PICTURES.length;       // a plain lit tile
 // One for each place a site can be (IN-4; interior.js): rows 13 to 15, on the sign of the house beside it.
 export const PLACE_SIGNS = ["office", "bank", "archive", "shop", "store", "restaurant", "club", "laboratory", "clinic", "studio", "serverhall", "control", "power", "metro", "depot", "warehouse", "coldstore"];
-const FIRST_PLACE = 104;
+const FIRST_PLACE = 104, CITY_TILE = 127;                 // the last tile: the glyph of this city (citylook.js cityOf)
 export const SCREENS = 8;                        // rows 6 and 7, two tiles wide
 // Letters and digits, from row 8 on: strokes between points "column row" of a grid of 3 x 5.
 const LETTERS = {
@@ -121,8 +121,16 @@ function screenAt(f, u, v) {
   }
 }
 
-let sheet = null;                         // the same for every city and the title
-export function buildSignData() {
+let sheet = null;                         // the same for every city and the title, but for one tile
+// `glyph`: the strokes of the city's own, from cityOf.
+export function buildSignData(glyph = null) {
+  if (!glyph) return plainSheet();
+  const data = plainSheet().slice(), [left, low] = [(CITY_TILE % 8) * TILE, Math.floor(CITY_TILE / 8) * TILE];
+  for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) data.fill(Math.round(255 * Math.max(0, ...glyph.map((l) => soft(stroke(x + 0.5, y + 0.5, l), CITY_PEN)))), ((low + y) * ATLAS + left + x) * 4, ((low + y) * ATLAS + left + x) * 4 + 3);
+  return data;
+}
+export const CITY_PEN = 2.8;              // half as wide as its strokes
+function plainSheet() {
   if (sheet) return sheet;
   const data = new Uint8Array(ATLAS * HIGH * 4).fill(255);
   const strokes = Array.from({ length: GLYPHS }, (_, g) => glyphStrokes(g));
@@ -148,7 +156,7 @@ export function buildSignData() {
 const tileUv = (tile) => { const c = tile % 8, r = Math.floor(tile / 8), e = 0.5 / TILE; return [(c + e) / 8, (r + e) / ROWS, (c + 1 - e) / 8, (r + 1 - e) / ROWS]; };
 const letterUv = (key) => { const [u0, v0, u1, v1] = tileUv(FIRST_LETTER + LETTER_KEYS.indexOf(key)), cut = (1 - LETTER_WIDE) / 16; return [u0 + cut, v0, u1 - cut, v1]; };
 export const glyphTile = (h) => Math.floor(h * GLYPHS) % GLYPHS;
-export const pictureTile = (name) => GLYPHS + PICTURES.indexOf(name);
+export const pictureTile = (name) => (name === "city" ? CITY_TILE : GLYPHS + PICTURES.indexOf(name));
 export const placeTile = (kind) => FIRST_PLACE + PLACE_SIGNS.indexOf(kind);
 
 // Collects lit faces and becomes meshes.
@@ -197,7 +205,7 @@ export function createSignPile(look) {
     screen: (x, y, z, nx, nz, wide, high, hex, phase) => panel(x, y, z, nx, nz, wide, high, [0.5 / ATLAS, 6 / ROWS + 0.5 / HIGH, 0.25 - 0.5 / ATLAS, 7 / ROWS - 0.5 / HIGH], hex, { phase, frames: SCREENS }),
     build(uniforms, patch) {
       if (!piles.size) return null;
-      const map = new THREE.DataTexture(buildSignData(), ATLAS, HIGH);
+      const map = new THREE.DataTexture(buildSignData(look.glyph), ATLAS, HIGH);
       map.magFilter = THREE.LinearFilter; map.minFilter = THREE.LinearMipmapLinearFilter;
       map.generateMipmaps = true; map.anisotropy = 4; map.needsUpdate = true;
       const mat = new THREE.MeshBasicMaterial({ map, vertexColors: true });

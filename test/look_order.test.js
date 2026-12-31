@@ -17,7 +17,7 @@ import { FIGURE_HEIGHT } from "../client/js/asset_factory.js";
 import { roadFeatures, buildBlocks, buildRoads, setTerrainTokens, TRAIT_STYLES } from "../client/js/terrain3d.js";
 import { createCutaway } from "../client/js/cutaway.js";
 import { createEffects } from "../client/js/effects.js";
-import { paler } from "../client/js/citylook.js";
+import { cityOf, cityTokens, paler } from "../client/js/citylook.js";
 import { gradeAt } from "../client/js/grade.js";
 import { json, openScene, operative, streetView } from "./feel_scene.js";
 
@@ -205,7 +205,7 @@ test("by day no wall is strongly coloured, and at night each keeps the colour it
 test("SCENE: the paler wall reaches the buildings and the rims of their roofs, on a full day only", async () => {
   for (const [trait, name] of TRAIT_STYLES.entries()) {
     const stage = await openScene({ tiles: street(), size: SIZE, districts: { owner: new Array(SIZE * SIZE).fill(0), traits: [trait] } });
-    const want = 1 - terrain.districtStyles[name].dayChroma, { city } = stage.client.inspect();
+    const want = 1 - cityTokens(tokens, cityOf(4711, tokens)).terrain.districtStyles[name].dayChroma, { city } = stage.client.inspect();
     const programs = {};
     let rims = 0;
     city.group.traverse((o) => {

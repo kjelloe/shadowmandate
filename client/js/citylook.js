@@ -61,6 +61,34 @@ const raw = (hex) => {
   return new THREE.Vector3(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
 };
 
+// ── What a city is like (CV-1, D103) ───────────────────────────────────────
+// All of it from the seed, which engine/view.js sends to every page, on streams that nothing else draws from. It
+// says which city this is and nothing about anybody in it. `cfg`: tokens.city.
+export function cityOf(seed, { city: cfg, terrain }) {
+  const draw = (salt, k = 0) => hash2(seed ^ 0x0c17, salt, k), pick = (list, salt, k) => list[Math.min(list.length - 1, Math.floor(draw(salt, k) * list.length))];
+  const { frames, cores, accents } = cfg.glyph, { first, last } = cfg.names, [low, high] = cfg.rise;
+  return {
+    sets: Object.fromEntries(Object.entries(terrain.districtStyles).map(([kind, style], k) => [kind, style.sets ? pick(style.sets.map((_, i) => i), 1, k) : 0])),
+    rise: low + (high - low) * draw(2), warmLamps: pick(cfg.warmLamps, 3),
+    glyph: [...pick(frames, 4), ...pick(cores, 5), ...pick(accents, 6)],
+    name: pick(first, 7) + pick(last, 8),
+  };
+}
+// The tokens as this city wears them; those that were read stay as they are.
+export function cityTokens(tokens, { sets, rise, warmLamps, glyph }) {
+  const { terrain, dressing, look } = tokens, signage = { ...dressing.signage }, hues = { ...dressing.grand.hues }, districtStyles = {};
+  for (const [kind, { sets: own, ...style }] of Object.entries(terrain.districtStyles)) {
+    const { warmShare = style.windows.warmShare, hues: signs, boards, ...set } = own?.[sets[kind]] ?? {};
+    districtStyles[kind] = { ...style, ...set, windows: { ...style.windows, warmShare } };
+    if (signs) signage[kind] = { ...signage[kind], hues: signs };
+    if (boards) hues[kind] = boards;
+  }
+  return { ...tokens,
+    terrain: { ...terrain, districtStyles, facade: { ...terrain.facade, rise }, road: { ...terrain.road, warmShare: warmLamps } },
+    dressing: { ...dressing, signage, grand: { ...dressing.grand, hues, city: tokens.city.boards } },
+    look: { ...look, signs: { ...look.signs, glyph } } };
+}
+
 // Less colour and the same light: what a wall loses by day (D83). The shader's cityByDay
 // is this, with these weights.
 const LIGHT = [0.2126, 0.7152, 0.0722];
@@ -126,12 +154,14 @@ export function lampMap(lamps, strips, x0, z0, w, h) {
 // Where low mist may lie, one number to a cell, 0 to 1, soft from cell to cell so that it has no edge. `amount`: (x, z) -> 0..1.
 // THE MIST LIES ON THE GROUND, UNDER EVERYBODY (NV-6): it is in the shaders of the ground and of the feet of walls, and in
 // nobody's. It hides no one, and a man in it stands out more, not less, because it is paler than he is.
-export function mistMap(amount, w, h) {
+// `water`: (x, z) -> is that cell water? In the green of the same texture, for glow.js.
+export function mistMap(amount, w, h, water = () => false) {
   const data = new Uint8Array(w * h * 4), at = (x, z) => (x < 0 || z < 0 || x >= w || z >= h ? 0 : amount(x, z));
   for (let z = 0; z < h; z++) for (let x = 0; x < w; x++) {
     let sum = 0;
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) sum += at(x + dx, z + dz) * [4, 2, 1][Math.abs(dx) + Math.abs(dz)];
     data[(z * w + x) * 4] = Math.round(255 * Math.min(1, sum / 11));                 // a lone cell has its share too
+    if (water(x, z)) data[(z * w + x) * 4 + 1] = 255;
   }
   const map = new THREE.DataTexture(data, w, h);
   map.magFilter = map.minFilter = THREE.LinearFilter;
@@ -159,6 +189,7 @@ export function createCityLook(look) {
     cityStrength: { value: new THREE.Vector4(look.grain, look.courses, look.grime, look.foot) },
     cityEdge: { value: look.edges },
     cityWater: { value: new THREE.Vector4(look.wet.darker, look.wet.puddles, look.wet.sheen, look.wet.ripples) },
+    cityPool: { value: new THREE.Vector4(look.water.waves, look.water.drift, look.water.sheen, look.water.lamps) }, cityDrops: { value: look.water.rings },
     cityLife: { value: new THREE.Vector2(look.windowLife.share, look.windowLife.seconds) },
     cityRooms: { value: new THREE.Vector3(look.windowLife.bright, look.windowLife.brighter, look.windowLife.others) },
     cityLamps: { value: null }, cityLampAt: { value: new THREE.Vector4(0, 0, 1, 1) }, cityLampNow: { value: 0 }, cityRich: { value: 1 },
@@ -257,7 +288,7 @@ const COMMON = `
     uniform sampler2D cityNoise;
   uniform float cityRich, cityTime, cityFlow, cityNight, cityWet, cityRain, cityFine, citySpan, cityPixel, cityEdge, cityKind, cityPale, cityDaylight;
   uniform vec4 cityFocus, cityHaze, cityStrength, cityWater;
-  uniform vec3 citySky, cityStreet;
+  uniform vec3 citySky, cityStreet; uniform vec4 cityPool; uniform float cityDrops;
   uniform vec2 cityLife;
   uniform vec3 cityRooms; uniform sampler2D cityLamps; uniform vec4 cityLampAt; uniform float cityLampNow;
   uniform sampler2D cityBlink; uniform vec2 cityPhase; uniform vec3 cityTones[4];
@@ -410,7 +441,25 @@ const DETAIL = {
   }`,
 
   ground: `
-  {
+  if (vPaving < -1.5) {
+    // Water (CV-4): dark, a slow swell in two layers that run against each other, a little sky on its crests, and the lamps beyond it drawn out toward the camera.
+    vec2 at = vCityAt.xz, run = vec2(0.8, 0.6) * cityFlow * cityPool.y, side = vec2(cityFocus.w, -cityFocus.z);
+    vec2 long_ = vec2(dot(at, side), dot(at, cityFocus.zw));
+    float a = texture2D(cityNoise, at * 0.55 + run).g, b = texture2D(cityNoise, at * 1.25 - run.yx * 1.7).g;
+    float swell = (a - 0.5) * 1.3 + (b - 0.5) * 0.9, fine = texture2D(cityNoise, at * vec2(3.1, 2.7) - run * 2.0).g;
+    // Short strokes of sky on the crests, never a net of lines.
+    float crest = smoothstep(0.02, 0.22, swell) * smoothstep(0.5, 0.72, fine);
+    diffuseColor.rgb *= 1.0 + cityPool.x * swell;
+    totalEmissiveRadiance += citySky * cityPool.z * crest * (0.45 + 0.55 * cityNight);
+    // A lamp stands half a cell high, so its image lies half a cell nearer; the swell breaks it into strokes that lie across.
+    vec2 bent = side * swell * 0.5;
+    float strokes = 0.2 + 0.8 * smoothstep(0.44, 0.6, texture2D(cityNoise, vec2(long_.x * 0.9, long_.y * 3.6) + run * 1.4).g);
+    vec3 lamps = cityLampLight(at - cityFocus.zw * 0.5 + bent) + 0.6 * cityLampLight(at - cityFocus.zw * 0.85 + bent * 1.6);
+    totalEmissiveRadiance += lamps * cityPool.w * strokes * cityNight * 0.1;
+    // Rain falls into it; still under reduced motion, as in a puddle.
+    float falls = cityRain * step(0.001, cityWater.w) * cityDrops;
+    if (falls > 0.0) totalEmissiveRadiance += citySky * falls * (cityRipple(at * 7.0, cityFlow) + cityRipple(at * 11.0 + 0.5, cityFlow * 1.13));
+  } else {
     vec2 at = vCityAt.xz;
     vec4 wide = texture2D(cityNoise, at * 0.23), near = texture2D(cityNoise, at * 1.9);
     float tone = 1.0 + cityStrength.x * ((near.b - 0.5) * 1.1 + (near.g - 0.5) * 0.7) + cityStrength.z * (wide.r - 0.5) * 1.1;
@@ -481,4 +530,5 @@ const DETAIL = {
     if (vCityAt.y < 0.7) totalEmissiveRadiance += diffuseColor.rgb * cityLampLight(vCityAt.xz) * 0.5 * smoothstep(0.7, 0.1, vCityAt.y);
   }`,
 };
-const MIST = { ground: mistOver("cityLampHere", "1.0", "diffuseColor.rgb * cityLampHere"), mass: mistOver("vec3(0.0)", "exp(-max(0.0, vCityAt.y - 0.03) * 9.0)"), thing: mistOver("vec3(0.0)", "exp(-max(0.0, vCityAt.y - 0.06) * 12.0)") };
+// Thinner over water, or it is as pale as the street beside it.
+const MIST = { ground: mistOver("cityLampHere", "(vPaving < -1.5 ? 0.4 : 1.0)", "diffuseColor.rgb * cityLampHere"), mass: mistOver("vec3(0.0)", "exp(-max(0.0, vCityAt.y - 0.03) * 9.0)"), thing: mistOver("vec3(0.0)", "exp(-max(0.0, vCityAt.y - 0.06) * 12.0)") };

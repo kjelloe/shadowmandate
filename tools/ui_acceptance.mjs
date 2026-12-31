@@ -719,6 +719,11 @@ async function jobsAndTabs(tools) {
     return [...document.querySelectorAll("#city-pane-rows li")].map((li) => li.textContent).find((s) => /street attacks/i.test(s)) ?? null;
   }, undefined, "read the CITY tab");
   check("City Info says whether street attacks are allowed", /allowed/i.test(street ?? ""), String(street));
+  const named = await evalT(() => {
+    const row = document.querySelector("#city-pane-rows li"), glyph = row.querySelector(".city-glyph path");
+    return { row: row.textContent.trim(), glyph: glyph?.getAttribute("d") ?? null, splash: document.getElementById("splash-terminal").textContent.match(/^CITY\.+ (\S+)/m)?.[1] ?? null, there: document.querySelector("#splash-terminal .city-glyph path")?.getAttribute("d") ?? null };
+  }, undefined, "read the city's name");
+  check("the city has one name and one glyph, on the splash and in City Info", /^[A-Z][a-z]{5,}$/.test(named.splash ?? "") && named.row.endsWith(named.splash) && !!named.glyph && named.glyph === named.there, JSON.stringify(named));
 
   // --- the same Firm in a second tab (Q100) -------------------------------
   // The new tab plays, the old one says so and stays away until it is asked.

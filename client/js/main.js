@@ -7,6 +7,8 @@ import { drawPortrait } from "./portraits.js";
 import { createRemoteSession } from "./session.js";
 import { createScene } from "./scene.js";
 import { createMinimap } from "./minimap.js";
+import { cityOf } from "./citylook.js";
+import { CITY_PEN } from "./signs.js";
 import {
   STANCES, statePill, HEAT_KEYS, HEAT_CLASS,
   ownAgent, heatDisplay, districtUnder, boardRows, activeRows, jobAtHand, objectiveFor,
@@ -185,6 +187,23 @@ let renderer = null;
 let minimap = null;
 let lastStance = 1;
 
+// Which city this is, from the seed of the view he was sent; nothing before there is one.
+const thisCity = () => (session.view ? cityOf(session.view.worldSeed, art().tokens) : null);
+// Its glyph, the one on the large signs (signs.js): the same strokes, y up.
+function cityGlyph({ glyph }) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), path = document.createElementNS(svg.namespaceURI, "path");
+  svg.setAttribute("viewBox", "0 0 64 64"); svg.setAttribute("class", "city-glyph"); svg.setAttribute("aria-hidden", "true");
+  path.setAttribute("d", glyph.map(([a, b, c, d]) => `M${a} ${64 - b}L${c} ${64 - d}`).join(""));
+  path.setAttribute("stroke-width", 2 * CITY_PEN);
+  svg.append(path);
+  return svg;
+}
+function showTerminal(briefing) {
+  const city = thisCity();
+  $("#splash-terminal").textContent = splashText(briefing);
+  if (city) $("#splash-terminal").append(cityGlyph(city));
+}
+
 function splashText(b) {
   const pad = (label, value) => `${label.padEnd(24, ".")} ${value}`;
   const hot = hotDistricts(session.view);
@@ -197,7 +216,7 @@ function splashText(b) {
     // A fresh identity just got its recovery code — this is a NEW director,
     // and the splash should say hello before it says numbers (playtest 3).
     ...(session.recoveryCode ? [t("splash.welcome"), ""] : []),
-    pad(t("splash.world"), b?.worldId ?? "—"),
+    pad(t("splash.city"), thisCity()?.name ?? "—"),
     ...standingRows(b?.standing).map(([k, v, ...a]) => pad(t(k), t(v, ...a))),
     pad(t("splash.activeFirms"), b?.activeFirms ?? 0),
     pad(t("splash.contracts"), b?.contracts ?? 0),
@@ -354,7 +373,7 @@ session.onChange((s, events) => {
     if (e.type === "serverError") addToast(t(rejectionKey(e.reason, known)), true);
   }
   if ($("#splash").hidden === false) {
-    $("#splash-terminal").textContent = splashText(s.briefing);
+    showTerminal(s.briefing);
     if (s.recoveryCode) {
       const el = $("#recovery");
       el.hidden = false;
@@ -378,7 +397,7 @@ session.onChange((s, events) => {
   // left for him to look at in it.
   if (!deployed && (s.briefing?.sortieLost || s.firmNews) && !$("#world").hidden) {
     $("#cityinfo").hidden = true;
-    $("#splash-terminal").textContent = splashText(s.briefing);
+    showTerminal(s.briefing);
     show("splash");
   }
   const late = isLate(lastView, s.view);
@@ -1010,7 +1029,7 @@ function renderCityInfo() {
   const rows = {
     firm: () => firmPanel(view, session.briefing),
     sortie: () => sortiePanel(view, journal),
-    city: () => cityPanel(view, session.briefing),
+    city: () => cityPanel(view, session.briefing, thisCity()?.name),
     kit: () => kitPanel(view, session.content),
     history: () => historyPanel(session.briefing),
   };
@@ -1069,6 +1088,7 @@ function renderCityInfo() {
     for (const [labelKey, value, ...args] of built) {
       list.appendChild(cityRow(labelKey, value, ...args));
     }
+    if (cityTab === "city" && view) list.querySelector(".val").prepend(cityGlyph(thisCity()));
   } else if (cityTab === "places") {
     const places = placesPanel(view);
     if (!places.length) list.appendChild(cityRow("places.none", ""));
@@ -1377,7 +1397,7 @@ function showDebrief(s) {
 $("#debrief-return").addEventListener("click", () => {
   session.debrief = null;
   boardSignature = ""; activeSignature = "";
-  $("#splash-terminal").textContent = splashText(session.briefing);
+  showTerminal(session.briefing);
   show("splash");
 });
 
@@ -2282,4 +2302,4 @@ try {
   fatal("attract", err);
 }
 show("splash");
-$("#splash-terminal").textContent = splashText(null);
+showTerminal(null);

@@ -7,9 +7,9 @@
 // drawn them (`people`), so that cars climb over them.
 
 import * as THREE from "three";
-import { buildGround, buildBlocks, buildClutter, buildRoads, buildParks, createSurface, surfaceHeightAt, roadFeatures, lampReach, parkPlacements, looseIn, TRAIT_STYLES, SHEET_SLOTS, SLOT_TEX, WIN_TEX, DARK_UV, baysOn, paintOf } from "./terrain3d.js";
+import { buildGround, buildBlocks, buildClutter, buildRoads, buildParks, createSurface, surfaceHeightAt, roadFeatures, lampReach, parkPlacements, looseIn, TRAIT_STYLES, SHEET_SLOTS, SLOT_TEX, WIN_TEX, DARK_UV, baysOn, paintOf, setTerrainTokens } from "./terrain3d.js";
 import { bakeStill, splitMesh } from "./bake.js";
-import { createCityLook, lampMap, mistMap, WALL_KINDS } from "./citylook.js";
+import { createCityLook, cityOf, cityTokens, lampMap, mistMap, WALL_KINDS } from "./citylook.js";
 import { dressingPlan, buildDressing, buildFoot } from "./dressing.js";
 import { createGlow, createSprites } from "./glow.js";
 import { createAtmosphere } from "./atmosphere.js";
@@ -88,8 +88,11 @@ function dressingTokens({ terrain, dressing, traffic, look }) {
 
 // `cutWalls` opens buildings when one hides him, `cutThings` opens everything else
 // round him at all times, `cutPosts` a lamp post only right in front of him (cutaway.js).
-export function buildCity({ tiles, size, seed, districts = null, sites = null, tokens, manifest, cutWalls = null, cutThings = null, cutPosts = null, cutSmoke = cutThings, still = false }) {
-  const { terrain } = tokens, look = createCityLook(tokens.look), noise = look.uniforms.cityNoise.value;
+export function buildCity({ tiles, size, seed, districts = null, sites = null, tokens: plain, manifest, cutWalls = null, cutThings = null, cutPosts = null, cutSmoke = cutThings, still = false }) {
+  // What this city is like, of all it could be (CV-1).
+  const tokens = cityTokens(plain, cityOf(seed, plain)), { terrain } = tokens;
+  setTerrainTokens(terrain);
+  const look = createCityLook(tokens.look), noise = look.uniforms.cityNoise.value;
   const group = new THREE.Group(), surface = createSurface(tiles, size, seed, districts);
   const groundAt = (x, z) => surfaceHeightAt(surface, x, z);
   const windowed = [], houses = [];
@@ -145,7 +148,7 @@ export function buildCity({ tiles, size, seed, districts = null, sites = null, t
   look.lampsOf(lampMap(...lightsOf(features.lamps, windows, tokens), 0, 0, size, size));
   // Low mist lies in parks and in the port, on open ground and in the streets alike.
   const green = new Set(parkPlacements(tiles, size, seed, districts).map((p) => p.y * size + p.x)), { park, port } = tokens.look.mist;
-  look.mistOf(mistMap((x, z) => (green.has(z * size + x) ? park : TRAIT_STYLES[districts?.traits?.[districts.owner[z * size + x]]] === "port" ? port : 0), size, size));
+  look.mistOf(mistMap((x, z) => (green.has(z * size + x) ? park : TRAIT_STYLES[districts?.traits?.[districts.owner[z * size + x]]] === "port" ? port : 0), size, size, (x, z) => tiles[z * size + x] === 10));
   const glowClock = { glowTick: { value: 0 }, glowNight: { value: 1 }, glowStill: { value: still ? 1 : 0 }, glowPixel: { value: 0 } };
   const dressed = buildDressing(plan, cfg, { storey: terrain.facade.storey, uniforms: glowClock, look: tokens.look,
     patchThing: thing, patchSign: (m) => cutThings?.patch(m), vehicle: (shape, hex) => painted(vehicleGeometry(manifest, VEHICLES[shape]), hex) });
@@ -153,7 +156,7 @@ export function buildCity({ tiles, size, seed, districts = null, sites = null, t
   const foot = buildFoot(boxes, tiles, size, groundAt, tokens.look.foot_shade, [...plan.front, ...plan.kerb, ...plan.yard, ...standingBins(decor), ...looseIn(tiles, size, seed, terrain.clutter?.density ?? 0.55, plan.yard).map((c) => ({ kind: c.kind, x: c.x + 0.5 + c.dx, z: c.y + 0.5 + c.dz, turn: c.rot }))]);
   if (foot) group.add(foot);
 
-  const glow = createGlow([...dressed.emitters, ...inWater(windows, tokens)], { ...tokens.look.glow, life: tokens.look.windowLife }, noise, { things: cutThings, posts: cutPosts });
+  const glow = createGlow([...dressed.emitters, ...inWater(windows, tokens)], { ...tokens.look.glow, life: tokens.look.windowLife }, noise, { things: cutThings, posts: cutPosts, water: look.uniforms.cityMist.value });
   group.add(glow.group);
   const air = createAtmosphere(tokens.look, noise, { still });
   group.add(air.group);
@@ -163,7 +166,7 @@ export function buildCity({ tiles, size, seed, districts = null, sites = null, t
   ], (m) => cutSmoke?.patch(m));
   const traffic = createTrafficView({ tiles, size, seed, tokens, manifest, patch: thing, patchStill: (m, kind) => (kind === "sign" ? cutThings?.patch(m) : thing(m)) });
   group.add(traffic.group);
-  const light = createSprites(480, { noise }), shade = createSprites(96, { additive: false });
+  const light = createSprites(480, { noise, water: look.uniforms.cityMist.value }), shade = createSprites(96, { additive: false });
   group.add(light.mesh, shade.mesh);
 
   let level = { lamps: true };

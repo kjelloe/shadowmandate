@@ -331,7 +331,7 @@ thirteen now (CI-2, CI-3/CI-4 below, SETTINGS from CF-8, HELP from CF-11).
 |---|---|---|
 | FIRM | bank, reputation, recognition, tier, **progress toward the next tier** (D70a), cache at risk, standing | ledger + view |
 | SORTIE | status, clock, contracts taken/completed/failed, burns, captures | **the client journal** |
-| CITY | world, season, day, light phase, districts, contracts, Firms deployed | briefing + live view |
+| CITY | the city's name and glyph, world, season, day, light phase, districts, contracts, Firms deployed | briefing + live view |
 | FIRMS | the rival roster | view, gated |
 | LOG | the journal | client |
 
@@ -884,3 +884,11 @@ line has the word on the left, the Norwegian one has the word beside it. A new t
   not, and a screen reader hears it in whole words.
 - **Advice keeps off him and his ring**, and finds its place anew as soon as the window changes, not a quarter of a second later.
 - Guarded by `test/session.test.js`, `test/line.test.js`, `test/silent_line.test.js`, and the walk "a line that stands still, a phone that is turned" in `npm run mobile`.
+
+## Which city this is (CV-1, 2026-12-31; D103/Q226)
+
+- **The splash names the city** in the line that had the world's id (`splash.city`), and its glyph stands at the upper right of the terminal, beside the
+  first two lines, which leave the room: the splash is not a line longer. Before the server has answered there is a dash and no glyph.
+- **City Info, tab CITY**: name and glyph in the first row. The id of the world, which an operator asks for, is in the row below.
+- Both come from `cityOf` (S15) with `view.worldSeed`, which every page is sent anyway. A name is the same in both languages. The glyph is the one on the large signs; it is decoration for a
+  screen reader (`aria-hidden`), the name beside it is text.

@@ -1,7 +1,7 @@
 {
   "splash.title": "SHADOW MANDATE",
   "splash.terminal": "FELTTERMINAL v1.0",
-  "splash.world": "VERDEN",
+  "splash.city": "BY",
   "splash.day": "DAG",
   "splash.activeFirms": "AKTIVE FIRMAER",
   "splash.contracts": "TILGJENGELIGE OPPDRAG",
@@ -220,6 +220,7 @@
   "city.sortie.failed": "Mislyktes eller utløpt",
   "city.sortie.burns": "Ganger avslørt",
   "city.sortie.captures": "Agenter tatt",
+  "city.city.name": "By",
   "city.city.world": "Verden",
   "city.city.season": "Sesong",
   "city.city.day": "Dag",

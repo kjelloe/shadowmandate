@@ -858,6 +858,40 @@ signs; nothing is written) and two or three things nobody else has: awning and c
   barred windows made it a small bank); the studio a clapper over its door and a reel; the server hall two large fans that stand still and the cables from its roof. Each has a paint of its own in the tokens, on at least 5% of the front, and
   at least 12% of the front stands out from its own wall (the same test).
 
+## What one city is like (CV-1, 2026-12-31; specs/14, D103/Q221, Q226)
+
+Page only. `cityOf(seed, tokens)` in `citylook.js` draws a city from the seed that `engine/view.js` sends to every page (`worldSeed`), on
+streams nothing else draws from; `cityTokens` returns the tokens as that city wears them, and `buildCity` builds from those. The tokens as
+they were read are never changed. It says which city this is and nothing about anybody in it.
+
+| Drawn | From | Rule |
+|---|---|---|
+| Colours, for each kind of district by itself | `districtStyles[kind].sets`, three; the first is empty: the one there was | Walls, their day colour, paving, accent, warm and cold windows, neon. How the kind builds, what it is paved with and its pictures never change |
+| Height | `city.rise`, 0.8 to 1.2 of the storeys of the kind | A street front that a high city raises ends at four storeys: from five on it hides whoever walks in the middle of the street. Behind the fronts it rises, to 2.4 cells at most |
+| Lamps | `city.warmLamps`: a third, two thirds or nearly all of them warm | They stand where they stood |
+| Glyph | `city.glyph`: a frame, a core and an accent, 189 in all, each its own mirror image | On the last tile of the sign sheet; on half of the large boards in place of the district's picture. No board more |
+| Name | `city.names`: 28 first parts and 12 last, 336 in all | Splash and City Info only (S12), never on a sign |
+
+- **Any two kinds are at least 0.03 apart in Oklab in every combination of sets**, in all four views, by day and night, and so are all
+  limits of "Light and colour" and of D83 for every set. A new set must pass `test/city_character.test.js`; hues of signs keep the
+  distances of rule 4 and have their weight in `dressing.loudness.hues`.
+- The title picture is a city of its own and draws like any other.
+- `node debugging/dbg_cities.mjs` photographs one kind in several cities, or all six; `NAMES=40` lists names.
+
+## Water (CV-4, 2026-12-31; specs/14)
+
+Until now a cell of water was a shallow dent in the asphalt, in nearly its colour, and nobody saw it.
+
+- **A basin in the ground's own mesh** (`addBasin`, `terrain3d.js`; `terrain.water`): flat water 0.09 below the street, a pale stone edge 0.07
+  wide on every side that has land, a dark wall down. Cells beside each other are one basin, so a river needs nothing more. The shore no longer
+  sinks and no longer takes the water's colour. No mesh and no draw call more. `surfaceHeightAt` says the same as what is drawn.
+- **Its colour is `terrain.tiles["10"]`**, on the radar and on the map of drop zones too.
+- **The surface** (`citylook.js`, ground shader, `look.water`): a slow swell in two layers that run against each other, short strokes of sky on the
+  crests, the lamps beyond it drawn out toward the camera, rings in rain. All of it by `cityFlow`, which stands still under reduced motion. The same
+  on all three levels. No lamp lights it as it lights a floor, and mist over it is thinner.
+- **Reflections of signs and windows** (`glow.js`) have no joints of slabs in them where they lie on water: the green of `mistMap`'s texture says where that is.
+- Told from dry and wet ground by at least 0.04 in Oklab before any glint, and darker than all of it; rings and marks keep their distances on it (`test/water.test.js`).
+
 ## Rooms behind panes (IN-5; D101 Q213 and Q215, D59, D83, D68)
 
 Page only. Safehouse, market and cover shop have a large pane on both sides of the house and a narrow one on each side of the door; the tent has a clear sheet in its canvas on two sides. **What is behind the glass is a picture**:

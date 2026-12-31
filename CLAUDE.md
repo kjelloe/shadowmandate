@@ -4,7 +4,7 @@ Drop-in/drop-out covert-ops game. Sibling of Fireline Command
 (`~/GIT/firepower` — the fork source, never modified from here).
 
 **Status (2026-12-30): M0–M6 and M8 complete, M7 done but for the deploy (7e) and native GPU perf (7f),
-which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1813 green, era
+which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1835 green, era
 `sm-era-20`**, plus four browser gates (`smoke`, `ui`, `mobile`, `gallery`). **What is next, in which order,
 and what a public server still needs: `specs/10`, section 14 (the plan) and 12.3 (the deploy).** What was built when, and why: `dev-log.md`;
 which ruling is which: `specs/01` (D1–D103).
@@ -159,6 +159,7 @@ node debugging/dbg_crowd.mjs                # CF-14: calls and frame times with 
 node debugging/dbg_six_views.mjs            # the six places of the designer's painting, with their numbers; specs/11
 node debugging/dbg_marks.mjs                # does every mark stand out from its ground? exit 1 = one is lost
 node debugging/dbg_interiors.mjs            # a compound as any of its places, photographed (SHOTS, in the file)
+node debugging/dbg_cities.mjs               # one kind of district in several cities, and all six in two
 node debugging/dbg_panes.mjs                # shops, safehouse and tent with the room behind their windows
 node debugging/dbg_fronts.mjs               # the house fronts that show what a site is
 node debugging/dbg_interior_marks.mjs       # the marks on every floor of theirs, by night, DAY=1, PIXEL=1
@@ -251,7 +252,7 @@ is undeclared. A missed mirror field silently invalidates every future battery.
 - **The look is pinned as PICTURES** (Q56): `debugging/look/`, a street per district
   by night and day, drawn on the CPU so every machine draws the same. Compare after
   any change to tokens, lights or meshes; re-pin only on purpose, and say so in the
-  dev-log. The owner approved the present set on 2026-12-26 (D83), after the day wall colours were toned down.
+  dev-log. The owner approved the present set on 2026-12-31, with the colours and the water of CV-1 and CV-4.
 - **Signals and decoration keep apart.** A new mark, sign or lamp colour must pass
   `test/look_order.test.js`: people 40 steps darker than paving, no sign near a mark.
 - **Look at `npm run gallery`.** Every visual, every portrait, real renderer,

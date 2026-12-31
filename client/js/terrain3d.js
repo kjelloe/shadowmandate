@@ -20,7 +20,7 @@ import * as THREE from "three";
 // about the tile look, and it cannot be a token edit while the tiles are hard
 // wired into two renderers that can drift apart.
 let COLOUR = null, WALLS = null, WINDOWS = null, CLUTTER = null, ROAD = null;
-let DISTRICT_STYLES = null, ROOF_DECOR = null, FACADE = null;
+let DISTRICT_STYLES = null, ROOF_DECOR = null, FACADE = null, WATER = null;
 
 // Raw /255, deliberately NOT THREE.Color: these floats are written straight
 // into a vertex-colour buffer, and three's colour management would sRGB-decode
@@ -65,7 +65,7 @@ export function setTerrainTokens(terrain) {
   if (!terrain) {
     COLOUR = null; WALLS = null;
     WINDOWS = null; CLUTTER = null; ROAD = null;
-    DISTRICT_STYLES = null; ROOF_DECOR = null; FACADE = null;
+    DISTRICT_STYLES = null; ROOF_DECOR = null; FACADE = null; WATER = null;
     return;
   }
   COLOUR = {};
@@ -78,13 +78,14 @@ export function setTerrainTokens(terrain) {
   DISTRICT_STYLES = terrain.districtStyles ?? null;
   ROOF_DECOR = terrain.roofDecor ?? null;
   FACADE = terrain.facade ?? null;
+  WATER = terrain.water ?? null;
 }
 
-// Purely cosmetic relief. Water sinks, yards and rough sit slightly proud. Beside a road the ground stays under
+// Purely cosmetic relief. Yards and rough sit slightly proud. Beside a road the ground stays under
 // the paving (0.036 up on a street): a yard's own height used to come through it at a corner, as a wedge.
 export const KERB_GROUND = 0.024;
-const RELIEF = { 0: 0, 1: 0.02, 2: 0, 3: 0.03, 4: 0, 5: 0.02, 6: 0.04, 7: 0.03, 8: 0.05, 9: 0.06, 10: -0.18 };
-const NOISE = { 0: 0.05, 1: 0, 2: 0.01, 3: 0, 5: 0, 6: 0, 7: 0, 8: 0.07, 9: 0.09, 10: 0.01, 4: 0 };
+const RELIEF = { 0: 0, 1: 0.02, 2: 0, 3: 0.03, 4: 0, 5: 0.02, 6: 0.04, 7: 0.03, 8: 0.05, 9: 0.06, 10: 0 };
+const NOISE = { 0: 0.05, 1: 0, 2: 0.01, 3: 0, 5: 0, 6: 0, 7: 0, 8: 0.07, 9: 0.09, 10: 0, 4: 0 };
 
 export const BLOCK_TILE = 4;
 
@@ -118,17 +119,56 @@ function blendedColour(tiles, size, x, y) {
   // Loud, not grey. A terrain built before the tokens loaded would render as a
   // uniform slab and look exactly like a citygen bug.
   if (!COLOUR) throw new Error("terrain3d: setTerrainTokens() was never called");
-  let r = 0, g = 0, b = 0;
+  let r = 0, g = 0, b = 0, n = 0;
   for (const [dx, dy] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) {
-    const c = COLOUR[tileAt(tiles, size, x + dx, y + dy)] ?? COLOUR.unknown;
-    r += c[0]; g += c[1]; b += c[2];
+    const t = tileAt(tiles, size, x + dx, y + dy);
+    if (t === WATER_TILE) continue;                    // it ends at its edge
+    const c = COLOUR[t] ?? COLOUR.unknown;
+    r += c[0]; g += c[1]; b += c[2]; n++;
   }
-  return [r / 4, g / 4, b / 4];
+  return n ? [r / n, g / n, b / n] : COLOUR[WATER_TILE];
 }
 
 // What a piece of ground is paved with, for citylook.js: a number per vertex.
 const BARE = -1;                  // asphalt and open ground
-const PAVING_KINDS = ["slabs", "brick", "plates", "concrete", "wide", "grid"];
+export const WATER_PAVED = -3;    // water: a surface of its own, and no ground
+const PAVING_KINDS = ["slabs", "brick", "plates", "concrete", "wide", "grid"], STONE = PAVING_KINDS.indexOf("wide"), WATER_TILE = 10;
+
+// ── Water (CV-4) ────────────────────────────────────────────────────────────
+// A cell of water is a basin: nine parts, of which those beside land are the stone edge and
+// the rest is water, lower down. Cells beside each other are one basin, so a river needs nothing more.
+const THIRDS = () => [0, WATER.wide, 1 - WATER.wide, 1];
+const partOf = (u) => (u < WATER.wide ? 0 : u > 1 - WATER.wide ? 2 : 1);
+const isWater = (tiles, size, x, y) => tileAt(tiles, size, x, y) === WATER_TILE;
+// Is part (i, j) of that cell, each 0 to 2, its edge? A corner is one when any of the other cells that meet there is land.
+function isRim(tiles, size, x, y, i, j) {
+  const dx = i - 1, dy = j - 1;
+  return (dx !== 0 && !isWater(tiles, size, x + dx, y)) || (dy !== 0 && !isWater(tiles, size, x, y + dy))
+    || (dx !== 0 && dy !== 0 && !isWater(tiles, size, x + dx, y + dy));
+}
+function addBasin(out, tiles, size, seed, x, y) {
+  const at = THIRDS(), rim = [0, 1, 2].map((i) => [0, 1, 2].map((j) => isRim(tiles, size, x, y, i, j)));
+  const [stone, side, deep] = [hexRgb(WATER.rim), hexRgb(WATER.wall), COLOUR[WATER_TILE]];
+  const quad = (corners, normal, colour, paved) => {
+    const from = out.positions.length / 3;
+    for (const p of corners) { out.positions.push(...p); out.normals.push(...normal); out.colours.push(...colour); out.paving.push(paved); }
+    out.indices.push(from, from + 1, from + 2, from, from + 2, from + 3);
+  };
+  const ground = (u, v) => latticeAt(tiles, size, seed, x, y, u, v), top = (u, v) => ground(u, v) + WATER.high, water = () => WATER.level;
+  const lies = (u0, v0, u1, v1, high, colour, paved) => quad([[u0, v0], [u0, v1], [u1, v1], [u1, v0]].map(([u, v]) => [x + u, high(u, v), y + v]), [0, 1, 0], colour, paved);
+  // From a up to b, looking along (nx, nz).
+  const stands = ([u0, v0], [u1, v1], low, high, nx, nz, colour) => quad([[u0, v0, low], [u1, v1, low], [u1, v1, high], [u0, v0, high]].map(([u, v, h]) => [x + u, h(u, v), y + v]), [nx, 0, nz], colour, STONE);
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+    const [u0, u1, v0, v1] = [at[i], at[i + 1], at[j], at[j + 1]];
+    if (!rim[i][j]) { lies(u0, v0, u1, v1, water, deep, WATER_PAVED); continue; }
+    lies(u0, v0, u1, v1, top, stone, STONE);
+    // Each side of a piece of edge: down to the water within the cell, down to the ground where the cell ends at land.
+    for (const [dx, dz, a, b] of [[1, 0, [u1, v1], [u1, v0]], [-1, 0, [u0, v0], [u0, v1]], [0, 1, [u0, v1], [u1, v1]], [0, -1, [u1, v0], [u0, v0]]]) {
+      const [ni, nj] = [i + dx, j + dz];
+      if (ni >= 0 && nj >= 0 && ni < 3 && nj < 3) { if (!rim[ni][nj]) stands(a, b, water, top, dx, dz, side); } else if (!isWater(tiles, size, x + dx, y + dz)) stands(a, b, ground, top, dx, dz, stone);
+    }
+  }
+}
 
 // The ground: one indexed mesh over the whole map.
 // Two triangles per cell, split from the north-east corner to the south-west.
@@ -148,20 +188,31 @@ export function buildGround(tiles, size, seed) {
       colours[c++] = col[0]; colours[c++] = col[1]; colours[c++] = col[2];
     }
   }
-  const indices = [];
+  const indices = [], basins = [];
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const a = y * (size + 1) + x, b = a + 1;
       const d = a + (size + 1), e = d + 1;
+      if (WATER && isWater(tiles, size, x, y)) { basins.push([x, y]); continue; }
       indices.push(a, d, b, b, d, e);
     }
   }
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-  geo.setAttribute("color", new THREE.BufferAttribute(colours, 3));
-  geo.setAttribute("paving", new THREE.BufferAttribute(paving, 1));
-  geo.setIndex(indices);
+  const set = () => {
+    geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute("color", new THREE.BufferAttribute(colours, 3));
+    geo.setAttribute("paving", new THREE.BufferAttribute(paving, 1));
+    geo.setIndex(indices);
+  };
+  set();
   geo.computeVertexNormals();
+  if (basins.length) {
+    // Basins after the lattice, with corners and normals of their own.
+    const more = { positions: Array.from(positions), normals: Array.from(geo.attributes.normal.array), colours: Array.from(colours), paving: Array.from(paving), indices };
+    for (const [x, y] of basins) addBasin(more, tiles, size, seed, x, y);
+    for (const [name, list, width] of [["position", more.positions, 3], ["normal", more.normals, 3], ["color", more.colours, 3], ["paving", more.paving, 1]]) geo.setAttribute(name, new THREE.Float32BufferAttribute(list, width));
+    geo.setIndex(indices);
+  }
   const ground = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }));
   ground.userData.role = "ground";
   return ground;
@@ -258,6 +309,9 @@ export function buildWindowData(seed, windows, scale = 1) {
 
 export const MASSING_MAX_H = 2.4;
 export const SETBACK = 0.2;
+// A street is one cell wide: a front higher than this hides whoever walks in its middle. A high city (`rise`, tokens.city)
+// makes no front higher than it that was not so already; it grows behind its fronts.
+const FRONT_MOST = 4;
 // Cells of a multi-cell block overlap their neighbours slightly. Exactly
 // touching boxes leave coincident faces that z-fight, and any visible seam
 // splits the building back into the tower row this pass exists to kill.
@@ -464,7 +518,7 @@ function onWall(d, y, out, along = 0) {
 
 export function blockMassing(tiles, size, seed, districts = null) {
   if (!FACADE) throw new Error("terrain3d: setTerrainTokens() was never called");
-  const { storey } = FACADE;
+  const { storey, rise = 1 } = FACADE;
   const maxStoreys = Math.floor(MASSING_MAX_H / storey);
   const regions = blockRegions(tiles, size);
   const instances = [];
@@ -507,7 +561,8 @@ export function blockMassing(tiles, size, seed, districts = null) {
         const [lo, hi] = front ? ranges.front : ranges.back;
         const well = template === "courtyard" && inSet.has(y * size + x);
         const share = storeyShare(template, { k, n, j, parcelRoll, x, y, phase });
-        const storeys = well ? 1 : Math.min(maxStoreys, Math.max(2, Math.round(lo + share * (hi - lo))));
+        const asked = lo + share * (hi - lo), risen = Math.round(asked * rise);
+        const storeys = well ? 1 : Math.min(maxStoreys, Math.max(2, front ? Math.min(risen, Math.max(FRONT_MOST, Math.round(asked))) : risen));
         // The parapet differs by a hair from cell to cell: two coplanar roofs in
         // the overlap strip would z-fight.
         const h = storeys * storey + FACADE.parapet * (1 + 0.1 * hash2(seed ^ 0x9a7a, x, y));
@@ -575,7 +630,7 @@ export function blockMassing(tiles, size, seed, districts = null) {
           const [x, y] = ranked[t];
           const j = hash2(seed ^ 0x7071, x, y);
           const [lo, hi] = ranges.back;
-          const storeys = Math.min(maxStoreys, Math.max(lo + 3, Math.round(hi * (0.75 + j * 0.25))));
+          const storeys = Math.min(maxStoreys, Math.max(Math.round(lo * rise) + 3, Math.round(hi * (0.75 + j * 0.25) * rise)));
           const stackH = 1.6 + j * 0.7;
           instances.push(template === "podium"
             ? { x, y, ...centredBox(x, y, 0.58), h: storeys * storey, storeys, tone: clamp01(baseTone - 0.1), paint, style, sub: true }
@@ -1245,7 +1300,7 @@ function roadCell(tiles, size, seed, road, x, y) {
   const lamps = [];
   const sidewalks = [];
   const corners = [];
-  const { litShare, blinkShare, lampGap } = road;
+  const { litShare, blinkShare, lampGap, warmShare = 0.7 } = road;
   const ew = isRoad(tiles, size, x - 1, y) || isRoad(tiles, size, x + 1, y);
   const ns = isRoad(tiles, size, x, y - 1) || isRoad(tiles, size, x, y + 1);
   const axis = ew && !ns ? 0 : ns && !ew ? 1 : -1;
@@ -1307,7 +1362,7 @@ function roadCell(tiles, size, seed, road, x, y) {
         : r < litShare + blinkShare
           ? (hash2(seed ^ 0x0b1b, x, y) < 0.5 ? "blinkA" : "blinkB")
           : "off";
-      const warm = hash2(seed ^ 0x3a3a, x, y) < 0.7;
+      const warm = hash2(seed ^ 0x3a3a, x, y) < warmShare;
       const side = (n % 2 ? 1 : -1) * LAMP_KERB, off = at - along - 0.5;
       lamps.push({ x, y, dx: axis === 0 ? off : side, dz: axis === 0 ? side : off, state, warm, h: yLift - 0.006 });
     }
@@ -1534,6 +1589,11 @@ export function createSurface(tiles, size, seed, districts = null) {
 }
 
 function groundHeightAt({ tiles, size, seed }, x, y, u, v) {
+  if (WATER && isWater(tiles, size, x, y)) return isRim(tiles, size, x, y, partOf(u), partOf(v)) ? latticeAt(tiles, size, seed, x, y, u, v) + WATER.high : WATER.level;
+  return latticeAt(tiles, size, seed, x, y, u, v);
+}
+// (u, v) of the lattice that the ground is drawn on.
+function latticeAt(tiles, size, seed, x, y, u, v) {
   const h = (dx, dy) => heightAt(tiles, size, seed, x + dx, y + dy);
   const ne = h(1, 0), sw = h(0, 1);
   if (u + v <= 1) { const nw = h(0, 0); return nw + (ne - nw) * u + (sw - nw) * v; }

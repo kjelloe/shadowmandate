@@ -1,7 +1,7 @@
 {
   "splash.title": "SHADOW MANDATE",
   "splash.terminal": "FIELD TERMINAL v1.0",
-  "splash.world": "WORLD",
+  "splash.city": "CITY",
   "splash.day": "DAY",
   "splash.activeFirms": "ACTIVE FIRMS",
   "splash.contracts": "CONTRACTS AVAILABLE",
@@ -220,6 +220,7 @@
   "city.sortie.failed": "Failed or expired",
   "city.sortie.burns": "Times burned",
   "city.sortie.captures": "Operatives taken",
+  "city.city.name": "City",
   "city.city.world": "World",
   "city.city.season": "Season",
   "city.city.day": "Day",

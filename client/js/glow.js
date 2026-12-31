@@ -42,7 +42,7 @@ const SOFT = `
 // slabs. The grain is fixed to the ground, so nothing crawls while the picture moves; only the way it is
 // drawn out follows the camera. `at`: -1 to 1, y toward the camera. x: the core, y: the skirt.
 const RAGGED = `
-  uniform sampler2D glowNoise; uniform vec2 glowToward; uniform float glowRich;
+  uniform sampler2D glowNoise, glowWater; uniform vec2 glowToward; uniform float glowRich;
   vec2 ragged(vec2 at, vec2 world) {
     vec2 drawn = vec2(dot(world, vec2(glowToward.y, -glowToward.x)) * 3.3, dot(world, glowToward) * 4.1);
     float grain = texture2D(glowNoise, drawn).g, dust = 0.5, hollow = texture2D(glowNoise, world * 0.23).r, uneven = 0.5;
@@ -52,6 +52,8 @@ const RAGGED = `
     float glitter = smoothstep(0.36, 0.72, grain * 0.62 + dust * 0.38);
     vec2 slab = abs(fract(world * 4.0 + 0.5) - 0.5);
     float wet = (0.55 + 0.65 * smoothstep(0.36, 0.60, hollow)) * (1.0 - 0.55 * (1.0 - smoothstep(0.012, 0.06, min(slab.x, slab.y))));
+    // On open water no slab breaks it, and no hollow.
+    if (texelFetch(glowWater, ivec2(floor(world)), 0).g > 0.5) wet = 0.9;
     return along * side * wet * vec2(exp(-x * x * 16.0) * (0.30 + 1.10 * glitter), exp(-x * x * 3.4) * (0.14 + 0.50 * glitter));
   }
   // The core pales, the skirt is deeper than the light itself.
@@ -81,15 +83,17 @@ const instanced = (data, width) => new THREE.InstancedBufferAttribute(new Float3
 //   lights a flat patch of that size at `floor` (a roof). tube: a long light, lying along its
 //   wall: no halo, and no reflection, which would lie on the road like paint. far: the first to go when a machine
 //   is slow. self: how much of its halo and of its light on the wall it has, where they would lie over its own writing. pane: a lit room, by its place on the window sheet: it shows in wet ground and nowhere else. `look`: tokens.look.glow.
-// `noise`: citylook's texture. `things`, `posts`: the scene's cut-aways for what stands
+// `noise`: citylook's texture. `water`: mistMap's, whose green says where water is. `things`, `posts`: the scene's cut-aways for what stands
 // about and for lamp posts (cutaway.js): A LIGHT IS OPENED WITH WHAT SHINES.
 // `flat`: all of it hangs flat on walls, so nothing of a wall that faces away is seen, its halo neither.
-export function createGlow(emitters, look, noise, { things = null, posts = null, flat = false } = {}) {
+let dry = null;
+const noWater = () => { if (!dry) { dry = new THREE.DataTexture(new Uint8Array(4), 1, 1); dry.needsUpdate = true; } return dry; };
+export function createGlow(emitters, look, noise, { things = null, posts = null, flat = false, water = noWater() } = {}) {
   const shut = createCutaway({ clear: 0, dither: 0 });
   const uniforms = {
     ...(things ?? shut).uniforms, cutPostRadii: (posts ?? shut).uniforms.cutRadii,
     glowTick: { value: 0 }, glowNight: { value: 1 }, glowWet: { value: 0 }, glowStrength: { value: 1 },
-    glowToward: { value: new THREE.Vector2(0, 1) }, glowClimb: { value: 1 }, glowNoise: { value: noise },
+    glowToward: { value: new THREE.Vector2(0, 1) }, glowClimb: { value: 1 }, glowNoise: { value: noise }, glowWater: { value: water },
     glowDay: { value: look.day }, glowStill: { value: 0 }, glowWide: { value: 1 }, glowRich: { value: 1 },
   };
   const group = new THREE.Group(), color = new THREE.Color();
@@ -217,7 +221,7 @@ export function createGlow(emitters, look, noise, { things = null, posts = null,
 // A fixed number of soft squares, written anew each frame. `flat` ones lie on the
 // ground and can be drawn out along a direction; the others face the camera.
 // `wet` ones, for a batch that was given citylook's `noise`, are broken up like the reflections.
-export function createSprites(capacity, { additive = true, noise = null } = {}) {
+export function createSprites(capacity, { additive = true, noise = null, water = null } = {}) {
   const g = square(), arrays = {};
   for (const [name, width] of [["at", 3], ["shine", 4], ["shape", 4]]) {
     arrays[name] = new Float32Array(capacity * width);
@@ -226,7 +230,7 @@ export function createSprites(capacity, { additive = true, noise = null } = {}) 
     g.setAttribute(`sprite_${name}`, attribute);
   }
   g.instanceCount = 0;
-  const uniforms = noise ? { glowNoise: { value: noise }, glowToward: { value: new THREE.Vector2(0, 1) }, glowRich: { value: 0 } } : {};
+  const uniforms = noise ? { glowNoise: { value: noise }, glowWater: { value: water ?? noWater() }, glowToward: { value: new THREE.Vector2(0, 1) }, glowRich: { value: 0 } } : {};
   const mat = material(uniforms, `
     attribute vec3 sprite_at; attribute vec4 sprite_shine, sprite_shape;
     varying vec2 vAt, vGround; varying vec4 vShine; varying float vHard, vWet;

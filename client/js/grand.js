@@ -2,7 +2,7 @@
 //
 // Its ground is dark; what shines is the picture, the name and the frame. Two in three lie, one
 // in three stands. One to a block at most, on a wall that looks on a street, with the name of a Firm of the game
-// on it. Which name is chance: it says nothing about who plays, who is an AI's or where an HQ is.
+// on it, and on some the glyph of the city (`cfg.city`: that share) in place of the picture. Which name is chance: it says nothing about who plays, who is an AI's or where an HQ is.
 //
 // A BOARD LIES ON ITS WALL. It stands out by three hundredths of a cell, begins over everybody's
 // head and ends under the roof, so it hides nothing that its house does not hide already.
@@ -88,7 +88,7 @@ export function grandSigns({ size, seed, tile, road, base, taken, doors, hues, p
     const [, { cells, dir: [dx, dy], stands, wall, wide, high, y: up, mid }] = (stand || !found.length ? standing : found).reduce((a, b) => (b[0] > a[0] ? b : a)), [{ style }] = cells;
     const at = { x: dx ? wall + dx * cfg.out : mid, z: dx ? mid : wall + dy * cfg.out };
     signs.push({ kind: "grand", ...at, y: up, stands, nx: dx, nz: dy, wide, high, style, piece: `grand ${x},${y}`,
-      cells: cells.map((b) => `${b.x},${b.y}`), hex: hueFor(cfg.hues[style] ?? hues[style], at, h(0x6a03, x, y)), picture: pick(pictures[style], h(0x6a04, x, y)), name: nameFor(wide, high, stands, first + signs.length * 7), v: h(0x6a06, x, y), mode: "steady" });
+      cells: cells.map((b) => `${b.x},${b.y}`), hex: hueFor(cfg.hues[style] ?? hues[style], at, h(0x6a03, x, y)), picture: h(0x6a07, x, y) < (cfg.city ?? 0) ? "city" : pick(pictures[style], h(0x6a04, x, y)), name: nameFor(wide, high, stands, first + signs.length * 7), v: h(0x6a06, x, y), mode: "steady" });
   }
   return signs;
 }
