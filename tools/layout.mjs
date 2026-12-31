@@ -198,7 +198,7 @@ export const readLayout = (page, { show = [], tap = 44 } = {}) => page.evaluate(
   if (room && !window.__smView.standoff) {
     const line = (room.whole ? room.outline : room.heart).map(([x, y]) => [room.x + x * room.scale, room.y + y * room.scale]);
     const within = (x, y) => line.every(([a, b], i) => { const [c, d] = line[(i + 1) % line.length]; return (c - a) * (y - b) - (d - b) * (x - a) >= 0; });
-    const over = ({ el, box }) => { for (let y = box.top; y <= box.bottom; y += 2) for (let x = box.left; x <= box.right; x += 2) if (within(x, y)) return !el.closest("#notices"); return false; };
+    const over = ({ el, box }) => { for (let y = box.top; y <= box.bottom; y += 2) for (let x = box.left; x <= box.right; x += 2) if (within(x, y)) return el.id === "outside" || !el.closest("#notices"); return false; };
     if (line.some(([x, y]) => !(x >= 0 && y >= 0 && x <= innerWidth && y <= innerHeight))) covered.push("the room by the edge");
     covered.push(...things.filter((x) => !x.el.matches(".toast") && x.kind !== "him" && over(x)).map((x) => `the room by ${x.name}`));
   }
@@ -400,6 +400,35 @@ export async function walkThrough(page, proc, url, look, { tap = false, wire = n
   await visit("door");
   await askFor(proc, "doorClear", firm);
   await gone("#outside");
+  // On a phone held sideways, where all of it stands round the room: the ship is on its way and its clock stands as long as he
+  // is in there; another man of his is stopped in the street; the line is cut.
+  if (await page.evaluate(() => innerWidth > innerHeight)) {
+    await page.evaluate(() => window.__smSend({ type: 11, firmId: window.__smDebug.firmId }));
+    await seen("#evac-cancel");
+    await askFor(proc, "alertOutside", firm);
+    await seen("#outside");
+    await settled();
+    await visit("room-ship");
+    await askFor(proc, "manStopped", firm);
+    await seen("#standoff");
+    await quiet();
+    await settled();
+    await visit("room-stopped");
+    await press("#evac-cancel");
+    await gone("#evac");
+    await askFor(proc, "alone", firm);
+    await askFor(proc, "menAway", firm);
+    await gone("#standoff");
+    await quiet();
+    if (wire) {
+      wire.drop();
+      await seen("#offline");
+      await settled();
+      await visit("room-offline");
+      wire.mend();
+      await gone("#offline");
+    }
+  }
   await press("#building .close");
   await gone("#building");
   await quiet();

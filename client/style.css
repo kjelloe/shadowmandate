@@ -348,7 +348,8 @@ button.refused { border-color: var(--burn); box-shadow: 0 0 0 1px var(--burn); a
    A pane has a place of its own beside the stacks and below the top row. Which one:
      a wide window     at the right, inside the right stack; he moves to the left (panes.js)
      low and wide      the building and the custody between the stacks; City Info over the
-                       right half, and the right stack goes away meanwhile
+                       right half, and the right stack goes away meanwhile. On a phone held
+                       sideways the building has the right half too (`menu-aside`)
      upright           from below, up to just under him; the radar goes away meanwhile
    On the splash City Info is alone on the screen. */
 .overlay { position: absolute; z-index: 5; display: flex; flex-direction: column; overflow: hidden;
@@ -376,6 +377,26 @@ button.refused { border-color: var(--burn); box-shadow: 0 0 0 1px var(--burn); a
   .paned #minimap, .paned #actions { display: none; }
   .paned #dock { left: auto; right: var(--at-r); width: var(--side); bottom: calc(50% - 1rem); }
 }
+/* A house's menu at the right edge of a low screen (IN-5; panes.js says when): its room has the left half, and round it
+   stands what is of use in there: his gait and CITY INFO above it, zoom and turning in its lower corners, the ship's
+   clock if one is on its way. As on an upright phone the radar and EVAC, which waits for him outside, are put away. */
+.menu-aside { --aside: calc(50% - .3rem); --above: calc(var(--at-b) + 44px + var(--step)); --ship: 8.4rem; }
+.menu-aside #building { left: calc(50% + .8rem); right: var(--at-r); margin: 0; max-width: none; }
+.menu-aside :is(#minimap, #actions) { display: none; }
+.menu-aside #hud-left { width: auto; right: var(--aside); bottom: var(--above); }
+.menu-aside #hud-left .chips { width: var(--side); }
+.menu-aside #hud-right { position: static; }
+.menu-aside :is(#camera, #city-btn, #evac) { position: absolute; right: var(--aside); }
+.menu-aside #camera { left: var(--at-l); bottom: var(--at-b); display: flex; }
+.menu-aside #rot-left { margin-left: auto; }
+.menu-aside #city-btn { top: calc(var(--at-t) + var(--top)); left: calc(var(--at-l) + var(--side) + var(--step)); max-width: var(--side); margin-left: auto; padding: 0 .1rem; --tracking: 0; }
+.menu-aside #evac { top: calc(var(--at-t) + var(--top) + 44px + var(--step)); width: var(--ship); }
+.menu-aside:has(#evac:not([hidden])) #notices { width: calc(100% - var(--ship) - var(--step)); }      /* beside each other */
+.menu-aside #mission-stage { font-size: .69rem; letter-spacing: -.02em; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }      /* its end gives way, never a third row: that is on CITY INFO */
+.menu-aside #dock { left: var(--at-l); right: var(--aside); bottom: var(--above); width: auto; }
+.menu-aside #offline { order: 1; }                 /* below the messages, or the room would hop for each of them */
+.menu-aside:has(#standoff:not([hidden])) #evac-note { display: none; }      /* another man of his is stopped: room for both */
+.menu-aside:has(#standoff:not([hidden])):has(#evac:not([hidden])) #toasts { align-self: flex-start; max-width: calc(100% - var(--ship) - var(--step)); }
 /* Panes come in, they do not jump in. Only `opacity` and `translate` move: neither
    lays the page out again, and `translate` leaves the centring transform alone. */
 .overlay, .toast, #down, #mission-banner, .pill, #standoff, #evac { animation: come .18s ease-out; }

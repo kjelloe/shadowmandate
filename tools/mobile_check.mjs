@@ -31,9 +31,9 @@ const TAP_MIN = 44;          // S12: >= 44px on coarse pointers
 // The two smallest once more in Norwegian, whose words are longer.
 const runs = [...SCREENS.map((s) => ({ ...s, locale: "en-GB" })), ...SCREENS.filter((s) => Math.min(s.width, s.height) === 360).map((s) => ({ ...s, name: `${s.name}, Norwegian`, locale: "nb-NO" }))];
 const longest = Object.values(JSON.parse(readFileSync("client/i18n/no.json", "utf8"))).filter((x) => /beskyttet i \{0\}/.test(x)).sort((a, b) => b.length - a.length)[0].replace("{0}", "58");
-const NOTCHED = ["hud", "city-0", "news", "standoff"];     // looked at again with a notch and a home bar
+const NOTCHED = ["hud", "city-0", "news", "standoff"], ASIDE = ["room-ship", "room-stopped", "room-offline"];     // looked at again with a notch and a home bar
 // How often a walk looks. One less, and something is no longer asked: say here why.
-const LOOKS = { "en-GB": 67, "nb-NO": 65 };
+const LOOKS = { "en-GB": 67, "nb-NO": 65 };     // and ASIDE twice on a phone held sideways
 
 let chromium;
 try { ({ chromium } = await import("playwright")); }
@@ -60,7 +60,7 @@ async function phones({ fail, atEnd, index }, people = 0) {
 
 async function oneScreen(vp, tools) {
   const { check, note } = tools, { server: { proc }, url, newPhone } = await phones(tools);
-  const inEnglish = vp.locale === "en-GB";
+  const inEnglish = vp.locale === "en-GB", aside = vp.width > vp.height ? ASIDE : [], notched = [...NOTCHED, ...aside], looks = LOOKS[vp.locale] + 2 * aside.length;
   const { ctx, page } = await newPhone(vp, { locale: vp.locale }), cdp = await ctx.newCDPSession(page);
   const wire = await wireOf(page);
   const visited = new Set(), total = { text: Infinity, states: 0, controls: 0, overlaps: 0, smallest: Infinity };
@@ -157,7 +157,22 @@ async function oneScreen(vp, tools) {
       check("the tabs of City Info are one row, and it opens on the first", strip.rows === 1 && strip.high < 60 && strip.first === "true" && strip.tabs === 13, JSON.stringify(strip));
     },
   };
-  const inNorwegian = { mission: () => banner(), drawn: () => advice() };
+  // On a phone held sideways the menu has the right half, and what is of use in there stands round the room; the end of the list and the way out are both in reach.
+  const beside = async () => {
+    const at = await page.evaluate(() => {
+      const q = (id) => document.querySelector(id), menu = q("#building").getBoundingClientRect(), list = q("#building-options"), room = window.__smRoom();
+      const press = (el) => { const r = el.getBoundingClientRect(), hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2); return el === hit || el.contains(hit); };
+      list.scrollTop = 1e6;
+      const last = [...list.querySelectorAll("button")].at(-1);
+      const out = { menu: Math.round(menu.left), middle: innerWidth / 2, room: Math.round(room.x + room.scale * Math.max(...room.outline.map(([x]) => x))), radar: q("#minimap").checkVisibility(), evac: q("#evac-btn").checkVisibility(),
+        pressed: ["#stance button", "#city-btn", "#zoom-in", "#zoom-out", "#rot-left", "#rot-right", "#building .close"].filter((id) => !press(q(id))), last: press(last) };
+      list.scrollTop = 0;
+      return out;
+    }), low = vp.height < vp.width;
+    check(low ? "the menu of a house has the right half and its room the left one, with all he needs in there" : "the menu of a house comes from below", (low ? at.menu > at.middle && at.room <= at.menu : at.menu < 20) && !at.radar && !at.evac && !at.pressed.length && at.last, JSON.stringify(at));
+  };
+  also["room-1"] = beside;
+  const inNorwegian = { mission: () => banner(), drawn: () => advice(), "room-1": beside };
   // The longest line there can be at the top: every kind of job at every stage, at every place in every district, in this language.
   const banner = async () => {
     const wrong = await page.evaluate(async (no) => {
@@ -280,20 +295,30 @@ async function oneScreen(vp, tools) {
     clear(tab ? `${name} (${tab})` : name, await readLayout(page, { show, tap: TAP_MIN }));
     if (tab) { const at = await chosenTab(); if (!at.inside) check(`the tab ${tab} is in sight when it is chosen`, false, JSON.stringify(at)); }
     if (inEnglish) await also[name]?.(); else await inNorwegian[name]?.();
-    if (!NOTCHED.includes(name)) return;
+    if (!notched.includes(name)) return;
     await setNotch(cdp, vp);
     // The least room there is: a pane in the dock, a home bar and the longest message, his weapon away.
     if (name === "standoff") await page.evaluate((text) => { window.__smHush(); window.__smSay(text); }, longest);
     await standsStill(page);
     const set = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--safe-b"));
     check("the browser says there is a notch", parseFloat(set) > 0, set);
+    if (name === "room-ship") {
+      const at = await page.evaluate(async () => {
+        const t = await (await fetch(`i18n/${document.documentElement.lang === "nb" ? "no" : "en"}.json`)).json(), stage = document.getElementById("mission-stage"), was = stage.textContent;
+        stage.textContent = Object.keys(t).filter((k) => /^(stage|banner)\./.test(k)).map((k) => `${t[k].replace("{0}", "2:59")} (+1)`).sort((a, b) => b.length - a.length)[0];
+        const out = { said: stage.textContent, to: Math.round(document.getElementById("mission-banner").getBoundingClientRect().bottom), from: document.getElementById("city-btn").getBoundingClientRect().top };
+        stage.textContent = was;
+        return out;
+      });
+      check("beside a notch the longest line at the top ends above CITY INFO", at.said.length > 20 && at.to <= at.from, JSON.stringify(at));
+    }
     clear(`${name}, with a notch`, await readLayout(page, { tap: TAP_MIN }));
     await setNotch(cdp, vp, false);
     await standsStill(page);
   }, { tap: true, wire });
   // A state that has another name now would take what is asked in it along, and nobody would hear of it.
-  const never = [...new Set([...Object.keys(also), ...Object.keys(inNorwegian), ...NOTCHED])].filter((name) => !visited.has(name));
-  check("every state was reached", done !== undefined && total.states === LOOKS[vp.locale] && !never.length, `${total.states} looks, not ${LOOKS[vp.locale]}; never there: ${never.join(", ") || "none"}`);
+  const never = [...new Set([...Object.keys(also), ...Object.keys(inNorwegian), ...notched])].filter((name) => !visited.has(name));
+  check("every state was reached", done !== undefined && total.states === looks && !never.length, `${total.states} looks, not ${looks}; never there: ${never.join(", ") || "none"}`);
   note(`${vp.name}: ${total.states} looks, ${total.controls} controls, ${total.overlaps} overlaps, smallest target ${total.smallest}px, smallest letters ${total.text}px`);
   check(`no letter is under ${LEAST_TEXT}px`, total.text >= LEAST_TEXT, `${total.text}`);
 

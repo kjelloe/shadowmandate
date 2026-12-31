@@ -935,7 +935,8 @@ Nobody can go into a tent: it has no menu and so no room.
 - **Walls** on the camera's side are put away with what hangs on them; as he comes in the two furnished ones are the far ones, whichever of the four views he had.
 - **Size and place** (`placeRoom`): as large as can be with nothing of its outline within 8 pixels of the menu, the radar, a button or the top row, wherever on the page that is. The page tells it the boxes
   (`overRoom` in `main.js`); one line of the notices has its place kept, the others and the messages may lie over the room for as long as they last. A menu that grows moves it over in a tenth of a second or two.
-  In a window of 1280x720 it is 544 to 613 pixels wide with its walls and on a phone of 390x844 257 to 277. Where the whole would be under 210 wide between the walls (360x640, and the low screens, whose menu lies across the middle)
+  In a window of 1280x720 it is 544 to 613 pixels wide with its walls, on a phone of 390x844 257 to 277, and on one held sideways, where the menu has the right half (S12), 294 to 309 at 844x390, 230 to 242 at 740x360 and 226 to 230
+  at 640x360. Where the whole would be under 210 wide between the walls (360x640; 640x360 with a notch, or with the ship's clock beside it)
   it is up to 210 wide, bare walls and corners go under the menu and the controls, and he, whoever he talks to and the desk or counter between them (`heartOf`) still do not. The dark round a pane and the arrow to his job are put away meanwhile.
   `covered` in `tools/layout.mjs` asks this of the real page.
 - **Cost**: 13 to 28 draw calls with the people, where the street behind the same menus took 39 to 64; 2 500 to 5 100 triangles for a room. It is built as he comes in and freed as he goes.

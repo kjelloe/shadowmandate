@@ -40,7 +40,7 @@ import { createKeyMark, openIn, targetAfter } from "./keymark.js";
 import { whereIs, placeText, wayText, offerPlaces, siteName, jobPlace, secondsFor, timeText } from "./places.js";
 import { STEPS, STEP_ORDER, createSteps } from "./steps.js";
 import { createKeyHints } from "./keyhints.js";
-import { paneShade, pictureShift, arrowPlace, createWayInWords } from "./panes.js";
+import { isAside, paneShade, pictureShift, arrowPlace, createWayInWords } from "./panes.js";
 import { isLate } from "./smooth.js";
 
 const $ = (sel) => document.querySelector(sel), root = document.documentElement;
@@ -140,10 +140,12 @@ function arrange() {
   const city = open.includes("cityinfo");
   $("#app").classList.toggle("paned", inWorld && open.length > 0);
   $("#app").classList.toggle("city-open", city);
+  const aside = inWorld && isAside(open[0], { width: innerWidth, height: innerHeight });
+  $("#app").classList.toggle("menu-aside", aside);
   // Behind something modal there is nothing to press, by finger or by Tab.
   $("#splash").inert = city;
   const pane = inWorld && open.length ? placeOfPane($(`#${open[0]}`)) : null;
-  const at = pictureShift({ width: innerWidth, height: innerHeight, left: pane ? boxOf($("#hud-left")).right : 0, pane });
+  const at = pictureShift({ width: innerWidth, height: innerHeight, left: pane && !aside ? boxOf($("#hud-left")).right : 0, pane });
   renderer?.shiftPicture(at.x, at.y, pane);
   const shade = paneShade({ width: innerWidth, height: innerHeight, at, pane }), dark = $("#pane-shade");
   dark.hidden = !shade;
@@ -844,6 +846,7 @@ function writeOverView() {
   const { aims, words } = overlayNow();
   if (toastEls.size && Date.now() - placedAt > 300) placeToasts();
   if (stepShown && Date.now() - stepPlacedAt > 300) placeStep();
+  if (wasLost && lastView) renderRoom(lastView);            // no tick comes, and the line that says so has taken a place
   placeArrow(aims);
   const rows = [
     ...aims.map((a) => ({ text: t(aimLabelKey(a)), cls: `aim${a.blocked ? " blocked" : ""}${a.at === chosen ? " chosen" : ""}`, sx: a.sx, sy: a.sy + 26 })),
@@ -1513,12 +1516,14 @@ function renderArea(view) {
 
 // The room behind the menu: as long as the menu is open, and never over an encounter in the street (IN-5).
 // It is as large as the page leaves room for: a menu that grows or a button that comes moves it over.
-const OVER_ROOM = "#hud button, #hud-top .pill, #mission-banner, #evac, #minimap, #building", DOOR_LINE = 44;
+const OVER_ROOM = "#hud button, #hud-top .pill, #mission-banner, #evac, #minimap, #building", DOOR_LINE = { two: 44, one: 22, wide: 180 };
 function overRoom() {
-  const boxes = [...document.querySelectorAll(OVER_ROOM)].filter((el) => !el.closest(".overlay") && el.checkVisibility()).map((el) => boxOf(el));
+  const aside = $("#app").classList.contains("menu-aside");
+  const boxes = [...document.querySelectorAll(aside ? `${OVER_ROOM}, #offline` : OVER_ROOM)].filter((el) => !el.closest(".overlay") && el.checkVisibility()).map((el) => boxOf(el));
   // Messages come and go, and the room does not hop for each: one has its place kept, under his gait and his weapons.
-  const line = boxOf($("#notices"));
-  return [...boxes, placeOfPane($("#building")), { ...line, right: boxOf($("#hud-left")).right, bottom: line.top + DOOR_LINE }].map((b) => Object.fromEntries(Object.entries(b).map(([k, v]) => [k, Math.round(v)])));
+  // Beside a menu at the right edge it is one row as long as the ship's clock is not there too, elsewhere on a phone two.
+  const line = boxOf($("#notices")), right = aside ? Math.min(line.right, line.left + DOOR_LINE.wide) : boxOf($("#hud-left")).right, high = aside && right - line.left >= DOOR_LINE.wide ? DOOR_LINE.one : DOOR_LINE.two;
+  return [...boxes, placeOfPane($("#building")), { ...line, right, bottom: line.top + high }].map((b) => Object.fromEntries(Object.entries(b).map(([k, v]) => [k, Math.round(v)])));
 }
 let roomAs = "", roomReadAt = 0;
 function renderRoom(view) {

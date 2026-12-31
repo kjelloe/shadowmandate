@@ -568,7 +568,7 @@ state, on two phones, upright and sideways, with and without a notch, in both la
 
 - **Panes.** Wide window: at the right, inside the right stack. Low and wide: the building and
   the custody between the stacks; City Info over the right half, and the right stack goes away
-  meanwhile. Upright: from below to just under him; the radar and the offers go away
+  meanwhile; on a phone held sideways the building has the right half too, and the buttons stand round its room (IN-5, below). Upright: from below to just under him; the radar and the offers go away
   meanwhile. On the splash City Info is alone and what is behind it is `inert`.
 - **He is never behind a pane**: `panes.js` says where the free part of the picture is, and the
   camera stands him in it (`shiftPicture`), so taps and marks go on fitting.
@@ -814,6 +814,14 @@ standoff, weapon in the hand, down, custody.
   (`createDoorWatch`). It is made of the view, so it says no more than the radar, which a phone does not show there. A man inside sees nothing
   himself: what is known comes from his HQ or another of his men, and without them no line stands there, which does not mean that nobody is outside.
   An encounter puts the street back. In a room the zoom is the room's own, dragging does nothing, and the four views turn it.
+- **On a phone held sideways a house's menu has the right half (IN-5)**, the box City Info has there, and its room the left one. Between the stacks, where
+  it stood, the room was a strip beside it with a third or more of it under the menu and the controls. When: at most 480 pixels high, 601 to 1099 wide (`isAside` in `panes.js`, class
+  `menu-aside`): as low as every other rule for a low screen, as wide as a pane stands between the stacks at all. At 600 and less half a screen has no
+  room for the controls, and an upright phone, a tablet and a window are as they were. Custody stays in the middle: it has no room behind it.
+  Round the room stands what is of use in there: his gait and CITY INFO above it, zoom in its lower left corner, turning in the lower right one,
+  the way out on the menu. As on an upright phone the radar is put away (the line about the door says what is there) and so is EVAC, because the ship's clock stands
+  while he is inside; once it runs, its panel with CALL OFF stands under CITY INFO. The line about the door has one row there, two beside that panel.
+  Messages come up above the buttons, the line about a cut connection below them, and the room makes way for that one.
 - **A district too hot to come home to (CF-15)** is said there too, after the patrol: whoever is burned is taken from heat 3, and an AI
   Firm pays no bail then. The view tells everybody of a lockdown (4 and more); of heat 3 it tells only a Firm that has paid for the
   number (D20), so to others nothing is said at 3. Which district the HQ is in: below. The room for both sentences is kept from the start.
@@ -835,7 +843,7 @@ standoff, weapon in the hand, down, custody.
   that stops by itself fails the walk. Ports: `smoke` 8977, `ui` 9010 to 9017, `mobile` 9020 to 9027, `gallery` 9030; a test keeps them apart.
 - **An error the page catches itself fails the walk** (CF-13, `tools/caught.mjs`): `fatal()` shows it in the red bar and throws nothing. Every page of a
   context is watched for the bar, also for one that a reload takes away.
-- **`mobile` holds the exact number of its looks** (`LOOKS`, 62 in English, 60 in Norwegian), and every state that a check hangs on must have been
+- **`mobile` holds the exact number of its looks** (`LOOKS`, 67 in English, 65 in Norwegian, and 6 more on a phone held sideways), and every state that a check hangs on must have been
   visited: a state renamed on one side used to take its checks along in silence (207 became 204). A new state means a new number, on purpose.
 - **What fails names its walk and hides nothing**: a walk that breaks keeps what it found and the others go on; one that hangs is given up after 15
   minutes; one that made no check has failed.

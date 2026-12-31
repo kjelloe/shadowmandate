@@ -11,6 +11,7 @@ import { ROOM_ROLES, heartOf, outlineOf, placeRoom } from "../client/js/rooms.js
 import { buildProcedural, setStyleTokens } from "../client/js/asset_factory.js";
 import { buildingRole } from "../client/js/models.js";
 import { AT_DOOR, createDoorWatch } from "../client/js/controls.js";
+import { isAside, pictureShift } from "../client/js/panes.js";
 import { gradeAt } from "../client/js/grade.js";
 import { lightFrom } from "../client/js/lighting.js";
 import { brightnessOf, colourApart, onScreen, paintColour, shownColour, shownPaint } from "../debugging/feel_lib.mjs";
@@ -127,10 +128,12 @@ const PAGES = {
     menu: { informant: [8, 448, 382, 836], market: [8, 448, 382, 836], coverShop: [8, 448, 382, 836], cubby: [8, 448, 382, 836] } },
   "360x640": { on: [[8,8,70,30],[74,8,121,30],[125,8,176,30],[212,8,283,30],[287,8,352,30],[8,83,68,127],[72,83,132,127],[136,83,196,127],[204,83,251,127],[255,83,301,127],[204,131,251,175],[255,131,301,175],[204,179,352,223],[8,132,196,176]],
     menu: { informant: [8, 346, 352, 632], market: [8, 346, 352, 632], coverShop: [8, 346, 352, 632], cubby: [8, 346, 352, 632] } },
-  "844x390": { on: [[8,274,116,382],[8,8,70,28],[74,8,122,28],[126,8,178,28],[695,8,767,28],[771,8,836,28],[8,46,55,90],[59,46,105,90],[109,46,156,90],[688,46,735,90],[739,46,785,90],[688,94,735,138],[739,94,785,138],[688,142,836,186],[688,190,836,234],[8,95,156,139]],
-    menu: { informant: [164, 46, 680, 381], market: [164, 46, 680, 382], coverShop: [164, 46, 680, 259], cubby: [164, 46, 680, 198] } },
-  "640x360": { on: [[8,244,116,352],[8,8,70,28],[74,8,122,28],[126,8,178,28],[491,8,563,28],[567,8,632,28],[8,46,55,90],[59,46,105,90],[109,46,156,90],[484,46,531,90],[535,46,581,90],[484,94,531,138],[535,94,581,138],[484,142,632,186],[484,190,632,234],[8,95,156,139]],
-    menu: { informant: [164, 46, 476, 352], market: [164, 46, 476, 352], coverShop: [164, 46, 476, 275], cubby: [164, 46, 476, 214] } },
+  "844x390": { on: [[8,8,70,28],[74,8,122,28],[126,8,178,28],[695,8,767,28],[771,8,836,28],[8,46,55,90],[59,46,105,90],[109,46,156,90],[279,46,427,90],[8,338,52,382],[56,338,100,382],[335,338,379,382],[383,338,427,382],[8,94,188,116]],
+    menu: { informant: [435, 46, 836, 382], market: [435, 46, 836, 382], coverShop: [435, 46, 836, 259], cubby: [435, 46, 836, 259] } },
+  "740x360": { on: [[8,8,70,28],[74,8,122,28],[126,8,178,28],[591,8,663,28],[667,8,732,28],[8,46,55,90],[59,46,105,90],[109,46,156,90],[227,46,375,90],[8,308,52,352],[56,308,100,352],[283,308,327,352],[331,308,375,352],[8,94,188,116]],
+    menu: { informant: [383, 46, 732, 352], market: [383, 46, 732, 352], coverShop: [383, 46, 732, 259], cubby: [383, 46, 732, 259] } },
+  "640x360": { on: [[8,8,70,28],[74,8,122,28],[126,8,178,28],[491,8,563,28],[567,8,632,28],[8,46,55,90],[59,46,105,90],[109,46,156,90],[177,46,325,90],[8,308,52,352],[56,308,100,352],[233,308,277,352],[281,308,325,352],[8,94,188,116]],
+    menu: { informant: [333, 46, 632, 352], market: [333, 46, 632, 352], coverShop: [333, 46, 632, 275], cubby: [333, 46, 632, 275] } },
 };
 const asBox = ([left, top, right, bottom]) => ({ left, top, right, bottom });
 const pageOf = (name, kind) => { const [width, height] = name.split("x").map(Number); return { width, height, boxes: [...PAGES[name].on, PAGES[name].menu[kind]].map(asBox) }; };
@@ -146,12 +149,23 @@ const clear = (shape, { width, height, boxes }) => shape.every(([x, y]) => x >= 
 
 test("on every screen the room is clear of the menu, the radar and every button, or at least what matters in it is", () => {
   for (const name of Object.keys(PAGES)) for (const kind of ROOM_KINDS) {
-    const page = pageOf(name, kind), at = placeRoom(page, ROOMS[kind]), [w, d] = ROOMS[kind].size, wide = (w + d) * Math.SQRT1_2 * at.scale;
-    assert.equal(at.whole, name === "1280x720" || name === "390x844", `${kind} at ${name}`);
+    const page = pageOf(name, kind), at = placeRoom(page, ROOMS[kind]), most = name !== "360x640" && !(name === "640x360" && kind === "cubby"), [w, d] = ROOMS[kind].size, wide = (w + d) * Math.SQRT1_2 * at.scale;
+    assert.equal(at.whole, most, `${kind} at ${name}`);      // the cubby there is behind nothing either, but nearer to it than the margin
     assert.ok(clear(standing(at.whole ? outlineOf(ROOMS[kind].size) : heartOf(ROOMS[kind]), at), page), `${kind} at ${name}: something lies over it`);
     assert.ok(standing(outlineOf(ROOMS[kind].size), at).every(([x, y]) => x >= 0 && x <= page.width && y >= 0 && y <= page.height), `${kind} at ${name}: over the edge`);
-    assert.ok(wide >= { "1280x720": 505, "390x844": 230 }[name] || !at.whole && wide >= 185, `${kind} at ${name}: ${wide.toFixed(0)} px`);
+    assert.ok(wide >= { "1280x720": 505, "390x844": 230, "844x390": 265, "740x360": 205, "640x360": 200 }[name] || name === "360x640" && wide >= 185, `${kind} at ${name}: ${wide.toFixed(0)} px`);
     assert.ok(0.18 * Math.SQRT1_2 * at.scale > 17, `${kind} at ${name}: he is too small`);
+  }
+});
+test("on a phone held sideways a house's menu is at the right edge, and nowhere else is", () => {
+  const at = (width, height, pane = "building") => isAside(pane, { width, height });
+  for (const [w, h] of [[844, 390], [740, 360], [640, 360], [932, 430], [956, 440], [601, 360]]) assert.ok(at(w, h), `${w}x${h}`);
+  for (const [w, h] of [[390, 844], [360, 640], [1280, 720], [1024, 600], [1280, 460], [844, 481], [568, 320], [480, 400]]) assert.ok(!at(w, h), `${w}x${h}`);
+  for (const pane of ["cityinfo", "captured", null]) assert.ok(!at(844, 390, pane), `${pane}`);
+  // Whoever stands in the street behind it, as in an encounter of another man, stands in the free half.
+  for (const name of ["844x390", "740x360", "640x360"]) {
+    const { width, height } = pageOf(name, "market"), pane = asBox(PAGES[name].menu.market), { x } = pictureShift({ width, height, left: 0, pane });
+    assert.ok(Math.abs(width / 2 + x - pane.left / 2) <= 1, `${name}: ${x}`);
   }
 });
 test("a whole room is as large as the page allows: 3% more fits nowhere", () => {

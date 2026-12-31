@@ -73,6 +73,19 @@ const SCENES = {
   ...Object.fromEntries([0, 1, 2, 3].map((kind) => [`house${kind}`, (state, firmId) => goInto(state, firmId, kind)])),
   patrolOutside: (state, firmId) => patrolBy(state, firmId, 0),
   alertOutside: (state, firmId) => patrolBy(state, firmId, 1e6),
+  // He is inside, and another man of his is stopped by a rival in a street far off.
+  manStopped(state, firmId) {
+    const { size, map } = state, me = leadOf(state, firmId), taken = state.agents.filter((a) => a.state === 1 && a !== me), free = [];
+    for (let y = 6; y < size - 6; y++) for (let x = 6; x < size - 6; x++) if ([0, 1].every((d) => map.cells[y * size + x + d] === 1) && [me, ...taken].every((a) => Math.abs((a.x >> 8) - x) + Math.abs((a.y >> 8) - y) > 14)) free.push([x, y]);
+    const rival = state.firms.find((f) => !f.isAi && f.state === 0 && f.id !== firmId), [x, y] = free[0];
+    rival.state = 1;
+    for (const [i, id] of [firmId, rival.id].entries()) {
+      const man = state.agents.find((a) => a.state === 0), at = { x: (x + i) * 256 + 128, y: y * 256 + 128 };
+      Object.assign(man, { ...at, targetX: at.x, targetY: at.y, firmId: id, route: [], routeIdx: 0, state: 1, drawn: 0, detection: 1, detectTimer: 0, itemReadyTick: 0, retreatUntil: 0, condition: 100, insideAreaId: -1, insideBuildingId: -1, handsOn: -1, handsTicks: 0, caughtId: -1 });
+    }
+    state.patrols = []; state.pacts = [];
+  },
+  menAway(state, firmId) { const me = leadOf(state, firmId); for (const a of state.agents) if (a.firmId === firmId && a !== me) Object.assign(a, { state: 0, firmId: -1 }); },
   day(state) { toPhase(state, 0); },
   night(state) { toPhase(state, 1); },
   hotAtHome(state, firmId) { homeOf(state, firmId).heat = state.rules.detection.heat.max; },
