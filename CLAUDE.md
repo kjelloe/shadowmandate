@@ -4,7 +4,7 @@ Drop-in/drop-out covert-ops game. Sibling of Fireline Command
 (`~/GIT/firepower` — the fork source, never modified from here).
 
 **Status (2026-12-30): M0–M6 and M8 complete, M7 done but for the deploy (7e) and native GPU perf (7f),
-which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1805 green, era
+which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1813 green, era
 `sm-era-20`**, plus four browser gates (`smoke`, `ui`, `mobile`, `gallery`). **What is next, in which order,
 and what a public server still needs: `specs/10`, section 14 (the plan) and 12.3 (the deploy).** What was built when, and why: `dev-log.md`;
 which ruling is which: `specs/01` (D1–D103).
@@ -159,6 +159,8 @@ node debugging/dbg_crowd.mjs                # CF-14: calls and frame times with 
 node debugging/dbg_six_views.mjs            # the six places of the designer's painting, with their numbers; specs/11
 node debugging/dbg_marks.mjs                # does every mark stand out from its ground? exit 1 = one is lost
 node debugging/dbg_interiors.mjs            # a compound as any of its places, photographed (SHOTS, in the file)
+node debugging/dbg_panes.mjs                # shops, safehouse and tent with the room behind their windows
+node debugging/dbg_fronts.mjs               # the house fronts that show what a site is
 node debugging/dbg_interior_marks.mjs       # the marks on every floor of theirs, by night, DAY=1, PIXEL=1
 node debugging/dbg_hand.mjs                 # a drawn weapon, aim lines, a shot, photographed
 node debugging/dbg_controls.mjs             # PL-0b controls and notices, photographed, and what is out of reach

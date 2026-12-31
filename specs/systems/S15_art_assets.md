@@ -854,3 +854,27 @@ signs; nothing is written) and two or three things nobody else has: awning and c
 - **Cost**: it is in the piles that are there (fittings, signs, glow): no draw call more. About 2,000 to 4,000 triangles in a view with one front.
 - It goes where its house goes: cut away before him, wet in the rain, the same at the three levels.
 - Guarded by `test/site_fronts.test.js`.
+- Four were made over in IN-5, because by day they were a dark patch or a plain door: the club has ribs like organ pipes, the highest beside its sign, a studded door and thin tubes; the archive a wall of card drawers (its
+  barred windows made it a small bank); the studio a clapper over its door and a reel; the server hall two large fans that stand still and the cables from its roof. Each has a paint of its own in the tokens, on at least 5% of the front, and
+  at least 12% of the front stands out from its own wall (the same test).
+
+## Rooms behind panes (IN-5; D101 Q213 and Q215, D59, D83, D68)
+
+Page only. Safehouse, market and cover shop have a large pane on both sides of the house and a narrow one on each side of the door; the tent has a clear sheet in its canvas on two sides. **What is behind the glass is a picture**:
+flat sheets of colour on the wall, one 0.0003 over the other, in `ROOMS` of `asset_factory.js`; paint in `tokens.panes.rooms`. The recess stays plain (Q215).
+
+| House | Behind its pane |
+|---|---|
+| Safehouse | A desk with a lamp and an empty chair, papers on a board, files, a blind half down |
+| Market | Shelves of tins and boxes; on the counter the three things that are for sale (S09): soles, a harness, a jammer |
+| Cover shop | Coats on a rail, wigs and a hat on the shelf, a tall mirror, a stool |
+| Tent | From above: a table with a map and a lamp, a stool |
+
+- **The door wins.** A room is on average less than half as bright as the light behind the leaves, and the mark on the roof is untouched. The narrow panes stand in bays and the leaves slide in behind them, so an open door covers no pane.
+- **It says nothing.** The picture is the same by day and night, at any heat, whoever is inside or nobody; the market always shows all three things, also what a player has already or this shop does not sell. The page is told no "shut" or "raided" of
+  a house, so none is drawn. The tent of a rival is the player's own but for the flag, and shows no goods: what a tent holds is found out by going there.
+- **Nobody is painted in**, no colour is skin or near a mark, nothing moves.
+- **Cost**: the picture is in one mesh with the light behind the door, and a leaf is one mesh with its handle: a house is 5 draw calls where it was 7, the tent 2 as before. What looks at the ground is left out (the camera looks down), which pays for the
+  pictures: the four houses are 832, 828, 888 and 274 triangles where they were 880, 764, 864 and 324, the tent 552 where it was 524.
+- The tent's picture is painted in the light of the hour and does not shine: a mesh that shines would cost a draw call for each tent.
+- Guarded by `test/panes.test.js`; to look at: `debugging/dbg_panes.mjs`, `debugging/dbg_fronts.mjs`.

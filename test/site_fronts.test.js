@@ -11,6 +11,7 @@ import { hungOn } from "../client/js/relief.js";
 import { createSurface, surfaceHeightAt, roadFeatures, blockMassing, setTerrainTokens } from "../client/js/terrain3d.js";
 import { makeWorld } from "./helpers.js";
 import { json, openScene } from "./feel_scene.js";
+import { colourApart, shownPaint } from "../debugging/feel_lib.mjs";
 
 const tokens = json("client/assets/metadata/style_tokens.json"), { terrain, look } = tokens, { fronts } = tokens.dressing;
 setTerrainTokens(terrain);
@@ -52,6 +53,19 @@ test("each of the seventeen places has a front, a paint and a picture of its own
   }
   const shapes = ALL.map((kind) => JSON.stringify(partsOf(kind).parts.map(({ hex, ...at }) => at)));
   assert.equal(new Set(shapes).size, 17, "two places have the same house");
+});
+
+// What nobody else has, and how much of the house it takes; and how much of the house stands out from its own wall.
+test("club, archive, studio and server hall have a thing of their own, large enough to be known by, and none is one dark patch", () => {
+  const full = fronts.wide * fronts.top;
+  for (const [kind, thing] of Object.entries({ club: "rib", archive: "drawer", studio: "reel", serverhall: "fan" })) {
+    const { parts } = partsOf(kind), hex = fronts.kinds[kind][thing], face = shownPaint(fronts.kinds[kind].face), share = (is) => parts.filter(is).reduce((sum, p) => sum + p.w * p.h, 0) / full;
+    assert.ok(hex && Object.entries(fronts.kinds).every(([other, paint]) => other === kind || !(thing in paint)), `${kind}: ${thing}`);
+    assert.ok(share((p) => p.hex === hex) >= 0.05 && colourApart(shownPaint(hex), face) >= 0.08, `${kind}: its ${thing}, ${share((p) => p.hex === hex).toFixed(3)} of it, ${colourApart(shownPaint(hex), face).toFixed(3)} from its wall`);
+    assert.ok(share((p) => colourApart(shownPaint(p.hex), face) >= 0.1) >= 0.12, `${kind}: ${share((p) => colourApart(shownPaint(p.hex), face) >= 0.1).toFixed(3)} of it stands out from its wall`);
+  }
+  // The archive is no bank: nothing on it is barred, and it has no columns.
+  assert.ok(partsOf("archive").parts.every((p) => p.w >= 0.006 && !(p.h > 0.1 && p.w < 0.01 && Math.abs(p.x) > 0.02)));
 });
 
 test("a front stands on no ground anybody walks, over his head it hangs no lower than a lamp, and it has one sign", () => {

@@ -437,26 +437,106 @@ function buildSiteWarehouse() {
 // is that" has to be answerable without reading a label. The detail pass hangs
 // working-city furniture on all three: corner posts, a framed doorway with an
 // awning, a shuttered window, a wall vent.
-// Parts in one colour each, poured into one mesh with painted corners: however much stands on premises, it is one draw call.
-function poured(parts, tint = false) {
+// Parts in one colour each, or with painted corners of their own, poured into one mesh: however much stands on premises, it is one draw call.
+// What looks at the ground goes: the camera looks down on them. `as`: "paint", "tint", or "light", which shines whatever the hour is.
+function poured(parts, as = "paint") {
   const position = [], color = [], v = new THREE.Vector3();
   for (const m of parts) {
     m.updateMatrix();
-    const geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry, p = geo.attributes.position, { r, g, b } = m.material.color, k = m.userData.k ?? 1;
-    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrix); position.push(v.x, v.y, v.z); color.push(...(tint ? [k, k, k] : [r * k, g * k, b * k])); }
+    const geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry, { position: p, color: own } = geo.attributes, { r, g, b } = as === "tint" ? WHITE : m.material.color, k = m.userData.k ?? 1;
+    for (let i = 0; i < p.count; i += 3) {
+      const [a, c, d] = [0, 1, 2].map((n) => new THREE.Vector3().fromBufferAttribute(p, i + n).applyMatrix4(m.matrix));
+      if (v.subVectors(c, a).cross(d.clone().sub(a)).normalize().y < -0.99) continue;
+      for (const [n, q] of [a, c, d].entries()) { position.push(q.x, q.y, q.z); color.push(...(own ? [own.getX(i + n), own.getY(i + n), own.getZ(i + n)] : [r * k, g * k, b * k])); }
+    }
   }
-  const geometry = new THREE.BufferGeometry(), material = mat("#ffffff", tint ? "signal" : "paintedMatte");
+  const geometry = new THREE.BufferGeometry(), material = as === "light" ? new THREE.MeshBasicMaterial() : mat("#ffffff", as === "tint" ? "signal" : "paintedMatte");
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(position, 3)); geometry.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
   geometry.computeVertexNormals(); material.vertexColors = true;
   const mesh = new THREE.Mesh(geometry, material);
-  return tint ? tintable(mesh) : mesh;
+  return as === "tint" ? tintable(mesh) : mesh;
 }
 const shaded = (mesh, k) => { mesh.userData.k = k; return mesh; };
 
+// ── Rooms behind panes ── A picture of a room, painted on the wall in flat sheets of colour, one lying a hair over the other: seen from the street it is
+// a room behind glass, and nothing in it can be reached, stands for anything or says who is there (S15). x from -w/2 to w/2, y from 0 to h.
+const SHEET = 0.0003;
+function picture(w, h, paint) {
+  const position = [], color = [], c = new THREE.Color();
+  let sheet = 0;
+  // `k`: how bright, for all of it or for every corner.
+  const poly = (points, hex, k = 1) => {
+    c.set(hex); sheet += SHEET;
+    for (let i = 1; i < points.length - 1; i++) for (const n of [0, i, i + 1]) { const s = k[n] ?? k; position.push(points[n][0], points[n][1], sheet); color.push(c.r * s, c.g * s, c.b * s); }
+  };
+  const box = (x, y, wide, high, hex, k) => poly([[x - wide / 2, y], [x + wide / 2, y], [x + wide / 2, y + high], [x - wide / 2, y + high]], hex, k);
+  paint({ poly, box, w, h });
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(position, 3)); geometry.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
+  geometry.computeVertexNormals();
+  return new THREE.Mesh(geometry, mat("#ffffff"));
+}
+// Back wall, floor and the two walls beside it, brighter toward the lamp at x.
+function hollow({ poly, w, h }, C, { deep = 0.16, lampX = 0 } = {}) {
+  const [l, r, d] = [-w / 2, w / 2, w * deep], near = (x) => 1.25 - Math.min(0.75, (1.5 * Math.abs(x - lampX)) / w), foot = h * 0.24;
+  poly([[l, 0], [r, 0], [r - d, foot], [l + d, foot]], C.floor, [0.7, 0.7, near(r - d), near(l + d)]);
+  poly([[l, 0], [l + d, foot], [l + d, h], [l, h]], C.side, [0.5, near(l + d), near(l + d), 0.5]);
+  poly([[r - d, foot], [r, 0], [r, h], [r - d, h]], C.side, [near(r - d), 0.5, 0.5, near(r - d)]);
+  poly([[l + d, foot], [r - d, foot], [r - d, h], [l + d, h]], C.wall, [near(l + d) * 0.8, near(r - d) * 0.8, near(r - d), near(l + d)]);
+}
+const shine = ({ poly, w, h }, C) => { for (const [from, wide] of [[0.62, 0.035], [0.5, 0.07]]) poly([[-w / 2, h * from], [-w / 2, h * (from - wide)], [-w / 2 + h * (1 - from + wide), h], [-w / 2 + h * (1 - from), h]], C.shine, [0.5, 0.5, 1, 1]); };
+const lampOn = ({ box, poly }, C, x, y, s) => { poly([[x - s, y], [x + s, y], [x + s * 0.5, y + s], [x - s * 0.5, y + s]], C.lamp); };
+// `wide` is the window in the side of the house, `slim` the one beside the door.
+const ROOMS = {
+  // Where the informant sits when somebody comes: a desk with its lamp and an empty chair, papers on a board, files. The blind is half down.
+  informant: {
+    wide(p, C) {
+      const { box, poly, w, h } = p; hollow(p, C, { lampX: 0.05 });
+      box(-0.07, 0.11, 0.13, 0.075, C.board); for (const [x, y] of [[-0.11, 0.145], [-0.075, 0.125], [-0.035, 0.15]]) box(x, y, 0.024, 0.026, C.paper, 0.8);
+      box(0.155, 0.045, 0.05, 0.14, C.cabinet); for (const y of [0.09, 0.135]) box(0.155, y, 0.034, 0.008, C.paper, 0.5);
+      box(-0.02, 0.04, 0.05, 0.075, C.chair); poly([[-0.09, 0.052], [0.12, 0.052], [0.105, 0.074], [-0.075, 0.074]], C.desk, 1.5); box(0.015, 0.01, 0.21, 0.042, C.desk);
+      box(0.055, 0.066, 0.006, 0.035, C.chair); lampOn(p, C, 0.055, 0.098, 0.024); box(-0.035, 0.062, 0.04, 0.007, C.paper);
+      for (let i = 0; i < 4; i++) box(0, h - 0.018 - i * 0.019, w, 0.013, C.blind, 1 - i * 0.12); shine(p, C);
+    },
+    slim(p, C) { const { box, h, w } = p; hollow(p, C); box(0, 0.03, 0.08, 0.14, C.cabinet); for (const y of [0.06, 0.1, 0.14]) box(0, y, 0.05, 0.008, C.paper, 0.6); for (let i = 0; i < 5; i++) box(0, h - 0.018 - i * 0.019, w, 0.013, C.blind, 1 - i * 0.1); },
+  },
+  // The vendor's: tins and boxes to the ceiling, and on the counter the three things that are for sale (S09): soles, a harness, a jammer.
+  market: {
+    wide(p, C) {
+      const { box, poly } = p; hollow(p, C, { deep: 0.1 });
+      for (const [row, y] of [0.125, 0.185].entries()) { box(0, y - 0.008, 0.4, 0.008, C.shelf); for (let i = 0; i < 8; i++) if ((i * 5 + row * 3) % 7) box(-0.175 + i * 0.05, y, 0.036 - ((i + row) % 3) * 0.006, 0.026 + ((i * 3 + row) % 4) * 0.005, C.goods[(i + row * 2) % C.goods.length]); }
+      box(0, 0.246, 0.16, 0.012, C.lamp, 0.9);
+      poly([[-0.23, 0.062], [0.23, 0.062], [0.205, 0.088], [-0.205, 0.088]], C.top); box(0, 0, 0.46, 0.062, C.counter); for (const x of [-0.115, 0.115]) box(x, 0.008, 0.2, 0.046, C.counter, 0.7);
+      for (const x of [-0.155, -0.115]) poly([[x - 0.015, 0.076], [x + 0.015, 0.076], [x + 0.015, 0.084], [x - 0.002, 0.088], [x - 0.006, 0.102], [x - 0.015, 0.102]], C.soles);
+      box(0, 0.074, 0.056, 0.044, C.harness); for (const x of [-0.014, 0.014]) box(x, 0.074, 0.008, 0.044, C.counter, 0.6); box(0, 0.092, 0.056, 0.007, C.counter, 0.6);
+      box(0.13, 0.076, 0.056, 0.03, C.jammer); for (const x of [0.112, 0.13, 0.148]) box(x, 0.106, 0.005, 0.03, C.jammer, 1.3); shine(p, C);
+    },
+    slim(p, C) { const { box } = p; hollow(p, C); for (const [row, y] of [0.03, 0.095, 0.16, 0.22].entries()) { box(0, y - 0.008, 0.12, 0.008, C.shelf); for (const i of [0, 1, 2]) box(-0.038 + i * 0.038, y, 0.03, 0.028 + ((i + row) % 3) * 0.007, C.goods[(i * 2 + row) % C.goods.length]); } },
+  },
+  // The wardrobe: coats close together on a rail, bad wigs and a hat on the shelf over it, a tall mirror and a stool.
+  coverShop: {
+    wide(p, C) {
+      const { box, poly } = p; hollow(p, C, { deep: 0.12, lampX: 0.09 });
+      box(-0.06, 0.202, 0.27, 0.008, C.shelf); for (const [i, x] of [-0.155, -0.105, -0.06].entries()) { const s = 0.017; poly([[x - s, 0.21], [x + s, 0.21], [x + s, 0.224], [x + s * 0.5, 0.236], [x - s * 0.5, 0.236], [x - s, 0.224]], C.wigs[i]); }
+      box(0.01, 0.21, 0.062, 0.006, C.wigs[0]); box(0.01, 0.216, 0.034, 0.018, C.wigs[0]);
+      box(-0.06, 0.186, 0.27, 0.005, C.rail);
+      for (let i = 0; i < 9; i++) { const x = -0.18 + i * 0.03, low = 0.062 + ((i * 5) % 4) * 0.009; poly([[x - 0.015, low], [x + 0.013, low], [x + 0.01, 0.176], [x + 0.001, 0.186], [x - 0.011, 0.176]], C.coats[(i * 2) % C.coats.length], i % 2 ? 0.8 : 1.05); }
+      box(0.15, 0.04, 0.078, 0.182, C.frame); poly([[0.12, 0.049], [0.18, 0.049], [0.18, 0.213], [0.12, 0.213]], C.mirror, [0.6, 0.8, 1.1, 0.8]);
+      box(0.045, 0.054, 0.05, 0.012, C.frame, 1.3); for (const x of [0.026, 0.064]) box(x, 0.018, 0.005, 0.036, C.frame); lampOn(p, C, 0.075, 0.23, 0.018); shine(p, C);
+    },
+    slim(p, C) { const { box, poly } = p; hollow(p, C); box(0, 0.2, 0.12, 0.006, C.rail); for (let i = 0; i < 4; i++) { const x = -0.042 + i * 0.028; poly([[x - 0.014, 0.06 + (i % 2) * 0.015], [x + 0.013, 0.06 + (i % 2) * 0.015], [x + 0.01, 0.19], [x, 0.2], [x - 0.011, 0.19]], C.coats[(i * 2 + 1) % C.coats.length], i % 2 ? 0.8 : 1.05); } },
+  },
+  // Through the clear sheet in the canvas, from above: a table with a map and a lamp on it, and a stool. Not what the Firm keeps (nobody is told that).
+  tent: { wide(p, C) { const { box, poly, w, h } = p; poly([[-w / 2, 0], [w / 2, 0], [w / 2 - 0.035, h], [-w / 2 + 0.035, h]], C.floor, [0.7, 0.7, 1, 1]); box(-0.02, 0.05, 0.2, 0.11, C.table); box(-0.045, 0.065, 0.11, 0.078, C.map); box(-0.045, 0.1, 0.11, 0.004, C.table, 0.8); box(-0.03, 0.065, 0.004, 0.078, C.table, 0.8); box(0.055, 0.09, 0.034, 0.034, C.lamp); box(0.12, 0.04, 0.045, 0.045, C.stool); } },
+};
+const roomOf = (role) => TOKENS?.panes?.rooms?.[role] ?? {};
+const PANE = { wide: 0.46, high: 0.26, foot: 0.15, slim: 0.135, tall: 0.27, up: 0.1 };
+const paneOf = (role, slim = false) => picture(slim ? PANE.slim : PANE.wide, slim ? PANE.tall : PANE.high, (p) => ROOMS[role][slim ? "slim" : "wide"](p, roomOf(role)));
+
 // `roof(C)`: { parts, tint }: what stands on the walls, and what of it has the colour of its mark, which has to be seen from above and from all
-// four sides. `plain`: a recess and no shop: walls without joints.
-function kiosk(roof, { plain = false } = {}) {
-  const g = new THREE.Group(), C = body(), parts = [place(box(0.72, 0.52, 0.72, C.kiosk), 0, 0.26, 0)], sides = [[0, 1], [0, -1], [1, 0], [-1, 0]];
+// four sides. `room`: whose picture hangs behind its panes. Without one it is a recess and no shop: walls without joints.
+function kiosk(roof, room = null) {
+  const g = new THREE.Group(), C = body(), plain = !room, lit = [place(box(0.26, 0.34, 0.02, C.indoors), 0, 0.17, 0.362)], parts = [place(box(0.72, 0.52, 0.72, C.kiosk), 0, 0.26, 0)], sides = [[0, 1], [0, -1], [1, 0], [-1, 0]];
   for (const [x, z] of [[-0.36, -0.36], [0.36, -0.36], [-0.36, 0.36], [0.36, 0.36]]) parts.push(place(box(0.07, 0.54, 0.07, C.post), x, 0.27, z));
   // The door side has no plinth before the door, and every wall a course over the windows.
   for (const [dx, dz] of sides) {
@@ -465,26 +545,31 @@ function kiosk(roof, { plain = false } = {}) {
     if (plain) continue;
     if (dz !== 1) {
       on(0, 0.03, 0.01, 0.72, 0.06, 0.02, C.plinth);
-      for (const x of [-0.12, 0.12]) on(x, 0.25, 0.008, 0.035, 0.42, 0.016, C.kioskRoof, 1.15);
-      if (dz === 0) { on(0, 0.3, 0.004, 0.17, 0.15, 0.008, C.visor); on(0, 0.215, 0.012, 0.19, 0.016, 0.024, C.post); on(0, 0.3, 0.009, 0.012, 0.15, 0.008, C.post); }
+      if (dz) for (const x of [-0.12, 0.12]) { on(x, 0.25, 0.008, 0.035, 0.42, 0.016, C.kioskRoof, 1.15); on(2 * x, 0.25, 0.002, 0.012, 0.42, 0.004, C.visor); }
+      else {
+        const { wide, high, foot } = PANE;
+        lit.push(tilt(place(paneOf(room), dx * 0.362, foot, 0), 0, (dx * Math.PI) / 2));
+        on(0, foot - 0.01, 0.022, wide + 0.05, 0.02, 0.044, C.post); on(0, foot + high + 0.006, 0.014, wide + 0.04, 0.014, 0.028, C.post); for (const way of [-1, 1]) on(way * (wide / 2 + 0.008), foot + high / 2, 0.012, 0.018, high, 0.024, C.post);
+      }
+      continue;
     }
-    for (const x of [-0.24, 0.24]) if (dz !== 1 || x < 0) on(x, 0.25, 0.002, 0.012, 0.42, 0.004, C.visor);
+    // Two bays beside the door; the leaves slide in behind them.
+    const { slim, tall, up } = PANE;
+    for (const way of [-1, 1]) { const x = way * 0.2475; on(x, up + tall / 2 - 0.005, 0.0325, slim + 0.022, tall + 0.03, 0.065, C.post); lit.push(place(paneOf(room, true), x, up, 0.4255)); on(x, up - 0.02, 0.037, slim + 0.03, 0.016, 0.074, C.kioskRoof); }
   }
   // A doorway with somebody at home: light behind two leaves that slide apart when
   // the operative comes (scene.js moves them).
-  g.add(place(new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.34, 0.02), new THREE.MeshBasicMaterial({ color: new THREE.Color(C.indoors) })), 0, 0.17, 0.362));
   for (const side of [-1, 1]) {
-    const leaf = place(box(0.13, 0.34, 0.03, C.visor), side * 0.065, 0.17, 0.385);
+    const leaf = place(poured([box(0.13, 0.34, 0.03, C.visor), place(box(0.012, 0.09, 0.012, C.bars), -side * 0.045, 0, 0.02)]), side * 0.065, 0.17, 0.385);
     leaf.name = side < 0 ? "leafL" : "leafR";
-    leaf.add(place(box(0.012, 0.09, 0.012, C.bars), -side * 0.045, 0, 0.02));
     g.add(leaf);
   }
   parts.push(place(box(0.32, 0.04, 0.05, C.post), 0, 0.36, 0.37), place(box(0.04, 0.34, 0.05, C.post), -0.15, 0.17, 0.37), place(box(0.04, 0.34, 0.05, C.post), 0.15, 0.17, 0.37),   // lintel, jambs
     place(tilt(box(0.40, 0.03, 0.22, C.canvas), 0.5), 0, 0.44, 0.44),                                                      // awning
     place(box(0.24, 0.16, 0.03, C.visor), 0, 0.30, -0.365), place(box(0.28, 0.03, 0.04, C.kioskRoof), 0, 0.40, -0.365),      // rear window, shutter
-    place(box(0.10, 0.10, 0.03, C.bars), 0.26, 0.40, 0.365));                                                               // wall vent
+    ...(plain ? [place(box(0.10, 0.10, 0.03, C.bars), 0.26, 0.40, 0.365)] : []));                                            // wall vent
   const top = roof(C);
-  g.add(poured([...parts, ...top.parts]), poured([place(box(0.76, 0.08, 0.10, "#ffffff"), 0, 0.56, 0.34), ...top.tint], true));
+  g.add(poured([...parts, ...top.parts]), poured([place(box(0.76, 0.08, 0.10, "#ffffff"), 0, 0.56, 0.34), ...top.tint], "tint"), poured(lit, "light"));
   return g;
 }
 const ringOf = (n, make) => Array.from({ length: n }, (_, i) => make((i / n) * Math.PI * 2, i));
@@ -497,7 +582,7 @@ function buildKioskTall() {
       place(sphere(0.07, 6, 4, C.bars), 0, 1.02, 0),
       place(box(0.012, 0.3, 0.012, C.bars), -0.27, 0.7, -0.27), place(box(0.1, 0.01, 0.01, C.bars), -0.27, 0.8, -0.27), place(box(0.07, 0.01, 0.01, C.bars), -0.27, 0.75, -0.27), place(box(0.14, 0.08, 0.1, C.bars), 0.26, 0.59, -0.26)],
     tint: [place(cyl(0.16, 0.162, 0.07, 10, "#ffffff"), 0, 0.86, 0)],
-  }));
+  }), "informant");
 }
 // The market: a striped canopy over the whole house, and goods on it.
 function buildKioskWide() {
@@ -507,7 +592,7 @@ function buildKioskWide() {
       place(box(0.16, 0.10, 0.16, C.bars), 0.24, 0.645, -0.2), place(cyl(0.05, 0.05, 0.03, 8, C.visor), 0.24, 0.71, -0.2),
       place(box(0.16, 0.09, 0.13, C.kioskRoof), -0.24, 0.64, -0.24), place(box(0.17, 0.02, 0.03, C.post), -0.24, 0.65, -0.24), place(box(0.1, 0.07, 0.1, C.post), -0.24, 0.72, -0.24), place(box(0.12, 0.07, 0.12, C.canvas), -0.05, 0.63, -0.28)],
     tint: [-2, 0, 2].map((k) => place(box(0.124, 0.022, 0.88, "#ffffff"), k * 0.124, 0.592, 0)),
-  }));
+  }), "market");
 }
 // The cover shop: a round roof in three courses with ribs, every other panel of the lowest in the colour of its mark. The recess to hide in: the same outline, bare.
 // Panels and no ring: rings are marks (S15).
@@ -522,8 +607,8 @@ const peak = (rich) => (C) => {
     tint: [place(everyOther(new THREE.CylinderGeometry(0.367, 0.507, 0.12, 8, 1, true)), 0, 0.622, 0)],
   };
 };
-function buildKioskPeak() { return kiosk(peak(true)); }
-function buildKioskNook() { return kiosk(peak(false), { plain: true }); }
+function buildKioskPeak() { return kiosk(peak(true), "coverShop"); }
+function buildKioskNook() { return kiosk(peak(false)); }
 
 // Where your people are held: a PRISON BLOCK (playtest 5 — the anchors get
 // architecture). Perimeter walls, corner watchtowers, a barred gate, and the
@@ -570,6 +655,8 @@ function buildFieldHq() {
   g.add(place(box(1.10, 0.10, 1.10, C.plinth), 0, 0.05, 0));
   g.add(place(cone(0.72, 0.52, 8, C.canvas), 0, 0.36, 0));
   g.add(place(tilt(box(0.26, 0.30, 0.03, C.visor), -0.62), 0, 0.22, 0.52));  // entrance flap
+  // A clear sheet in the canvas on two sides. Painted and not lit, so that it goes into the one mesh of the tent.
+  for (const way of [0, 1]) { const a = Math.PI * (0.375 + way), pane = picture(PANE.wide * 0.6, 0.2, (p) => ROOMS.tent.wide(p, roomOf("tent"))); pane.rotation.set(-Math.atan2(0.72 * Math.cos(Math.PI / 8), 0.52), a, 0, "YXZ"); g.add(place(pane, Math.sin(a) * 0.525, 0.225, Math.cos(a) * 0.525)); }
   g.add(place(cyl(0.035, 0.035, 0.90, 6, C.post), 0.42, 0.55, 0.42));
   g.add(place(tintable(box(0.34, 0.20, 0.03, "#ffffff", "firmPanel")), 0.60, 0.88, 0.42));
   // Comms mast: an HQ is a place that TALKS to somewhere.

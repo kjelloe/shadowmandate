@@ -97,6 +97,13 @@
    "legs": { "deep": 0.7, "high": 1.9, "top": 0.9, "foot": 1.2, "behind": 0.9 }
   }
  },
+ "note_panes": "The rooms behind the panes of the premises (asset_factory.js, S15): pictures, seen from the street, that shine a little whatever the hour is; the tent's is painted canvas light. Dimmer than body.indoors behind the door, and no colour near a mark (test/panes.test.js).",
+ "panes": { "rooms": {
+  "informant": { "wall": "#54473A", "side": "#41362C", "floor": "#30291F", "board": "#6E5C40", "paper": "#A4A892", "cabinet": "#4C5444", "chair": "#1E2228", "desk": "#5A4228", "lamp": "#F0DCA8", "blind": "#6A675A", "shine": "#77787A" },
+  "market": { "wall": "#3E4852", "side": "#333C46", "floor": "#272C32", "shelf": "#69717A", "goods": ["#7A7048", "#4A5470", "#74787C", "#564C62", "#505E40"], "counter": "#5E5040", "top": "#94866C", "soles": "#20242A", "harness": "#A49A74", "jammer": "#2A3442", "lamp": "#E8E6D8", "shine": "#7C868E" },
+  "coverShop": { "wall": "#574856", "side": "#463A46", "floor": "#302830", "shelf": "#7A6A58", "rail": "#A2A8B0", "coats": ["#6A5E44", "#3A4660", "#58344A", "#74746E", "#2E2C34"], "wigs": ["#1E1A1C", "#9A8448", "#8E9096"], "frame": "#6A5A48", "mirror": "#8EA2B2", "lamp": "#F0DCA8", "shine": "#807A84" },
+  "tent": { "floor": "#4A4A42", "table": "#6E5E44", "map": "#A0A690", "lamp": "#F4E6BC", "stool": "#262C34" }
+ } },
  "note_firms": "S15 palettes. Firm identity is carried by COLOUR AND SYMBOL together — colour alone fails for a colourblind player, which is the same reason the 7a silhouette pass exists.",
  "firms": [
   {
@@ -400,15 +407,15 @@
     "kinds": {
       "office": { "face": "#444A56", "glass": "#2A3A4C", "sign": "#B8CEF0" },
       "bank": { "face": "#5A5648", "column": "#8A8470", "door": "#4A3A28", "trim": "#7A6C4C", "step": "#6E6A5C", "sign": "#E8E8A4" },
-      "archive": { "face": "#504A40", "door": "#3A2C22", "trim": "#6E6450", "sign": "#C8C2AA" },
+      "archive": { "face": "#504A40", "door": "#3A2C22", "trim": "#6E6450", "drawer": "#7C6646", "card": "#C4BA9C", "sign": "#C8C2AA" },
       "shop": { "face": "#46505C", "stripe": "#3E5C94", "shutter": "#6A707A", "sign": "#6060FF" },
       "store": { "face": "#5A4C58", "trim": "#8A7C74", "glass": "#2C2838", "sign": "#FF6FB4" },
       "restaurant": { "face": "#4E3428", "door": "#5E2C2C", "trim": "#7A5A3C", "cloth": "#7A2E40", "cloth4": "#A08C74", "glass": "#3A2E28", "paperLight": "#F2E2B2", "sign": "#F2E2B2" },
-      "club": { "face": "#201A2C", "door": "#120E1A", "trim": "#5A3A6A", "sign": "#FF3FA4" },
+      "club": { "face": "#2E2440", "door": "#1C1426", "trim": "#6A4A7C", "rib": "#A08CC0", "pad": "#3C2036", "sign": "#FF3FA4" },
       "laboratory": { "face": "#6A7470", "door": "#8C9896", "trim": "#4A5654", "stripe": "#6E9050", "sign": "#7FCB3E" },
       "clinic": { "face": "#7C8484", "trim": "#5E6A6A", "stripe": "#4C7C74", "frosted": "#8CA0A4", "glass": "#4A5C64", "step": "#6A6C6A", "sign": "#B8CEF0" },
-      "studio": { "face": "#2C2E38", "door": "#4A4654", "trim": "#6E6878", "lampOff": "#4A2A34", "sign": "#8A8AFF" },
-      "serverhall": { "face": "#343C4A", "shutter": "#5A6880", "door": "#222A36", "trim": "#4A566A", "sign": "#B8CEF0" },
+      "studio": { "face": "#2C2E38", "door": "#4A4654", "trim": "#6E6878", "lampOff": "#4A2A34", "chalk": "#C6C4BE", "reel": "#8E8C96", "sign": "#8A8AFF" },
+      "serverhall": { "face": "#343C4A", "shutter": "#5A6880", "door": "#222A36", "trim": "#4A566A", "fan": "#66768E", "cable": "#7086A8", "sign": "#B8CEF0" },
       "control": { "face": "#46503E", "trim": "#6A7458", "cabinet": "#58604C", "door": "#2C3426", "sign": "#E8E8A4" },
       "power": { "face": "#4E443C", "door": "#4C6054", "trim": "#6A5E50", "pipe": "#8A6248", "insulator": "#7C5C50", "hazard": "#A09840", "sign": "#E8E8A4" },
       "metro": { "face": "#6A685E", "gate": "#8C8A80", "trim": "#7C7A6C", "step": "#7C7A72", "sign": "#B8CEF0" },
