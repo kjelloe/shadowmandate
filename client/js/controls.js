@@ -110,11 +110,12 @@ export function createAlarmWatch() {
   return (view) => {
     if (view.worldSeed !== city) { told.clear(); city = view.worldSeed; }
     const mine = new Set((view.active ?? []).flatMap((c) => [c.siteId, c.siteIdB])), out = [];
-    for (const { id, alarmStage: stage } of view.sites ?? []) {
+    for (const site of view.sites ?? []) {
+      const { id, alarmStage: stage } = site;
       const was = told.get(id);
       if (!stage) { if (was && view.tick - was.tick > FORGET_TICKS) told.delete(id); continue; }
-      if (!was) out.push({ key: mine.has(id) ? "toast.alarmOnJob" : "toast.alarmRaised", alarm: true });
-      else if (stage > was.stage) out.push({ key: "toast.alarmEscalated", alarm: true });
+      if (!was) out.push({ key: mine.has(id) ? "toast.alarmOnJob" : "toast.alarmRaised", site, alarm: true });
+      else if (stage > was.stage) out.push({ key: "toast.alarmEscalated", site, alarm: true });
       told.set(id, { stage, tick: view.tick });
     }
     return out;

@@ -43,7 +43,8 @@ the firepower data tree correctly.
 - `client/i18n/en.json`, `client/i18n/no.json` — key-identical, enforced by
   test (missing key in one locale = red suite).
 - Key namespaces: `ui.*`, `dialog.*` (S09), `contract.*`, `debrief.*`,
-  `splash.*`. Dialogue/data files reference keys, never literals.
+  `splash.*`, `site.*` (the seventeen places a site can be, as in the middle of a sentence: small letters, the page makes the first one large) and
+  `in.*` (a district with its preposition) (IN-4). Dialogue/data files reference keys, never literals.
 - D8 guard: suite greps all catalogs, data, client, engine for `syndicat`
   (case-insensitive) — zero hits allowed outside `specs/` history docs.
 

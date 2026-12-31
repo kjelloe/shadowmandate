@@ -4,7 +4,7 @@ Drop-in/drop-out covert-ops game. Sibling of Fireline Command
 (`~/GIT/firepower` — the fork source, never modified from here).
 
 **Status (2026-12-30): M0–M6 and M8 complete, M7 done but for the deploy (7e) and native GPU perf (7f),
-which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1790 green, era
+which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1797 green, era
 `sm-era-20`**, plus four browser gates (`smoke`, `ui`, `mobile`, `gallery`). **What is next, in which order,
 and what a public server still needs: `specs/10`, section 14 (the plan) and 12.3 (the deploy).** What was built when, and why: `dev-log.md`;
 which ruling is which: `specs/01` (D1–D103).

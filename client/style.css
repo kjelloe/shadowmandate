@@ -247,7 +247,8 @@ button.refused { border-color: var(--burn); box-shadow: 0 0 0 1px var(--burn); a
   border-bottom: 2px solid var(--slate); box-shadow: var(--rim); transition: border-color .3s; }
 #mission-kind { font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 #mission-stage { color: var(--dim); font-size: .85rem; }
-#objective { color: var(--teal); font-size: .78rem; white-space: nowrap; }
+/* The place at its end gives way, never a third row. */
+#objective { color: var(--teal); font-size: .78rem; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #mission-banner.good { border-color: var(--teal); }
 #mission-banner.good #mission-kind { color: var(--teal); }
 #mission-banner.bad { border-color: var(--alarm); }
@@ -442,9 +443,9 @@ button.refused { border-color: var(--burn); box-shadow: 0 0 0 1px var(--burn); a
   #notices { width: calc(100% + .9rem); max-width: none; flex-flow: row wrap; align-content: flex-start; gap: var(--step); }
   #notices .pill { padding: .16rem .3rem; }
   #offline { font-size: .69rem; padding: .3rem .5rem; }
-  #mission-banner { flex-wrap: wrap; line-height: 1.15; padding: .1rem .5rem; gap: 0 .5rem; }
-  #mission-stage { flex: 1 0 100%; order: 1; text-align: center; }
-  #mission-kind { font-size: .72rem; letter-spacing: .02em; } #objective { font-size: .69rem; }
+  #mission-banner { align-self: start; display: grid; grid-template-columns: auto minmax(0, auto); line-height: 1.15; padding: .1rem .25rem; margin: 0 min(0px, var(--safe-l) - .3rem); gap: 0 .35rem; }
+  #mission-stage { grid-column: 1 / -1; grid-row: 2; text-align: center; }
+  #mission-kind { font-size: .72rem; letter-spacing: 0; } #objective { font-size: .69rem; letter-spacing: -.02em; }
   #hud-right > button, #evac button { font-size: .69rem; }
   #actions button { font-size: .69rem; padding: 0 .1rem; }      /* two in a row, whatever they say */
   #evac { padding: .3rem; gap: .2rem; } #evac h2, #standoff h2, #down h2 { display: none; }
@@ -465,9 +466,9 @@ button.refused { border-color: var(--burn); box-shadow: 0 0 0 1px var(--burn); a
 @media (orientation: portrait) {
   #hud-top { grid-template-columns: auto 1fr; }
   #hud-money { grid-column: 2; }
-  #mission-banner { grid-column: 1 / -1; grid-row: 2; flex-wrap: wrap; }
   /* The job and where it is, then what to do: two rows, whatever it is. */
-  #mission-stage { flex: 1 0 100%; order: 1; text-align: center; }
+  #mission-banner { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: auto minmax(0, auto); }
+  #mission-stage { grid-column: 1 / -1; grid-row: 2; text-align: center; }
 }
 @media (max-width: 600px) {
   :root { --tracking: 0; --top: 4.7rem; --radar: 116px; --step: .25rem; }
@@ -538,6 +539,9 @@ button.refused { border-color: var(--burn); box-shadow: 0 0 0 1px var(--burn); a
 .city-rows .swatch.triangle { border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .city-rows .swatch.line { height: 3px; border-radius: 0; }
 .city-rows .swatch.dashes { height: 0; background: none; border-top: 3px dashed; border-radius: 0; }
+/* Cover in a compound, from above: the painted edge, and two pieces of furniture with the way between them free. */
+.city-rows .swatch.cover { width: 26px; height: 20px; border-radius: 0; border: 2px solid var(--edge);
+  background: linear-gradient(var(--thing), var(--thing)) 3px 50% / 6px 10px no-repeat, linear-gradient(var(--thing), var(--thing)) calc(100% - 3px) 50% / 6px 10px no-repeat, var(--floor); }
 #city-pane-legend h3 { margin: .9rem 0 .3rem; }
 #city-pane-legend h3:first-child { margin-top: 0; }
 .city-rows { list-style: none; margin: 0; padding: 0; font-size: .82rem; }

@@ -15,7 +15,7 @@ import {
   journalLine, gameClock, evacAvailable,
   CITY_TABS, firmPanel, sortiePanel, cityPanel, firmsPanel,
   kitPanel, placesPanel, districtsPanel, historyPanel,
-  legendRows, LEGEND_STANCES,
+  legendRows, LEGEND_STANCES, LEGEND_COVER,
   cuttableJunction, liftableGuard, dropshipFlight, MAX_PINS,
   beginMission, areaView, areaActions, handsLine, captureSituation, pixelLookOn,
   HEAT_CLASS as HEAT_CLASSES,
@@ -35,7 +35,7 @@ import { createWheel } from "./zoom.js";
 import { createToasts, placeFor, freePlace, PLACES } from "./toasts.js";
 import { SHORTCUTS, PRINTED, shortcutFor, isTaken, tabAfter, rowAfter } from "./keys.js";
 import { createKeyMark, openIn, targetAfter } from "./keymark.js";
-import { whereIs, placeText, wayText, offerPlaces, secondsFor, timeText } from "./places.js";
+import { whereIs, placeText, wayText, offerPlaces, siteName, jobPlace, secondsFor, timeText } from "./places.js";
 import { STEPS, STEP_ORDER, createSteps } from "./steps.js";
 import { createKeyHints } from "./keyhints.js";
 import { paneShade, pictureShift, arrowPlace, createWayInWords } from "./panes.js";
@@ -594,7 +594,7 @@ function paint(s, events) {
   printHints();
   if (!canMark()) clearMark();
   else if (chosen && !renderer.targets().some((x) => x.at === chosen)) choose(null);
-  for (const toast of [...toastsFor(events, s.firmId, new Set(view.agents.map((a) => a.id))), ...alarmNews(view)]) addToast(t(toast.key, ...(toast.args ?? [])), toast.alarm);
+  for (const toast of [...toastsFor(events, s.firmId, new Set(view.agents.map((a) => a.id))), ...alarmNews(view).map((n) => ({ ...n, args: [siteName(view, session.districtMap, n.site, t)] }))]) addToast(t(toast.key, ...(toast.args ?? [])), toast.alarm);
 }
 const alarmNews = createAlarmWatch();
 
@@ -945,6 +945,16 @@ function cityRow(labelKey, value, ...args) {
 // The legend is static for the whole session — built once, then only shown and
 // hidden like the board pane.
 let legendBuilt = false;
+// A picture and no dot: a painted edge, and furniture inside it, in the colours that the places have.
+function coverRow() {
+  const li = document.createElement("li"), left = document.createElement("div"), picture = document.createElement("span"), label = document.createElement("span"), { common } = art().tokens.areaPalette.interiors;
+  picture.className = `swatch ${LEGEND_COVER.shape}`;
+  ["--edge", "--thing", "--floor"].forEach((name, i) => picture.style.setProperty(name, common[LEGEND_COVER.colours[i]]));
+  label.textContent = t(LEGEND_COVER.labelKey);
+  left.append(picture, label);
+  li.appendChild(left);
+  return li;
+}
 function buildLegend() {
   if (legendBuilt) return;
   legendBuilt = true;
@@ -970,6 +980,7 @@ function buildLegend() {
       li.appendChild(left);
       list.appendChild(li);
     }
+    if (group.groupKey === LEGEND_COVER.group) list.appendChild(coverRow());
     host.append(h, list);
   }
   const h = document.createElement("h3");
@@ -1321,9 +1332,8 @@ function renderActive(view) {
   const first = jobAtHand(view);
   const target = objectiveFor(view, first);
   // While he has his hands on somebody, and once he lies there, the way to a job is not what counts.
-  if (!first || !target || handsLine(view) || !onHisFeet(view) || areaView(view)) { el.hidden = true; return; }
-  el.hidden = false;
-  const where = placeOf(view, target.cellX, target.cellY), place = arrowTo && wayInWords ? wayText(where, t) : placeText(where, t);
+  const place = !first || !target || handsLine(view) || !onHisFeet(view) ? "" : arrowTo && wayInWords ? wayText(placeOf(view, target.cellX, target.cellY), t) : jobPlace(view, session.districtMap, first, art().tokens.walk, t, narrow.matches);
+  el.hidden = !place;
   if (el.textContent !== place) el.textContent = place;
 }
 

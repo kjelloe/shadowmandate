@@ -158,21 +158,27 @@ async function oneScreen(vp, tools) {
     },
   };
   const inNorwegian = { mission: () => banner(), drawn: () => advice() };
-  // The longest line there can be at the top, for every kind of job, in this language.
+  // The longest line there can be at the top: every kind of job at every stage, at every place in every district, in this language.
   const banner = async () => {
     const wrong = await page.evaluate(async (no) => {
-      const t = await (await fetch(`i18n/${no ? "no" : "en"}.json`)).json(), q = (id) => document.getElementById(id), was = ["mission-kind", "mission-stage"].map((id) => [id, q(id).textContent]), out = [];
-      const kinds = Object.keys(t).filter((k) => k.startsWith("contract.")), stages = [...Object.keys(t).filter((k) => /^stage\.(travel|work|return|handsFull|deadlock)$/.test(k)), "banner.goBegin", "banner.pressBegin", "banner.fetch", "banner.getOut", "banner.hold"];
-      for (const k of kinds) for (const s of stages) {
-        q("mission-kind").textContent = t[k]; q("mission-stage").textContent = `${t[s].replace("{0}", "2:59")} (+1)`;
-        const low = q("mission-banner").getBoundingClientRect().bottom, next = Math.min(q("stance").getBoundingClientRect().top, q("camera").getBoundingClientRect().top), r = q("mission-banner").getBoundingClientRect();
+      const t = await (await fetch(`i18n/${no ? "no" : "en"}.json`)).json(), q = (id) => document.getElementById(id), was = ["mission-kind", "mission-stage", "objective"].map((id) => [id, q(id).textContent, q(id).hidden]), out = [];
+      const all = (start) => Object.keys(t).filter((k) => k.startsWith(start)).map((k) => t[k]), wide = (list) => [...list].sort((a, b) => b.length - a.length)[0], fill = (s, ...args) => s.replace(/\{(\d)\}/g, (_, i) => args[i]);
+      const kinds = all("contract."), fetched = t["contract.recovery"], stages = [...["travel", "work", "return", "handsFull", "deadlock"].map((k) => t[`stage.${k}`]), ...["goBegin", "pressBegin", "fetch", "getOut", "hold"].map((k) => t[`banner.${k}`])].map((s) => `${fill(s, "2:59")} (+1)`);
+      const names = all("site.").flatMap((site) => all("in.").map((at) => `${site} ${at}`)), home = all("trait.").flatMap((name) => [fill(t["place.at"], name, fill(t["time.minutes"], "1\u00bd")), fill(t["place.here"], name)]);
+      const look = (kind, stage, place) => {
+        q("mission-kind").textContent = kind; q("mission-stage").textContent = stage; q("objective").textContent = place; q("objective").hidden = false;
+        const r = q("mission-banner").getBoundingClientRect(), next = Math.min(q("stance").getBoundingClientRect().top, q("camera").getBoundingClientRect().top);
         const beside = [q("hud-state"), q("hud-money")].some((x) => { const b = x.getBoundingClientRect(); return b.right > r.left && b.left < r.right && b.bottom > r.top && b.top < r.bottom; });
-        if (low > next || beside) out.push(`${t[k]} ${t[s]}`);
-      }
-      for (const [id, text] of was) q(id).textContent = text;
-      return out;
+        const cut = [...q("mission-banner").children].some((el) => { const b = el.getBoundingClientRect(); return b.left < r.left || b.right > r.right || b.bottom > r.bottom + 1 || el.scrollWidth > el.clientWidth + 1; });
+        if (r.bottom > next || beside || cut || r.left < 0 || r.right > innerWidth) out.push(`${kind} | ${stage} | ${place}${r.bottom > next ? ", too high" : ""}${beside ? ", over its neighbours" : ""}${cut ? ", cut" : ""}`);
+      };
+      // A man who is owed is at no site; whoever goes home with the goods is told the district of his HQ.
+      for (const name of names) look(wide(kinds.filter((k) => k !== fetched)), wide(stages), name);
+      for (const kind of kinds) for (const stage of stages) for (const place of kind === fetched ? home : [wide(names), wide(home)]) look(kind, stage, place);
+      for (const [id, text, hidden] of was) { q(id).textContent = text; q(id).hidden = hidden; }
+      return { asked: names.length, out };
     }, !inEnglish);
-    check("the line at the top has room for every job at every stage", !wrong.length, wrong.join("; "));
+    check("the line at the top has room for every job at every stage, at each of the seventeen places in each district", wrong.asked === 17 * 6 && !wrong.out.length, `${wrong.asked} names; ${wrong.out.length}: ${wrong.out.slice(0, 6).join("; ")}`);
   };
   const arrowGone = async () => check("and no arrow sends him anywhere", await page.evaluate(() => !document.getElementById("objective-arrow").checkVisibility() && !document.getElementById("objective").checkVisibility()));
   // With a target in every place he may stand in: the advice lies on none, or waits.
@@ -234,26 +240,39 @@ async function oneScreen(vp, tools) {
   // Two fingers on something to read enlarge the page; then the picture lets them get back.
   const enlarge = async () => {
     const scale = () => page.evaluate(() => visualViewport.scale);
-    // Two real fingers at a place of the screen that shows `selector`, moved apart or together.
+    const send = (type, touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+    // Two real fingers at a place of the screen that shows `selector`, moved apart or together. Where the enlarged page lies is up to the browser
+    // and to how busy the machine is: it may show nothing but the pane. Then he does what anybody does, and pulls it along with one finger.
+    const room = (selector, from) => page.evaluate(([q, from]) => {
+      const v = visualViewport, el = document.querySelector(q), free = (x, y) => el.contains(document.elementFromPoint(v.offsetLeft + x / v.scale, v.offsetTop + y / v.scale));
+      for (let y = 40; y < innerHeight - 20; y += 12) for (let x = from + 2; x < innerWidth - from; x += 12) if ([-from, from].every((d) => free(x + d, y))) return { x, y };
+      return null;
+    }, [selector, from]);
+    const pull = async (dx, dy) => {
+      const from = { x: vp.width / 2 - dx / 2, y: vp.height / 2 - dy / 2, id: 1 };
+      await send("touchStart", [from]);
+      for (let i = 1; i <= 12; i++) await send("touchMove", [{ ...from, x: from.x + (dx * i) / 12, y: from.y + (dy * i) / 12 }]);
+      await send("touchEnd", []);
+      await standsStill(page, { forMs: 120 });
+    };
     const pinch = async (selector, from, to) => {
-      const at = await page.evaluate(([q, from]) => {
-        const v = visualViewport, el = document.querySelector(q), free = (x, y) => el.contains(document.elementFromPoint(v.offsetLeft + x / v.scale, v.offsetTop + y / v.scale));
-        for (let y = 40; y < innerHeight - 20; y += 12) for (let x = from + 2; x < innerWidth - from; x += 12) if ([-from, from].every((d) => free(x + d, y))) return { x, y };
-        return null;
-      }, [selector, from]);
-      if (!at) return NaN;
-      const both = (d) => [{ x: at.x - d, y: at.y, id: 1 }, { x: at.x + d, y: at.y, id: 2 }], touch = (type, touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
-      await touch("touchStart", both(from));
-      for (let i = 1; i <= 12; i++) await touch("touchMove", both(from + ((to - from) * i) / 12));
-      await touch("touchEnd", []);
+      let at = await room(selector, from);
+      for (let i = 0; i < 16 && !at && await scale() > 1.01; i++) { await pull(...[[vp.width * 0.8, 0], [0, vp.height * 0.7]][i % 4 === 3 ? 1 : 0]); at = await room(selector, from); }
+      if (!at) return null;
+      const both = (d) => [{ x: at.x - d, y: at.y, id: 1 }, { x: at.x + d, y: at.y, id: 2 }];
+      await send("touchStart", both(from));
+      for (let i = 1; i <= 12; i++) await send("touchMove", both(from + ((to - from) * i) / 12));
+      await send("touchEnd", []);
       await standsStill(page, { forMs: 120 });
       return scale();
     };
     const before = await scale(), near = await pinch("#city-body", 45, 130), touch = await page.evaluate(() => getComputedStyle(document.getElementById("view")).touchAction);
     let back = near;
-    for (let i = 0; i < 4 && back > 1.01; i++) back = await pinch("#view", 100, 20);
-    check("the page can be enlarged with two fingers, and made small again, from the picture too", before === 1 && near > 1.3 && /pinch-zoom|manipulation/.test(touch) && Math.abs(back - 1) < 0.02
+    for (let i = 0; i < 4 && back !== null && back > 1.01; i++) back = await pinch("#view", 100, 20);
+    check("the page can be enlarged with two fingers, and made small again, from the picture too", before === 1 && near > 1.3 && /pinch-zoom|manipulation/.test(touch) && back !== null && Math.abs(back - 1) < 0.02
       && await page.evaluate(() => getComputedStyle(document.getElementById("view")).touchAction) === "none", JSON.stringify({ before, near, touch, back }));
+    // Whatever came of it, the rest of the walk is on a page of its own size.
+    if (await scale() > 1.01) await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
   };
   const done = await walkThrough(page, proc, url, async (name, { show, tab } = {}) => {
     visited.add(name);

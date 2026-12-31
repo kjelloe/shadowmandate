@@ -5,7 +5,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { STEPS } from "../client/js/steps.js";
-import { CITY_TABS, LEGEND_GROUPS, LEGEND_STANCES, buildingRole } from "../client/js/models.js";
+import { CITY_TABS, LEGEND_GROUPS, LEGEND_STANCES, TRAIT_KEYS, buildingRole } from "../client/js/models.js";
+import { PLACES } from "../client/js/interior.js";
 import { itemCatalog } from "../engine/combat.js";
 import { RULES } from "./helpers.js";
 import { json } from "./feel_scene.js";
@@ -23,6 +24,8 @@ const PUT_TOGETHER = [
   ["`legend.mark.${", LEGEND_GROUPS.flatMap((g) => g.marks).map((m) => `legend.mark.${m}`)],
   ["`legend.stance.${", LEGEND_STANCES.map((s) => s.noteKey)],
   ["`places.${", [0, 1, 2, 3].map((k) => `places.${buildingRole(k)}`)],
+  ["`site.${", [...new Set(PLACES.flatMap((row) => Object.values(row).flat()))].map((k) => `site.${k}`)],
+  ["`in.${", TRAIT_KEYS.map((k) => `in.${k}`)],
   ["`item.${", itemCatalog(RULES.combat).map((i) => `item.${i.key}`)],
   ["`aim.${", ["out_of_range", "no_line_of_fire", "street_attacks_off", "target_protected", "blocked"].map((r) => `aim.${r}`)],
   ["`population.${", ["empty", "few", "busy", "full"].map((b) => `population.${b}`)],

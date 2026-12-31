@@ -735,8 +735,26 @@ are printed, at 844x390 and 640x360 nearly none are, in both languages (`npm run
 
 Under every offer: district, walking time as he walks now, direction from him, and where it leads on to (a courier's second
 place). Two that read the same get "(1 of 2 there)": two jobs of one kind at one place differ in nothing else. The place is `goalX`,
-`goalY` of the offer; the page looks nothing up. Running jobs have their place too. Only the text of these lines changes
+`goalY` of the offer. Running jobs have their place too. Only the text of these lines changes
 as he walks; the rows stay. Not on the splash: he is nowhere yet.
+
+## A site is called by its place (IN-4, 2026-12-31; D101/Q211)
+
+"Nightclub in Commercial, 45 s walk south" and not "Commercial, 45 s walk south". The seventeen names are `site.*`, the districts after them `in.*`, because Norwegian has another word there
+("i handelsstrøket"). **Which place it is, only `kitsOf` (`interior.js`) says**: what is written, what stands on the street and what stands inside are the same, always, also when a place is
+built that borrowed another one's furniture until then. The page has every site and every trait from the welcome, so the name tells nobody anything new.
+
+| Where | What |
+|---|---|
+| Board, running jobs | Place and district, walk, direction; the second place of a courier by its name too |
+| Line at the top | Place, district and walk. In a small window (480 high or 600 wide at most) without the walk, which stands at the arrow. Inside a compound: the place |
+| When the arrow has no room | Time and direction, as before (CF-12) |
+| Alarm at a site he can see | "Alarm near you: nightclub in Commercial" |
+| HQ, a man in custody | The district: no site, no name |
+
+- **Two rows at the top, never three.** In a low window the job and the place share the first and the place gives way at its end. `npm run mobile` writes every kind of job, every stage and all 102 names into it, in both languages.
+- **The legend says what the furniture in a compound is for**: a painted edge on the floor, with a thing in it (`LEGEND_COVER`). The engine sees him there from a shorter distance only, and nothing on the page had said so.
+- Guarded by `test/site_words.test.js`.
 
 ## Advice (CF-11)
 
@@ -816,6 +834,8 @@ standoff, weapon in the hand, down, custody.
   visited: a state renamed on one side used to take its checks along in silence (207 became 204). A new state means a new number, on purpose.
 - **What fails names its walk and hides nothing**: a walk that breaks keeps what it found and the others go on; one that hangs is given up after 15
   minutes; one that made no check has failed.
+- **Two fingers, in the gate**: where the enlarged page lies when the fingers leave it depends on how busy the machine is, and at five times its size it can show the pane and nothing else. Then the check pulls it along with one finger until the picture is under both, as
+  anybody does (IN-4). A page that does not get small again still fails, and the walk goes on at its own size.
 - Scenes that only the page's gates need are in `tools/stage_door.mjs`, which brings `tools/stage.mjs` with it.
 - **No picture is painted where only the layout is asked** (`withoutPictures`): the scene is built, moved and measured, WebGL's drawing calls do nothing,
   25 frames a second at most. `DRAW=1` paints all the same. `smoke`, `gallery`, the look set and the probes always paint.

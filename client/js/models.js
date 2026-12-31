@@ -1164,6 +1164,10 @@ export const LEGEND_EXCLUDED = {
   hoverCar: "ambient traffic — decoration that reacts to nothing",
 };
 
+// What is no mark and has to be told all the same: in a compound the painted edge on the floor says that the furniture inside it is
+// cover (interior.js). `colours`: of the common ones of all places, edge, furniture and floor of its picture.
+export const LEGEND_COVER = { group: "legend.group.threat", shape: "cover", labelKey: "legend.cover", colours: ["trim", "chairLeg", "floor_room"] };
+
 // How a mark is drawn, for its swatch: several share a colour and differ by shape only.
 // Anything not named here is a filled dot.
 const LEGEND_SHAPES = {

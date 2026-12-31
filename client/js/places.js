@@ -3,6 +3,7 @@
 // it takes him to walk there as he walks now (CF-10). The rules give a cell no size in metres.
 
 import { ownAgent, districtUnder, TRAIT_KEYS } from "./models.js";
+import { kitsOf } from "./interior.js";
 
 const WINDS = ["east", "southeast", "south", "southwest", "west", "northwest", "north", "northeast"];
 const cellOf = (v) => Math.floor(v / 256);
@@ -12,6 +13,17 @@ function traitAt(view, map, x, y) {
   const trait = map?.owner ? map.traits[map.owner[y * view.size + x]] : districtUnder(view, x, y)?.trait;
   return TRAIT_KEYS[trait] ?? null;
 }
+
+// Which place each site is, by its number: what stands inside it, and no list beside that one (interior.js). Nothing
+// before the page has its map, because the district decides.
+export const siteKinds = (view, map) => (map?.traits ? kitsOf(view.sites ?? [], map.traits) : new Map());
+const named = (kind, traitKey, t) => `${t(`site.${kind}`)} ${t(`in.${traitKey}`)}`;
+// "nightclub in Commercial", for the middle of a sentence.
+export function siteName(view, map, site, t) {
+  const kind = siteKinds(view, map).get(site.id), traitKey = traitAt(view, map, site.cellX, site.cellY);
+  return kind && traitKey ? named(kind, traitKey, t) : t(traitKey ?? "place.city");
+}
+const atStart = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
 const MOVE = 1;
 const afoot = (him) => him && (him.state === 1 || him.state === 4);
@@ -34,8 +46,10 @@ export function whereIs(view, map, cellX, cellY, walk) {
   const him = ownAgent(view), walks = afoot(him);
   const from = walks ? { x: cellOf(him.x), y: cellOf(him.y) } : view.hq && { x: view.hq.cellX, y: view.hq.cellY };
   const dx = from ? cellX - from.x : 0, dy = from ? cellY - from.y : 0, cells = Math.abs(dx) + Math.abs(dy);
+  const site = (view.sites ?? []).find((s) => s.cellX === cellX && s.cellY === cellY);
   return {
     traitKey: traitAt(view, map, cellX, cellY),
+    kind: (site && siteKinds(view, map).get(site.id)) ?? null,
     seconds: from ? secondsFor(view, cells, walk) : null,
     // As on the radar, where north is up.
     windKey: `wind.${WINDS[(Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8]}`,
@@ -47,8 +61,8 @@ export function whereIs(view, map, cellX, cellY, walk) {
 // where (`goalX`, `goalY`).
 export function offerPlaces(view, offers, map, walk, t) {
   const rows = offers.filter((c) => c.goalX >= 0).map((c) => {
-    const text = placeText(whereIs(view, map, c.goalX, c.goalY, walk), t, true), next = (view.sites ?? []).find((s) => s.id === c.siteIdB);
-    return { id: c.id, kind: c.kind, text: next ? t("board.then", text, t(traitAt(view, map, next.cellX, next.cellY) ?? "place.city")) : text };
+    const text = atStart(placeText(whereIs(view, map, c.goalX, c.goalY, walk), t, true)), next = (view.sites ?? []).find((s) => s.id === c.siteIdB);
+    return { id: c.id, kind: c.kind, text: next ? t("board.then", text, siteName(view, map, next, t)) : text };
   });
   return new Map(rows.map((r) => {
     const alike = rows.filter((x) => x.kind === r.kind && x.text === r.text);
@@ -62,8 +76,17 @@ export const wayText = ({ seconds, windKey }, t) => t("place.way", timeText(seco
 
 // `toward`: with the direction, for a place that nothing else on the screen points at.
 export function placeText(where, t, toward = false) {
-  const { traitKey, seconds, windKey } = where, name = traitKey ? t(traitKey) : t("place.city");
+  const { traitKey, kind, seconds, windKey } = where, name = kind && traitKey ? named(kind, traitKey, t) : t(traitKey ?? "place.city");
   if (seconds === null) return name;
   if (seconds === 0) return t("place.here", name);
   return toward ? t("place.toward", name, timeText(seconds, t), t(windKey)) : t("place.at", name, timeText(seconds, t));
+}
+
+// Where the job at hand wants him, for the line at the top: the place and the walk to it. Inside a compound the place alone, and in a
+// small window (`brief`) too: the arrow says how far it is.
+export function jobPlace(view, map, job, walk, t, brief = false) {
+  const site = (view.sites ?? []).find((s) => s.id === job.siteId);
+  if (ownAgent(view)?.insideAreaId >= 0) return site ? siteName(view, map, site, t) : "";
+  const where = whereIs(view, map, job.goalX, job.goalY, walk);
+  return placeText(brief && where.kind ? { ...where, seconds: null } : where, t);
 }

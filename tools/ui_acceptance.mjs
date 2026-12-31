@@ -703,8 +703,11 @@ async function jobsAndTabs(tools) {
   check("accepting a contract reveals the objective", !objective.hidden && objective.text.length > 0,
     JSON.stringify(objective));
 
-  check("how far it is, is said as a time to walk", /, \d+(½)? (s|min) walk$|right here$/.test(objective.text), objective.text);
   await evalT(() => { document.querySelector("#cityinfo .close").click(); }, undefined, "close City Info");
+  // In a window as small as this one the line has room for the place only: the time to walk is on the arrow, if the place is out of sight.
+  const told = await until(() => evalT(() => { const arrow = document.getElementById("objective-arrow"); return { line: document.getElementById("objective").textContent.trim(), arrow: arrow.hidden ? null : document.getElementById("objective-distance").textContent.trim() }; }), (x) => x.arrow);
+  check("the line at the top says which place the job is at", /^([a-zA-Z][\w ]+ in (the )?)?[A-Z]\w+(, .+)?$/.test(told.line), JSON.stringify(told));
+  check("how far it is, is said as a time to walk", /\d+½? (s|min)/.test(told.arrow ?? told.line), JSON.stringify(told));
   const round = await roundTheArrow(page);
   check("the arrow to it lies on nothing, whichever way it points", round.shown >= 36 && !round.out.length, JSON.stringify(round));
 
@@ -891,7 +894,7 @@ async function downAndBack(tools) {
   // --- a job has a place (CF-11) ---------------------------------------------
   await evalT(() => document.getElementById("city-btn").click(), undefined, "open the board");
   const where = await until(() => evalT(() => [...document.querySelectorAll("#board-list li:not(.locked)")].map((li) => li.querySelector(".job-place")?.textContent ?? ""), undefined, "read where they are"), (x) => x.length >= 5 && x.every(Boolean));
-  check("every offer says its district, the walk and the direction", where.length >= 5 && where.every((s) => /^\w+, (\d+½? (s|min) walk (north|south|east|west)|right here)/.test(s)), JSON.stringify(where));
+  check("every offer says its place, the walk and the direction", where.some((s) => / in /.test(s)) && where.length >= 5 && where.every((s) => /^([A-Z][\w ]+ in (the )?[A-Z]\w+|[A-Z]\w+), (\d+½? (s|min) walk (north|south|east|west)|right here)/.test(s)), JSON.stringify(where));
   const offered = await evalT(() => [...document.querySelectorAll("#board-list li:not(.locked)")].map((li) => li.querySelector("span").textContent), undefined, "read the offers");
   check("and no two of them read the same", new Set(offered).size === offered.length, JSON.stringify(offered));
   await evalT(() => document.querySelector("#cityinfo .close").click(), undefined, "close the board");
