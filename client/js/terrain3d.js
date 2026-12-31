@@ -11,6 +11,7 @@
 // movement, and nothing here may suggest that it does.
 
 import * as THREE from "three";
+import { layOut, storeysOf, towerPieces, wallsOf, cellsUnder } from "./houses.js";
 
 // Tile ids: 0 open, 1 street, 2 alley, 3 plaza, 4 block, 5 entrance,
 // 6 transit, 7 checkpoint, 8 yard, 9 rough, 10 water.
@@ -245,7 +246,15 @@ export const DARK_UV = 0.5 / WIN_TEX;
 // here a blind half down, there somebody standing at it.
 const UNLIT = 128;
 // Where in its slot a window has its glass, in texels.
-const paneOf = (scale) => (scale > 1 ? { x: 3, y: 9, w: 26, h: 15 } : { x: 8, y: 9, w: 16, h: 15 });
+// `form`: a city's habit (CV-2): one pane, a band from bay to bay, a tall one, or two or three side by side.
+// The middle of a slot, a little to its left, is glass in every form: litWindows (cityscape.js) reads it there.
+const PANES = {
+  plain: [{ y: 9, h: 15, all: [[8, 16]] }, { y: 9, h: 15, all: [[3, 26]] }],
+  band: [{ y: 11, h: 11, all: [[1, 30]] }, { y: 13, h: 9, all: [[1, 30]] }],
+  tall: [{ y: 6, h: 19, all: [[10, 12]] }, { y: 6, h: 19, all: [[3, 7], [12, 8], [22, 7]] }],
+  pair: [{ y: 8, h: 16, all: [[6, 8], [18, 8]] }, { y: 8, h: 16, all: [[3, 11], [18, 11]] }],
+};
+const paneOf = (scale, form = "plain") => { const { y, h, all } = PANES[form][scale > 1 ? 1 : 0], x = all[0][0]; return { x, y, w: all.at(-1)[0] + all.at(-1)[1] - x, h, all }; };
 export function buildWindowData(seed, windows, scale = 1) {
   const data = new Uint8Array(WIN_TEX * WIN_TEX * 4);
   const warm = hexRgb(windows.lit).map((c) => c * 255);
@@ -253,7 +262,7 @@ export function buildWindowData(seed, windows, scale = 1) {
   const density = windows.density ?? 0.16;
   const warmShare = windows.warmShare ?? 0.72;
   const wideGlass = scale > 1;
-  const pane = paneOf(scale);
+  const pane = paneOf(scale, windows.form);
   for (let wy = 0; wy < SHEET_SLOTS; wy++) {
     for (let wx = 0; wx < SHEET_SLOTS; wx++) {
       const h = (salt) => hash2(seed ^ salt, wx, wy);
@@ -267,6 +276,7 @@ export function buildWindowData(seed, windows, scale = 1) {
       const bars = wideGlass ? 6 : 8;
       for (let py = 0; py < pane.h; py++) {
         for (let px = 0; px < pane.w; px++) {
+          if (!pane.all.some(([from, wide]) => pane.x + px >= from && pane.x + px < from + wide)) continue;
           const i = ((wy * SLOT_TEX + pane.y + py) * WIN_TEX + wx * SLOT_TEX + pane.x + px) * 4;
           data[i + 3] = lit ? 255 : UNLIT;
           if (!lit) continue;
@@ -431,7 +441,7 @@ const STYLE_POOLS = {
   commercial: ["podium", "rows", "industrial", "slab"],
 };
 
-function pickTemplate(cells, interior, seed, style) {
+function pickTemplate(cells, interior, seed, style, own) {
   const [ax, ay] = cells[0];
   const r = hash2(seed ^ 0xb10c, ax, ay);
   const n = cells.length;
@@ -439,7 +449,7 @@ function pickTemplate(cells, interior, seed, style) {
   if (n === 1) return r < (lowRise ? 0.25 : 0.6) ? "tower" : "hut";
   if (n <= 3) return r < 0.55 ? "slab" : "steps";
   if (interior.length && r < (style === "residential" ? 0.45 : 0.30)) return "courtyard";
-  const pool = STYLE_POOLS[style] ?? STYLE_POOLS.commercial;
+  const pool = own ?? STYLE_POOLS[style] ?? STYLE_POOLS.commercial;
   return pool[Math.floor(hash2(seed ^ 0x5ab5, ax, ay) * pool.length) % pool.length];
 }
 
@@ -532,28 +542,32 @@ export function blockMassing(tiles, size, seed, districts = null) {
     region.style = style;
     const styleCfg = style ? DISTRICT_STYLES[style] : null;
     const ranges = styleCfg?.storeys ?? FACADE.storeys;
-    const parcels = parcelize(region, seed);
+    const habit = styleCfg?.houses, road = (x, y) => x >= 0 && y >= 0 && x < size && y < size && isRoad(tiles, size, x, y);
+    const parcels = habit ? layOut(region, habit, { road, hash: (salt, a, b) => hash2(seed ^ salt, a, b), carve: (cells) => components(cells).flatMap((part) => parcelize({ cells: part, anchor: part[0] }, seed)) })
+      : parcelize(region, seed).map((cells) => ({ cells, form: "lots", like: cells[0] }));
     region.parcels = [];
-    for (const cells of parcels) {
+    for (const laid of parcels) {
+      const { cells, form, like: [lx, ly] } = laid, own = form === "lots" ? null : laid;
       const [ax, ay] = cells[0];
       const n = cells.length;
       const inParcel = new Set(cells.map(([x, y]) => y * size + x));
       const interior = cells.filter(([x, y]) =>
         [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dy]) => inParcel.has((y + dy) * size + x + dx)));
-      const template = pickTemplate(cells, interior, seed, style);
+      const template = own ? (own.spots ? `${habit.tower.shape} towers` : form) : pickTemplate(cells, interior, seed, style, laid.pool);
       region.parcels.push({ cells, template });
       // Tone is anchored per PARCEL so each building on the block reads as one
       // paint, with a small per-cell drift for weathering.
-      const baseTone = hash2(seed ^ 0x9e37, ax, ay);
+      const baseTone = hash2(seed ^ 0x9e37, lx, ly);
       // Which of the district's wall colours the building wears.
       const paint = Math.min(2, Math.floor(baseTone * 3));
-      const parcelRoll = hash2(seed ^ 0x51ab, ax, ay);
+      const parcelRoll = hash2(seed ^ 0x51ab, lx, ly), like = ly * size + lx;
       const inSet = new Set(interior.map(([x, y]) => y * size + x));
       const phase = hash2(seed ^ 0x0517, ax, ay) < 0.5 ? 0 : 1;
       const fronts = cells.filter(([x, y]) => roadFace(tiles, size, x, y));
       // One front door per building that has a street front.
       const [doorX, doorY] = fronts.length
         ? fronts[Math.floor(hash2(seed ^ 0xd007, ax, ay) * fronts.length) % fronts.length] : [-1, -1];
+      const cap = own?.top && own.top.shape !== "flat" ? { ...own.top, axis: own.axis, turned: own.top.turns && hash2(seed ^ 0xc210, lx, ly) < 0.5 } : null, before = instances.length;
       for (let k = 0; k < n; k++) {
         const [x, y] = cells[k];
         const j = hash2(seed, x, y);
@@ -562,13 +576,13 @@ export function blockMassing(tiles, size, seed, districts = null) {
         const well = template === "courtyard" && inSet.has(y * size + x);
         const share = storeyShare(template, { k, n, j, parcelRoll, x, y, phase });
         const asked = lo + share * (hi - lo), risen = Math.round(asked * rise);
-        const storeys = well ? 1 : Math.min(maxStoreys, Math.max(2, front ? Math.min(risen, Math.max(FRONT_MOST, Math.round(asked))) : risen));
+        const storeys = own ? storeysOf(own, x, y, { ranges, rise, roll: parcelRoll, most: maxStoreys, cap, frontMost: FRONT_MOST, front, foot: habit.tower?.foot }) : well ? 1 : Math.min(maxStoreys, Math.max(2, front ? Math.min(risen, Math.max(FRONT_MOST, Math.round(asked))) : risen));
         // The parapet differs by a hair from cell to cell: two coplanar roofs in
         // the overlap strip would z-fight.
-        const h = storeys * storey + FACADE.parapet * (1 + 0.1 * hash2(seed ^ 0x9a7a, x, y));
-        const tone = clamp01(baseTone + (hash2(seed ^ 0x0b70, x, y) - 0.5) * 0.12);
+        const h = storeys * storey + FACADE.parapet * (1 + 0.1 * (cap ? hash2(seed ^ 0x9a7a, ax, ay) : hash2(seed ^ 0x9a7a, x, y)));
+        const tone = clamp01(baseTone + (cap ? 0 : (hash2(seed ^ 0x0b70, x, y) - 0.5) * 0.12));
         const box = cellBox(tiles, size, seed, x, y, joined);
-        instances.push({ x, y, ...box, h, storeys, tone, paint, style, sub: false, lot: ay * size + ax });
+        instances.push({ x, y, ...box, h, storeys, tone, paint, style, sub: false, lot: ay * size + ax, ...(habit && { form: template, like }) });
         const wallAt = ([dx, dy]) => (dx ? Math.abs((dx > 0 ? box.x1 : box.x0) - x - 0.5)
           : Math.abs((dy > 0 ? box.z1 : box.z0) - y - 0.5));
         const on = (dir) => ({ x, y, dirX: dir[0], dirZ: dir[1], wall: wallAt(dir), style });
@@ -576,21 +590,22 @@ export function blockMassing(tiles, size, seed, districts = null) {
         // ── Roof and facade decoration (playtest 5) ──
         // Slimmer setback tops on the tall buildings, never on a street front…
         const extra = 1 + Math.floor(j * 2);
-        if (!front && storeys >= 5 && storeys + extra <= maxStoreys && hash2(seed ^ 0x5e7b, x, y) < 0.3) {
+        if (!own && !laid.behind && !front && storeys >= 5 && storeys + extra <= maxStoreys && hash2(seed ^ 0x5e7b, x, y) < 0.3) {
           instances.push({
             x, y, ...centredBox(x, y, 0.55), lift: h, h: extra * storey, storeys: extra,
             tone: clamp01(baseTone - 0.06), paint, style, sub: true,
           });
         }
+        // Behind a long house they would stand in a crowd.
         // …antenna masts on the towers, water tanks on the mid-rise…
-        if (storeys >= 7 && hash2(seed ^ 0x0a57, x, y) < 0.22) {
+        if (cap) { /* its roof carries nothing */ } else if (storeys >= 7 && hash2(seed ^ 0x0a57, x, y) < 0.22) {
           decor.push({ kind: "mast", x, y, top: h, h: 0.3 + j * 0.3 });
         } else if (storeys >= 3 && storeys < 7 && hash2(seed ^ 0x7a2c, x, y) < 0.14) {
           decor.push({ kind: "tank", x, y, top: h });
         }
         // …gardens on residential flats, balconies and shopfronts on the
         // street-facing residential/commercial facades.
-        if (styleCfg?.garden && storeys <= 5 && hash2(seed ^ 0x9a2d, x, y) < 0.13) {
+        if (styleCfg?.garden && !cap && storeys <= 5 && hash2(seed ^ 0x9a2d, x, y) < 0.13) {
           decor.push({ kind: "garden", x, y, top: h });
         }
         const isDoor = x === doorX && y === doorY;
@@ -616,6 +631,36 @@ export function blockMassing(tiles, size, seed, districts = null) {
         if (face && styleCfg?.pipes && hash2(seed ^ 0x9199, x, y) < (styleCfg.pipeDensity ?? 0)) {
           decor.push({ kind: "pipes", ...on(face), top: h, variant: hash2(seed ^ 0x9139, x, y) });
         }
+      }
+      if (own?.top || form === "hall") {
+        const mine = instances.slice(before), all = { x0: Math.min(...mine.map((b) => b.x0)), x1: Math.max(...mine.map((b) => b.x1)), z0: Math.min(...mine.map((b) => b.z0)), z1: Math.max(...mine.map((b) => b.z1)), y: Math.max(...mine.map((b) => b.h)), axis: own.axis };
+        if (cap) Object.assign(cap, all, { wall: FACADE.tones ? tonesOf(mine[0], seed)[1] : 1 });
+        const hall = form === "hall" ? { ...all, cap } : null;
+        // A works chimney on a mill smokes as the stacks do.
+        for (const [i, c] of (cap?.chimneys ?? []).entries()) if (c.smoke && hash2(seed ^ 0x50e7, ax + i, ay) < (styleCfg?.smokeDensity ?? 0)) {
+          const along = 0.5 * (cap.axis === "x" ? cap.x0 + cap.x1 : cap.z0 + cap.z1) + (c.along - 0.5) * (cap.axis === "x" ? cap.x1 - cap.x0 : cap.z1 - cap.z0), across = cap.axis === "x" ? cap.z0 + c.s * (cap.z1 - cap.z0) : cap.x0 + c.s * (cap.x1 - cap.x0);
+          const [sx, sz] = cap.axis === "x" ? [along, across] : [across, along];
+          decor.push({ kind: "smoke", x: sx - 0.5, y: sz - 0.5, top: cap.y + cap.rise + c.high, style, variant: hash2(seed ^ 0x5e11, ax, ay) });
+        }
+        for (const b of mine) { if (cap) b.cap = cap; if (hall) b.hall = hall; }
+      }
+      // On every third roof along a street something low, no higher than it is in from the edge: it hides nothing.
+      const { along } = own?.spots ? habit.tower : {};
+      if (along) for (const b of instances.slice(before)) if (roadFace(tiles, size, b.x, b.y) && (b.x + b.y) % 3 === 0) {
+        const dome = along.shape === "dome", half = Math.min(b.x1 - b.x0, b.z1 - b.z0) / 2 - (dome ? 0.15 : storey + 0.02), [cx, cz] = [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2], box = { x0: cx - half, x1: cx + half, z0: cz - half, z1: cz + half };
+        if (dome) box.cut = half * 0.58;
+        instances.push({ x: b.x, y: b.y, ...box, lift: b.h, h: dome ? 0.05 : storey, storeys: dome ? 0 : 1, tone: b.tone, paint, style, sub: true, lot: b.lot, like, last: true, tower: along.shape, ...(dome && { cap: { shape: "dome", rise: along.rise, y: b.h + 0.05, ...box } }) });
+      }
+      // Towers stand on the roof of their house, away from every street.
+      for (const [i, spot] of (own?.spots ?? []).entries()) {
+        const { shape, storeys: [least, most], less = 0, top } = habit.tower, under = instances.filter((b) => !b.sub && spot.cells.some(([x, y]) => x === b.x && y === b.y)), foot = Math.min(...under.map((b) => b.h)), [x, y] = spot.cells[0];
+        const wanted = Math.round((least + hash2(seed ^ 0xc204, ax, ay) * (most - least)) * rise) - spot.nth * less;
+        const tall = (n) => towerPieces(spot, shape, n), topped = (p) => (top ? top.rise * Math.min(1, (p.x1 - p.x0) / 1.4) : 0), room = Math.floor((MASSING_MAX_H - foot - topped(tall(3).at(-1)) - FACADE.parapet) / storey), pieces = tall(Math.min(room, wanted - under[0].storeys));
+        pieces.forEach((p, k) => {
+          const last = k === pieces.length - 1, lift = foot + p.up * storey, h = p.storeys * storey + (last ? FACADE.parapet : 0);
+          instances.push({ x, y, cells: spot.cells, ...p, lift, h, tone: clamp01(baseTone - 0.06), paint, style, sub: true, lot: ay * size + ax, like, tower: shape, last,
+            ...(last && top && { cap: { ...top, rise: topped(p), y: lift + h, x0: p.x0, x1: p.x1, z0: p.z0, z1: p.z1, cut: p.cut, v: hash2(seed ^ 0xc205, ax + i, ay) } }) });
+        });
       }
       // The vertical accents: towers out of a podium, stacks out of a works. A
       // tower keeps one cell away from the street; a stack is thin enough not
@@ -657,7 +702,7 @@ export function blockMassing(tiles, size, seed, districts = null) {
 // And where there is a tank there is no garden.
 function withRoom(decor, instances, size) {
   const base = new Map(), above = new Map(), tanks = new Set();
-  for (const b of instances) if (!b.sub) base.set(b.y * size + b.x, b); else above.set(b.y * size + b.x, [...(above.get(b.y * size + b.x) ?? []), b]);
+  for (const b of instances) if (!b.sub) base.set(b.y * size + b.x, b); else for (const [x, y] of cellsUnder(b)) above.set(y * size + x, [...(above.get(y * size + x) ?? []), b]);
   for (const d of decor) if (d.kind === "tank") tanks.add(d.y * size + d.x);
   const out = [];
   for (const d of decor) {
@@ -726,14 +771,6 @@ function quadPile() {
   };
 }
 
-// The two ends of a box's wall on one side, left to right seen from outside.
-function wallEnds(b, [dx, dz]) {
-  if (dx > 0) return [[b.x1, b.z1], [b.x1, b.z0]];
-  if (dx < 0) return [[b.x0, b.z0], [b.x0, b.z1]];
-  if (dz > 0) return [[b.x0, b.z1], [b.x1, b.z1]];
-  return [[b.x1, b.z0], [b.x0, b.z0]];
-}
-
 // How high the next cell's building covers this wall: a wall nobody can see is
 // not built, and one that rises above its neighbour starts at the neighbour's
 // roof.
@@ -744,12 +781,12 @@ function coveredBy(next, b, [dx]) {
   return spans ? next : null;
 }
 
-const tonesOf = (b, seed) => (FACADE.tones ? FACADE.tones[Math.floor(hash2(seed ^ 0x70e5, b.lot, 1) * FACADE.tones.length)] : [1, 1]);
+const tonesOf = (b, seed) => (FACADE.tones ? FACADE.tones[Math.floor(hash2(seed ^ 0x70e5, b.like ?? b.lot, 1) * FACADE.tones.length)] : [1, 1]);
 
 // What relief.js asks of a wall: how many windows stand side by side on it, and which part of a bay is glass.
 export function baysOn(b, [dx]) {
-  const scale = DISTRICT_STYLES?.[b.style]?.windows?.scale ?? WINDOWS?.scale ?? 1, { x, w } = paneOf(scale);
-  return { bays: Math.max(1, Math.round((dx ? b.z1 - b.z0 : b.x1 - b.x0) / (FACADE.bay * scale))), pane: { from: x / SLOT_TEX, to: (x + w) / SLOT_TEX } };
+  const scale = DISTRICT_STYLES?.[b.style]?.windows?.scale ?? WINDOWS?.scale ?? 1, { x, w, y, h } = paneOf(scale, DISTRICT_STYLES?.[b.style]?.windows?.form);
+  return { bays: Math.max(1, Math.round((dx ? b.z1 - b.z0 : b.x1 - b.x0) / (FACADE.bay * scale))), pane: { from: x / SLOT_TEX, to: (x + w) / SLOT_TEX, sill: y / SLOT_TEX, head: (y + h) / SLOT_TEX } };
 }
 // The colour a house is painted in, a little weathered.
 export const paintOf = (b) => { const weather = 0.94 + b.tone * 0.12; return hexRgb(((b.style && DISTRICT_STYLES?.[b.style]?.walls) || WALLS)[b.paint]).map((c) => c * weather); };
@@ -777,9 +814,8 @@ function buildFacade(pile, b, next, rgb, bay, seed) {
   const [base, upper] = b.sub ? [1, 1] : tonesOf(b, seed);
   const offU = Math.floor(hash2(seed ^ 0x2b5f, b.x, b.y) * SHEET_SLOTS);
   const offV = Math.floor(hash2(seed ^ 0x2b60, b.x, b.y) * SHEET_SLOTS);
-  FACES.forEach((dir, side) => {
-    const [[ax, az], [bx, bz]] = wallEnds(b, dir);
-    const bays = Math.max(1, Math.round((Math.abs(bx - ax) + Math.abs(bz - az)) / bay));
+  wallsOf(b).forEach(([[ax, az], [bx, bz], dir], side) => {
+    const bays = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / bay));
     const cover = coveredBy(next[side], b, dir);
     const strip = (y0, y1, shade, v0 = null, v1 = null) => {
       const u0 = (offU + side * 5) / SHEET_SLOTS, u1 = u0 + bays / SHEET_SLOTS;
@@ -798,9 +834,10 @@ function buildFacade(pile, b, next, rgb, bay, seed) {
     const eaves = lift + b.storeys * storey;
     if (lift + b.h > eaves + 1e-6 && !(cover && cover.h >= b.h)) strip(eaves, lift + b.h, parapetShade);
   });
-  const top = lift + b.h;
-  pile.quad([[b.x0, top, b.z1], [b.x1, top, b.z1], [b.x1, top, b.z0], [b.x0, top, b.z0]],
+  const top = lift + b.h, c = b.cut ?? 0, flat = (z1, z0, in1, in0) => pile.quad([[b.x0 + in1, top, z1], [b.x1 - in1, top, z1], [b.x1 - in0, top, z0], [b.x0 + in0, top, z0]],
     [0, 1, 0], [dark, dark, dark, dark], shaded(FACADE.roofShade));
+  if (c) { flat(b.z1, b.z1 - c, c, 0); flat(b.z0 + c, b.z0, 0, c); }
+  flat(b.z1 - c, b.z0 + c, 0, 0);
 }
 
 // Building mass over the massing descriptors, plus the decoration meshes.
@@ -1432,7 +1469,7 @@ function buildPaving(tiles, size, sidewalks, corners, districts) {
     // The kerb stone: the street side of the pavement, a light edge going down.
     const k = 0.5 - SIDEWALK_W, cx = s.x + 0.5 + s.dx * k, cz = s.y + 0.5 + s.dy * k;
     const [px, pz] = [Math.abs(s.dy) * 0.5, Math.abs(s.dx) * 0.5];
-    const ends = wallEnds({ x0: cx - px, x1: cx + px, z0: cz - pz, z1: cz + pz }, [-s.dx, -s.dy]);
+    const ends = wallsOf({ x0: cx - px, x1: cx + px, z0: cz - pz, z1: cz + pz }).find(([, , [nx, nz]]) => nx === -s.dx && nz === -s.dy);
     const uv = [0.5 / (PAVING_SLABS * SLAB_TEX) * 5, 0.5 / (PAVING_SLABS * SLAB_TEX) * 5];
     const [[ax, az], [bx, bz]] = ends;
     walked.quad([[ax, 0, az], [bx, 0, bz], [bx, top, bz], [ax, top, az]], [-s.dx, 0, -s.dy], [uv, uv, uv, uv], edge, kind);

@@ -9,16 +9,19 @@
 // may not see; this file never reads the view.
 
 import * as THREE from "three";
+import { capBoxes, cellsUnder } from "./houses.js";
 
 // `instances` are blockMassing's boxes: cell, extents, height, lift.
 export function massIndex(instances, size) {
   const byCell = new Map();
   let top = 0;
   for (const b of instances) {
-    const key = b.y * size + b.x;
-    if (!byCell.has(key)) byCell.set(key, []);
-    byCell.get(key).push(b);
-    top = Math.max(top, (b.lift ?? 0) + b.h);
+    for (const [x, y] of cellsUnder(b)) {
+      const key = y * size + x;
+      if (!byCell.has(key)) byCell.set(key, []);
+      byCell.get(key).push(b, ...(b.cap ? capBoxes(b) : []));
+    }
+    top = Math.max(top, (b.lift ?? 0) + b.h + (b.cap?.rise ?? 0));
   }
   return { byCell, size, top };
 }

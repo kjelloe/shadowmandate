@@ -20,6 +20,7 @@ import { massIndex } from "./cutaway.js";
 import { roofPlan, deckOver, hungOn } from "./relief.js";
 import { yardPlan, YARD_SPANS } from "./yards.js";
 import { createRoom, boxOfThing, boxOfRail, boxOfSign, boxOfDecor } from "./roofroom.js";
+import { postPlan, frameGround } from "./houses.js";
 import { landmarkPlan, displayPlan, hoodPlan, railPlan, frontPlan } from "./landmarks.js";
 
 const FACES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -75,11 +76,11 @@ export function dressingPlan({ tiles, size, seed, districts, blocks, roads, site
   const tile = (x, y) => (x < 0 || y < 0 || x >= size || y >= size ? -1 : tiles[y * size + x]);
   const road = (x, y) => tile(x, y) === STREET || tile(x, y) === TRANSIT;
   const h = (salt, x, y) => hash2(seed ^ salt, x, y);
-  const out = { studs: [], air: [], roof: [], front: [], kerb: [], wall: [], road: [], parked: [], over: [], signs: [], vents: [], lamps: [], displays: [], hoods: [], rails: [], yard: [], fronts: [] };
+  const out = { studs: [], air: [], roof: [], front: [], kerb: [], wall: [], road: [], parked: [], over: [], signs: [], vents: [], lamps: [], displays: [], hoods: [], rails: [], yard: [], fronts: [], posts: [] };
 
   const base = new Map(), onTop = new Set(), index = massIndex(blocks.instances, size);
   for (const b of blocks.instances) if (b.sub) onTop.add(b.y * size + b.x); else base.set(b.y * size + b.x, b);
-  const busy = new Set([...onTop, ...blocks.decor.filter((d) => ["mast", "tank", "garden"].includes(d.kind)).map((d) => d.y * size + d.x)]);
+  const capped = new Set(blocks.instances.filter((b) => b.cap).map((b) => b.y * size + b.x)), busy = new Set([...onTop, ...capped, ...blocks.decor.filter((d) => ["mast", "tank", "garden"].includes(d.kind)).map((d) => d.y * size + d.x)]);
   const written = signagePlan({ size, seed, tile, road, base, busy, instances: blocks.instances, decor: blocks.decor, styleAt, pictures: DISTRICT_PICTURES }, cfg);
   out.signs.push(...written.signs);
 
@@ -122,6 +123,8 @@ export function dressingPlan({ tiles, size, seed, districts, blocks, roads, site
       out.lamps.push({ x: mx, y: d.top + d.h + 0.02, z: mz, hex: cfg.beacon, radius: 0.09, strength: 0.8, mode: "beacon", phase: h(0x0a58, d.x, d.y), floor: 0 });
     }
   }
+  // One of the masts of a crown has a light.
+  for (const { cap } of blocks.instances) if (cap?.shape === "crown") out.lamps.push({ x: cap.x1 - 0.07, y: cap.y + cap.rise + 0.02, z: cap.z1 - 0.029 - cap.cut, hex: cfg.beacon, radius: 0.09, strength: 0.8, mode: "beacon", phase: cap.v, floor: 0 });
   for (const b of base.values()) {
     const bare = under.has(`${b.x},${b.y}`);
     FACES.forEach(([dx, dy], side) => {
@@ -153,6 +156,12 @@ export function dressingPlan({ tiles, size, seed, districts, blocks, roads, site
     });
   }
 
+  // A clock tower tells the time to all four sides.
+  for (const b of blocks.instances) if (b.tower === "clock") for (const [dx, dy] of FACES) {
+    const wall = dx ? (dx > 0 ? b.x1 : b.x0) : (dy > 0 ? b.z1 : b.z0), [mx, mz] = [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2];
+    out.signs.push({ kind: "badge", x: dx ? wall + dx * 0.012 : mx, z: dx ? mz : wall + dy * 0.012, y: b.lift + b.h - 0.3, nx: dx, nz: dy, style: b.style, cell: 0.34, count: 1, hex: cfg.badge, picture: "clock", v: 0, mode: "steady" });
+  }
+
   // A tube along a ledge ends where a board hangs over it.
   const wallAt = (s) => `${Math.floor(s.x - s.nx * 0.1)},${Math.floor(s.z - s.nz * 0.1)},${s.nx},${s.nz}`;
   const boards = new Set(out.signs.filter((s) => ["banner", "screen"].includes(s.kind) && Math.abs(s.y - 3 * cfg.storey) < 0.16).map(wallAt)
@@ -168,6 +177,13 @@ export function dressingPlan({ tiles, size, seed, districts, blocks, roads, site
     out.fronts = frontPlan({ sites, traits: districts?.traits, size, tile, base, index, hung: hungOn({ signs: out.signs, wall: [] }, blocks.decor, facade, cfg.storey) }, cfg.fronts)
       .map((t) => ({ ...t, y: groundAt(t.x + t.nx * 0.05, t.z + t.nz * 0.05) }));
     out.wall = out.wall.filter((w) => !out.fronts.some((t) => beforeFront(t, w, 0.13)));
+  }
+
+  // ── The frames of great halls ── on the strip before the street; what may hang elsewhere, and stands there, gives way.
+  const halls = [...new Set(blocks.instances.map((b) => b.hall).filter(Boolean))], frame = cfg.frames;
+  if (halls.length) {
+    out.posts = postPlan(halls, { road, hung: hungOn({ signs: out.signs, fronts: out.fronts, wall: [] }, blocks.decor, { storey: cfg.storey, door: cfg.door }, cfg.storey) }, frame);
+    out.wall = out.wall.filter((w) => !out.posts.some((t) => t.nx === w.nx && t.nz === w.nz && Math.abs(t.x - w.x) + Math.abs(t.z - w.z) < 0.25));
   }
 
   // ── Small cold lights: over doors, at crossings, and one that hangs in the air ──
@@ -198,6 +214,7 @@ export function dressingPlan({ tiles, size, seed, districts, blocks, roads, site
   }
   for (const b of blocks.instances) room.take(b.sub ? { kind: "tower", x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1 } : null);
   for (const s of out.signs) room.take(boxOfSign(s));
+  for (const hall of halls) for (const box of frameGround(hall, frame)) room.take(box);
   const settle = (t, b) => {
     if (!roofs) return t;
     // In a garden one stands in the garden, and on top of it.
@@ -238,9 +255,10 @@ export function dressingPlan({ tiles, size, seed, districts, blocks, roads, site
   const first = (b) => draw(ROOFS[b.style] ?? ROOFS.commercial, h(0x40f1, b.x, b.y));
   for (const b of base.values()) if (TALL.has(first(b))) pads.add(b.y * size + b.x);
   const onTo = (b, t) => { const got = settle(t, b); if (got) out.roof.push(got); };
-  for (const s of out.signs) if (roofs && (s.pool || s.roof)) { const b = base.get(Math.floor(s.z) * size + Math.floor(s.x)); s.over = Math.max(crest(b), over(b)); }
+  for (const s of out.signs) if (roofs && (s.pool || s.roof)) { const b = s.on ?? base.get(Math.floor(s.z) * size + Math.floor(s.x)); s.over = Math.max(crest(b), over(b)); }
   const open = [];
   for (const b of base.values()) {
+    if (b.cap) continue;
     FACES.forEach(([dx, dy], side) => {
       const next = base.get((b.y + dy) * size + b.x + dx);
       if ((b.x + dx < 0 || b.x + dx >= size) || !next || next.h < b.h - 0.03) out.roof.push({ kind: "rim", b, side, style: b.style });
@@ -297,7 +315,7 @@ export function dressingPlan({ tiles, size, seed, districts, blocks, roads, site
       if (kerb && !lampAt.has(`${s.x},${s.y},${s.dx},${s.dy}`)) out.kerb.push({ kind: kerb, ...spot(0.322, along + 0.11), v: h(0x6f06 + i, s.x, s.y) });
     });
   }
-  out.front = out.front.filter((s) => !out.fronts.some((t) => beforeFront(t, s, 0.14)));
+  out.front = out.front.filter((s) => !out.fronts.some((t) => beforeFront(t, s, 0.14)) && !out.posts.some((t) => Math.abs(t.x - s.x) + Math.abs(t.z - s.z) < 0.26));
   // Over some stalls a picture hangs in the air, each on its own. Its lower edge is over every head.
   const { holo } = cfg, stalls = out.front.filter((t) => t.kind === "stall").map((t) => [h(0x6c01, Math.floor(t.x * 64), Math.floor(t.z * 64)), t]).sort((a, b) => a[0] - b[0]);
   for (const [v, t] of stalls) {

@@ -2,11 +2,13 @@
 //
 //   node debugging/dbg_cities.mjs                        # KIND=commercial in the cities of SEEDS, by night and day
 //   SEEDS=1000,2025 KIND=all …                           # all six kinds, each laid over the whole city: no city has them all
+//   KIND=all KINDS=commercial,government …              # only these of the six
 //   WATER=1 SEEDS=1000 …                                 # beside water with a lamp by it, day, dusk, night, rain
 //   LEVEL=low PIXEL=1 QUARTER=1 ZOOM=6 W=390 H=844 …     # a level, the pixel look, another view, zoom, screen
 //   CLIENT_DIR=/other/checkout …                         # another client
+//   AT=12,30 …                                           # the operative on this cell, in every city; with KIND=all, or it is whatever kind lies there
 //   OUT=reports/cities/x …                               # x-<seed>-<kind>-<hour>.png
-//   NAMES=40 …                                           # no pictures: so many seeds with name, sets, height and lamps
+//   NAMES=40 …                                           # no pictures: so many seeds with name, sets, height, lamps and houses
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -18,7 +20,8 @@ import { azimuthFor } from "../client/js/scene.js";
 const { env } = process, tokens = JSON.parse(readFileSync(join(ROOT, "client/assets/metadata/style_tokens.json"), "utf8"));
 const HOURS = { day: [DAY, 0], dusk: [{ dark: 0.5, dusk: 1 }, 0], night: [NIGHT, 0], rain: [NIGHT, 1] }, OUT = join(ROOT, env.OUT ?? "reports/cities/city");
 const seeds = (env.SEEDS ?? "1000,2025,42,555").split(",").map(Number), quarter = Number(env.QUARTER ?? 0), KINDS = Object.keys(tokens.terrain.districtStyles);
-const say = (seed) => { const c = cityOf(seed, tokens); return `${String(seed).padStart(8)}  ${c.name.padEnd(12)} sets ${Object.values(c.sets).join("")}  height ${c.rise.toFixed(2)}  warm lamps ${c.warmLamps}`; };
+const built = ({ houses }) => Object.entries(houses).map(([kind, i]) => `${kind}: ${tokens.city.houses[kind][i].name}`).join(", ");
+const say = (seed) => { const c = cityOf(seed, tokens); return `${String(seed).padStart(8)}  ${c.name.padEnd(12)} sets ${Object.values(c.sets).join("")}  height ${c.rise.toFixed(2)}  warm lamps ${c.warmLamps}  ${built(c)}`; };
 
 // A street beside water where a lamp stands behind it, as this view looks.
 function byWater({ tiles }, seed) {
@@ -44,9 +47,9 @@ else {
       console.log(say(seed));
       const build = () => stage.page.evaluate(([o, level]) => { window.setup(o); window.level(level); }, [w.setup, env.LEVEL ?? "high"]);
       if (!all) await build();
-      for (const kind of env.WATER ? ["water"] : all ? KINDS : [env.KIND ?? "commercial"]) {
+      for (const kind of env.WATER ? ["water"] : all ? env.KINDS?.split(",") ?? KINDS : [env.KIND ?? "commercial"]) {
         if (all) { w.districts.traits.fill(KINDS.indexOf(kind)); await build(); }
-        const at = kind === "water" ? byWater(w, seed) : null;
+        const at = env.AT ? env.AT.split(",").map((v) => Number(v) + 0.5) : kind === "water" ? byWater(w, seed) : null;
         let view = null;
         try { ({ view } = placeIn(w, kind === "water" ? "port" : kind, Number(env.NTH ?? 0))); } catch { console.log(`          no ${kind}`); continue; }
         if (at) for (const a of view.agents) { a.x = a.targetX = Math.round(at[0] * 256); a.y = a.targetY = Math.round(at[1] * 256); }

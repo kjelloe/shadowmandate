@@ -86,9 +86,9 @@ test("no pier and no ledge lies before a window", () => {
     if (of === "roof") continue;
     const side = Number(of.at(-1)), [dx] = FACES[side], { bays, pane } = baysOn(b, FACES[side]), from = dx ? b.z0 : b.x0, slot = ((dx ? b.z1 : b.x1) - from) / bays;
     const ls = corners.map((c) => (dx ? c[2] : c[0])), ys = corners.map((c) => c[1]), l0 = Math.min(...ls), l1 = Math.max(...ls), y0 = Math.min(...ys), y1 = Math.max(...ys);
-    // Glass: from 9 to 24 of 32 parts of a storey, on every one but the ground floor.
+    // Glass on every storey but the ground floor.
     for (let s = b.sub ? 0 : 1; s < b.storeys; s++) {
-      const low = (b.lift ?? 0) + (s + 9 / 32) * storey, high = (b.lift ?? 0) + (s + 24 / 32) * storey;
+      const low = (b.lift ?? 0) + (s + pane.sill) * storey, high = (b.lift ?? 0) + (s + pane.head) * storey;
       if (y1 <= low + EPS || y0 >= high - EPS) continue;
       for (let i = 0; i < bays; i++) assert.ok(l1 <= from + (i + pane.from) * slot + EPS || l0 >= from + (i + pane.to) * slot - EPS, `${b.style} ${b.x},${b.y}: ${of} from ${l0.toFixed(3)} to ${l1.toFixed(3)} over a window`);
     }

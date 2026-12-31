@@ -87,7 +87,7 @@ export function railPlan({ seed, size, tile, base, roofs, groundAt }, cfg) {
   const out = [], h = (salt, a, b = 0) => hash2(seed ^ salt, a, b);
   for (const b of base.values()) {
     const { sides, band } = roofs.at(b);
-    if (h(0x8c01, b.lot) >= (cfg.roofs[b.style] ?? 0)) continue;
+    if (b.cap || h(0x8c01, b.lot) >= (cfg.roofs[b.style] ?? 0)) continue;
     const [off, up] = band.at(-2), inner = off - 0.005;
     sides.forEach((kind, side) => {
       if (kind !== "edge") return;

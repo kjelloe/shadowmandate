@@ -19,7 +19,7 @@ import { GLOW_MODES } from "./glow.js";
 const MODES = { ...GLOW_MODES, night: 7, holo: 8, cut: 9 };
 const ATLAS = 512, TILE = 64, ROWS = 16, HIGH = ROWS * TILE;
 export const GLYPHS = 32;                 // rows 0 to 3, eight to a row
-export const PICTURES = ["ring", "bowl", "moon", "leaf", "gear", "bolt", "hook", "waves", "shield", "columns", "flask", "cells"];
+export const PICTURES = ["ring", "bowl", "moon", "leaf", "gear", "bolt", "hook", "waves", "shield", "columns", "flask", "cells", "clock"];
 const SOLID = 32 + PICTURES.length;       // a plain lit tile
 // One for each place a site can be (IN-4; interior.js): rows 13 to 15, on the sign of the house beside it.
 export const PLACE_SIGNS = ["office", "bank", "archive", "shop", "store", "restaurant", "club", "laboratory", "clinic", "studio", "serverhall", "control", "power", "metro", "depot", "warehouse", "coldstore"];
@@ -88,6 +88,7 @@ const DRAWN = {
   shield: (x, y) => { const w = y > 26 ? 20 : 20 * Math.sqrt(Math.max(0, (y - 6) / 20)); return Math.min(boxed(x, y, 32, 32, w, 26), 1 - lines(x, y, 2.4, [[32, 14, 32, 52], [16, 38, 48, 38]])); },
   columns: (x, y) => Math.max(...[16, 27, 38, 49].map((c) => boxed(x, y, c - 0.5, 30, 3, 16)), boxed(x, y, 32, 52, 25, 3), boxed(x, y, 32, 10, 25, 3)),
   flask: (x, y) => { const w = y > 38 ? 6 : 6 + (38 - y) * 0.55; return Math.min(boxed(x, y, 32, 32, w, 24), 1 - boxed(x, y, 32, 32, Math.max(0, w - 4), y < 26 ? 0 : 24)); },
+  clock: (x, y) => Math.max(ringOf(x, y, 32, 32, 25, 3), lines(x, y, 2.4, [[32, 32, 32, 49], [32, 32, 43, 25]]), ...[0, 1, 2, 3].map((k) => disc(x, y, 32 + 18 * Math.cos((k * Math.PI) / 2), 32 + 18 * Math.sin((k * Math.PI) / 2), 2.5))),
   cells: (x, y) => Math.max(...[[32, 32], [32, 50], [32, 14], [48, 41], [48, 23], [16, 41], [16, 23]].map(([cx, cy], i) => (i % 2 ? ringOf(x, y, cx, cy, 7, 1.6) : disc(x, y, cx, cy, 7)))),
 };
 const either = (...parts) => Math.max(...parts), without = (whole, ...parts) => Math.min(whole, ...parts.map((p) => 1 - p));

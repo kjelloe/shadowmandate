@@ -16,6 +16,7 @@ import { createAtmosphere } from "./atmosphere.js";
 import { createTrafficView, vehicleGeometry, VEHICLES } from "./trafficview.js";
 import { massIndex } from "./cutaway.js";
 import { roadworkPlan, buildRoadwork } from "./roadwork.js";
+import { capShape, frameShape, manySided } from "./housetops.js";
 import { FACES as SIDES, addRelief, hungOn, showRelief } from "./relief.js";
 
 const painted = (geometry, hex) => {
@@ -142,7 +143,9 @@ export function buildCity({ tiles, size, seed, districts = null, sites = null, t
   bake(standing);
 
   // The shape of the houses, once it is known what hangs on them and stands on them.
-  addRelief(houses, { instances: boxes, size, plan: plan.roofs, pads: plan.pads, things: plan.roof, hung: hungOn(plan, decor, terrain.facade, terrain.facade.storey), storey: terrain.facade.storey, darkUv: DARK_UV,
+  const tops = [...new Map(boxes.filter((b) => b.cap).map((b) => [b.cap, b]))].map(([cap, b]) => ({ b, draw: (put) => capShape(cap, terrain.relief, put) }));
+  const frames = [...new Map(boxes.filter((b) => b.hall).map((b) => [b.hall, b]))].map(([hall, b]) => ({ b, draw: (put) => frameShape(hall, plan.posts, cfg.frames, terrain.relief.shades, put) }));
+  addRelief(houses, { instances: boxes, shapes: [...tops, ...frames, ...boxes.filter((b) => b.cut).map((b) => ({ b, draw: (put) => manySided(b, terrain.relief, terrain.facade.storey, put) }))], size, plan: plan.roofs, pads: plan.pads, things: plan.roof, hung: hungOn(plan, decor, terrain.facade, terrain.facade.storey), storey: terrain.facade.storey, darkUv: DARK_UV,
     colourOf: paintOf, facadeOf: (b, side) => baysOn(b, SIDES[side]) }, terrain.relief);
   const windows = uncovered(lit, plan.signs);
   look.lampsOf(lampMap(...lightsOf(features.lamps, windows, tokens), 0, 0, size, size));

@@ -91,6 +91,18 @@ export function signagePlan({ size, seed, tile, road, base, busy, instances, dec
   const ledge = (b, own) => (b.storeys < 4 ? [] : FACES.filter(([dx, dy]) => road(b.x + dx, b.y + dy))
     .map((dir) => line(b, own, dir, 3 * cfg.storey + 0.012, 0.012, { mode: lotOf(b, 0x51b4) < cfg.faulty ? "neon" : "steady" })));
 
+  // ── On towers ── the edge of every step of one, or its name on the highest roof, in the colour of its house. First, because they are few.
+  for (const t of instances) {
+    const own = t.up !== undefined && cfg.signage[t.style]?.tower;
+    if (!own || !calm(t, 1)) continue;
+    const b = { ...t, h: t.lift + t.h }, hues = [pick(cfg.signage[t.style].hues ?? cfg.styles[t.style].neon, lotOf(t, 0x51b2))], roll = lotOf(t, 0x51e1), at = { x: Math.floor((t.x0 + t.x1) / 2), y: Math.floor((t.z0 + t.z1) / 2) };
+    if (roll < (own.outline ?? 0)) FACES.forEach((dir) => signs.push(line(b, { hues }, dir, b.h + (t.last ? 0.036 : 0.012), -0.012, { mode: "steady", foot: b.h, roof: true, on: t, piece: `tower ${t.lot}` })));
+    else if (t.last && roll > 1 - (own.crown ?? 0) && !crowded(at)) {
+      const sign = onRoof(b, { cell: 0.17, run: 0.3 }, "crown", { hues, picture: pick(pictures[t.style], h(0x51a1, t.x, t.y)), v: roll });
+      if (sign) { signs.push({ ...sign, on: t }); roofs.add(at.y * size + at.x); }
+    }
+  }
+
   for (const b of base.values()) {
     const own = cfg.signage[b.style];
     if (!own) continue;
@@ -112,7 +124,7 @@ export function signagePlan({ size, seed, tile, road, base, busy, instances, dec
 
     // ── Along edges and ledges: one colour and one habit for a whole house ──
     const lot = lotOf(b, 0x51b1), outline = lots.get(b.lot).length <= OUTLINED ? own.outline ?? 0 : 0;
-    if (lot < outline && !quiet) {
+    if (lot < outline && !quiet && !b.cap) {
       FACES.forEach((dir) => {
         const next = base.get((b.y + dir[1]) * size + b.x + dir[0]);
         if (!next || next.h < b.h - 0.03) signs.push(line(b, own, dir, b.h + 0.036, -0.012, { mode: "steady", foot: b.h, roof: true }));

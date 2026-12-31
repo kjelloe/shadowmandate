@@ -878,6 +878,47 @@ they were read are never changed. It says which city this is and nothing about a
 - The title picture is a city of its own and draws like any other.
 - `node debugging/dbg_cities.mjs` photographs one kind in several cities, or all six; `NAMES=40` lists names.
 
+## Which houses a city builds (CV-2, 2026-12-31; specs/14, D103/Q221)
+
+Page only, on the ground as it is: no cell is built on, opened or closed. `cityOf(seed).houses` draws for each kind of district one of the four
+**habits** in `city.houses`, on a stream of its own, so the colours, height, lamps, name and glyph of a city are what they were. `cityTokens` lays the
+habit over `districtStyles[kind].houses`, `windows.form`, `terrain.relief` and `dressing.signage`; tokens as they were read have none, and
+`blockMassing` then builds as it did before.
+
+| Kind | The four habits |
+|---|---|
+| Port | rows of gabled warehouses with a shut hatch / vaulted great halls / long sheds with a raised roof light / stacks and tanks |
+| Works | saw-tooth rows / flat great halls in frames / chimney works / long mills with a smoking chimney |
+| Offices | stepped towers / slim slabs on a plate / twin towers with a lantern / towers with eight corners and a crown of masts |
+| Government | closed courts, small blocks gabled / domed halls behind deep piers, small blocks vaulted / clock towers / long houses with hipped roofs |
+| Research | long vaulted labs / courts / groups of round towers / saw-tooth rows |
+| Homes | gabled rows / courts, small blocks vaulted / long blocks with hipped roofs / terraces |
+
+- **`houses.js` lays a block out** (`layOut`; it imports nothing): a row of equals (same size, height, paint and roof, no gap), a long house along a
+  side, a great hall where at least 4 by 2 and 10 cells are free, or a court, terraces, or a broad foot with towers. What is left over is carved as before.
+  Each form takes at least three quarters of the draws of its habit, and forms that a habit does not name do not occur there.
+- **A shaped roof stands in place of the uppermost storey** (`storeysOf`, `housetops.js`): gable, hipped, saw-tooth, vault or roof light. A street front with
+  its roof is no higher than the highest front of its kind, or than four storeys, which hide nobody in the middle of a street. `capBoxes` tells `massIndex` of it, so the cut-away and the rules for roof signs and loud
+  views know it. Nothing stands on a shaped roof: no thing, no sign, no rail, no smaller storey.
+- **Towers** (`spotsOf`, `towerPieces`, `TOWERS`; a habit's `tower`): smaller boxes piece upon piece on the roof of their own house, on cells that touch no
+  street, a cell apart from each other, the first as near to a street as that allows, because at the usual zoom one sees little of what stands further in.
+  Height comes from them and not from the fronts: a front of five storeys hides the middle of its street (30% of a district of offices in one try), a slim
+  tower a cell behind it hardly any. `cut` makes eight walls of four (`wallsOf`). `massIndex` has every cell of a tower, and boxes for a dome or a spire
+  (`ROUND`), so the cut-away and the rules for signs know them. What stands along a street (`along`: low domes, attics) is no higher than it is in from the edge.
+- **Offices are as high as before CV-2** (40 cities: 1.17 on average, before 1.11; the highest tenth 2.19, before 1.84; a tower on 63% of blocks, before 64%), have no gables, and
+  their towers write: tubes along each edge, or a name on the highest roof (`signs.tower` of the habit, `signage.js`; weighed by loudness.js like all others). Government has clocks
+  (`badge` with the picture `clock`) and no neon.
+- **Frames of a great hall** (`postPlan`, `frameShape`; `dressing.frames`): posts on the strip between wall and pavement, 0.09 out, at street fronts only and
+  never before a door, a shop, a site's front or a sign; they lean in at 45 degrees, and a girder over the roof is nowhere higher than it is in from the eaves, so it
+  hides no street. On the roof they take their room like any other thing (`roofroom.js`).
+- **Windows have four forms** (`PANES`): plain, a band, tall, in pairs. Piers and ledges ask `baysOn(b, dir).pane` where the glass is.
+- **All of it is relief** (`addRelief`): in the meshes of the houses, in the part that every level draws, opened with them. No draw call more.
+- **The street is seen better than before**: middles hidden by houses fell from 5.7% to 1.8% on average over 40 cities, 16.9% to 5.6% in the worst.
+- **The kind is still read** by its colours, signs, things on roofs and yards, which no habit touches; works always have something that smokes. A habit with
+  fewer roofs for signs asks for more signs on its walls (`signs`), so that shops are as bright in every city (Q142).
+- How far two cities are apart: `node debugging/dbg_house_types.mjs`. Pictures: `dbg_cities.mjs`, whose first lines say what each city builds.
+- Tests: `test/house_types.test.js`. A new habit goes into the tokens, a new roof into `TOPS`, a new tower into `TOWERS`, and all must pass there on all four habits of a kind.
+
 ## Water (CV-4, 2026-12-31; specs/14)
 
 Until now a cell of water was a shallow dent in the asphalt, in nearly its colour, and nobody saw it.

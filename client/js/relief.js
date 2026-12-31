@@ -56,9 +56,9 @@ export function roofPlan(instances, size, seed, cfg) {
   const houses = new Map();
   const house = (b) => {
     if (houses.has(b.lot)) return houses.get(b.lot);
-    const cells = lots.get(b.lot), v = (salt) => hash2(seed ^ salt, b.lot, 0), table = cfg.roofs[b.style] ?? cfg.roofs.commercial;
+    const cells = lots.get(b.lot), v = (salt) => hash2(seed ^ salt, b.like ?? b.lot, 0), table = cfg.roofs[b.style] ?? cfg.roofs.commercial;
     const wide = Math.max(...cells.map((c) => c.x)) - Math.min(...cells.map((c) => c.x)), deep = Math.max(...cells.map((c) => c.y)) - Math.min(...cells.map((c) => c.y));
-    const kind = choose(table, v(0x7101));
+    const kind = b.cap ? "cap" : b.hall ? "plates" : choose(table, v(0x7101));
     const made = { kind, axis: wide === deep ? (v(0x7102) < 0.5 ? "x" : "z") : wide > deep ? "x" : "z", pitch: pick(cfg.ridge.pitch, v(0x7103)), high: pick(cfg.ridge.high, v(0x7104)),
       cover: coverOf(pick(cfg.covers[b.style] ?? cfg.covers.commercial, v(0x7105)), v(0x7108)), band: kind === "broad" ? cfg.band.broad : cfg.band.narrow, rib: pick(cfg.band.rib, v(0x7106)), way: v(0x7107) < 0.5 ? 1 : -1 };
     houses.set(b.lot, made);
@@ -72,7 +72,7 @@ export function roofPlan(instances, size, seed, cfg) {
       const key = b.y * size + b.x;
       if (!known.has(key)) {
         const h = house(b), sides = [0, 1, 2, 3].map((s) => sideOf(b, s)), width = h.band.at(-1)[0];
-        known.set(key, { ...h, sides, inset: sides.map((s) => (s === "edge" || s === "party" ? width : 0)) });
+        known.set(key, { ...h, sides, inset: sides.map((s) => (!b.cap && (s === "edge" || s === "party") ? width : 0)) });
       }
       return known.get(key);
     },
@@ -83,7 +83,7 @@ export const RIDGED = new Set(["ridges", "teeth"]);
 export const deckOver = (roof, b, size, pads) => (RIDGED.has(roof.kind) && !b.sub && !pads.has(b.y * size + b.x) ? roof.high : 0);
 
 // A surface with its corners the right way round for whoever looks from `out`.
-function quadTo(put) {
+export function quadTo(put) {
   return (a, b, c, d, out, shade, deck = DECK.plain) => {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
     let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
@@ -97,6 +97,7 @@ function quadTo(put) {
 
 // The relief of one roof cell. `put(corners, normal, shade, deck)`: shade multiplies the wall's own colour.
 export function roofRelief(b, plan, { size, pads }, cfg, put) {
+  if (b.cap || b.cut) return;              // housetops.js has built it
   const roof = plan.at(b), quad = quadTo(put), top = (b.lift ?? 0) + b.h, limit = [b.x1, b.x0, b.z1, b.z0], S = cfg.shades;
   const banded = (s) => roof.inset[s] > 0;
   // ── The band along every edge ──
@@ -187,6 +188,7 @@ export function hungOn(plan, decor, facade, storey) {
   for (const t of plan.fronts ?? []) take(t.x, t.z, t.nx, t.nz, t.wide / 2 + 0.01, 0, 0.56);
   for (const t of plan.displays ?? []) take(t.x, t.z, t.nx, t.nz, 0.225, 0.04, 0.188);
   for (const t of plan.hoods ?? []) take(t.x, t.z, t.nx, t.nz, 0.034, t.y - 0.03, t.y + 0.03);
+  for (const t of plan.posts ?? []) take(t.x, t.z, t.nx, t.nz, t.half + 0.004, 0, 9);
   for (const t of plan.wall) t.kind === "unit" ? take(t.x, t.z, t.nx, t.nz, 0.042, t.y - 0.06, t.y + 0.058) : take(t.x, t.z, t.nx, t.nz, 0.122, storey - 0.01, t.storeys * storey);
   return walls;
 }
@@ -230,11 +232,11 @@ export function wallRelief(b, side, plan, { hung, bays, pane, storey }, cfg, put
       if (l1 < to) quad(at(l1, y0, 0), at(l1, y0, out), at(l1, y1, out), at(l1, y1, 0), aside(1), front * 0.8);
     }
   };
-  const { eaves, ledge, course, pier } = cfg;
+  const { eaves, ledge, course } = cfg, pier = { ...cfg.pier, out: own.out ?? cfg.pier.out };
   bar(top - eaves.under, top - eaves.over, eaves.out, S.eaves, S.eavesTop, DECK.edge);
   // The shade under a bar, down to the head of the windows below it at most.
   const shadeUnder = (y1, deep) => {
-    const y0 = Math.max(y1 - deep, lift + (Math.ceil((y1 - lift) / storey - 1e-6) - 0.24) * storey);
+    const y0 = Math.max(y1 - deep, lift + (Math.ceil((y1 - lift) / storey - 1e-6) - 1 + (pane.head ?? 0.76)) * storey);
     if (y1 - y0 < 0.004 || y0 < low) return;
     for (const [l0, l1] of leftOf(from, to, taken.filter((t) => t.high > y0 && t.low < y1).map((t) => [t.from, t.to]), 0.004)) if (l1 - l0 > 0.03) quad(at(l0, y0, 0.002), at(l1, y0, 0.002), at(l1, y1, 0.002), at(l0, y1, 0.002), outward, S.under);
   };
@@ -251,6 +253,7 @@ export function wallRelief(b, side, plan, { hung, bays, pane, storey }, cfg, put
     for (const [l, h] of leftOf(y0, y1, taken.filter((t) => t.from < mid + most && t.to > mid - most).map((t) => [t.low, t.high]), 0.006)) {
       if (h - l < 0.06) continue;
       quad(at(mid - half, l, pier.out), at(mid + half, l, pier.out), at(mid + half, h, pier.out), at(mid - half, h, pier.out), outward, S.pier);
+      if (own.out) for (const w of [-1, 1]) quad(at(mid + w * half, l, 0), at(mid + w * half, l, pier.out), at(mid + w * half, h, pier.out), at(mid + w * half, h, 0), aside(w), S.pierSide);
       // Its two sides are a few pixels deep at most: one dark strip behind it does for both, and for its shade.
       const m = Math.min(half + pier.dark, most);
       quad(at(Math.max(from, mid - m), l, 0.0015), at(Math.min(to, mid + m), l, 0.0015), at(Math.min(to, mid + m), h, 0.0015), at(Math.max(from, mid - m), h, 0.0015), outward, S.pierSide);
@@ -290,8 +293,8 @@ function growing() {
 }
 
 // All of it, into the meshes of the houses as bake.js has cut them. `meshes`: of buildBlocks, already split; `colourOf(b)`: the colour its facade
-// was painted in; `facadeOf(b)`: its bays and panes. Returns how many triangles came to it.
-export function addRelief(meshes, { instances, size, plan, pads, hung, things = [], colourOf, facadeOf, storey, darkUv }, cfg) {
+// was painted in; `facadeOf(b)`: its bays and panes; `shapes`: [{ b, draw(put) }], what is drawn at every level and belongs to the house of `b`. Returns how many triangles came to it.
+export function addRelief(meshes, { instances, size, plan, pads, hung, things = [], shapes = [], colourOf, facadeOf, storey, darkUv }, cfg) {
   const piles = new Map();
   let count = 0;
   const into = (b) => {
@@ -314,10 +317,11 @@ export function addRelief(meshes, { instances, size, plan, pads, hung, things = 
     return { pile, put };
   };
   plinths(things.filter((t) => t.plinth || t.rise), cfg, (b, ...a) => { const { pile, put } = into(b); put(...a); pile.always = pile.used; });
+  for (const { b, draw } of shapes) { const { pile, put } = into(b); draw(put); pile.always = pile.used; }
   for (const b of instances) {
     const { put } = into(b);
     if (b.storeys) roofRelief(b, plan, { size, pads }, cfg, put);
-    for (const side of [0, 1, 2, 3]) wallRelief(b, side, plan, { hung, storey, ...facadeOf(b, side) }, cfg, put);
+    if (!b.cut) for (const side of [0, 1, 2, 3]) wallRelief(b, side, plan, { hung, storey, ...facadeOf(b, side) }, cfg, put);
   }
   for (const mesh of meshes) {
     const pile = piles.get(`${mesh.material.userData.style ?? ""}|${mesh.userData.chunk}`), { geometry } = mesh, plain = geometry.index.count;

@@ -28,7 +28,7 @@
   "requestsPerSecond": 20,
   "requestBurst": 1200,
   "requestAddresses": 10000,
-  "note_requests": "HTTP requests of one address, a new socket counted as one. One page load is 71 (70 files and the socket, measured in a browser on 2026-12-31), so a burst is 16 of them at once: eight tabs, all that connectionsPerAddress lets play, are 568. After that a page every 4 seconds for good. Beyond it 429. /health, /healthz and /version are not counted. No more than requestAddresses are remembered: one is forgotten when its burst is whole again, or the one that has been quiet longest when there is no room. REQUESTS_PER_SECOND (0 switches it off) and REQUEST_BURST override them.",
+  "note_requests": "HTTP requests of one address, a new socket counted as one. One page load is 73 (72 files and the socket, measured in a browser on 2026-12-31), so a burst is 16 of them at once: eight tabs, all that connectionsPerAddress lets play, are 584. After that a page every 4 seconds for good. Beyond it 429. /health, /healthz and /version are not counted. No more than requestAddresses are remembered: one is forgotten when its burst is whole again, or the one that has been quiet longest when there is no room. REQUESTS_PER_SECOND (0 switches it off) and REQUEST_BURST override them.",
   "headerSeconds": 10,
   "requestSeconds": 20,
   "idleSeconds": 20,

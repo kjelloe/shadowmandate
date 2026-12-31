@@ -69,22 +69,28 @@ export function cityOf(seed, { city: cfg, terrain }) {
   const { frames, cores, accents } = cfg.glyph, { first, last } = cfg.names, [low, high] = cfg.rise;
   return {
     sets: Object.fromEntries(Object.entries(terrain.districtStyles).map(([kind, style], k) => [kind, style.sets ? pick(style.sets.map((_, i) => i), 1, k) : 0])),
+    // What it builds in each kind of district (CV-2, houses.js).
+    houses: Object.fromEntries(Object.keys(terrain.districtStyles).map((kind, k) => [kind, cfg.houses?.[kind] ? pick(cfg.houses[kind].map((_, i) => i), 9, k) : 0])),
     rise: low + (high - low) * draw(2), warmLamps: pick(cfg.warmLamps, 3),
     glyph: [...pick(frames, 4), ...pick(cores, 5), ...pick(accents, 6)],
     name: pick(first, 7) + pick(last, 8),
   };
 }
 // The tokens as this city wears them; those that were read stay as they are.
-export function cityTokens(tokens, { sets, rise, warmLamps, glyph }) {
-  const { terrain, dressing, look } = tokens, signage = { ...dressing.signage }, hues = { ...dressing.grand.hues }, districtStyles = {};
+export function cityTokens(tokens, { sets, houses = {}, rise, warmLamps, glyph }) {
+  const { terrain, dressing, look } = tokens, signage = { ...dressing.signage }, hues = { ...dressing.grand.hues }, districtStyles = {}, { relief } = terrain, roofs = { ...relief?.roofs }, walls = { ...relief?.walls };
   for (const [kind, { sets: own, ...style }] of Object.entries(terrain.districtStyles)) {
     const { warmShare = style.windows.warmShare, hues: signs, boards, ...set } = own?.[sets[kind]] ?? {};
-    districtStyles[kind] = { ...style, ...set, windows: { ...style.windows, warmShare } };
+    const { glass = "plain", roofs: roof, walls: wall, signs: lit, ...habit } = tokens.city.houses?.[kind]?.[houses[kind]] ?? {}, built = Boolean(habit.forms);
+    districtStyles[kind] = { ...style, ...set, windows: { ...style.windows, warmShare, ...(built && { form: glass }) }, ...(built && { houses: habit }) };
+    if (roof) roofs[kind] = roof;
+    if (wall) walls[kind] = wall;
     if (signs) signage[kind] = { ...signage[kind], hues: signs };
     if (boards) hues[kind] = boards;
+    if (lit) signage[kind] = { ...signage[kind], ...lit };
   }
   return { ...tokens,
-    terrain: { ...terrain, districtStyles, facade: { ...terrain.facade, rise }, road: { ...terrain.road, warmShare: warmLamps } },
+    terrain: { ...terrain, districtStyles, facade: { ...terrain.facade, rise }, ...(relief && { relief: { ...relief, roofs, walls } }), road: { ...terrain.road, warmShare: warmLamps } },
     dressing: { ...dressing, signage, grand: { ...dressing.grand, hues, city: tokens.city.boards } },
     look: { ...look, signs: { ...look.signs, glyph } } };
 }
