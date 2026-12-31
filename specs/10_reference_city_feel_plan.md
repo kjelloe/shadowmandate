@@ -1240,10 +1240,10 @@ people.** Beside that the insides become places (`13`), which waits for nobody. 
 | 1b | **RL-2** A full city: at most four men to a Firm (Q196, D100), five jobs for everybody who is there (D18), a building ends the count towards a burn (Q197); AI-4 and what else the audit found | engine | `sm-era-20` | **built 2026-12-31** | Never tier 3: 1 of 2400 (14 on era 19); 50 cities awake for 28 hours, everybody lands with a man and has five jobs (S14) |
 | 1c | **IN-3** The other nine places | page | — | **done 2026-12-31** | He has seen them; none taken for the place it is nearest to |
 | 1d | **IN-4** Fronts, names on the board and in the banner, cover in the legend; the pinch check of `mobile`, red once in four | page | — | **done 2026-12-31** | `ui`, `mobile`, Norwegian; he has seen the fronts |
-| 1e | **IN-5** Rooms behind panes (Q213) | page | — | after 1d | The pane stays readable |
+| 1e | **IN-5** Rooms behind panes (Q213) | page | — | **running** since 2026-12-31 | The pane stays readable |
 | 1f | **IN-6** Floor plans of their own: office, club, restaurant first (Q212) | engine, page | bump | after 1c | S14; never tier 3 no worse beyond chance; before step 5, because eras cost nothing till then |
 | 1g | **IN-8** Guests who react (Q210), then **IN-7** sound | engine, page | bump | after 1f, and after he has ruled on numbers, hours, hiding and what the AI does | With CE-2 if it comes first: the same people |
-| 1h | **CV-1** colours, heights and glyph by city, **CV-4** water that looks like water; then **CV-2** house types, **CV-3** fronts (`14`, D103) | page | — | after 1d, because they touch the same files | He has seen them, then pinned |
+| 1h | **CV-1** colours, heights and glyph by city, **CV-4** water that looks like water; then **CV-2** house types, **CV-3** fronts (`14`, D103) | page | — | **running** since 2026-12-31 | He has seen them, then pinned |
 | 2 | **The playtest** | owner | — | **now**: nothing stands before it | 14.3 |
 | 3 | **What the playtest asks for**, in one era: pace (Q173), rounds (Q174), prices | engine, page | one bump | after 1b and 2 | 14.4 |
 | 3a | **CE-3a** The ground anew: street plan, places, one large line, a character for each city | engine, page | bump, re-pin, reading | after 2; he sees four plans side by side before it is built | `14`, section 10; distance between cities at least 0.5; S14 |
