@@ -133,7 +133,7 @@ passers-by; blood; grain as dense as the reference's, which hides small people.
 | Walls | 36 / 41 | 83 / 86 | 75 by day |
 | Ground | 30 / 48 | 35 / 50 | 41 is fair |
 | Plain, whole view | 41 / 37% | 22 / 18% | |
-| Plain, compounds | 81% (24 pictures) | 67% | **35%, not reached**: more would have to stand on the floor and would read as cover |
+| Plain, compounds | 81% (24 pictures) | 67% | **35%, not reached**; furniture alone cannot reach it, and since 2026-12-31 the goal is another: `13`, sections 7 and 8 |
 | Largest tone of the operative's cloth, day | 80% | 44% | 45% |
 | Rim against the ground, day / night | −0.12 / −0.08 | −0.21 / −0.15 | −0.2 / −0.15 |
 | Covered by his own ring; alarmed patrol | 17%; 26% | 1%; 1% | 2% |

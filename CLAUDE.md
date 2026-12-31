@@ -4,7 +4,7 @@ Drop-in/drop-out covert-ops game. Sibling of Fireline Command
 (`~/GIT/firepower` — the fork source, never modified from here).
 
 **Status (2026-12-30): M0–M6 and M8 complete, M7 done but for the deploy (7e) and native GPU perf (7f),
-which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1789 green, era
+which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1790 green, era
 `sm-era-20`**, plus four browser gates (`smoke`, `ui`, `mobile`, `gallery`). **What is next, in which order,
 and what a public server still needs: `specs/10`, section 14 (the plan) and 12.3 (the deploy).** What was built when, and why: `dev-log.md`;
 which ruling is which: `specs/01` (D1–D102).
@@ -140,6 +140,9 @@ node debugging/dbg_long_city.mjs 1000 1002 3 28       # a city awake for 28 hour
 node debugging/dbg_look.mjs                 # drop in, photograph the live look
 node debugging/dbg_area_look.mjs            # S17: enter a compound, render, exit
 node debugging/dbg_street_life.mjs          # S17: crowd + hover cars, live shot
+node debugging/dbg_dropship.mjs               # does the dropship really cross the screen when he lands?
+node debugging/dbg_keyboard.mjs               # the keyboard's mark in four views, measured with ONLY=mark
+node debugging/dbg_splash.mjs                 # the splash, photographed
 node debugging/dbg_district_look.mjs        # DC-2: commercial neon, via zone picker
 node debugging/dbg_ai_credentials.mjs 1000 36000  # AI-1: live purchase census
 node debugging/dbg_area_ring.mjs            # S17: guard-ring legality (4 zero columns)
@@ -162,7 +165,7 @@ node debugging/dbg_controls.mjs             # PL-0b controls and notices, photog
 node debugging/dbg_first_evening.mjs        # splash to a banked sortie, doing only what the page says
 node debugging/dbg_down_live.mjs            # shot down by a second player, custody, bail, a post in deadlock
 SM_GPU=1 npm run ui                         # draw on a real GPU (opt-in, see Gotchas)
-UI_PORT=9101 npm run ui                     # a port of your own (SMOKE_, MOBILE_, GALLERY_, PROBE_PORT); else 8977, 9010-9017, 9020-9027, 9030
+UI_PORT=9101 npm run ui                     # a port of your own (SMOKE_, MOBILE_, GALLERY_, PROBE_PORT); else 8977, 9010-9017, 9020-9028, 9030
 ONLY=keys npm run ui                        # some walks only, NOT the gate; `mobile` has SCREEN=640x360; both WORKERS=1
 DRAW=1 npm run ui                           # `ui` and `mobile` do not paint without it; smoke, gallery, look set do
 node debugging/dbg_photos.mjs                # the look: districts by day, dusk, night, rain; also dbg_splash, dbg_dropship, dbg_keyboard
@@ -456,7 +459,7 @@ what) · `admit`, `socket`, `session`, `population` (seats, tabs, the band) ·
 `feel_probe` (the probe's own arithmetic) · `money`, `before_he_lands`, `silent_line`, `line`, `kept_a_week`,
 `clock`, `one_server`, `hostile` (SV-3) · `copies`, `requests`, `preflight`, `deploy` (OP-1a) · `keyboard` (CF-9, CF-10) · `upgrades`,
 `hands`, `aim_by_name`, `engage`, `debts`, `page_era14` (era 14) · `kept_upgrades` (SV-4) · `hands_who_is_who` (D68 with a man on the ground),
-`rulings_era14` · `nobody_stands_still`, `ai_lets_go`, `refusals_say_no_more` (era 15) · `street_pace` (era 16: pace, rounds, a patrol's back, how it is drawn) · `page_cf11`, `page_cf12`, `page_cf13`, `page_cf15`, `page_nv7`, `crowd` (passers-by as instances), `marks_win` (every mark against every ground), `wet_ground`, `glow_pass`, `neon`, `moments`, `mist` (D97) · `relief`, `roadwork`, `landmarks`, `yards`, `areashape`, `interiors` (houses, streets, compounds), `figures`, `cloth`, `shapes`, `poses` (people; D99), `gates` (the harness of `ui` and `mobile`) · `docs_current` (ruling ranges and eras in the documents)
+`rulings_era14` · `nobody_stands_still`, `ai_lets_go`, `refusals_say_no_more` (era 15) · `street_pace` (era 16: pace, rounds, a patrol's back, how it is drawn) · `page_cf11`, `page_cf12`, `page_cf13`, `page_cf15`, `page_nv7`, `crowd` (passers-by as instances), `marks_win` (every mark against every ground), `wet_ground`, `glow_pass`, `neon`, `moments`, `mist` (D97) · `relief`, `roadwork`, `landmarks`, `yards`, `roofs_apart`, `areashape`, `interiors` (houses, streets, compounds), `page_audit` (faults of the fifth audit), `figures`, `cloth`, `shapes`, `poses` (people; D99), `gates` (the harness of `ui` and `mobile`) · `docs_current` (ruling ranges and eras in the documents)
 · `ai_upgrades` (era 17: AI Firms at the market, what a rival could notice, `carried.ai`; a stunned patrol and a charge), `disruptor_charge`, `sight_count` (S03: in sight and out of it) · `honest_lines` (era 18: lines clear both ways, water, the page's mark against the shot) · `ai_disruptor`, `ai_habits` (era 19) · `four_men`, `five_jobs` (era 20).
 
 ## Workflow

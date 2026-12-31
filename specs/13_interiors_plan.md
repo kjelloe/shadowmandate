@@ -161,5 +161,5 @@ Office, restaurant, club, warehouse, shop, laboratory, metro station, power stat
 What is not built borrows: bank and archive the office, department store the shop, clinic and server hall the laboratory, studio the club, control room the power station, depot and cold store the warehouse
 (`INSTEAD`). At least two things of the place are in every view at 6 cells. Draw calls never more than before; triangles at most 114,000 without people; building one takes no longer than before.
 
-**Open:** a sign-in fetches 75 files of the 75 allowed, so IN-3 adds no module; nobody who has not seen the places has named them yet; office floor and corners of club and power station are the plainest and wait for IN-6;
+**Open:** `requests.test.js` counts 75 files of 75 allowed, so IN-3 adds no module (a browser fetches 68 and a socket: the test is to count that); nothing tells a player that a group of furniture inside a painted edge is cover: IN-4 says it in the legend; nobody who has not seen the places has named them yet; office floor and corners of club and power station are the plainest and wait for IN-6;
 no real phone, no graphics card.

@@ -2,7 +2,7 @@
 // found one of them forgotten.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const rulings = [...read("specs/01_design_of_record.md").matchAll(/^\| \*\*D(\d+)\*\*/gm)].map((m) => Number(m[1]));
@@ -43,4 +43,10 @@ test("the plan names no slice as not built that its own list has as built, and e
   assert.ok(open.length > 0);
   const built = plan.slice(plan.indexOf("### 12.1"), plan.indexOf("### 12.2"));
   for (const slice of open) assert.ok(!built.includes(`| **${slice}** |`), slice);
+});
+
+test("every probe is named in the guide or in a spec, so that somebody finds it", () => {
+  const specs = readdirSync(new URL("../specs", import.meta.url), { recursive: true }).filter((f) => f.endsWith(".md"));
+  const said = [read("CLAUDE.md"), ...specs.map((f) => read(`specs/${f}`))].join("\n");
+  for (const file of readdirSync(new URL("../debugging", import.meta.url)).filter((f) => /^dbg_.*\.mjs$/.test(f))) assert.ok(said.includes(file), file);
 });

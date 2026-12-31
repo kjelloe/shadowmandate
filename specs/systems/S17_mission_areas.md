@@ -131,6 +131,7 @@ The compound is no longer one floor plan and is no longer framed whole.
   the inside matches the marker you walked to. `SITE_TYPE_COUNT` has been 6
   since M1 and the street marker rendered all six faithfully since playtest 5,
   while the interior of every one was the same walled yard with wings.
+  *These are floor plans. Which place it is, a club or an office, follows from site and district since 2026-12-31 (`13_interiors_plan.md`, S15).*
   - `AREA_WAREHOUSE` (cache, warehouse) — racking aisles, foreman's office.
   - `AREA_OFFICE` (vault, lab) — corridor spine, cellular rooms, short sight
     lines. Its objective room sits in the SOUTHERN half, which broke the AI's

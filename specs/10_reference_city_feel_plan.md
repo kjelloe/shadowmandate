@@ -1227,10 +1227,10 @@ Nineteen numbers in `data/` without a reader and a dozen unused exports: each go
 Large pictures in the repository: only on the owner's word, because taking them out of the history rewrites it. Q54, a
 band for the time to tier 3: after CE-1, when the pace is final.
 
-## 14. The plan from here (2026-12-30, after era 19 and the drawn detail)
+## 14. The plan from here (2026-12-31, after era 20 and the first eight interiors)
 
 Goal: **the owner walks in the city and says what it lacks, a few friends play on a real server, and the street fills with
-people.** What could be built without his answer is built. What is built, with its commits: 12.1.
+people.** Beside that the insides become places (`13`), which waits for nobody. What is built, with its commits: 12.1.
 
 ### 14.1 Order
 
@@ -1238,7 +1238,11 @@ people.** What could be built without his answer is built. What is built, with i
 |---|---|---|---|---|---|
 | 1 | **A fifth audit**, of eras 17 to 19 and of the new look, by two who built none of it | audit | — | **done 2026-12-30**; eleven of twelve faults of the page repaired, the premises went in on their own (D101) | Every finding reproduced; a phone still draws 128 calls in the fullest street staged (city 2025, 29,17; forty people), 114 without them: the patrols are 27 |
 | 1b | **RL-2** A full city: at most four men to a Firm (Q196, D100), five jobs for everybody who is there (D18), a building ends the count towards a burn (Q197); AI-4 and what else the audit found | engine | `sm-era-20` | **built 2026-12-31** | Never tier 3: 1 of 2400 (14 on era 19); 50 cities awake for 28 hours, everybody lands with a man and has five jobs (S14) |
-| 1c | **IN-0 to IN-8** Interiors that are places (D101) | page; IN-6 and IN-8 engine | IN-6, IN-8: bump | IN-0, IN-1 and IN-2 **built**: eight places; next IN-3, the other nine | `13_interiors_plan.md`. It holds up neither the playtest nor the deploy |
+| 1c | **IN-3** The other nine places | page | — | **running** | He has seen them; none taken for the place it is nearest to |
+| 1d | **IN-4** Fronts, names on the board and in the banner, cover in the legend; the pinch check of `mobile`, red once in four | page | — | **running**, beside 1c | `ui`, `mobile`, Norwegian; he has seen the fronts |
+| 1e | **IN-5** Rooms behind panes (Q213) | page | — | after 1d | The pane stays readable |
+| 1f | **IN-6** Floor plans of their own: office, club, restaurant first (Q212) | engine, page | bump | after 1c | S14; never tier 3 no worse beyond chance; before step 5, because eras cost nothing till then |
+| 1g | **IN-8** Guests who react (Q210), then **IN-7** sound | engine, page | bump | after 1f, and after he has ruled on numbers, hours, hiding and what the AI does | With CE-2 if it comes first: the same people |
 | 2 | **The playtest** | owner | — | **now**: nothing stands before it | 14.3 |
 | 3 | **What the playtest asks for**, in one era: pace (Q173), rounds (Q174), prices | engine, page | one bump | after 1b and 2 | 14.4 |
 | 4 | **The first public city** (Q186): the script of a first evening in many cities on the era of step 3 | engine | no | after 3 | Home with pay in most runs; walked by the owner |
@@ -1255,7 +1259,7 @@ can be exploited does not wait (D96). The crowd changes how full a server's tick
 
 - **For the owner's playtest:** steps 3 to 6.
 - **For the owner's hands:** the machine, `deploy.env`, the daily copies fetched by another machine, the key in a password manager (12.3).
-- **For nobody:** step 1, and repairs of the page.
+- **For nobody:** steps 1c to 1f, and repairs of the page. New looks he has not seen are shown before they are pushed.
 - **Stops the line and is asked:** a red gate that is no fault of the gate; arrival at tier 3 worse beyond chance; anything
   that goes further than a ruling; a change of the pinned look that he has not seen.
 
@@ -1305,8 +1309,10 @@ figure (150 triangles, about 700 now) only if a phone asks for it.
 |---|---|
 | Defend is the one kind of job that got harder in era 16: 5.4 done a world on era 15, 4.6 on 16, 5.0 on 19. The cause is not found | Closed, unless a person feels it |
 | At 24 of 317 sites with a charge to plant a round never leaves | The disruptor helps; the rest is Q174 |
-| Compounds are 67% plain (goal 35%), and whoever takes cover stands inside a solid crate | `13_interiors_plan.md` |
-| Whoever lies with his feet to the camera shows a black hem | The next slice of the page |
+| The floors inside are still about 80% plain at 3.5 cells | IN-6: furniture alone cannot mend it |
+| 128 draw calls on a tall phone in the fullest street staged; limit 120. Four patrols are 27 of them | A patrol as one mesh: with CE-2 |
+| The first evening of a player who meets four patrols on one round at a site to sabotage: AI Firms give up after 15 minutes, a person is told nothing | Q174 |
+| A page load grew from 55 to 69 requests in six days and no document noticed | IN-3 lets the gate count it |
 | No large signs in residential streets: every wall that could carry one has balconies | Asked in passing, not wished for so far |
 | Fences round yards that stop walking and let sight pass; more grass | CE-3 (`12`, section 5) |
 | Compounds and yards in the look set: no pinned picture guards them | The next pinning |
