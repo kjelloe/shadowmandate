@@ -784,13 +784,33 @@ Page only, `figure.js` and `drawPerson`. Nothing here is told to the page that i
 - **A pass that runs the curve itself keeps the renderer's own out** (`toneMapped: false` in `pixelpass.js`, `NoToneMapping` while `glowpass.js` draws). Else three.js puts a second one into the program, the card refuses it, and the picture is one
   colour. That is said on the console and nowhere else, so an error on the console turns every gate red (S14), and `npm run smoke` counts the colours at every level and in the pixel look.
 
-## Compounds are places (IN-1, IN-2, 2026-12-31; specs/13, D101)
+## Compounds are places (IN-1 to IN-3, 2026-12-31; specs/13, D101)
 
 Page only. The engine knows wall, door, floor and cover, as before.
 
 **Which place it is** (`kitsOf` in `interior.js`): by the type of the site and the trait of its district, the table of specs/13. Where the table names two, the site's own number says which; then whoever is like a
 neighbour (nearer than 16 cells along the streets) takes his other one if that is like fewer. Every seat is sent all sites and all traits, so everybody sees the same place, and the same one again
-at a later visit. Eight are built: office, restaurant, club, warehouse, shop, laboratory, metro station, power station. **`INSTEAD` is the one list of those that are not**, and of what stands there till they are (IN-3).
+at a later visit. All seventeen that the table names are built (`KITS`): office, restaurant, club, warehouse, shop, laboratory, metro station, power station, bank, archive, department store, clinic, studio, server hall, control room, depot, cold store.
+
+**What keeps seventeen apart.** The danger is sameness, so a new place is held against the one it could be taken for:
+
+| Place | Beside | Floor, light | Large |
+|---|---|---|---|
+| Bank | office | marble in chequer, warm | counters behind a grille; a round strong-room door |
+| Archive | office | olive lino, few lamps | a wall of card drawers; a cage |
+| Department store | shop | pale stone, display lamps | an escalator that stands still; a goods lift |
+| Clinic | laboratory | green lino, soft greenish white | beds behind curtains; the records |
+| Server hall | laboratory, control room | raised floor, blue from below | racks; a cage round the core |
+| Control room | power station | blue-green carpet, mint and blue, no amber | a wall of maps; a box of glass |
+| Studio | club | black boards with tape, one white spot | a painted city; the tapes |
+| Depot | warehouse, metro | brown oily concrete, work lamps | a tram over its pit; the dispatcher |
+| Cold store | warehouse | wet blue concrete, mist | sides on rails; a cell of ice |
+
+The test measures it for each of these pairs: hall floors at least 0.05 apart in Oklab, the light on the floor at least 0.035, no island, small thing, floor painting, large thing or reason for an objective in both, and at most a tenth of the
+wall niches of a kind the other has too.
+
+**Mist** lies in the cold store alone (`mist: true` in its kit): on the floor and at the feet of the walls, still. It is as thick as the marks allow: `look.mist.indoors` 0.31, which with a cell's neighbours is 0.45, on a floor dark enough that mist
+over it is no brighter than a dry pavement.
 
 **The rules** (`test/interiors.test.js`; each holds for every place on every plan):
 
@@ -809,4 +829,28 @@ at a later visit. Eight are built: office, restaurant, club, warehouse, shop, la
 - **Marks win** (D97): every floor is at least 15 brighter than a coat by day and by night; no lamp and no lit thing has the colour of a mark, so a club has magenta and blue, not violet and cyan, and its floor is dark slate, not black. `debugging/dbg_interior_marks.mjs` measures it in the picture.
 - **Budget**: three meshes, one for signs, three for glow, as before: no draw call more. At most 116,000 triangles without people. Boxes are written straight into the arrays the card gets (`createPile` in
   `area3d.js`), without the underside and without sides that nobody can see: with twice the triangles, going in takes no longer than before.
+- **A flat round thing in a wall is a plate**, not a cylinder: only its face is made (`disc`, `area3d.js`). The test asks of every face that it looks the way it is lit.
 - `debugging/dbg_interiors.mjs` photographs any place on any plan.
+
+## The house beside a site shows the place (IN-4, 2026-12-31; specs/13, D59, D97)
+
+Page only. The house next to a site has the sign and the door of the place that `kitsOf` says the site is. **The marker of the site stays what it was and so does the colour of its state** (D59): the
+front says which place, the marker says that it is a target and how things are there.
+
+**Which wall** (`frontPlan` in `landmarks.js`): a free one within three cells, the nearest that the first view shows, and a second one that the view from behind shows, if there is one near. Never beside a door, a shop
+window or a sign that is there already, never opposite an entrance or a checkpoint, never in front of water. Nineteen sites of twenty have one; the others have no free wall near, and do without.
+What the engine knows is not touched. A bench, a box or a pipe that is only decoration gives way.
+
+**What it is** (`FRONT_OF` in `dressing.js`; paint in `tokens.dressing.fronts`): a base of 0.62 along the wall, a door, one square or round sign with a picture (`PLACE_SIGNS`, seventeen of our own on the sheet of the
+signs; nothing is written) and two or three things nobody else has: awning and card; columns and gable; steps, rails and a gate; a door of a cold store with rime.
+
+| It must not look like | So |
+|---|---|
+| A way in | Every door is shut and dark, and nothing shines out from behind it. Doors that open are the lit ones, in the engine's entrances |
+| Cover | Nothing stands on the ground but steps and thin rails, at most 0.085 out of the wall. No boxes, no benches |
+| A watcher | No camera, nobody painted in, nothing that turns or blinks |
+| A mark | The sign's colour keeps the distances of rule 4 (`test/look_order.test.js`); magenta is the club's and the department store's |
+
+- **Cost**: it is in the piles that are there (fittings, signs, glow): no draw call more. About 2,000 to 4,000 triangles in a view with one front.
+- It goes where its house goes: cut away before him, wet in the rain, the same at the three levels.
+- Guarded by `test/site_fronts.test.js`.

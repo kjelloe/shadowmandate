@@ -85,6 +85,7 @@ function createPile(corners) {
 const shapeOf = (g, cut = 0) => ({ position: g.attributes.position.array, normal: g.attributes.normal.array, index: g.index.array.slice(0, g.index.count - cut) });
 // Round things have few sides, more where they are large; those that stand have no underside either.
 const STANDING = shapeOf(new THREE.CylinderGeometry(1, 1, 1, 8), 24), STOUT = shapeOf(new THREE.CylinderGeometry(1, 1, 1, 14), 42), LYING = shapeOf(new THREE.CylinderGeometry(1, 1, 1, 9)), DRUM = shapeOf(new THREE.CylinderGeometry(1, 1, 1, 18)), LARGE = 0.1;
+const plateOf = (n) => shapeOf(new THREE.CircleGeometry(1, n).rotateX(-Math.PI / 2).translate(0, 0.5, 0)), PLATE = plateOf(18), SMALL_PLATE = plateOf(9), TUB = shapeOf(new THREE.CylinderGeometry(1, 1, 1, 18), 54), SMALL_TUB = shapeOf(new THREE.CylinderGeometry(1, 1, 1, 9), 27);
 const UPRIGHT = [1, 0, 0, 0, 1, 0, 0, 0, 1], ALONG_X = [0, 1, 0, -1, 0, 0, 0, 0, 1], ALONG_Z = [1, 0, 0, 0, 0, -1, 0, 1, 0], ONES = [1, 1, 1];
 const yawed = (a) => { const c = Math.cos(a), s = Math.sin(a); return [c, 0, s, 0, 1, 0, -s, 0, c]; };
 const BOX = shapeOf(new THREE.BoxGeometry(1, 1, 1));
@@ -135,7 +136,16 @@ export function buildArea(area, ox, oz, { look = null, patch = null, kit: kitNam
       cyl(u, y, v, r, high, name, k = 1) { round(r > LARGE ? STOUT : STANDING, u, y + high / 2, v, [r, high, r], UPRIGHT, name, k); const px = inX(u, v), pz = inZ(u, v); solid(px - r * 0.9, y, pz - r * 0.9, px + r * 0.9, y + high, pz + r * 0.9); },
       lie(u, y, v, long, r, name, k = 1) { round(r > LARGE ? DRUM : LYING, u, y, v, [r, long, r], flip ? ALONG_Z : ALONG_X, name, k); const px = inX(u, v), pz = inZ(u, v), [hx, hz] = flip ? [r, long / 2] : [long / 2, r]; solid(px - hx, y - r, pz - hz, px + hx, y + r, pz + hz); },
       wheel(u, y, v, r, wide, name) { round(LYING, u, y, v, [r, wide, r], flip ? ALONG_X : ALONG_Z, name, 1); },
-      disc(u, y, v, r, name, k = 1) { round(r > LARGE / 2 ? DRUM : LYING, u, y, v, [r, 0.004, r], flip ? ALONG_X : ALONG_Z, name, k); },
+      // From one point to another across the front of a thing: a hand of a clock, a rail that climbs, a cord.
+      bar(u0, y0, u1, y1, v, thick, deep, name, k = 1) {
+        const long = Math.hypot(u1 - u0, y1 - y0), c = (u1 - u0) / long, s = (y1 - y0) / long, px = inX((u0 + u1) / 2, v), pz = inZ((u0 + u1) / 2, v), hu = (Math.abs(u1 - u0) + thick * Math.abs(s)) / 2, hy = (Math.abs(y1 - y0) + thick * Math.abs(c)) / 2, [hx, hz] = flip ? [deep / 2, hu] : [hu, deep / 2];
+        things.shape(BOX, ox + px, (y0 + y1) / 2, oz + pz, [long, thick, deep], [c * ex, -s * ex, wx, s, c, 0, c * ez, -s * ez, wz], rgbOf(name), k, 0); solid(px - hx, (y0 + y1) / 2 - hy, pz - hz, px + hx, (y0 + y1) / 2 + hy, pz + hz);
+      },
+      disc(u, y, v, r, name, k = 1, thick = 0.004) {
+        // In a wall one sees its face, and its rim if it is thick.
+        const [plate, tub, whole] = r > LARGE / 2 ? [PLATE, TUB, DRUM] : [SMALL_PLATE, SMALL_TUB, LYING];
+        round(faces === ROUND ? whole : thick > 0.004 ? tub : plate, u, y, v, [r, thick, r], [ex, wx, 0, 0, 0, -1, ez, wz, 0], name, k);
+      },
       arc(u, y, v, r0, r1, high, name, k = 1) { round(bowOf(r0, r1), u, y, v, [1, high, 1], yawed((turn * Math.PI) / 2), name, k); const px = inX(u, v), pz = inZ(u, v); solid(px - r1, y, pz - r1, px + r1, y + high, pz + r1); },
       arcLight(u, y, v, r, name) { round(STANDING, u, y, v, [r, 0.006, r], UPRIGHT, name, 1); },
       panel(u, y, v, su, sy, name, k = 1) { thing(inX(u, v), y - sy / 2, inZ(u, v), flip ? 0.002 : su, sy, flip ? su : 0.002, name, k, SEEN[turn] & ~TOP); },

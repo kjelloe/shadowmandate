@@ -63,7 +63,7 @@ try {
   const most = {}, times = {}, add = (key, r, place) => { if (!(most[key]?.calls >= r.calls)) most[key] = { ...r, place }; if (r.frame !== null) (times[key] ??= []).push(r); };
   for (const [seed, styles] of PLACES) {
     const city = makeWorld({ seed, size: SIZE }), tiles = Array.from(city.map.cells), districts = { owner: Array.from(city.districtOwner), traits: city.districts.map((d) => d.trait) };
-    await page.evaluate((o) => window.setup(o), { tiles, size: SIZE, seed, districts, classes: CLASSES, tileClass: TILE_CLASS });
+    await page.evaluate((o) => window.setup(o), { tiles, size: SIZE, seed, districts, sites: city.sites, classes: CLASSES, tileClass: TILE_CLASS });
     const spots = pickSpots(tiles, SIZE, 400, seededRandom(2025)), styleOf = (x, y) => TRAIT_STYLES[districts.traits[districts.owner[y * SIZE + x]]];
     for (const style of styles) {
       const spot = spots.find(({ x, y }) => [-3, 0, 3].every((dx) => [-3, 0, 3].every((dy) => styleOf(Math.floor(x) + dx, Math.floor(y) + dy) === style)));

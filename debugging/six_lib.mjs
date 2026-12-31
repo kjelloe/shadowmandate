@@ -47,7 +47,7 @@ export async function openStage(chromium, port, { dir = ROOT, more = "", smooth 
 
 export function world(seed) {
   const state = makeWorld({ seed, size: SIZE }), tiles = Array.from(state.map.cells), districts = { owner: Array.from(state.districtOwner), traits: state.districts.map((d) => d.trait) };
-  return { state, tiles, districts, setup: { tiles, size: SIZE, seed, districts, classes: CLASSES, tileClass: TILE_CLASS } };
+  return { state, tiles, districts, setup: { tiles, size: SIZE, seed, districts, sites: state.sites, classes: CLASSES, tileClass: TILE_CLASS } };
 }
 // Where dbg_photos.mjs puts him in that district.
 export function placeIn({ state, tiles, districts }, style, nth = 0) {

@@ -19,13 +19,16 @@ setAreaTokens(tokens.areaPalette);
 const linear = (hex) => paintColour(hex), mostOf = (share, dark, rain) => share * (look.mist.byDay + (1 - look.mist.byDay) * dark) * (1 + (look.mist.inRain - 1) * rain);
 const GROUNDS = { port: [["paving", terrain.districtStyles.port.paving[0]], ["frontage", terrain.districtStyles.port.paving[1]], ["road", terrain.tiles["1"]], ["open", terrain.tiles["0"]]],
   residential: [["lawn", terrain.districtStyles.residential.park.lawn], ["path", terrain.districtStyles.residential.park.path], ["paving", terrain.districtStyles.residential.paving[0]], ["road", terrain.tiles["1"]]],
-  // The one place that will keep its mist is the cold store, which stands in a warehouse till it is built (interior.js, INSTEAD).
-  compound: ["floor_hall", "floor_room"].map((k) => [k, tokens.areaPalette.interiors.warehouse[k]]) };
+  // The one place with mist in it is the cold store.
+  compound: ["floor_hall", "floor_room", "floor_goal"].map((k) => [k, tokens.areaPalette.interiors.coldstore[k]]) };
+
+// As thick as it lies in the middle of a hall, where each cell has its neighbours' share too.
+const INDOORS = Math.max(...mistMap(() => look.mist.indoors, 5, 5).image.data.filter((_, i) => i % 4 === 0)) / 255;
 
 test("in the thickest mist a man stands out as much as without it, and every ring still stands out", () => {
   for (const [place, grounds] of Object.entries(GROUNDS)) for (const [hour, light, dark] of [["night", lighting, 1], ["day", lightingDay, 0]]) for (const rain of [0, 1]) {
     if (place === "compound" && rain) continue;
-    const share = place === "compound" ? look.mist.indoors : mostOf(look.mist[{ port: "port", residential: "park" }[place]], dark, rain), grade = gradeAt(look.grade, { [place]: 1 }, dark), view = { light, angles: lighting, azimuth: azimuthFor(0), place: lightFrom };
+    const share = place === "compound" ? INDOORS : mostOf(look.mist[{ port: "port", residential: "park" }[place]], dark, rain), grade = gradeAt(look.grade, { [place]: 1 }, dark), view = { light, angles: lighting, azimuth: azimuthFor(0), place: lightFrom };
     assert.ok(share < 0.85, `${place}: ${share}`);
     const wet = 1 - look.wet.darker * (rain ? 1 : look.wet.night * dark) * 0.75, coat = brightnessOf(shownColour(paintColour(body.coat), [1, 0, 0], { ...view, grade }));
     for (const [what, hex] of grounds) {

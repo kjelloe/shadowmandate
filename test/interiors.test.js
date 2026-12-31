@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
-import { KITS, PLACES, INSTEAD, NEAR, HIGHEST, STRIP, KNEE, SIDES, WALL, DOOR, COVER, kitsOf, interiorPlan } from "../client/js/interior.js";
+import { KITS, PLACES, NEAR, HIGHEST, STRIP, KNEE, SIDES, WALL, DOOR, COVER, kitsOf, interiorPlan } from "../client/js/interior.js";
 import { buildArea, setAreaTokens, WALL_H } from "../client/js/area3d.js";
 import { clampCameraRect, clampMargin } from "../client/js/scene.js";
 import { TRAIT_STYLES } from "../client/js/terrain3d.js";
@@ -46,14 +46,13 @@ test("which place stands where is the table of specs/13", () => {
   assert.equal(new Set(PLACES.flatMap((row) => Object.values(row).flat())).size, 17, "a place nobody ever sees");
 });
 
-test("a place that is not built yet is in one list, with a built one in its stead", () => {
-  const named = new Set(PLACES.flatMap((row) => Object.values(row).flat()));
-  for (const kit of named) assert.ok(!!KITS[kit] !== !!INSTEAD[kit], `${kit} is ${KITS[kit] ? "both" : "neither"}`);
-  for (const [kit, other] of Object.entries(INSTEAD)) assert.ok(named.has(kit) && KITS[other], `${kit}: ${other}`);
+test("every place the table names is built, and no other", () => {
+  assert.deepEqual(Object.keys(KITS).sort(), [...new Set(PLACES.flatMap((row) => Object.values(row).flat()))].sort());
+  for (const kit of KIT_NAMES) assert.ok(P.interiors[kit]?.floor_hall && PLAN_OF[kit] !== undefined, kit);
 });
 
 const CITIES = Array.from({ length: 40 }, (_, i) => { const { sites, districts } = generateCity(1000 + 7 * i, 64, RULES.citygen); return { sites, traits: districts.map((d) => d.trait) }; });
-const placesFor = (site, traits) => [...new Set(PLACES[site.type][TRAIT_STYLES[traits[site.districtId]]].map((k) => INSTEAD[k] ?? k))];
+const placesFor = (site, traits) => [...new Set(PLACES[site.type][TRAIT_STYLES[traits[site.districtId]]])];
 const near = (a, b) => a.id !== b.id && Math.abs(a.cellX - b.cellX) + Math.abs(a.cellY - b.cellY) < NEAR;
 test("every built place occurs in 40 cities, each site has one the table names, and nobody is like a neighbour who could be another", () => {
   const met = new Set();
@@ -256,13 +255,63 @@ test("no two places have the same floor, wall, large thing or islands", () => {
   }
 });
 
+// Each place beside the one it could be taken for. The light is what the lamps throw on the floor of the hall, mean over the four plans.
+const ALIKE = [["bank", "office"], ["archive", "office"], ["store", "shop"], ["clinic", "laboratory"], ["serverhall", "laboratory"], ["control", "power"], ["depot", "warehouse"], ["coldstore", "warehouse"], ["studio", "club"], ["depot", "metro"], ["serverhall", "control"]];
+const uniformsOf = (mesh) => { const s = { ...THREE.ShaderLib.lambert, uniforms: {} }; mesh.material.onBeforeCompile(s); return s.uniforms; };
+function lightOf(kit) {
+  const sum = [0, 0, 0];
+  for (const { floor, plan } of HOUSES.filter((h) => h.kit === kit)) {
+    const { data, width, height } = uniformsOf(floor).cityLamps.value.image, step = width / W;
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (plan.zones[Math.floor(y / step) * W + Math.floor(x / step)] === "hall") for (let c = 0; c < 3; c++) sum[c] += (data[(y * width + x) * 4 + c] / 255) ** 2;
+  }
+  return sum.map((v) => 180 * Math.sqrt(v / Math.max(...sum)));
+}
+test("a place that could be taken for another has another floor, another light, another large thing, and next to nothing in common with it", () => {
+  const lights = new Map([...new Set(ALIKE.flat())].map((kit) => [kit, lightOf(kit)])), wordsOf = (k) => [...k.islands.flat(), ...k.low.kinds, k.goal.kind, k.large.kind, ...k.lies.map((o) => o.kind)];
+  for (const [a, b] of ALIKE) {
+    const [k, o] = [KITS[a], KITS[b]], floors = colourApart(shownPaint(P.interiors[a].floor_hall), shownPaint(P.interiors[b].floor_hall)), light = colourApart(lights.get(a), lights.get(b));
+    assert.ok(floors >= 0.05, `the floors of ${a} and ${b}: ${floors.toFixed(3)}`);
+    assert.ok(light >= 0.035, `the light of ${a} and ${b}: ${light.toFixed(3)}`);
+    assert.deepEqual(wordsOf(k).filter((n) => wordsOf(o).includes(n)), [], `${a} and ${b}`);
+    // Of the walls that have something in them, no more than a tenth has what the other place has too.
+    const other = new Set([...Object.values(o.walls).flat(), o.goal, o.large].map((n) => n.kind));
+    let all = 0, shared = 0;
+    for (const { plan } of HOUSES.filter((h) => h.kit === a)) for (const n of plan.niches) { all += n.long; if (other.has(n.kind)) shared += n.long; }
+    assert.ok(shared <= 0.1 * all, `${a} has ${shared} of ${all} cells of wall like ${b}`);
+  }
+});
+
+test("mist lies in the cold store and in no other place, no thicker than was measured", () => {
+  assert.ok(HOUSES.some((h) => h.kit === "coldstore"));
+  for (const { name, kit, floor, walls, group } of HOUSES) for (const mesh of [floor, walls]) {
+    const map = uniformsOf(mesh).cityMist.value;
+    assert.equal(!!map, kit === "coldstore", name);
+    if (!map) continue;
+    group.userData.frame({ tick: 40, focus: { x: 0, z: 0 }, toward: { x: 0, z: 1 }, span: 6, pixel: 0.01, tilt: 0.8, still: true });
+    const { cityMistTone, cityMistOwn, cityFlow } = uniformsOf(mesh), most = Math.max(...map.image.data.filter((_, i) => i % 4 === 0)) / 255;
+    assert.ok(most > 0.3 && most <= 0.46, `${name}: ${most}`);
+    assert.ok(cityMistTone.value.w > 0 && cityMistOwn.value > 1 && cityFlow.value === 0, name);
+  }
+});
+
+test("every face of every thing looks the way it is lit, on whichever wall it hangs", () => {
+  for (const { name, things, walls } of HOUSES) for (const { geometry } of [things, walls]) {
+    const { position: { array: p }, normal: { array: n } } = geometry.attributes, e = geometry.index.array; let wrong = 0;
+    for (let i = 0; i < e.length; i += 3) {
+      const [a, b, c] = [e[i] * 3, e[i + 1] * 3, e[i + 2] * 3], [ux, uy, uz, vx, vy, vz] = [p[b] - p[a], p[b + 1] - p[a + 1], p[b + 2] - p[a + 2], p[c] - p[a], p[c + 1] - p[a + 1], p[c + 2] - p[a + 2]], q = e[i] * 4;
+      if ((uy * vz - uz * vy) * n[q] + (uz * vx - ux * vz) * n[q + 1] + (ux * vy - uy * vx) * n[q + 2] < 0) wrong++;
+    }
+    assert.equal(wrong, 0, `${name}: ${wrong} inside out`);
+  }
+});
+
 // ── Marks before mood ──────────────────────────────────────────────────────
 
 test("every floor is well brighter than a coat (the rule is 15, wanted are 28), by day and by night, away from any lamp", () => {
   for (const kit of KIT_NAMES) for (const [hour, light, dark] of [["day", tokens.lightingDay, 0], ["night", tokens.lighting, 1]]) {
     const own = { ...P.interiors.common, ...P.interiors[kit] }, grade = gradeAt({ ...look.grade, districts: { compound: own.grade } }, { compound: 1 }, dark), view = { light, angles: tokens.lighting, azimuth: azimuthFor(0), place: lightFrom, grade }, wet = KITS[kit].wet;
     const bright = (hex, k = 1) => brightnessOf(shownColour(rawColour(hex, k), [0, 1, 0], view)), coat = brightnessOf(shownColour(paintColour(tokens.body.coat), [0, 0.5, 0.866], view));
-    for (const name of ["floor_hall", "floor_goal", "floor_room", "island", "inlay", ...KITS[kit].lies.map((o) => ({ carpet: "rug", sterile: "sterile", zone: "zoneA" })[o.kind]).filter(Boolean)]) if (own[name]) assert.ok(bright(own[name], 0.97 * (1 - look.wet.darker * wet * 0.75)) - coat >= 28, `${kit} by ${hour}: ${name} is ${bright(own[name]).toFixed(0)}, a coat ${coat.toFixed(0)}`);
+    for (const name of ["floor_hall", "floor_goal", "floor_room", "island", "inlay", ...KITS[kit].lies.flatMap((o) => ({ carpet: ["rug"], sterile: ["sterile"], zone: ["zoneA", "zoneB"], rosette: ["zoneA"], railfield: ["border", "zoneA"], catwalk: ["rug"], tapegrid: ["setfloor"], coldaisle: ["zoneA", "zoneB"], sector: ["zoneA", "zoneB"], tramrails: ["sett"], drainline: ["icefloor"] })[o.kind] ?? [])]) if (own[name]) assert.ok(bright(own[name], 0.97 * (1 - look.wet.darker * wet * 0.75)) - coat >= 28, `${kit} by ${hour}: ${name} is ${bright(own[name]).toFixed(0)}, a coat ${coat.toFixed(0)}`);
   }
 });
 

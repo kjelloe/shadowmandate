@@ -184,6 +184,7 @@ export function hungOn(plan, decor, facade, storey) {
       post: () => [0.017, s.long / 2 + 0.007], hanger: () => [0.02, s.cell / 2 + 0.025], tube: () => (s.roof ? null : [s.long / 2, 0.014]) }[s.kind]?.();
     if (box) take(s.x, s.z, s.nx, s.nz, box[0], s.y - box[1], s.y + box[1]);
   }
+  for (const t of plan.fronts ?? []) take(t.x, t.z, t.nx, t.nz, t.wide / 2 + 0.01, 0, 0.56);
   for (const t of plan.displays ?? []) take(t.x, t.z, t.nx, t.nz, 0.225, 0.04, 0.188);
   for (const t of plan.hoods ?? []) take(t.x, t.z, t.nx, t.nz, 0.034, t.y - 0.03, t.y + 0.03);
   for (const t of plan.wall) t.kind === "unit" ? take(t.x, t.z, t.nx, t.nz, 0.042, t.y - 0.06, t.y + 0.058) : take(t.x, t.z, t.nx, t.nz, 0.122, storey - 0.01, t.storeys * storey);

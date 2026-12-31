@@ -61,7 +61,7 @@ zero literal "Syndicate" (D8) — suite greps the client tree.
 
 ## Gates & fixtures
 
-`client_smoke.mjs` (page errors, join, ticks) + `ui_acceptance.mjs` (buttons
+`client_smoke.mjs` (page errors, join, ticks, the number of requests of one page load) + `ui_acceptance.mjs` (buttons
 DO things — elementFromPoint hit-testing, manual event dispatch under
 SwiftShader) per milestone; parse/import check on every client file.
 

@@ -15,7 +15,8 @@ import { hash2 } from "./terrain3d.js";
 import { massIndex, massBefore } from "./cutaway.js";
 
 const FACES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-const PITCH = Math.PI / 4, SIDES = [1, 3, 5, 7].map((k) => (k * Math.PI) / 4);
+export const PITCH = Math.PI / 4;
+const SIDES = [1, 3, 5, 7].map((k) => (k * Math.PI) / 4);
 const BLOCK = 4, PERSON = 0.19;
 export const ROOF_SIGNS = ["pylon", "crown", "billboard"];
 

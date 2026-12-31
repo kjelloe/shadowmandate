@@ -3,7 +3,7 @@
 // districts, and driven by a clock, an hour, a weather and a place to look at. The
 // diorama and the title picture both use it, so the title cannot promise another city.
 //
-// IT IS NEVER HANDED A VIEW. The one thing it learns of people is where this frame has
+// IT IS NEVER HANDED A VIEW. `sites`: where jobs are, which is the city's plan and the same for everybody; whose job is where is not in it. The one thing it learns of people is where this frame has
 // drawn them (`people`), so that cars climb over them.
 
 import * as THREE from "three";
@@ -88,7 +88,7 @@ function dressingTokens({ terrain, dressing, traffic, look }) {
 
 // `cutWalls` opens buildings when one hides him, `cutThings` opens everything else
 // round him at all times, `cutPosts` a lamp post only right in front of him (cutaway.js).
-export function buildCity({ tiles, size, seed, districts = null, tokens, manifest, cutWalls = null, cutThings = null, cutPosts = null, cutSmoke = cutThings, still = false }) {
+export function buildCity({ tiles, size, seed, districts = null, sites = null, tokens, manifest, cutWalls = null, cutThings = null, cutPosts = null, cutSmoke = cutThings, still = false }) {
   const { terrain } = tokens, look = createCityLook(tokens.look), noise = look.uniforms.cityNoise.value;
   const group = new THREE.Group(), surface = createSurface(tiles, size, seed, districts);
   const groundAt = (x, z) => surfaceHeightAt(surface, x, z);
@@ -133,7 +133,7 @@ export function buildCity({ tiles, size, seed, districts = null, tokens, manifes
   const features = roadFeatures(tiles, size, seed, terrain.road);
   if (terrain.roadwork) standing.add(buildRoadwork(roadworkPlan({ tiles, size, districts }, features, terrain.roadwork), groundAt, terrain.roadwork.colors));
   const cfg = dressingTokens(tokens);
-  const plan = dressingPlan({ tiles, size, seed, districts, blocks: { instances: boxes, decor }, roads: features, groundAt }, cfg);
+  const plan = dressingPlan({ tiles, size, seed, districts, blocks: { instances: boxes, decor }, roads: features, sites, groundAt }, cfg);
   const clutter = buildClutter(tiles, size, seed, plan.yard);
   if (clutter) standing.add(clutter);
   bake(standing);

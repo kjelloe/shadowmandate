@@ -21,6 +21,9 @@ const ATLAS = 512, TILE = 64, ROWS = 16, HIGH = ROWS * TILE;
 export const GLYPHS = 32;                 // rows 0 to 3, eight to a row
 export const PICTURES = ["ring", "bowl", "moon", "leaf", "gear", "bolt", "hook", "waves", "shield", "columns", "flask", "cells"];
 const SOLID = 32 + PICTURES.length;       // a plain lit tile
+// One for each place a site can be (IN-4; interior.js): rows 13 to 15, on the sign of the house beside it.
+export const PLACE_SIGNS = ["office", "bank", "archive", "shop", "store", "restaurant", "club", "laboratory", "clinic", "studio", "serverhall", "control", "power", "metro", "depot", "warehouse", "coldstore"];
+const FIRST_PLACE = 104;
 export const SCREENS = 8;                        // rows 6 and 7, two tiles wide
 // Letters and digits, from row 8 on: strokes between points "column row" of a grid of 3 x 5.
 const LETTERS = {
@@ -87,6 +90,26 @@ const DRAWN = {
   flask: (x, y) => { const w = y > 38 ? 6 : 6 + (38 - y) * 0.55; return Math.min(boxed(x, y, 32, 32, w, 24), 1 - boxed(x, y, 32, 32, Math.max(0, w - 4), y < 26 ? 0 : 24)); },
   cells: (x, y) => Math.max(...[[32, 32], [32, 50], [32, 14], [48, 41], [48, 23], [16, 41], [16, 23]].map(([cx, cy], i) => (i % 2 ? ringOf(x, y, cx, cy, 7, 1.6) : disc(x, y, cx, cy, 7)))),
 };
+const either = (...parts) => Math.max(...parts), without = (whole, ...parts) => Math.min(whole, ...parts.map((p) => 1 - p));
+const PLACED = {
+  office: (x, y) => either(without(boxed(x, y, 24, 32, 13, 26), ...[14, 24, 34, 44].flatMap((h) => [boxed(x, y, 18.5, h, 3, 2.5), boxed(x, y, 29.5, h, 3, 2.5)])), without(boxed(x, y, 47, 23, 8, 17), boxed(x, y, 47, 16, 3, 2.5), boxed(x, y, 47, 28, 3, 2.5))),
+  bank: (x, y) => either(ringOf(x, y, 32, 32, 24, 3), ringOf(x, y, 32, 32, 9, 2.4), lines(x, y, 2.4, [[32, 41, 32, 53], [32, 23, 32, 11], [41, 32, 53, 32], [23, 32, 11, 32]])),
+  archive: (x, y) => without(boxed(x, y, 32, 32, 20, 26), boxed(x, y, 32, 40.5, 16, 1.4), boxed(x, y, 32, 23.5, 16, 1.4), ...[49, 32, 15].map((h) => boxed(x, y, 32, h, 6, 2.2))),
+  shop: (x, y) => either(without(y < 42 ? boxed(x, y, 32, 24, 13 + (42 - y) * 0.2, 17) : 0, lines(x, y, 1.6, [[25, 33, 25, 38], [39, 33, 39, 38]])), y >= 41 ? ringOf(x, y, 32, 42, 10, 2.4) : 0),
+  store: (x, y) => either(lines(x, y, 2.6, [[32, 38, 10, 22], [32, 38, 54, 22], [10, 22, 54, 22], [32, 38, 32, 44]]), y > 45 || x > 32 ? ringOf(x, y, 32, 49, 6, 2.4) : 0),
+  restaurant: (x, y) => either(lines(x, y, 2.8, [[21, 8, 21, 34], [44, 8, 44, 56]]), lines(x, y, 2, [[14, 56, 14, 38], [21, 56, 21, 38], [28, 56, 28, 38], [14, 37, 28, 37]]), y > 28 ? Math.min(boxed(x, y, 40, 43, 6, 14), disc(x, y, 46, 42, 14)) : 0),
+  club: (x, y) => either(disc(x, y, 22, 17, 8), disc(x, y, 45, 23, 8), lines(x, y, 2.4, [[28, 18, 28, 50], [51, 24, 51, 55]]), lines(x, y, 4, [[29, 48, 50, 53]])),
+  laboratory: (x, y) => either(without(either(boxed(x, y, 32, 44, 6, 12), y < 34 ? boxed(x, y, 32, 21, 6 + (34 - y) * 0.62, 13) : 0), either(boxed(x, y, 32, 46, 2.6, 14), y < 35 && y > 25 ? boxed(x, y, 32, 30, 2.6 + (34 - y) * 0.62, 5) : 0), disc(x, y, 27, 16, 3), disc(x, y, 38, 19, 2.4)), boxed(x, y, 32, 56, 9, 2.4)),
+  clinic: (x, y) => either(boxed(x, y, 32, 32, 8, 24), boxed(x, y, 32, 32, 24, 8)),
+  studio: (x, y) => either(without(boxed(x, y, 32, 27, 25, 18), boxed(x, y, 32, 27, 21, 14)), x > 25 && x < 42 && Math.abs(y - 27) < (42 - x) * 0.55 ? 1 : 0, lines(x, y, 1.8, [[32, 46, 20, 58], [32, 46, 44, 58]])),
+  serverhall: (x, y) => either(...[14, 32, 50].map((h) => without(boxed(x, y, 32, h, 24, 7), disc(x, y, 16, h, 2.8), disc(x, y, 25, h, 2.8), boxed(x, y, 43, h, 8, 1.4)))),
+  control: (x, y) => (y < 14 ? 0 : either(y > 18 ? ringOf(x, y, 32, 20, 26, 2.8) : 0, boxed(x, y, 32, 18, 28, 2.4), lines(x, y, 2.8, [[32, 20, 45, 38]]), y > 18 ? ringOf(x, y, 32, 20, 6, 3) : 0)),
+  power: (x, y) => without(lines(x, y, 3, [[32, 57, 6, 10], [32, 57, 58, 10], [6, 10, 58, 10]]) || (y > 10 && Math.abs(x - 32) < (57 - y) * 0.55 ? 1 : 0), lines(x, y, 2.6, [[35, 44, 26, 28], [26, 28, 38, 27], [38, 27, 29, 14]])),
+  metro: (x, y) => either(without(boxed(x, y, 32, 35, 18, 20), boxed(x, y, 32, 42, 13, 7), disc(x, y, 22, 24, 3), disc(x, y, 42, 24, 3)), lines(x, y, 2.4, [[22, 14, 14, 6], [42, 14, 50, 6]])),
+  depot: (x, y) => either(without(boxed(x, y, 32, 36, 26, 14), boxed(x, y, 17, 40, 7, 5), boxed(x, y, 33, 40, 6, 5), boxed(x, y, 49, 40, 5, 5)), ringOf(x, y, 18, 19, 5, 3), ringOf(x, y, 46, 19, 5, 3)),
+  warehouse: (x, y) => either(...[[18, 19], [46, 19], [32, 46]].map(([cx, cy]) => without(boxed(x, y, cx, cy, 12, 12), boxed(x, y, cx, cy + 7, 3, 5)))),
+  coldstore: (x, y) => lines(x, y, 2.4, [0, 1, 2].flatMap((i) => { const a = Math.PI / 2 + (i * Math.PI) / 3, [c, s] = [Math.cos(a), Math.sin(a)], out = [[32 - c * 26, 32 - s * 26, 32 + c * 26, 32 + s * 26]]; for (const way of [1, -1]) for (const turn of [0.8, -0.8]) out.push([32 + way * c * 15, 32 + way * s * 15, 32 + way * (c * 15 + Math.cos(a + turn) * 10), 32 + way * (s * 15 + Math.sin(a + turn) * 10)]); return out; })),
+};
 // Moving pictures that sell nothing: a sun, bars, rain, a face without features.
 function screenAt(f, u, v) {
   const t = f / SCREENS;
@@ -110,6 +133,7 @@ export function buildSignData() {
       let k = 0;
       if (tile < GLYPHS) k = Math.max(0, ...strokes[tile].map((l) => soft(stroke(px, py, l), 4.4)));
       else if (tile < SOLID) k = Math.max(0, DRAWN[PICTURES[tile - GLYPHS]](px, py));
+      else if (tile >= FIRST_PLACE) k = PLACE_SIGNS[tile - FIRST_PLACE] ? Math.max(0, PLACED[PLACE_SIGNS[tile - FIRST_PLACE]](px, py)) : 0;
       else if (tile >= FIRST_LETTER) k = letters[tile - FIRST_LETTER] ? Math.max(0, ...letters[tile - FIRST_LETTER].map((l) => soft(stroke(px, py, l), 5))) : 0;
       else if (row >= 6) k = screenAt((row - 6) * 4 + Math.floor(col / 2), ((col % 2) * TILE + px) / (2 * TILE), py / TILE);
       else k = 1;
@@ -125,6 +149,7 @@ const tileUv = (tile) => { const c = tile % 8, r = Math.floor(tile / 8), e = 0.5
 const letterUv = (key) => { const [u0, v0, u1, v1] = tileUv(FIRST_LETTER + LETTER_KEYS.indexOf(key)), cut = (1 - LETTER_WIDE) / 16; return [u0 + cut, v0, u1 - cut, v1]; };
 export const glyphTile = (h) => Math.floor(h * GLYPHS) % GLYPHS;
 export const pictureTile = (name) => GLYPHS + PICTURES.indexOf(name);
+export const placeTile = (kind) => FIRST_PLACE + PLACE_SIGNS.indexOf(kind);
 
 // Collects lit faces and becomes meshes.
 export function createSignPile(look) {

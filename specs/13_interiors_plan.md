@@ -155,11 +155,11 @@ Four kits in the real renderer on today's plans. Pictures: `reports/interiors/` 
 A budget of 60 draw calls was broken before the trial: four people cost about 45. It holds for the place without people. Not checked: a slow machine, a phone, the two lower qualities, reduced motion in a picture,
 live play, whether a stranger names the places.
 
-## 8. What is built (IN-1, IN-2, 2026-12-31)
+## 8. What is built (IN-1 to IN-4, 2026-12-31)
 
-Office, restaurant, club, warehouse, shop, laboratory, metro station, power station, by the table of section 3 (`kitsOf`, `interior.js`; S15, S17). Two sites closer than 16 cells differ where the table allows it.
-What is not built borrows: bank and archive the office, department store the shop, clinic and server hall the laboratory, studio the club, control room the power station, depot and cold store the warehouse
-(`INSTEAD`). At least two things of the place are in every view at 6 cells. Draw calls never more than before; triangles at most 114,000 without people; building one takes no longer than before.
+All seventeen places, by the table of section 3 (`kitsOf`, `interior.js`; S15, S17). Two sites closer than 16 cells differ where the table allows it. Eleven pairs that are easily taken for each other are held apart
+by a test: floor, light, and nothing large in common. At least two things of the place are in every view at 6 cells. At most 43 draw calls with one guard (the bank one more than the office that stood in for it) and 116,200 triangles; building one takes no longer than before.
+Mist only in the cold store. Board, banner and alarms call the site by its place, the house beside it has its sign and a shut door, and the legend says what cover is in a compound.
 
-**Open:** `requests.test.js` counts 75 files of 75 allowed, so IN-3 adds no module (a browser fetches 68 and a socket: the test is to count that); nothing tells a player that a group of furniture inside a painted edge is cover: IN-4 says it in the legend; nobody who has not seen the places has named them yet; office floor and corners of club and power station are the plainest and wait for IN-6;
+**Open:** nobody who has not seen the places has named them yet; the floors are plain, most in studio, server hall and control room, and wait for IN-6; the front of the club is dark; live play inside the nine;
 no real phone, no graphics card.

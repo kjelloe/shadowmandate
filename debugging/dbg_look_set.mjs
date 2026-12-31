@@ -83,7 +83,7 @@ try {
   for (const [seed, wanted] of PLACES) {
     const state = makeWorld({ seed, size: SIZE }), tiles = Array.from(state.map.cells);
     const districts = { owner: Array.from(state.districtOwner), traits: state.districts.map((d) => d.trait) };
-    await page.evaluate((o) => window.setup(o), { tiles, size: SIZE, seed, districts, classes: CLASSES, tileClass: TILE_CLASS });
+    await page.evaluate((o) => window.setup(o), { tiles, size: SIZE, seed, districts, sites: state.sites, classes: CLASSES, tileClass: TILE_CLASS });
     const spots = pickSpots(tiles, SIZE, 400, seededRandom(2025));
     const styleOf = (x, y) => TRAIT_STYLES[districts.traits[districts.owner[y * SIZE + x]]];
     const shoot = async (name, spot, night, quarter) => {

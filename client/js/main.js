@@ -530,7 +530,7 @@ function paint(s, events) {
   // The city comes with every welcome and every drop-zone reply, and is another
   // one after a season change. The scene builds it only when it is.
   try {
-    if (session.tiles && renderer.setTerrain(session.tiles, view.size, view.worldSeed ?? 1, session.districtMap)) {
+    if (session.tiles && renderer.setTerrain(session.tiles, view.size, view.worldSeed ?? 1, session.districtMap, view.sites)) {
       minimap.setTiles(session.tiles, view.size);
     }
   } catch (err) {

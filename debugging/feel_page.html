@@ -28,14 +28,14 @@ const W = 640, H = 360, buf = new Uint8Array(W * H * 4);
 let CLASSES = [], client = null, seam = null, realRender = null;
 const code = (name) => (CLASSES.indexOf(name) * 10 + 5) / 255;
 
-window.setup = ({ tiles, size, seed, districts, classes, tileClass }) => {
+window.setup = ({ tiles, size, seed, districts, sites = null, classes, tileClass }) => {
   CLASSES = classes;
   client ??= createScene(canvas);
   client.setQuality?.("high");
   client.stage?.({ rain: 0 });                       // measured dry, unless a picture asks for rain
   seam ??= client.inspect();
   realRender ??= seam.renderer.render.bind(seam.renderer);
-  client.setTerrain(tiles, size, seed, districts);
+  client.setTerrain(tiles, size, seed, districts, sites);
   const bytes = Uint8Array.from(tiles.flatMap((t) => [Math.round(code(tileClass[t]) * 255), 0, 0, 255]));
   tileMap.value = new THREE.DataTexture(bytes, size, size);
   tileMap.value.needsUpdate = true;

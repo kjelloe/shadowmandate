@@ -232,12 +232,14 @@ test("SCENE: the paler wall reaches the buildings and the rims of their roofs, o
 // from every mark by 0.06 in Oklab, three times what the eye can just tell apart.
 // (The nearest is always the bone white of an unseen operative.)
 const SIGN_HUE = 20, GLOW_APART = 0.06, PALE_APART = 0.03;
+const FRONT_SIGNS = Object.entries(tokens.dressing.fronts.kinds).map(([kind, own]) => [`the sign of a ${kind}`, own.sign]);
 const SIGNS = [
   ...districts.flatMap(([name, s]) => [...(s.neon ?? []), s.shopfront, ...(tokens.dressing.signage[name].hues ?? []).filter((hex) => hueOf(hexParts(hex)).saturation >= 0.3)].filter(Boolean).map((hex) => [`${name} sign`, hex])),
   ["roof beacon", terrain.roofDecor.beacon],
   ["tail light", body.taillight], ["port lamp", tokens.effects.ship.port], ["starboard lamp", tokens.effects.ship.starboard],
   ...tokens.dressing.vending.concat(tokens.dressing.lanterns).filter((hex) => hueOf(hexParts(hex)).saturation >= 0.3).map((hex) => ["dressing", hex]),
   ["compound screen", tokens.areaPalette.interiors.common.screen], ...tokens.dressing.holo.hues.map((hex) => ["hologram", hex]),
+  ...FRONT_SIGNS.filter(([, hex]) => hueOf(hexParts(hex)).saturation >= 0.3),
 ];
 const GLOWS = [
   ["lit window", terrain.windows.lit], ["cool window", terrain.windows.cool],
@@ -245,6 +247,7 @@ const GLOWS = [
 ];
 // Pale lights that show their hex: head lights, stalls, lit columns, painted numbers.
 const PALE = [
+  ["the card of a restaurant", tokens.dressing.fronts.kinds.restaurant.paperLight], ...FRONT_SIGNS.filter(([, hex]) => hueOf(hexParts(hex)).saturation < 0.3),
   ["head light", body.headlight], ["stall", tokens.dressing.stallLight], ["column", tokens.dressing.columnLight],
   ["badge", tokens.dressing.badge], ...districts.flatMap(([name]) => (tokens.dressing.signage[name].hues ?? []).map((hex) => [`${name} light`, hex])), ["train window", tokens.traffic.train.window], ["behind a door", body.indoors],
   ["ship's engine", tokens.effects.ship.engine], ["ship's lamp", tokens.effects.ship.lamp], ["spray", tokens.effects.ship.spray.color], ["paper", tokens.effects.ship.paperColor],

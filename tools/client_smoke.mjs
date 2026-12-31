@@ -15,6 +15,7 @@
 import { spawn } from "node:child_process";
 import { launchBrowser } from "./browser.mjs";
 import { watchErrors } from "./caught.mjs";
+import { pageLoad, saidLoad } from "./page_load.mjs";
 import { claimPort, ownWord, untilOurs } from "./port.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { mkdtempSync } from "node:fs";
@@ -77,6 +78,9 @@ async function main() {
     await watchErrors(context, (what) => errors.push(what));
     const page = await context.newPage();
     page.on("requestfailed", (r) => errors.push(`404/failed: ${r.url()}`));
+    const asked = [];
+    page.on("request", (r) => asked.push(new URL(r.url()).pathname));
+    page.on("websocket", (s) => asked.push(new URL(s.url()).pathname));
 
     page.setDefaultTimeout(8000);   // a buried button should fail fast, not after 30s
     await page.goto(url, { waitUntil: "networkidle" });
@@ -156,6 +160,12 @@ async function main() {
       if (!canvas || canvas.w < 2 || canvas.h < 2) {
         failures.push(`diorama canvas has no size: ${JSON.stringify(canvas)}`);
       }
+      // One page load is what test/requests.test.js holds the limit of an address against.
+      const awaited = pageLoad(), extra = asked.filter((p) => !awaited.includes(p)), never = awaited.filter((p) => !asked.includes(p));
+      console.log(`one page load: ${asked.length} requests`);
+      if (extra.length || never.length || asked.length !== awaited.length) failures.push(`one page load is not what tools/page_load.mjs says: also asked for ${extra.join(", ") || "nothing"}, never for ${never.join(", ") || "nothing"}, ${asked.length} against ${awaited.length}`);
+      if (asked.length !== saidLoad()) failures.push(`RUNNING.md says one page load is ${saidLoad()} requests, and it is ${asked.length}`);
+
       const agent = await page.evaluate(() => window.__smDebug.agent);
       if (!agent) failures.push("no own agent in the view after drop-in");
 

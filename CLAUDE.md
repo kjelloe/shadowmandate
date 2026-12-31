@@ -4,7 +4,7 @@ Drop-in/drop-out covert-ops game. Sibling of Fireline Command
 (`~/GIT/firepower` — the fork source, never modified from here).
 
 **Status (2026-12-30): M0–M6 and M8 complete, M7 done but for the deploy (7e) and native GPU perf (7f),
-which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1797 green, era
+which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1805 green, era
 `sm-era-20`**, plus four browser gates (`smoke`, `ui`, `mobile`, `gallery`). **What is next, in which order,
 and what a public server still needs: `specs/10`, section 14 (the plan) and 12.3 (the deploy).** What was built when, and why: `dev-log.md`;
 which ruling is which: `specs/01` (D1–D103).
@@ -120,7 +120,7 @@ once, and bought the same man out 26 times into the same patrol.
 
 ```bash
 npm test                                    # the whole suite (node --test)
-npm run smoke                               # real browser: loads, drops in, ticks
+npm run smoke                               # real browser: loads, drops in, ticks; one page load is what RUNNING.md says
 npm run ui                                  # real browser: the controls DO things
 npm run mobile                              # real browser: four phone screens, layout measured
 node debugging/dbg_sound_live.mjs           # the page with sound on: gestures, voices, warnings
@@ -189,7 +189,7 @@ node tools/repin_fixture.mjs "<reason>"     # deliberate fixture re-pin
 | `client/assets/metadata/` | **all art direction**: `style_tokens.json` (materials, marks, body, Firm identity, tile palette, triangle budgets, lighting) + `asset_manifest.json` (role → builder) |
 | `client/i18n/` | `en.json` / `no.json`, key-parity enforced |
 | `test/` | suite + `helpers.js` + `fixture_hash.js` (the paired hash) + `fixtures/` |
-| `tools/`, `debugging/` | gates, re-pin tool, city renderer; probes kept forever; `debugging/look/` is the pinned look, 16 pictures |
+| `tools/`, `debugging/` | gates, `page_load.mjs` (what one page load asks for), re-pin tool, city renderer; probes kept forever; `debugging/look/` is the pinned look, 16 pictures |
 | `batch/` | the battery lane: `tasks/` queued by the dev machine, `responses/` written by the worker. **Git is the transport** — see `batch/README.md` |
 | `ops/` | **gitignored, private ops repo**: deploy runbooks (`DEPLOY.md`, `NOTES.md`, `ssh-deploy.sh`, the unit) and the retired LAN batch scripts — never on public GitHub |
 

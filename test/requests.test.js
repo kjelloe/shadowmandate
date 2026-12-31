@@ -3,36 +3,22 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { connect as dial } from "node:net";
-import { dirname, join, normalize } from "node:path";
 import { WebSocket } from "ws";
 import { serverLimits } from "../server/limits.js";
 import { RequestLimit } from "../server/requests.js";
+import { pageLoad, saidLoad } from "../tools/page_load.mjs";
 import { hostedServer } from "./live_server.js";
 import { RULES } from "./helpers.js";
 
-const CLIENT = new URL("../client", import.meta.url).pathname;
 const LIMITS = serverLimits(RULES, {});
 
-// Everything the page asks for before anybody has touched it: its own files, the modules
-// they import, the pictures and texts they name.
-function onePageLoad() {
-  const page = readFileSync(join(CLIENT, "index.html"), "utf8");
-  const asked = new Set(["/", ...[...page.matchAll(/<(?:script|link)[^>]*?(?:src|href)="(?!data:|http)([^"]+)"/g)].map((m) => normalize(`/${m[1]}`))]);
-  const vendor = Object.values(JSON.parse(page.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports);
-  const texts = new Set();
-  for (const path of asked) {
-    if (!path.endsWith(".js")) continue;
-    const code = readFileSync(join(CLIENT, path), "utf8");
-    for (const [, to] of code.matchAll(/(?:from|import)\s*\(?\s*"(\.[^"]+)"/g)) asked.add(join(dirname(path), to));
-    for (const [text] of code.matchAll(/[\w./]+\.json\b/g)) texts.add(text);
-  }
-  return asked.size + vendor.length + texts.size + 2;      // both languages
-}
-
 test("a household that opens the page in every tab it may have is far from the limit", () => {
-  const load = onePageLoad();
+  // The smoke gate holds this list against what a browser asks for.
+  const list = pageLoad(), load = list.length;
+  assert.equal(saidLoad(), load, "RUNNING.md");
+  assert.match(RULES.server.note_requests, new RegExp(`One page load is ${load} `), "data/server.json");
+  assert.ok(["/", "/ws", "/js/main.js", "/js/area3d.js", "/i18n/en.json", "/assets/metadata/style_tokens.json"].every((p) => list.includes(p)));
   assert.ok(load >= 50, `${load}: the instrument has lost the modules`);
   assert.ok(LIMITS.requestBurst >= 2 * load * LIMITS.connectionsPerAddress, `${load} for one page`);
   assert.ok(LIMITS.requestsPerSecond * 5 >= load, "and one more every few seconds, for ever");

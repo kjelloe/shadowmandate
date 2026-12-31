@@ -776,7 +776,7 @@ export function createScene(canvas) {
   // Called with whatever city the server last sent, so a new season's, or one that
   // came with a reconnect, replaces the one on screen. True when it built one.
   let shown = null;
-  function setTerrain(tiles, size, seed, districts = null) {
+  function setTerrain(tiles, size, seed, districts = null, sites = null) {
     if (shown && shown.size === size && shown.seed === seed && sameList(shown.tiles, tiles)
       && sameList(shown.owner, districts?.owner) && sameList(shown.traits, districts?.traits)) return false;
     shown = { tiles, size, seed, owner: districts?.owner, traits: districts?.traits };
@@ -788,7 +788,7 @@ export function createScene(canvas) {
     // By the kind of road: as high as its paint, which lies level with its kerbs.
     roadTop = {};
     for (const m of roadFeatures(tiles, size, seed, tokens.terrain.road).markings) roadTop[tiles[m.y * size + m.x]] = m.h;
-    city = buildCity({ tiles, size, seed, districts, tokens, manifest, cutWalls: cutaway, cutThings: thingCut, cutPosts: postCut, cutSmoke: smokeCut, still: stillLegs });
+    city = buildCity({ tiles, size, seed, districts, sites, tokens, manifest, cutWalls: cutaway, cutThings: thingCut, cutPosts: postCut, cutSmoke: smokeCut, still: stillLegs });
     scene.add(city.group);
     dressLevel();
     return true;

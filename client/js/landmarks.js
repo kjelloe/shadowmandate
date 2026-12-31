@@ -6,7 +6,9 @@
 // no way, and there is one.
 
 import { baysOn, hash2 } from "./terrain3d.js";
-import { hidesStreet } from "./signage.js";
+import { hidesStreet, PITCH } from "./signage.js";
+import { massBefore } from "./cutaway.js";
+import { kitsOf } from "./interior.js";
 import { FACES, hungOn } from "./relief.js";
 
 const WATER = 10;
@@ -102,6 +104,42 @@ export function railPlan({ seed, size, tile, base, roofs, groundAt }, cfg) {
       const rx = x + 0.5 + dx * (0.5 - cfg.inWater), rz = y + 0.5 + dy * (0.5 - cfg.inWater);
       out.push({ kind: "quay", x: rx, z: rz, y: groundAt(x + 0.5 + dx * 0.505, y + 0.5 + dy * 0.505), alongX: dx === 0, long: 1, high: cfg.quay });
     }
+  }
+  return out;
+}
+
+// ── The front beside a site (IN-4, specs/13, D59) ─────────────────────────────
+// The house next to a site wears the sign and the door of the place that the site is: { siteId, kind, x, z, nx, nz, b, wide }. The door is SHUT and
+// has no light: doors that open are the lit kiosks. The site's own marker stays what it is and says the rest.
+//
+// Which wall: a free one, near, and one that the first view shows; a second on the other side, for whoever has turned the city. `hung`: what
+// hangs on the walls already (relief.js), in whose place nothing goes. `cfg`: tokens.dressing.fronts.
+const NOT_BEFORE = [4, 5, 7, WATER, -1];                    // other houses, doors that open, a checkpoint, water, the edge of the map
+export function frontPlan({ sites, traits, size, tile, base, index, hung }, cfg) {
+  if (!sites?.length || !traits) return [];
+  const out = [], taken = new Set(), kinds = kitsOf(sites, traits), { wide, least, top, reach } = cfg;
+  const wallsBy = (site) => {
+    const list = [];
+    for (let dy = -reach; dy <= reach; dy++) for (let dx = -reach; dx <= reach; dx++) {
+      const b = base.get((site.cellY + dy) * size + site.cellX + dx);
+      if (!b || site.cellX + dx < 0 || site.cellX + dx >= size || b.h < top + 0.02) continue;
+      FACES.forEach(([nx, nz], side) => {
+        const from = nx ? b.z0 : b.x0, to = nx ? b.z1 : b.x1, mid = (from + to) / 2, half = Math.min(wide, to - from - 0.04) / 2, fx = b.x + nx, fy = b.y + nz, key = `${side},${b.x},${b.y}`;
+        if (NOT_BEFORE.includes(tile(fx, fy)) || 2 * half < least || taken.has(key) || (hung.get(key) ?? []).some((t) => t.from < mid + half && t.to > mid - half && t.low < top)) return;
+        const wall = nx ? (nx > 0 ? b.x1 : b.x0) : (nz > 0 ? b.z1 : b.z0), t = { siteId: site.id, kind: kinds.get(site.id), x: nx ? wall : mid, z: nx ? mid : wall, nx, nz, b, wide: 2 * half, key };
+        // How much of it the houses before it leave in sight, in the first view or in the one from behind.
+        const first = nx + nz > 0, seen = [0.08, 0.2, top - 0.1].filter((y) => !massBefore(index, t.x + nx * 0.02, y, t.z + nz * 0.02, first ? Math.PI / 4 : (5 * Math.PI) / 4, PITCH)).length / 3;
+        const far = Math.abs(fx - site.cellX) + Math.abs(fy - site.cellY);
+        // Right behind the marker it is hidden by it; a yard has tanks and pipes before its walls.
+        list.push({ t, first, seen, cost: (far || 1.2) + (tile(fx, fy) === 8 ? 2.5 : 0) + (1 - seen) * 3 });
+      });
+    }
+    return list.sort((p, q) => p.cost - q.cost);
+  };
+  for (const site of [...sites].sort((a, b) => a.id - b.id)) for (const first of [true, false]) {
+    const list = wallsBy(site), got = list.find((w) => w.first === first) ?? (first ? list[0] : null);
+    if (!got || (!first && got.cost > cfg.second)) continue;
+    taken.add(got.t.key); out.push(got.t);
   }
   return out;
 }

@@ -12,15 +12,15 @@
 import * as THREE from "three";
 import { hash2, hexRgb, TRAIT_STYLES, SETBACK, LAMP_H, lampReach, fadeTexture, roundOnRoof, gardenBox, GARDEN_H } from "./terrain3d.js";
 import { CHUNK, createPiles, pour } from "./bake.js";
-import { createSignPile, glyphTile, pictureTile, LETTER_WIDE, TUBE_WIDE } from "./signs.js";
+import { createSignPile, glyphTile, pictureTile, placeTile, LETTER_WIDE, TUBE_WIDE } from "./signs.js";
 import { grandSigns, layBoard } from "./grand.js";
 import { signagePlan, hidesStreet, PYLON_FOOT, CROWN_FOOT } from "./signage.js";
 import { balanceSigns } from "./loudness.js";
 import { massIndex } from "./cutaway.js";
-import { roofPlan, deckOver } from "./relief.js";
+import { roofPlan, deckOver, hungOn } from "./relief.js";
 import { yardPlan, YARD_SPANS } from "./yards.js";
 import { createRoom, boxOfThing, boxOfRail, boxOfSign, boxOfDecor } from "./roofroom.js";
-import { landmarkPlan, displayPlan, hoodPlan, railPlan } from "./landmarks.js";
+import { landmarkPlan, displayPlan, hoodPlan, railPlan, frontPlan } from "./landmarks.js";
 
 const FACES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const STREET = 1, TRANSIT = 6, BLOCK = 4;
@@ -69,13 +69,13 @@ export const DISTRICT_PICTURES = {
   port: ["hook", "waves"], government: ["shield", "columns"], research: ["flask", "cells"],
 };
 
-// `roads`: roadFeatures' lists. `blocks`: blockMassing's instances and decor.
-export function dressingPlan({ tiles, size, seed, districts, blocks, roads, groundAt = () => 0.03 }, cfg) {
+// `roads`: roadFeatures' lists. `blocks`: blockMassing's instances and decor. `sites`: where jobs are, of the city's plan (every page has them all).
+export function dressingPlan({ tiles, size, seed, districts, blocks, roads, sites = null, groundAt = () => 0.03 }, cfg) {
   const styleAt = (x, y) => (districts?.owner ? TRAIT_STYLES[districts.traits[districts.owner[y * size + x]]] ?? null : null);
   const tile = (x, y) => (x < 0 || y < 0 || x >= size || y >= size ? -1 : tiles[y * size + x]);
   const road = (x, y) => tile(x, y) === STREET || tile(x, y) === TRANSIT;
   const h = (salt, x, y) => hash2(seed ^ salt, x, y);
-  const out = { studs: [], air: [], roof: [], front: [], kerb: [], wall: [], road: [], parked: [], over: [], signs: [], vents: [], lamps: [], displays: [], hoods: [], rails: [], yard: [] };
+  const out = { studs: [], air: [], roof: [], front: [], kerb: [], wall: [], road: [], parked: [], over: [], signs: [], vents: [], lamps: [], displays: [], hoods: [], rails: [], yard: [], fronts: [] };
 
   const base = new Map(), onTop = new Set(), index = massIndex(blocks.instances, size);
   for (const b of blocks.instances) if (b.sub) onTop.add(b.y * size + b.x); else base.set(b.y * size + b.x, b);
@@ -161,6 +161,14 @@ export function dressingPlan({ tiles, size, seed, districts, blocks, roads, grou
   // No view louder than it may be, and quiet houses given something (loudness.js).
   out.signs = balanceSigns({ signs: out.signs.filter(free), offers: written.offers, free, road, size, index, keep: cfg.grand.keep }, cfg.loudness);
   const lettered = new Set(out.signs.filter((s) => s.pool || s.kind === "mark").map((s) => Math.floor(s.z) * size + Math.floor(s.x)));
+
+  // ── The house beside a site (IN-4) ── on a wall that has room for it; a box or a stair on that wall goes.
+  if (sites?.length) {
+    const facade = { storey: cfg.storey, door: cfg.door };
+    out.fronts = frontPlan({ sites, traits: districts?.traits, size, tile, base, index, hung: hungOn({ signs: out.signs, wall: [] }, blocks.decor, facade, cfg.storey) }, cfg.fronts)
+      .map((t) => ({ ...t, y: groundAt(t.x + t.nx * 0.05, t.z + t.nz * 0.05) }));
+    out.wall = out.wall.filter((w) => !out.fronts.some((t) => beforeFront(t, w, 0.13)));
+  }
 
   // ── Small cold lights: over doors, at crossings, and one that hangs in the air ──
   for (const d of blocks.decor) {
@@ -289,6 +297,7 @@ export function dressingPlan({ tiles, size, seed, districts, blocks, roads, grou
       if (kerb && !lampAt.has(`${s.x},${s.y},${s.dx},${s.dy}`)) out.kerb.push({ kind: kerb, ...spot(0.322, along + 0.11), v: h(0x6f06 + i, s.x, s.y) });
     });
   }
+  out.front = out.front.filter((s) => !out.fronts.some((t) => beforeFront(t, s, 0.14)));
   // Over some stalls a picture hangs in the air, each on its own. Its lower edge is over every head.
   const { holo } = cfg, stalls = out.front.filter((t) => t.kind === "stall").map((t) => [h(0x6c01, Math.floor(t.x * 64), Math.floor(t.z * 64)), t]).sort((a, b) => a[0] - b[0]);
   for (const [v, t] of stalls) {
@@ -326,6 +335,8 @@ export function dressingPlan({ tiles, size, seed, districts, blocks, roads, grou
   }
   return out;
 }
+// Whether something stands or hangs on the wall of this front, within its width and `more`.
+const beforeFront = (t, s, more) => s.nx === t.nx && s.nz === t.nz && Math.abs(t.nx ? s.x - t.x : s.z - t.z) < 0.25 && Math.abs(t.nx ? s.z - t.z : s.x - t.x) < t.wide / 2 + more;
 // A parked car stands half on the kerb, outside the 0.2 ring round the cell's centre.
 export const PARKED_AT = 0.262;
 
@@ -442,6 +453,70 @@ const THINGS = {
 };
 export const THING_KINDS = Object.keys(THINGS);
 
+// ── The fronts ── The door and the sign of a place, on the wall of the house beside a site: `kit` as above, x along the wall, z out of it, `w` its
+// width. All of them are shut, nobody looks out, nothing stands about: what is on the ground reaches no further than FRONT_DEEP from the wall, over his
+// head 0.13. `lit` and `sign` make light: the sign is on, the house is not.
+const FRONT_DEEP = 0.085;
+const S = 0.2, UP = 0.415;                 // of a sign, and how high its middle hangs
+const board = ({ kit, C, w }, high = 0.28) => { kit.box(0, high / 2, 0.005, w, high, 0.012, C.face); kit.box(0, 0.012, 0.009, w, 0.024, 0.02, C.trim); kit.box(0, high + 0.006, 0.012, w + 0.02, 0.014, 0.026, C.trim); };
+const leaf = ({ kit, C }, x, wide, high, hex = C.door, z = 0.013) => { kit.box(x, high / 2 + 0.008, z, wide + 0.03, high + 0.03, 0.012, C.trim); kit.box(x, high / 2 + 0.004, z + 0.006, wide, high, 0.012, hex); };
+const slats = ({ kit }, x, y, wide, high, n, hex, z = 0.018) => { for (let i = 0; i < n; i++) kit.box(x, y + ((i + 0.5) * high) / n, z, wide, (high / n) * 0.62, 0.008, hex); };
+const plate = ({ kit, C }, x, y, wide, high) => kit.box(x, y, 0.012, wide, high, 0.024, C.signBox);
+const square = (p, x = 0, y = UP, size = S) => { plate(p, x, y, size + 0.03, size + 0.03); for (const way of [-1, 1]) p.kit.box(x, y + way * (size / 2 + 0.018), 0.014, size + 0.04, 0.008, 0.03, p.C.trim); p.sign(x, y, 0.026, size); };
+const round = (p, x, y, r) => { p.kit.cyl(x, y, 0.014, r, 0.028, p.C.signBox, { rx: Math.PI / 2 }); p.kit.cyl(x, y, 0.011, r + 0.012, 0.022, p.C.trim, { rx: Math.PI / 2 }); p.sign(x, y, 0.03, r * 1.5, { cut: true }); };
+const awning = ({ kit }, wide, y, a, b, deep = 0.11) => { const n = Math.round(wide / 0.066); for (let i = 0; i < n; i++) { const x = -wide / 2 + ((i + 0.5) * wide) / n, hex = i % 2 ? a : b; kit.box(x, y, deep / 2, wide / n, 0.008, deep, hex, { rx: 0.35 }); kit.box(x, y - deep * 0.17 - 0.012, deep * 0.94, wide / n, 0.026, 0.005, hex); } };
+const steps = ({ kit, C }, x, wide, n) => { for (let i = 0; i < n; i++) kit.box(x, 0.009 + i * 0.018, ((n - i) * FRONT_DEEP) / n / 2, wide, 0.018, ((n - i) * FRONT_DEEP) / n, C.step, { k: 0.85 + i * 0.1 }); };
+export const FRONT_OF = {
+  office(p) { const { kit, C, w } = p; board(p); for (const x of [-0.36, 0.36]) { kit.box(x * w, 0.14, 0.013, w * 0.2, 0.22, 0.008, C.glass); kit.box(x * w, 0.14, 0.019, 0.006, 0.22, 0.006, C.trim); }
+    for (const way of [-1, 1]) { leaf(p, way * 0.047, 0.086, 0.215, C.glass); kit.box(way * 0.014, 0.115, 0.03, 0.005, 0.09, 0.006, C.pale); } kit.box(0, 0.262, 0.055, 0.3, 0.012, 0.11, C.trim); square(p); },
+  bank(p) { const { kit, C, w } = p; board(p, 0.29); steps(p, 0, w * 0.92, 2); leaf(p, 0, 0.13, 0.22); for (const [x, y] of [-0.03, 0.03].flatMap((a) => [0.07, 0.13, 0.19].map((b) => [a, b]))) kit.box(x, y, 0.028, 0.042, 0.042, 0.006, C.trim);
+    for (const x of [-0.42, -0.24, 0.24, 0.42]) { kit.cyl(x * w, 0.155, 0.035, 0.02, 0.24, C.column); kit.box(x * w, 0.268, 0.035, 0.056, 0.016, 0.056, C.column); kit.box(x * w, 0.042, 0.035, 0.052, 0.014, 0.052, C.column); }
+    kit.box(0, 0.292, 0.036, w, 0.03, 0.07, C.column); round(p, 0, UP + 0.012, 0.1); for (const way of [-1, 1]) kit.box(way * w * 0.29, 0.352, 0.02, w * 0.46, 0.014, 0.036, C.column, { rz: way * -0.34 }); },
+  archive(p) { const { kit, C, w } = p; board(p); for (const x of [-0.4, -0.25, 0.25, 0.4]) { kit.box(x * w, 0.15, 0.012, 0.05, 0.17, 0.008, C.dark); for (const way of [-1, 0, 1]) kit.box(x * w + way * 0.015, 0.15, 0.019, 0.005, 0.17, 0.006, C.trim); }
+    leaf(p, 0, 0.15, 0.2); kit.box(0, 0.105, 0.028, 0.006, 0.19, 0.006, C.trim); for (const y of [0.05, 0.16]) kit.box(0, y, 0.027, 0.14, 0.01, 0.005, C.trim); kit.box(0, 0.24, 0.02, 0.2, 0.024, 0.04, C.trim); square(p); },
+  shop(p) { const { kit, C, w } = p; board(p); slats(p, 0.07, 0.02, w * 0.68, 0.17, 9, C.shutter); kit.box(0.07, 0.03, 0.027, 0.06, 0.012, 0.006, C.dark); leaf(p, -w * 0.38, 0.085, 0.175, C.glass); awning(p, w * 0.98, 0.232, C.stripe, C.linen); square(p, 0, UP + 0.005); },
+  store(p) { const { kit, C, w } = p; board(p, 0.3); for (const x of [-0.33, 0.33]) { kit.box(x * w, 0.15, 0.012, w * 0.29, 0.21, 0.008, C.glass); slats(p, x * w, 0.05, w * 0.29, 0.2, 6, C.trim, 0.02); }
+    // A door that turns, behind a grille.
+    kit.cyl(0, 0.125, -0.008, 0.072, 0.24, C.glass); kit.cyl(0, 0.252, -0.008, 0.08, 0.014, C.trim); for (const x of [-0.05, -0.025, 0, 0.025, 0.05]) kit.box(x, 0.125, 0.0645 - Math.abs(x) * 0.6, 0.005, 0.24, 0.005, C.trim);
+    kit.box(0, 0.312, 0.05, w, 0.014, 0.1, C.trim); for (const x of [-0.36, 0.36]) { kit.box(x * w, 0.43, 0.014, 0.05, 0.2, 0.028, C.signBox); for (let i = 0; i < 4; i++) p.lit(x * w, 0.36 + i * 0.046, 0.0285, 0.03, 0.026, C.sign, 0.35); } square(p, 0, 0.435); },
+  restaurant(p) { const { kit, C, w } = p; board(p); for (const x of [-0.3, 0.33]) { kit.box(x * w, 0.13, 0.013, w * 0.26, 0.12, 0.008, C.glass); kit.box(x * w, 0.13, 0.019, w * 0.26, 0.006, 0.006, C.trim); kit.box(x * w, 0.13, 0.019, 0.006, 0.12, 0.006, C.trim); }
+    leaf(p, 0.015, 0.1, 0.2); kit.box(0.015, 0.14, 0.027, 0.06, 0.07, 0.005, C.glass); awning(p, w * 0.98, 0.236, C.cloth, C.cloth4);
+    // The card in its box, lit.
+    kit.box(0.112, 0.125, 0.026, 0.05, 0.072, 0.02, C.trim); p.lit(0.112, 0.125, 0.0365, 0.038, 0.058, C.paperLight, 0.75); for (const y of [0.108, 0.12, 0.132]) kit.box(0.112, y, 0.0368, 0.026, 0.003, 0.001, C.dark); square(p, 0, UP + 0.005); },
+  club(p) { const { kit, C, w } = p; board(p, 0.3); for (let i = -4; i <= 4; i++) if (Math.abs(i) > 1) kit.box((i * w) / 9.4, 0.15, 0.014, 0.012, 0.27, 0.01, C.trim, { k: 0.6 });
+    leaf(p, 0, 0.14, 0.225); for (const [x, y] of [-0.035, 0.035].flatMap((a) => [0.05, 0.11, 0.17].map((b) => [a, b]))) kit.box(x, y, 0.028, 0.05, 0.045, 0.006, C.dark); kit.box(0.052, 0.115, 0.034, 0.008, 0.07, 0.008, C.pale);
+    kit.box(0, 0.268, 0.05, 0.24, 0.016, 0.1, C.dark); round(p, 0, 0.422, 0.115); for (let i = 0; i < 16; i++) { const a = (i * Math.PI) / 8; p.lit(Math.cos(a) * 0.108, 0.422 + Math.sin(a) * 0.108, 0.0295, 0.013, 0.013, C.sign, 0.8); } },
+  laboratory(p) { const { kit, C, w } = p; board(p); kit.box(0, 0.2, 0.013, w, 0.02, 0.008, C.stripe); leaf(p, 0, 0.17, 0.215); kit.box(0, 0.11, 0.027, 0.005, 0.21, 0.004, C.dark);
+    for (const x of [-0.042, 0.042]) { kit.cyl(x, 0.145, 0.028, 0.024, 0.008, C.trim, { rx: Math.PI / 2 }); kit.cyl(x, 0.145, 0.031, 0.018, 0.008, C.glass, { rx: Math.PI / 2 }); } for (const x of [-0.37, 0.37]) { kit.box(x * w, 0.12, 0.016, w * 0.17, 0.1, 0.018, C.trim); slats(p, x * w, 0.078, w * 0.14, 0.084, 5, C.dark, 0.027); }
+    kit.cyl(w * 0.47, 0.27, 0.03, 0.014, 0.5, C.pale); kit.cyl(w * 0.47, 0.525, 0.03, 0.02, 0.012, C.trim); square(p); },
+  clinic(p) { const { kit, C, w } = p; board(p); kit.box(0, 0.235, 0.014, w, 0.03, 0.01, C.stripe); for (const x of [-0.055, 0.055]) { leaf(p, x, 0.1, 0.19, C.glass); kit.box(x, 0.1, 0.028, 0.1, 0.05, 0.004, C.frosted); } for (const x of [-0.35, 0.35]) { kit.box(x * w, 0.14, 0.013, w * 0.22, 0.1, 0.008, C.frosted); kit.box(x * w, 0.14, 0.019, 0.005, 0.1, 0.006, C.trim); }
+    // A ramp along the wall, with a rail.
+    kit.box(w * 0.3, 0.012, 0.045, w * 0.4, 0.014, 0.07, C.step, { rz: -0.07 }); kit.box(w * 0.3, 0.085, 0.078, w * 0.4, 0.006, 0.006, C.pale, { rz: -0.07 }); for (const x of [0.12, 0.3, 0.48]) kit.box(x * w, 0.05, 0.078, 0.006, 0.07, 0.006, C.pale); square(p); },
+  studio(p) { const { kit, C, w } = p; board(p, 0.3); leaf(p, -w * 0.12, w * 0.56, 0.25); kit.box(-w * 0.12, 0.13, 0.027, 0.008, 0.25, 0.005, C.dark); for (const way of [-1, 1]) { const x = -w * 0.12 + way * w * 0.14; kit.box(x, 0.13, 0.028, 0.012, w * 0.33, 0.006, C.trim, { rz: way * 0.8 }); kit.box(x, 0.24, 0.028, w * 0.25, 0.01, 0.006, C.trim); kit.box(x, 0.022, 0.028, w * 0.25, 0.01, 0.006, C.trim); }
+    // The lamp that says that they are at work is off.
+    leaf(p, w * 0.36, 0.075, 0.17, C.dark); kit.box(w * 0.36, 0.225, 0.022, 0.1, 0.034, 0.03, C.signBox); kit.box(w * 0.36, 0.225, 0.038, 0.086, 0.022, 0.004, C.lampOff); square(p, 0, 0.43); },
+  serverhall(p) { const { kit, C, w } = p; board(p, 0.32); for (const x of [-0.34, 0.1, 0.36]) { kit.box(x * w, 0.165, 0.015, w * 0.23, 0.25, 0.012, C.dark); slats(p, x * w, 0.045, w * 0.21, 0.24, 9, C.shutter, 0.022); }
+    leaf(p, -w * 0.115, 0.085, 0.19); kit.box(-w * 0.115 + 0.062, 0.115, 0.022, 0.018, 0.028, 0.014, C.pale); for (let i = 0; i < 5; i++) p.lit(w * 0.235, 0.09 + i * 0.036, 0.0225, 0.01, 0.01, C.sign, 0.7); square(p, 0, 0.445); },
+  control(p) { const { kit, C, w } = p; board(p, 0.3); for (let i = 0; i < 5; i++) { const x = (i - 2) * w * 0.19; kit.box(x, 0.235, 0.03, w * 0.17, 0.075, 0.01, C.glass, { rx: -0.45 }); kit.box(x - w * 0.095, 0.235, 0.03, 0.008, 0.085, 0.02, C.trim, { rx: -0.45 }); } kit.box(0, 0.282, 0.035, w, 0.012, 0.07, C.trim);
+    leaf(p, 0, 0.1, 0.165); kit.cyl(0, 0.095, 0.03, 0.026, 0.008, C.trim, { rx: Math.PI / 2 }); kit.cyl(0, 0.095, 0.033, 0.017, 0.008, C.door, { rx: Math.PI / 2 }); for (const x of [-0.34, 0.34]) { kit.box(x * w, 0.09, 0.02, w * 0.2, 0.12, 0.028, C.cabinet); for (const y of [0.06, 0.09, 0.12]) kit.box(x * w, y, 0.036, w * 0.15, 0.006, 0.004, C.dark); }
+    kit.cyl(0.18, 0.44, 0.03, 0.005, 0.24, C.pale); for (const y of [0.45, 0.5, 0.54]) kit.box(0.18, y, 0.03, 0.09 - (y - 0.45) * 0.5, 0.005, 0.005, C.pale); square(p, -0.02); },
+  power(p) { const { kit, C, w } = p; board(p, 0.3); for (const way of [-1, 1]) { leaf(p, way * 0.1, 0.18, 0.23); slats(p, way * 0.1, 0.13, 0.12, 0.08, 5, C.dark, 0.028); } for (let i = 0; i < 8; i++) kit.box((i - 3.5) * 0.048, 0.03, 0.0275, 0.024, 0.036, 0.004, i % 2 ? C.hazard : C.dark);
+    for (const x of [-0.41, 0.41]) { kit.cyl(x * w, 0.2, 0.038, 0.017, 0.4, C.pipe); for (const y of [0.09, 0.25, 0.37]) kit.cyl(x * w, y, 0.038, 0.024, 0.014, C.trim); } for (const x of [-0.2, 0.2]) { kit.cyl(x, 0.35, 0.035, 0.007, 0.08, C.dark); for (const y of [0.33, 0.35, 0.37]) kit.cyl(x, y, 0.035, 0.02, 0.009, C.insulator); } square(p); },
+  metro(p) { const { kit, C, w } = p, half = w * 0.36; kit.box(0, 0.15, 0.004, w, 0.3, 0.01, C.face); kit.box(0, 0.155, 0.01, 2 * half, 0.25, 0.01, C.dark);
+    // Steps up to a gate that is shut, a rail on both sides and one in the middle.
+    steps(p, 0, 2 * half, 4); for (let i = -6; i <= 6; i++) kit.box((i * half) / 6.6, 0.165, 0.0185, 0.006, 0.19, 0.005, C.gate); for (const y of [0.1, 0.17, 0.245]) kit.box(0, y, 0.0205, 2 * half, 0.007, 0.005, C.gate); kit.box(0, 0.17, 0.026, 0.03, 0.03, 0.01, C.pale);
+    for (const x of [-half, 0, half]) { kit.box(x, 0.118, 0.052, 0.007, 0.007, 0.075, C.pale, { rx: 0.7 }); kit.box(x, 0.06, 0.079, 0.007, 0.076, 0.007, C.pale); } for (const way of [-1, 1]) kit.box(way * (half + w * 0.065), 0.155, 0.04, w * 0.12, 0.31, 0.08, C.face);
+    kit.box(0, 0.302, 0.06, w * 0.98, 0.04, 0.12, C.signBox); p.lit(0, 0.302, 0.1205, w * 0.9, 0.014, C.sign, 0.5); round(p, 0, 0.44, 0.105); },
+  depot(p) { const { kit, C, w } = p; board(p, 0.31); kit.box(-w * 0.1, 0.14, 0.014, w * 0.72, 0.27, 0.01, C.trim); slats(p, -w * 0.1, 0.008, w * 0.67, 0.25, 5, C.shutter, 0.02); for (let i = 0; i < 4; i++) kit.box(-w * 0.1 + (i - 1.5) * w * 0.155, 0.182, 0.026, w * 0.11, 0.03, 0.004, C.glass);
+    // Two rails that end at the door.
+    for (const x of [-0.055, 0.055]) kit.box(-w * 0.1 + x, 0.004, 0.05, 0.01, 0.008, 0.07, C.pale); leaf(p, w * 0.39, 0.08, 0.175); for (const x of [-0.47, 0.28]) for (let i = 0; i < 4; i++) kit.box(x * w, 0.02 + i * 0.03, 0.03, 0.02, 0.03, 0.02, i % 2 ? C.dark : C.hazard); square(p, 0, 0.44); },
+  warehouse(p) { const { kit, C, w } = p; board(p, 0.31); kit.box(-w * 0.12, 0.022, 0.04, w * 0.7, 0.044, 0.08, C.step); slats(p, -w * 0.12, 0.046, w * 0.6, 0.21, 11, C.shutter); for (const way of [-1, 1]) { kit.box(-w * 0.12 + way * w * 0.33, 0.15, 0.022, 0.024, 0.22, 0.03, C.trim); kit.box(-w * 0.12 + way * 0.12, 0.024, 0.082, 0.05, 0.03, 0.006, C.dark); }
+    kit.box(-w * 0.12, 0.266, 0.055, w * 0.7, 0.014, 0.11, C.trim); leaf(p, w * 0.385, 0.08, 0.175); square(p, 0, 0.44); },
+  coldstore(p) { const { kit, C, w } = p; board(p, 0.31); kit.box(-0.03, 0.135, 0.024, 0.28, 0.25, 0.036, C.trim); kit.box(-0.03, 0.133, 0.03, 0.25, 0.225, 0.04, C.door); for (const y of [0.07, 0.2]) { kit.box(-0.09, y, 0.053, 0.17, 0.016, 0.008, C.pale); kit.cyl(-0.172, y, 0.05, 0.012, 0.034, C.pale); } kit.box(0.065, 0.135, 0.056, 0.014, 0.08, 0.014, C.pale); kit.box(0.045, 0.135, 0.056, 0.05, 0.014, 0.012, C.pale);
+    // Rime along its edges, and the box that cools it.
+    for (let i = 0; i < 9; i++) kit.box(-0.15 + i * 0.03, 0.258 - (i % 3) * 0.004, 0.044, 0.026, 0.012 + (i % 3) * 0.006, 0.014, C.rime); kit.box(-0.03, 0.013, 0.05, 0.27, 0.01, 0.03, C.rime); kit.box(w * 0.37, 0.09, 0.03, w * 0.2, 0.14, 0.05, C.cabinet); kit.cyl(w * 0.37, 0.095, 0.056, 0.042, 0.006, C.dark, { rx: Math.PI / 2 }); for (const a of [0.4, 1.45, 2.5]) kit.box(w * 0.37, 0.095, 0.061, 0.07, 0.01, 0.003, C.trim, { rz: a }); square(p, 0, 0.44); },
+};
+
 // Of the same hue, `share` of the way to white.
 const paler = (hex, share) => `#${[1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16); return Math.round(v + (255 - v) * share).toString(16).padStart(2, "0"); }).join("")}`;
 
@@ -478,6 +553,14 @@ export function buildDressing(plan, cfg, { storey, uniforms, look, patchThing, p
     // What stands in it.
     for (const [x, w, h] of [[-0.3, 0.05, 0.6], [0.02, 0.09, 0.35], [0.33, 0.04, 0.75]]) kit.box(x * wide, low + (h * tall) / 2, 0.0125, w, h * tall, 0.002, C.dark);
     shine(t.x + t.nx * 0.02, y, t.z + t.nz * 0.02, hex, { tall: tall / 2, width: wide / 2, radius: 0.06, strength, wall: [t.nx, t.nz], far: true });
+  }
+  for (const t of plan.fronts ?? []) {
+    const put = { kit, C: { ...C, ...cfg.fronts.common, ...cfg.fronts.kinds[t.kind] }, w: t.wide }, at = (x, y, z) => [t.x + t.nz * x + t.nx * z, t.y + y, t.z - t.nx * x + t.nz * z, t.nx, t.nz];
+    kit.at(t.x, t.y, t.z, Math.atan2(t.nx, t.nz));
+    put.lit = (x, y, z, w, h, hex, k = 1) => signs.solid(...at(x, y, z), w, h, hex, { k });
+    // Its sign: the picture of the place, and nothing written.
+    put.sign = (x, y, z, size, { cut = false, k = 1 } = {}) => { signs.glyph(...at(x, y, z), size, placeTile(t.kind), put.C.sign, { k, mode: cut ? "cut" : "steady" }); shine(...at(x, y, z).slice(0, 3), put.C.sign, { tall: size / 2, width: size / 2, radius: 0.07, strength: cfg.fronts.light, self: cfg.self.shop, wall: [t.nx, t.nz], far: true }); };
+    FRONT_OF[t.kind](put);
   }
   for (const t of plan.yard ?? []) { kit.at(t.x, t.y, t.z, t.turn); THINGS[t.kind](kit, C, t); }
   // Hooded lamps on walls: they light the wall under them and the pavement at its foot.

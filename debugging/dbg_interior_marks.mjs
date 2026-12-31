@@ -1,5 +1,5 @@
 // debugging/dbg_interior_marks.mjs — dbg_marks.mjs for the floors of compounds (specs/13): every mark, and a man against his ground, in the real picture.
-//   node debugging/dbg_interior_marks.mjs        # eight places by night; KITS=club,shop  DAY=1  PIXEL=1  LEVEL=low  LEAST=0.1  JSON=file
+//   node debugging/dbg_interior_marks.mjs        # every place by night; KITS=club,shop  DAY=1  PIXEL=1  LEVEL=low  LEAST=0.1  JSON=file
 import { readFileSync, writeFileSync } from "node:fs";
 import { openStage, NIGHT, DAY, ROOT } from "./six_lib.mjs";
 import { areaShot, interiorStage, KIT_NAMES, PLAN_OF, siteOf } from "./interior_lib.mjs";

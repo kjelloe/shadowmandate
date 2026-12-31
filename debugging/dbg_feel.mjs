@@ -196,7 +196,7 @@ async function measureSeed(page, seed) {
   const tiles = Array.from(still.map.cells);
   // The census world advances on its own; the picture world never ticks.
   await page.evaluate((o) => window.setup(o), {
-    tiles, size: SIZE, seed, classes: CLASSES, tileClass: TILE_CLASS,
+    tiles, size: SIZE, seed, sites: still.sites, classes: CLASSES, tileClass: TILE_CLASS,
     districts: { owner: Array.from(still.districtOwner ?? []), traits: still.districts.map((d) => d.trait) },
   });
   const colourOnly = process.env.ONLY === "colour", smooth = colourOnly ? null : await measureSmooth(page, seed);

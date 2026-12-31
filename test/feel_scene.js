@@ -35,7 +35,7 @@ function standInContext() {
 
 let clock = 1000;
 
-export async function openScene({ tiles, size, seed = 4711, districts = null, width = 640, height = 360 }) {
+export async function openScene({ tiles, size, seed = 4711, districts = null, sites = null, width = 640, height = 360 }) {
   globalThis.window ??= { devicePixelRatio: 1 };
   globalThis.self ??= globalThis;
   performance.now = () => clock;
@@ -49,7 +49,7 @@ export async function openScene({ tiles, size, seed = 4711, districts = null, wi
     getContext: (_, asked) => { canvas.asked = asked; return context; }, addEventListener() {}, removeEventListener() {},
   };
   const client = createScene(canvas);
-  client.setTerrain(tiles, size, seed, districts);
+  client.setTerrain(tiles, size, seed, districts, sites);
   const { scene } = client.inspect();
   return {
     client, scene, canvas, shaders: context.shaders,

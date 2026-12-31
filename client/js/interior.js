@@ -21,11 +21,8 @@ export const PLACES = [
   { commercial: ["metro"], residential: ["metro"], industrial: ["depot"], port: ["depot"], government: ["metro"], research: ["metro"] },                                               // transit
   { commercial: ["store"], residential: ["store"], industrial: ["warehouse"], port: ["warehouse", "coldstore"], government: ["archive"], research: ["warehouse"] },                    // warehouse
 ];
-// THE ONE LIST OF WHAT IS NOT BUILT YET, and what stands there till it is (IN-3). A kit that is built leaves it.
-export const INSTEAD = { bank: "office", archive: "office", store: "shop", clinic: "laboratory", studio: "club", serverhall: "laboratory", control: "power", depot: "warehouse", coldstore: "warehouse" };
-
 export const NEAR = 16;                    // cells, along the streets: two sites nearer than that are neighbours
-const kitsAt = ({ type }, trait) => [...new Set((PLACES[type]?.[TRAIT_STYLES[trait]] ?? ["warehouse"]).map((k) => INSTEAD[k] ?? k))];
+const kitsAt = ({ type }, trait) => PLACES[type]?.[TRAIT_STYLES[trait]] ?? ["warehouse"];
 
 // Map of site id -> kit, from the sites and district traits every seat is sent. The site's own number says which of two places it is;
 // then, in the order of the ids, whoever is like a neighbour takes his other one if that is like fewer.
@@ -113,6 +110,87 @@ export const KITS = {
     low: { share: 0.5, kinds: ["trench", "drip", "drumlow", "trench"] },
     goal: { kind: "mimic", long: 3 }, goalRug: "duckboard", lies: [{ kind: "duckboard", most: [8, 2] }, { kind: "duckboard", most: [6, 2] }, { kind: "duckboard", most: [5, 2] }],
     door: "strips", plain: { band: "band", lampHigh: "warm", every: 2, pipes: true, stands: "cabinets" }, ceiling: { tone: "warm", every: 4, reach: 1.5, strength: 0.7 }, over: { tone: "warm", reach: 0.6, strength: 0.9 },
+  },
+  bank: {
+    wall: "panels", floor: { hall: "slabs", goal: "slabs", room: "carpet" }, wet: 0.45, lines: "trim", inlay: { hall: "chequer", goal: "slabs", border: true },
+    large: { kind: "grille", long: [5, 4, 3], n: 2 },
+    islands: [["writing", "urn"], ["posts", "posts"], ["teller", "urn"], ["marblebench", "posts"]],
+    walls: { hall: [{ kind: "deposit", long: 3 }, { kind: "pillars", long: 3 }, { kind: "deposit", long: 2 }], room: [{ kind: "deposit", long: 2 }, { kind: "pillars", long: 1 }, { kind: "deposit", long: 1 }], goal: [{ kind: "deposit", long: 2 }, { kind: "deposit", long: 1 }] },
+    low: { share: 0.3, kinds: ["brassrose", "runner", "sacks", "brassrose"] },
+    goal: { kind: "vault", long: 3 }, goalRug: "rosette", lies: [{ kind: "rosette", most: [7, 4] }, { kind: "rosette", most: [5, 3] }, { kind: "rosette", most: [4, 3] }],
+    door: "bronze", plain: { band: "band", sconce: "warm", every: 2, picture: true, stands: "marblebench" }, ceiling: { tone: "warm", every: 4, reach: 1.7, strength: 0.75 }, over: { tone: "warm", reach: 0.65, strength: 0.9 },
+  },
+  archive: {
+    wall: "panels", floor: { hall: "wide", goal: "wide", room: "wide" }, wet: 0, lines: "trim", inlay: { hall: "slabs", room: "slabs", border: true },
+    large: { kind: "drawers", long: [6, 5, 4, 3], n: 2 },
+    islands: [["compact", "compact"], ["reading", "bookcart"], ["compact", "bookcart"], ["cards", "globe", "globe"]],
+    walls: { hall: [{ kind: "filewall", long: 3 }, { kind: "rolls", long: 2 }, { kind: "filewall", long: 2 }], room: [{ kind: "filewall", long: 2 }, { kind: "rolls", long: 1 }], goal: [{ kind: "filewall", long: 2 }, { kind: "filewall", long: 1 }] },
+    low: { share: 0.32, kinds: ["bookpiles", "openbox", "raillow", "bookpiles"] },
+    goal: { kind: "cage", long: 3 }, goalRug: "railfield", lies: [{ kind: "railfield", most: [8, 3] }, { kind: "railfield", most: [6, 3] }, { kind: "railfield", most: [5, 2] }],
+    door: "swing", plain: { band: "wood", lampHigh: "warm", every: 4, sign: "paper", stands: "cards" }, ceiling: { tone: "warm", every: 5, reach: 1.1, strength: 0.45 },
+  },
+  store: {
+    wall: "panels", floor: { hall: "slabs", goal: "concrete", room: "carpet" }, wet: 0.3, lines: "brass", inlay: { hall: "slabs", border: true },
+    large: { kind: "escalator", long: [5, 4, 3], n: 2 },
+    islands: [["clothes", "clothes"], ["folded", "folded"], ["dummies", "vitrine"], ["vitrine", "clothes", "dummies"]],
+    walls: { hall: [{ kind: "screens", long: 3, most: 2 }, { kind: "shoewall", long: 2 }, { kind: "fitting", long: 2 }], room: [{ kind: "shoewall", long: 2 }, { kind: "fitting", long: 1 }], goal: [{ kind: "fitting", long: 1 }, { kind: "shoewall", long: 1 }] },
+    low: { share: 0.32, kinds: ["giftboxes", "hassock", "shoes", "giftboxes"] },
+    goal: { kind: "goodslift", long: 3 }, goalRug: "catwalk", lies: [{ kind: "catwalk", most: [9, 2] }, { kind: "catwalk", most: [7, 2] }, { kind: "catwalk", most: [6, 2] }],
+    door: "portal", plain: { band: "band", strip: "white", every: 3, picture: true, stands: "folded" }, ceiling: { tone: "white", every: 3, reach: 1.3, strength: 0.7 }, over: { tone: "white", reach: 0.6, strength: 0.9 },
+  },
+  clinic: {
+    wall: "panels", floor: { hall: "wide", goal: "wide", room: "wide" }, wet: 0.35, lines: "lineSand", inlay: { hall: "chequer", border: true },
+    large: { kind: "beds", long: [5, 4, 3], n: 2 },
+    islands: [["waiting", "medcart"], ["gurney", "medcart"], ["waiting", "wheelchair", "reception"], ["wheelchair", "gurney"]],
+    walls: { hall: [{ kind: "scanner", long: 2, most: 2 }, { kind: "xray", long: 2 }, { kind: "beds", long: 2, most: 3 }], room: [{ kind: "xray", long: 2 }, { kind: "beds", long: 1 }], goal: [{ kind: "xray", long: 2 }, { kind: "xray", long: 1 }] },
+    low: { share: 0.28, kinds: ["linen", "crutches", "scales", "linen"] },
+    goal: { kind: "records", long: 3 }, goalRug: "guideline", lies: [{ kind: "guideline", most: [9, 3] }, { kind: "guideline", most: [7, 3] }, { kind: "guideline", most: [5, 3] }],
+    door: "porthole", plain: { band: "band", strip: "soft", every: 2, sign: "seatB", stands: "waiting" }, ceiling: { tone: "soft", every: 3, panel: [0.45, 0.45], reach: 0.5, strength: 0.42 },
+  },
+  studio: {
+    wall: "ribs", floor: { hall: "boards", goal: "carpet", room: "boards" }, wet: 0.1, lines: "tape", inlay: { border: true },
+    large: { kind: "filmset", long: [6, 5, 4, 3], n: 2 },
+    islands: [["camera", "floods"], ["mixing", "director"], ["props", "floods"], ["director", "camera", "mixing"]],
+    walls: { hall: [{ kind: "sweep", long: 3, most: 2 }, { kind: "flats", long: 2 }, { kind: "mixwall", long: 2 }], room: [{ kind: "mixwall", long: 2 }, { kind: "flats", long: 1 }], goal: [{ kind: "flats", long: 2 }, { kind: "mixwall", long: 1 }] },
+    low: { share: 0.4, kinds: ["tapemarks", "cablereel", "clapper", "tapemarks"] },
+    goal: { kind: "taperoom", long: 3 }, goalRug: "tapegrid", lies: [{ kind: "tapegrid", most: [7, 4] }, { kind: "tapegrid", most: [6, 3] }, { kind: "tapegrid", most: [4, 3] }],
+    door: "soundlock", plain: { band: "wedge", strip: "cool", every: 4, sign: "sheetWhite", stands: "props" }, ceiling: { tone: "spot", every: 5, reach: 1.2, strength: 0.5 }, over: { tone: "spot", reach: 0.55, strength: 0.7 },
+  },
+  serverhall: {
+    wall: "panels", floor: { hall: "grid", goal: "grid", room: "grid" }, wet: 0.2, lines: "edgeLight", inlay: { hall: "slabs", room: "slabs", goal: "slabs" },
+    large: { kind: "racks", long: [6, 5, 4, 3], n: 3 },
+    islands: [["serverrow", "serverrow"], ["serverrow", "battery", "crashcart"], ["coolers", "coolers"], ["serverrow", "cabledrum", "cabledrum"]],
+    walls: { hall: [{ kind: "fanwall", long: 2 }, { kind: "racks", long: 3 }, { kind: "patchwall", long: 2 }], room: [{ kind: "racks", long: 2 }, { kind: "patchwall", long: 1 }], goal: [{ kind: "patchwall", long: 2 }, { kind: "fanwall", long: 1 }] },
+    low: { share: 0.32, kinds: ["opentile", "venttile", "patchcords", "venttile"] },
+    goal: { kind: "corecage", long: 3 }, goalRug: "coldaisle", lies: [{ kind: "coldaisle", most: [9, 2] }, { kind: "coldaisle", most: [7, 2] }, { kind: "coldaisle", most: [6, 2] }],
+    door: "airlock", plain: { band: "band", strip: "rack", every: 3, sign: "ledB", stands: "battery" }, ceiling: { tone: "rack", every: 4, reach: 1.4, strength: 0.6 },
+  },
+  control: {
+    wall: "panels", floor: { hall: "carpet", goal: "carpet", room: "wide" }, wet: 0, lines: "rugEdge", inlay: { border: true },
+    large: { kind: "bigscreen", long: [6, 5, 4, 3], n: 2 },
+    islands: [["consoles", "consoles"], ["switchboard", "highchairs"], ["consoles", "highchairs", "plottable"], ["consoles", "switchboard"]],
+    walls: { hall: [{ kind: "clocks", long: 3 }, { kind: "radiowall", long: 3 }, { kind: "clocks", long: 2 }], room: [{ kind: "radiowall", long: 2 }, { kind: "clocks", long: 1 }], goal: [{ kind: "radiowall", long: 2 }, { kind: "clocks", long: 1 }] },
+    low: { share: 0.45, kinds: ["cablelid", "binders", "chartlow", "binders"] },
+    goal: { kind: "glassbox", long: 3 }, goalRug: "sector", lies: [{ kind: "sector", most: [8, 4] }, { kind: "sector", most: [6, 4] }, { kind: "sector", most: [5, 3] }],
+    door: "airlock", plain: { band: "band", strip: "panelGlow", every: 3, sign: "panelA", stands: "highchairs" }, ceiling: { tone: "panelBlue", every: 4, reach: 1.5, strength: 0.65 },
+  },
+  depot: {
+    wall: "brick", floor: { hall: "concrete", goal: "boards", room: "concrete" }, wet: 0.5, lines: "stripe", inlay: { hall: "slabs", room: "slabs", border: true }, paint: true,
+    large: { kind: "tram", long: [5, 4, 3], n: 2 },
+    islands: [["van", "tyres"], ["bogie", "tyres"], ["van", "toolcart"], ["engine", "toolcart", "van"]],
+    walls: { hall: [{ kind: "toolwall", long: 3 }, { kind: "tyrewall", long: 2 }, { kind: "brushes", long: 2, most: 2 }], room: [{ kind: "tyrewall", long: 2 }, { kind: "toolwall", long: 1 }], goal: [{ kind: "tyrewall", long: 2 }, { kind: "toolwall", long: 1 }] },
+    low: { share: 0.4, kinds: ["oilpatch", "creeper", "chocks", "oilpatch"] },
+    goal: { kind: "dispatch", long: 3 }, goalRug: "tramrails", lies: [{ kind: "tramrails", most: [10, 2] }, { kind: "tramrails", most: [8, 2] }, { kind: "tramrails", most: [6, 2] }],
+    door: "roller", plain: { band: "band", lampHigh: "warm", every: 3, sign: "stripe", stands: "tyres" }, ceiling: { tone: "warm", every: 4, reach: 1.7, strength: 0.75 }, over: { tone: "warm", reach: 0.6, strength: 0.9 },
+  },
+  coldstore: {
+    wall: "panels", floor: { hall: "concrete", goal: "concrete", room: "concrete" }, wet: 0.6, lines: "tub", inlay: { hall: "slabs", room: "slabs", goal: "slabs", border: true }, mist: true,
+    large: { kind: "hanging", long: [6, 5, 4, 3], n: 2 },
+    islands: [["fishboxes", "fishboxes"], ["wrapped", "tubs"], ["tubs", "fishboxes", "scaletable"], ["iceblocks", "wrapped"]],
+    walls: { hall: [{ kind: "icedoors", long: 3 }, { kind: "evaporator", long: 2 }, { kind: "icewall", long: 2 }], room: [{ kind: "icedoors", long: 2 }, { kind: "icewall", long: 1 }], goal: [{ kind: "icewall", long: 2 }, { kind: "icedoors", long: 1 }] },
+    low: { share: 0.36, kinds: ["icepatch", "crushed", "hose", "icepatch"] },
+    goal: { kind: "icecell", long: 3 }, goalRug: "drainline", lies: [{ kind: "drainline", most: [9, 3] }, { kind: "drainline", most: [7, 3] }, { kind: "drainline", most: [6, 2] }],
+    door: "icedoor", plain: { band: "band", strip: "moon", every: 3, pipes: true, sign: "tub", stands: "fishboxes" }, ceiling: { tone: "moon", every: 3, reach: 1.4, strength: 0.75 },
   },
 };
 
