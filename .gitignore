@@ -22,3 +22,6 @@ resume.txt
 debugging/screenshot-example-angle.png
 debugging/cyperpunk-example.png
 debugging/dystopia-city-01.png
+
+# Tokens for outside services
+.env
