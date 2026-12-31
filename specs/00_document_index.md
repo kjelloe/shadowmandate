@@ -21,7 +21,7 @@ but for the deploy, the street plan (`10`) mostly built on the client's side; er
 | `11_neon_upgrade_plan.md` | The neon upgrade: a designer's painting of six places measured against the game, every point of the brief taken or refused with a reason, slices NV-0 to NV-7; the way it is built | ruled (D97), built |
 | `12_visual_review.md` | People and city measured beside the reference: what we have, lack and leave out on purpose; slices FD-1 to FD-4 (figures) and BD-1 to BD-5 (built detail); Q194, Q195 | ruled (D99), being built |
 | `13_interiors_plan.md` | Interiors that are places: today's four insides reviewed, seventeen kits by site and district (office, restaurant, club, shop, metro, laboratory and others), rooms behind panes, floor plans of their own; slices IN-0 to IN-8 | **ruled (D101)**; IN-0 to IN-2 built |
-| `14_city_variation.md` | Cities that differ: every town of the reference and 40 of ours cut into places and counted; what we lack (one large line, open places, a character for each city); twelve candidates ranked, eight designs; slices CV-1 to CV-5, CE-3a, CE-3b; Q217–Q226 | findings and plan, **not ruled** |
+| `14_city_variation.md` | Cities that differ: every town of the reference and 40 of ours cut into places and counted; what we lack (one large line, open places, a character for each city); twelve candidates ranked, eight designs; slices CV-1 to CV-5, CE-3a, CE-3b; Q217–Q226 | findings and plan, **ruled (D103)** |
 | `10_reference_city_feel_plan.md` | Change plan for the feel of the map and of walking in it: side-by-side measurements, scale, atmosphere, weapons handling under D6, slices CF-0 onward; Q67–Q74 (ruled, D75) | **ruled, partly built**: 8.4 is what was built, 12 the order of the rest and the list before a public deploy |
 | 8 | `systems/S01…S17` | **System specs (implementation contracts)** — state shapes, commands, ruleset keys, behaviour tables per system. S16 (opposition) and S17 (mission areas) are built; S04, S05, S08 and S10–S15 carry the work of 2026-12-25 to 27 |
 | — | `../dev-questions.md` | **Live question queue (Q22+)** — pending decisions with proposals; answers become rulings in `01`; the text stays private (gitignored) |
@@ -232,8 +232,9 @@ but for the deploy, the street plan (`10`) mostly built on the client's side; er
 | D100 | After the fifth audit (Q196, Q197) | At most four men to a Firm, the longest held is let go; a building ends the count towards a burn. With `sm-era-20` |
 | D101 | Interiors that are places (Q210–Q215) | The trial's look approved; the board names the place; own floor plans after the furniture; guests who react, last, with an era; rooms behind panes; detailed informant, market and cover shop |
 | D102 | An AI Firm does not stand still for good (Q216) | It leaves a silent seller, a board with nothing for it, and after 15 minutes a site without a gap. With `sm-era-20` |
+| D103 | Cities that differ (Q217–Q226) | New ground in one era before the deploy; one large line a city; 40 to 58% built; three colour sets a district kind; fences after it; night market as cover; upper floors out by 0.1; a shut station; a glyph and a name for each city |
 
-**Open owner questions:** Q217 to Q226 (cities that differ, `14`), Q173 (the pace) and Q174 (four patrols on one round), both for the playtest; Q54 (a band for time to tier 3) after the playtest. **No battery has been run since era 3**; the one
+**Open owner questions:** Q173 (the pace) and Q174 (four patrols on one round), both for the playtest; Q54 (a band for time to tier 3) after the playtest. **No battery has been run since era 3**; the one
 for era 12 was withdrawn (D90), and local runs of the same instrument stand in for it (`systems/S14`).
 
 ## Sibling project references

@@ -1,6 +1,6 @@
 # 10 — Plan: a street worth walking down
 
-*Change plan, 2026-12-25, **ruled and partly built**. The rulings are D75–D102; where one of them and this
+*Change plan, 2026-12-25, **ruled and partly built**. The rulings are D75–D103; where one of them and this
 text differ, the ruling holds. **Built:** CF-0 to CF-16, CE-1, SL-1, AI-2, AI-3, AI-4, RL-2, WH-0, WH-1, the street guard WH-1b to WH-1f and WH-3a, and the look of `11` and `12`.
 **Not built:** CE-2, CE-3, WH-2, WH-3, WH-4. **The current plan is section 14.**  Sections 1 to 7 are the plan as written, with the
 numbers of the day before the first slice; **section 8.4 says what was built instead, and section 12 has the
@@ -1243,13 +1243,16 @@ people.** Beside that the insides become places (`13`), which waits for nobody. 
 | 1e | **IN-5** Rooms behind panes (Q213) | page | — | after 1d | The pane stays readable |
 | 1f | **IN-6** Floor plans of their own: office, club, restaurant first (Q212) | engine, page | bump | after 1c | S14; never tier 3 no worse beyond chance; before step 5, because eras cost nothing till then |
 | 1g | **IN-8** Guests who react (Q210), then **IN-7** sound | engine, page | bump | after 1f, and after he has ruled on numbers, hours, hiding and what the AI does | With CE-2 if it comes first: the same people |
+| 1h | **CV-1** colours, heights and glyph by city, **CV-4** water that looks like water; then **CV-2** house types, **CV-3** fronts (`14`, D103) | page | — | after 1d, because they touch the same files | He has seen them, then pinned |
 | 2 | **The playtest** | owner | — | **now**: nothing stands before it | 14.3 |
 | 3 | **What the playtest asks for**, in one era: pace (Q173), rounds (Q174), prices | engine, page | one bump | after 1b and 2 | 14.4 |
-| 4 | **The first public city** (Q186): the script of a first evening in many cities on the era of step 3 | engine | no | after 3 | Home with pay in most runs; walked by the owner |
+| 3a | **CE-3a** The ground anew: street plan, places, one large line, a character for each city | engine, page | bump, re-pin, reading | after 2; he sees four plans side by side before it is built | `14`, section 10; distance between cities at least 0.5; S14 |
+| 3b | **CE-3b** Fences and estates, then **CV-5** boats, park, market, station | engine, page | bump | after 3a | No AI Firm stuck; S14 |
+| 4 | **The first public city** (Q186): the script of a first evening in many cities on the era of step 3 | engine | no | after 3b | Home with pay in most runs; walked by the owner |
 | 5 | **OP-1** The deploy | owner, with help | no | after 3 and 4 | 12.3 all ticked; a small evening with friends |
 | 6 | **CE-2** The crowd, the engine's half | engine | bump | after 2; before 5 if he finds the street empty | 14.5 |
 | 7 | **WH-2** The street reacts | engine, page | bump | after 6 | 8.2 |
-| 8 | **WH-3** Push and cover, then **CE-3** Street plan, then **WH-4** Weapons | — | a bump each | after 7, in that order | 8.2, 12.2 |
+| 8 | **WH-3** Push and cover, then **WH-4** Weapons | — | a bump each | after 7, in that order | 8.2, 12.2 |
 
 **Why this order.** Three eras in one day cost nothing while nobody plays; from step 5 on each ends the sorties of real people (S10). So
 everything known goes into one era before it, and afterwards one a week at most, said on the splash the day before (`NEW_ERA_AT`); a fault that
@@ -1314,7 +1317,7 @@ figure (150 triangles, about 700 now) only if a phone asks for it.
 | The first evening of a player who meets four patrols on one round at a site to sabotage: AI Firms give up after 15 minutes, a person is told nothing | Q174 |
 | A page load grew from 55 to 69 requests in six days and no document noticed | IN-3 lets the gate count it |
 | No large signs in residential streets: every wall that could carry one has balconies | Asked in passing, not wished for so far |
-| Fences round yards that stop walking and let sight pass; more grass | CE-3 (`12`, section 5) |
+| Fences round yards that stop walking and let sight pass; more grass | CE-3b (`14`) |
 | Compounds and yards in the look set: no pinned picture guards them | The next pinning |
 | 19 numbers in `data/` and some fifty exports without a reader | With the slice that touches the file, as in 13.7 |
 | Q54, a band for the time to tier 3 | After step 3, when the pace is final |

@@ -1,6 +1,6 @@
 # 14 — Plan: cities that differ
 
-*Findings and design plan, 2026-12-31, **not ruled**; it stands on `sm-era-20`, commit `8058371`. The owner's order: look through the cities of the reference for kinds of place
+*Findings and design plan, 2026-12-31, **ruled (D103): every proposal of section 11 was taken**; it stands on `sm-era-20`, commit `8058371`. The owner's order: look through the cities of the reference for kinds of place
 that could give our cities variation, and for building styles and effects we have not used. No game file was changed. Rules it builds on: D55, D59, D75, D83, D97, D99; `10` (3.3, CE-3), `12`.*
 
 **How the reference is used.** We take kinds, sizes, frequencies and methods. We take no map, no piece of a map, no picture, no colour table and no name. A "place" below is a type with
@@ -338,7 +338,7 @@ SSSSSSSSS
 
 ## 11. Questions
 
-| | Question | Proposal |
+| | Question | Ruling, as proposed |
 |---|---|---|
 | Q217 | CE-3 stands after the deploy, where an era ends the sorties of real people. Move CE-3a before it? | **Yes**, after the playtest and in place of nothing else. It is the largest change to the city there will be, and now it costs nobody anything. Its price is a later deploy |
 | Q218 | Street plan, places, line and character in one era, though the reading then cannot tell them apart? | Yes. They are one thing, the ground. The parts can be switched off one by one if the reading is bad |
