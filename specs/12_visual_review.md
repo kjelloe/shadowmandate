@@ -99,6 +99,8 @@ not measured; some piers cover windows; at night the edges need a paler line. (T
 They are here because the next reader may have them too. Patrols are no flat silhouettes: that is their outline behind a house. The number of tones is not what
 our figures lack. Roofs are not most of the picture (30%, ground 42%), and walls lack as much as roofs. Large machine gates and glass roofs are rare in the reference.
 
+**Corrected on 2026-12-31 (`14`, section 12), after a look at every town and not at a sample:** water and rail matter more in the reference than is said here, and our districts differ inside one city but not from one city to the next.
+
 ## 5. Slices
 
 All of them page only, no era. Order within a line; the two lines run side by side, because they share no file but the tokens.
