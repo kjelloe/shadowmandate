@@ -18,9 +18,9 @@ export function pictureShift({ width, height, left = 0, pane = null }) {
 
 // A house's menu on a phone held sideways stands at the right edge (IN-5), like City Info: between the stacks it
 // left its room nothing but a strip. As low as `max-height: 480px` in the stylesheet, and no wider than where a pane
-// stands between the stacks. At 600 and less half a screen has no room for the controls that go there, so it stays.
-const LOW = 480, SMALL = 600, WIDE = 1099;
-export const isAside = (pane, { width, height }) => pane === "building" && height <= LOW && width > SMALL && width <= WIDE;
+// stands between the stacks. Under 560 half a screen has no room for the controls that go there, so it stays.
+const LOW = 480, SMALL = 560, WIDE = 1099;
+export const isAside = (pane, { width, height }) => pane === "building" && height <= LOW && width >= SMALL && width <= WIDE;
 
 // How far the city is darkened round a pane (NV-7): most of the way to him and no further, because
 // whoever comes for him has to be seen. `at`: where he stands, from the middle.

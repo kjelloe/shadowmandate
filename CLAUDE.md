@@ -254,7 +254,7 @@ is undeclared. A missed mirror field silently invalidates every future battery.
 - **The look is pinned as PICTURES** (Q56): `debugging/look/`, a street per district
   by night and day, drawn on the CPU so every machine draws the same. Compare after
   any change to tokens, lights or meshes; re-pin only on purpose, and say so in the
-  dev-log. The owner approved the present set on 2026-12-31, with the colours and the water of CV-1 and CV-4.
+  dev-log. The owner approved the present set on 2026-12-31, with the colours and the water of CV-1 and CV-4 and the house types of CV-2.
 - **Signals and decoration keep apart.** A new mark, sign or lamp colour must pass
   `test/look_order.test.js`: people 40 steps darker than paving, no sign near a mark.
 - **Look at `npm run gallery`.** Every visual, every portrait, real renderer,

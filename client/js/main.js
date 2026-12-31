@@ -134,7 +134,7 @@ const placeOfPane = ({ offsetLeft: left, offsetTop: top, offsetWidth, offsetHeig
 function arrange() {
   const open = ["cityinfo", "building", "captured"].filter((id) => !$(`#${id}`).hidden);
   const inWorld = !$("#world").hidden;
-  const signature = `${open}:${inWorld}:${innerWidth}x${innerHeight}`;
+  const signature = `${open}:${inWorld}:${innerWidth}x${innerHeight}:${$("#evac").hidden}`;      // a ship on its way moves a pane on a small phone
   if (signature === arranged) return;
   arranged = signature;
   const city = open.includes("cityinfo");
@@ -142,6 +142,7 @@ function arrange() {
   $("#app").classList.toggle("city-open", city);
   const aside = inWorld && isAside(open[0], { width: innerWidth, height: innerHeight });
   $("#app").classList.toggle("menu-aside", aside);
+  $("#app").classList.toggle("pane-tight", inWorld && open.length > 0 && (aside || innerHeight >= innerWidth));
   // Behind something modal there is nothing to press, by finger or by Tab.
   $("#splash").inert = city;
   const pane = inWorld && open.length ? placeOfPane($(`#${open[0]}`)) : null;
@@ -1516,14 +1517,15 @@ function renderArea(view) {
 
 // The room behind the menu: as long as the menu is open, and never over an encounter in the street (IN-5).
 // It is as large as the page leaves room for: a menu that grows or a button that comes moves it over.
-const OVER_ROOM = "#hud button, #hud-top .pill, #mission-banner, #evac, #minimap, #building", DOOR_LINE = { two: 44, one: 22, wide: 180 };
+const OVER_ROOM = "#hud button, #hud-top .pill, #mission-banner, #evac, #offline, #minimap, #building", DOOR_LINE = { two: 44, one: 22, wide: 180 };
 function overRoom() {
-  const aside = $("#app").classList.contains("menu-aside");
-  const boxes = [...document.querySelectorAll(aside ? `${OVER_ROOM}, #offline` : OVER_ROOM)].filter((el) => !el.closest(".overlay") && el.checkVisibility()).map((el) => boxOf(el));
+  const boxes = [...document.querySelectorAll(OVER_ROOM)].filter((el) => !el.closest(".overlay") && el.checkVisibility()).map((el) => boxOf(el));
   // Messages come and go, and the room does not hop for each: one has its place kept, under his gait and his weapons.
-  // Beside a menu at the right edge it is one row as long as the ship's clock is not there too, elsewhere on a phone two.
-  const line = boxOf($("#notices")), right = aside ? Math.min(line.right, line.left + DOOR_LINE.wide) : boxOf($("#hud-left")).right, high = aside && right - line.left >= DOOR_LINE.wide ? DOOR_LINE.one : DOOR_LINE.two;
-  return [...boxes, placeOfPane($("#building")), { ...line, right, bottom: line.top + high }].map((b) => Object.fromEntries(Object.entries(b).map(([k, v]) => [k, Math.round(v)])));
+  // It is one row where a menu stands at the right edge or the ship's clock above it, if there is the width, elsewhere on a phone two.
+  const has = (name) => $("#app").classList.contains(name), one = has("menu-aside") || has("pane-tight") && !$("#evac").hidden, line = boxOf($("#notices"));
+  const right = has("menu-aside") ? Math.min(line.right, line.left + DOOR_LINE.wide) : boxOf($("#hud-left")).right, high = one && right - line.left >= DOOR_LINE.wide ? DOOR_LINE.one : DOOR_LINE.two;
+  const pane = $("#cityinfo").hidden ? "#building" : "#cityinfo";
+  return [...boxes, placeOfPane($(pane)), { ...line, right, bottom: line.top + high }].map((b) => Object.fromEntries(Object.entries(b).map(([k, v]) => [k, Math.round(v)])));
 }
 let roomAs = "", roomReadAt = 0;
 function renderRoom(view) {

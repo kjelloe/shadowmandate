@@ -159,8 +159,8 @@ test("on every screen the room is clear of the menu, the radar and every button,
 });
 test("on a phone held sideways a house's menu is at the right edge, and nowhere else is", () => {
   const at = (width, height, pane = "building") => isAside(pane, { width, height });
-  for (const [w, h] of [[844, 390], [740, 360], [640, 360], [932, 430], [956, 440], [601, 360]]) assert.ok(at(w, h), `${w}x${h}`);
-  for (const [w, h] of [[390, 844], [360, 640], [1280, 720], [1024, 600], [1280, 460], [844, 481], [568, 320], [480, 400]]) assert.ok(!at(w, h), `${w}x${h}`);
+  for (const [w, h] of [[844, 390], [740, 360], [640, 360], [932, 430], [956, 440], [568, 320], [560, 320]]) assert.ok(at(w, h), `${w}x${h}`);
+  for (const [w, h] of [[390, 844], [360, 640], [1280, 720], [1024, 600], [1280, 460], [844, 481], [559, 320], [480, 400]]) assert.ok(!at(w, h), `${w}x${h}`);
   for (const pane of ["cityinfo", "captured", null]) assert.ok(!at(844, 390, pane), `${pane}`);
   // Whoever stands in the street behind it, as in an encounter of another man, stands in the free half.
   for (const name of ["844x390", "740x360", "640x360"]) {

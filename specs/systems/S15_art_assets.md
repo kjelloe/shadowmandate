@@ -975,7 +975,7 @@ Nobody can go into a tent: it has no menu and so no room.
 - **Light is in the paint** (`litBy`): lamps never move, so the corners have it and the room is drawn unlit. The floor round him is 15 brighter than his coat or more; no lamp is near a mark.
 - **Walls** on the camera's side are put away with what hangs on them; as he comes in the two furnished ones are the far ones, whichever of the four views he had.
 - **Size and place** (`placeRoom`): as large as can be with nothing of its outline within 8 pixels of the menu, the radar, a button or the top row, wherever on the page that is. The page tells it the boxes
-  (`overRoom` in `main.js`); one line of the notices has its place kept, the others and the messages may lie over the room for as long as they last. A menu that grows moves it over in a tenth of a second or two.
+  (`overRoom` in `main.js`): the pane that is open, menu or City Info, and the line about a cut connection among them, on every screen; one line of the notices has its place kept, the others and the messages may lie over the room for as long as they last. A menu that grows moves it over in a tenth of a second or two.
   In a window of 1280x720 it is 544 to 613 pixels wide with its walls, on a phone of 390x844 257 to 277, and on one held sideways, where the menu has the right half (S12), 294 to 309 at 844x390, 230 to 242 at 740x360 and 226 to 230
   at 640x360. Where the whole would be under 210 wide between the walls (360x640; 640x360 with a notch, or with the ship's clock beside it)
   it is up to 210 wide, bare walls and corners go under the menu and the controls, and he, whoever he talks to and the desk or counter between them (`heartOf`) still do not. The dark round a pane and the arrow to his job are put away meanwhile.

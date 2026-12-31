@@ -287,6 +287,14 @@ export async function walkThrough(page, proc, url, look, { tap = false, wire = n
   await settled();
   await visit("evac");
   await advised("evac");
+  await press("#city-btn");
+  await seen("#board-list button");
+  await quiet();
+  await settled();
+  await visit("evac-city");
+  await visit("evac-city-said", { said: true });
+  await quiet();
+  await press("#cityinfo .close");
   await press("#evac-cancel");
   await gone("#evac-cancel");
 
@@ -400,34 +408,47 @@ export async function walkThrough(page, proc, url, look, { tap = false, wire = n
   await visit("door");
   await askFor(proc, "doorClear", firm);
   await gone("#outside");
-  // On a phone held sideways, where all of it stands round the room: the ship is on its way and its clock stands as long as he
-  // is in there; another man of his is stopped in the street; the line is cut.
-  if (await page.evaluate(() => innerWidth > innerHeight)) {
-    await page.evaluate(() => window.__smSend({ type: 11, firmId: window.__smDebug.firmId }));
-    await seen("#evac-cancel");
-    await askFor(proc, "alertOutside", firm);
-    await seen("#outside");
+  // The ship is on its way and its clock stands as long as he is in there; a message comes; he reads City Info; another man of
+  // his is stopped in the street; he calls the ship off; the line is cut.
+  await page.evaluate(() => window.__smSend({ type: 11, firmId: window.__smDebug.firmId }));
+  await seen("#evac-cancel");
+  await askFor(proc, "alertOutside", firm);
+  await seen("#outside");
+  await quiet();
+  await settled();
+  await visit("room-ship");
+  await visit("room-ship-said", { said: true });
+  await quiet();
+  await press("#city-btn");
+  await seen("#board-list button");
+  await settled();
+  await visit("room-ship-city");
+  await press("#cityinfo .close");
+  await askFor(proc, "manStopped", firm);
+  await seen("#standoff");
+  await quiet();
+  await settled();
+  await visit("room-stopped");
+  await visit("room-stopped-said", { said: true });
+  await quiet();
+  await press("#evac-cancel");
+  await gone("#evac");
+  await askFor(proc, "alone", firm);
+  await askFor(proc, "menAway", firm);
+  await gone("#standoff");
+  await quiet();
+  await press("#city-btn");
+  await seen("#board-list button");
+  await settled();
+  await visit("room-city");
+  await press("#cityinfo .close");
+  if (wire) {
+    wire.drop();
+    await seen("#offline");
     await settled();
-    await visit("room-ship");
-    await askFor(proc, "manStopped", firm);
-    await seen("#standoff");
-    await quiet();
-    await settled();
-    await visit("room-stopped");
-    await press("#evac-cancel");
-    await gone("#evac");
-    await askFor(proc, "alone", firm);
-    await askFor(proc, "menAway", firm);
-    await gone("#standoff");
-    await quiet();
-    if (wire) {
-      wire.drop();
-      await seen("#offline");
-      await settled();
-      await visit("room-offline");
-      wire.mend();
-      await gone("#offline");
-    }
+    await visit("room-offline");
+    wire.mend();
+    await gone("#offline");
   }
   await press("#building .close");
   await gone("#building");

@@ -1235,23 +1235,22 @@ people.** Beside that the insides become places (`13`), which waits for nobody. 
 ### 14.0 The queue (2026-12-31, evening)
 
 **In `dev_night`:** era 20, the seventeen insides, the fronts, the shop windows, `ws` 8.23.4, the rooms behind the menus (IN-5 whole), and **CV-1 and CV-4**
-(colours, heights, lamps, name and glyph by city; water that looks like water), seen and approved by the owner, 13 of the 16
-pinned pictures replaced. Suite 1857, four gates green.
+(colours, heights, lamps, name and glyph by city; water that looks like water), **CV-2** (house types by city), the menu at the
+right on phones held sideways and the ship's panel always in reach; all approved by the owner and pinned. Suite 1882, four gates green.
 
 | # | What | State | Waits for |
 |---|---|---|---|
-| 1 | **The menu at the right edge** on a phone held sideways, so that the room beside it has space | **Running** | Nobody. Shown before it is pushed |
-| 2 | **CV-2** house types, then **CV-3** fronts | CV-2 **running** | Nobody: other files than 1. Shown before they are pushed |
-| 3 | **IN-6** floor plans: office, club, restaurant first | Not begun | An era, with a reading (S14) |
-| 4 | Questions on guests, from **Q227**: how many, by which hours, whether they hide anybody, what the AI does. Then **IN-8**, then **IN-7** | Not asked yet | The owner's answers |
-| 5 | Steps 3 to 8 below | Not begun | The playtest, except step 5 |
+| 1 | **CV-3** fronts: upper floors out by up to 0.1, arches, columns, lit bases | **Next** | Nobody. Shown before it is pushed |
+| 2 | **IN-6** floor plans: office, club, restaurant first | Not begun | An era, with a reading (S14) |
+| 3 | Questions on guests, from **Q227**: how many, by which hours, whether they hide anybody, what the AI does. Then **IN-8**, then **IN-7** | Not asked yet | The owner's answers |
+| 4 | Steps 3 to 8 below | Not begun | The playtest, except step 5 |
 
 **Beside the queue, with the owner:** the playtest (14.3), which nothing holds up; the deploy (step 5), whose script and unit
 are ready and tested without the server. **To be settled:** the deploy can be done now, but in this order it comes after the
 playtest and CE-3a, because from then on each era ends the sorties of real people.
 
-**CV-1 alone does not make cities differ.** Commercial streets do; port, offices and government look nearly the same in every
-city, and the street grid does everywhere. That is what CV-2 and above all CE-3a are for.
+**Cities differ now in colour and in their houses** (distance of the mix of types 0.73, was 0.22). What is still the same everywhere
+is the street grid, and with it two in five office blocks that are too small for a tower: that is CE-3a.
 
 ### 14.1 Order
 
@@ -1264,7 +1263,7 @@ city, and the street grid does everywhere. That is what CV-2 and above all CE-3a
 | 1e | **IN-5** Rooms behind panes (Q213) | page | — | **done 2026-12-31**: shop windows seen from the street, and the room behind the menu; the tent has no menu and so no room | The pane stays readable |
 | 1f | **IN-6** Floor plans of their own: office, club, restaurant first (Q212) | engine, page | bump | after 1h | S14; never tier 3 no worse beyond chance; before step 5, because eras cost nothing till then |
 | 1g | **IN-8** Guests who react (Q210), then **IN-7** sound | engine, page | bump | after 1f, and after he has ruled on numbers, hours, hiding and what the AI does | With CE-2 if it comes first: the same people |
-| 1h | **CV-1** colours, heights and glyph by city, **CV-4** water that looks like water; then **CV-2** house types, **CV-3** fronts (`14`, D103) | page | — | CV-1 and CV-4 **done 2026-12-31**, approved and pinned; CV-2 and CV-3 after 1e | He has seen them, then pinned |
+| 1h | **CV-1** colours, heights and glyph by city, **CV-4** water that looks like water; then **CV-2** house types, **CV-3** fronts (`14`, D103) | page | — | CV-1, CV-4 and CV-2 **done 2026-12-31**, approved and pinned; CV-3 next | He has seen them, then pinned |
 | 2 | **The playtest** | owner | — | **now**: nothing stands before it | 14.3 |
 | 3 | **What the playtest asks for**, in one era: pace (Q173), rounds (Q174), prices | engine, page | one bump | after 1b and 2 | 14.4 |
 | 3a | **CE-3a** The ground anew: street plan, places, one large line, a character for each city | engine, page | bump, re-pin, reading | after 2; he sees four plans side by side before it is built | `14`, section 10; distance between cities at least 0.5; S14 |
@@ -1344,5 +1343,7 @@ figure (150 triangles, about 700 now) only if a phone asks for it.
 | `ui` red once in four full runs on a machine at load 60: "Enter fires at him, and the page says HIT". The check fires once and waits; the cause is not found | When it comes again: does the shot get lost, or the word? |
 | Lamps differ by city in CV-1 (35, 70 or 95% warm): added on the way, not asked for | Told to the owner with the pictures; stays unless he says otherwise |
 | The three upgrades in the market's window can only be told apart close to; the tent's window is hard to see at night | The room behind the menu shows the upgrades; the tent stays |
+| The loudest single view has 6.4% strong colour (5.3% before CV-2); signs alone 4.3%, limit 5% | Accepted with CV-2; CV-3 must not add to it |
+| 568x320 is no screen of the gate: its own rules for the ship's panel have no test | With the next slice of the page |
 | Q54, a band for the time to tier 3 | After step 3, when the pace is final |
 | Pictures in the history of the repository | Only on the owner's word: it rewrites history |
