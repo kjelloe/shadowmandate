@@ -3,6 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { connect as dial } from "node:net";
 import { WebSocket } from "ws";
 import { serverLimits } from "../server/limits.js";
@@ -17,6 +18,7 @@ test("a household that opens the page in every tab it may have is far from the l
   // The smoke gate holds this list against what a browser asks for.
   const list = pageLoad(), load = list.length;
   assert.equal(saidLoad(), load, "RUNNING.md");
+  assert.match(readFileSync(new URL("../specs/systems/S11_server_protocol.md", import.meta.url), "utf8"), new RegExp(`One page load is ${load} requests`, "i"), "S11");
   assert.match(RULES.server.note_requests, new RegExp(`One page load is ${load} `), "data/server.json");
   assert.ok(["/", "/ws", "/js/main.js", "/js/area3d.js", "/i18n/en.json", "/assets/metadata/style_tokens.json"].every((p) => list.includes(p)));
   assert.ok(load >= 50, `${load}: the instrument has lost the modules`);

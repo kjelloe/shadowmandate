@@ -2,7 +2,7 @@
 
 ```bash
 npm install          # ws and three; playwright for the browser gates only
-npm test             # about 1700 tests
+npm test             # about 1900 tests
 npm start            # http://localhost:8080
 ```
 
@@ -38,7 +38,7 @@ All of them are variables of the environment.
 | `COPIES_PATH` | `<ledger>.copies/` | The folder of the copies |
 | `COPY_LOOK_SECONDS` | 60 | How often the server looks whether the day has a copy; at least 1 |
 | `REQUESTS_PER_SECOND` | 20 | HTTP requests of one address, a new socket counted as one. One page load is 73: 72 files and the socket |
-| `REQUEST_BURST` | 1200 | So many at once before the rate counts: 17 page loads |
+| `REQUEST_BURST` | 1200 | So many at once before the rate counts: 16 page loads |
 | `HEADER_SECONDS`, `REQUEST_SECONDS` | 10, 20 | How long a request's header, and all of it, may take |
 | `IDLE_SECONDS` | 20 | How long an HTTP connection may stand still. Not a player's socket |
 | `COMMIT` | what git says | The commit `/version` names. A deploy without `.git` must set it |
@@ -69,7 +69,7 @@ splash shows the world's state; **Drop In** puts you on the map.
   target to use it. A white line can hit, a grey broken one says why not
 - Stance chips: Sneak / Move / Hurry — cover plus Sneak is what actually
   defeats a patrol, not stance alone
-- **CITY INFO** opens on your five offers (yours alone — D18); eleven more tabs beside it, SETTINGS last
+- **CITY INFO** opens on your five offers (yours alone — D18); twelve more tabs beside it, SETTINGS last
 - **EVAC** raises the beacon; hold the HQ for 30 seconds, or CALL OFF EVAC
 - **TAKE PRISONER** and **HELP HIM UP** appear beside somebody who is down
 - **GIVE UP**, twice, drops a running contract and its goods. A rival on the same job goes on;

@@ -1,6 +1,6 @@
 # S12 — Client & UI
 
-*Feeds: M3–M7 · Depends on: all systems · Status: **AS BUILT** to FD-4 (2026-12-30); the oldest sections are history, "The layout" and what follows it hold*
+*Feeds: M3–M7 · Depends on: all systems · Status: **AS BUILT** to IN-5 and CV-2 (2026-12-31); the oldest sections are history, "The layout" and what follows it hold*
 
 ## Purpose
 
@@ -848,7 +848,7 @@ standoff, weapon in the hand, down, custody.
   and `SCREEN=<name> npm run mobile` for the walks with that in their name: the last line then names them and does not speak for the gate, and a
   word that is in no name ends with exit 1 (CF-13).
 - **Its own server or none** (CF-13): a server is given a word of the gate's as its commit, and nobody has answered until `/version` says that word. One
-  that stops by itself fails the walk. Ports: `smoke` 8977, `ui` 9010 to 9017, `mobile` 9020 to 9027, `gallery` 9030; a test keeps them apart.
+  that stops by itself fails the walk. Ports: `smoke` 8977, `ui` 9010 to 9017, `mobile` 9020 to 9028, `gallery` 9030; a test keeps them apart.
 - **An error the page catches itself fails the walk** (CF-13, `tools/caught.mjs`): `fatal()` shows it in the red bar and throws nothing. Every page of a
   context is watched for the bar, also for one that a reload takes away.
 - **`mobile` holds the exact number of its looks** (`LOOKS`, 85 in English, 83 in Norwegian), and every state that a check hangs on must have been

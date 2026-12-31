@@ -315,6 +315,8 @@ SSSSSSSSS
 
 ## 10. Slices
 
+*Built and pinned on 2026-12-31: CV-1, CV-2, CV-4. CV-3 is being built. The rest waits as `10`, section 14 says.*
+
 | # | Slice | What | Size | Era | Done when |
 |---|---|---|---|---|---|
 | **CV-1** | City character, the page's part | Height by city 0.8 to 1.2; two more colour sets to each district kind, one to a city; the city's glyph | S | no | Views of the same district in four cities are told apart by somebody who has not seen them; `look_order`, `marks_win` in every set |

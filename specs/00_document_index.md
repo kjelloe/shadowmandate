@@ -3,7 +3,7 @@
 **Project codename:** multisyndicate
 **Game title:** Shadow Mandate
 **Status:** In production — design of record established 2026-07-31; M0–M6 and M8 built, M7 built
-but for the deploy, the street plan (`10`) mostly built on the client's side; era `sm-era-20`, 1882 tests (updated 2026-12-30)
+but for the deploy, the street plan (`10`) mostly built on the client's side; era `sm-era-20`, 1886 tests (updated 2026-12-31)
 
 ## Reading order
 
@@ -19,9 +19,9 @@ but for the deploy, the street plan (`10`) mostly built on the client's side; er
 | `08_reference_mission_taxonomy.md` | Bullfrog mission corpus mapped to our contract types; the Eliminate-family collision with D6; funding/research/upgrade meta-layer | research note |
 | `09_reference_squad_city_lessons.md` | Look, play and scale lessons from the 1993 reference for a squad in one shared city; gap analysis; Q56–Q66 (ruled, D75) | ruled; look and street parts replaced by `10`, squad parts wait for M9 |
 | `11_neon_upgrade_plan.md` | The neon upgrade: a designer's painting of six places measured against the game, every point of the brief taken or refused with a reason, slices NV-0 to NV-7; the way it is built | ruled (D97), built |
-| `12_visual_review.md` | People and city measured beside the reference: what we have, lack and leave out on purpose; slices FD-1 to FD-4 (figures) and BD-1 to BD-5 (built detail); Q194, Q195 | ruled (D99), being built |
-| `13_interiors_plan.md` | Interiors that are places: today's four insides reviewed, seventeen kits by site and district (office, restaurant, club, shop, metro, laboratory and others), rooms behind panes, floor plans of their own; slices IN-0 to IN-8 | **ruled (D101)**; IN-0 to IN-2 built |
-| `14_city_variation.md` | Cities that differ: every town of the reference and 40 of ours cut into places and counted; what we lack (one large line, open places, a character for each city); twelve candidates ranked, eight designs; slices CV-1 to CV-5, CE-3a, CE-3b; Q217–Q226 | findings and plan, **ruled (D103)** |
+| `12_visual_review.md` | People and city measured beside the reference: what we have, lack and leave out on purpose; slices FD-1 to FD-4 (figures) and BD-1 to BD-5 (built detail); Q194, Q195 | ruled (D99), built |
+| `13_interiors_plan.md` | Interiors that are places: today's four insides reviewed, seventeen kits by site and district (office, restaurant, club, shop, metro, laboratory and others), rooms behind panes, floor plans of their own; slices IN-0 to IN-8 | **ruled (D101)**; IN-0 to IN-5 built |
+| `14_city_variation.md` | Cities that differ: every town of the reference and 40 of ours cut into places and counted; what we lack (one large line, open places, a character for each city); twelve candidates ranked, eight designs; slices CV-1 to CV-5, CE-3a, CE-3b; Q217–Q226 | findings and plan, **ruled (D103)**; CV-1, CV-2, CV-4 built |
 | `10_reference_city_feel_plan.md` | Change plan for the feel of the map and of walking in it: side-by-side measurements, scale, atmosphere, weapons handling under D6, slices CF-0 onward; Q67–Q74 (ruled, D75) | **ruled, partly built**: 8.4 is what was built, 12 the order of the rest and the list before a public deploy |
 | 8 | `systems/S01…S17` | **System specs (implementation contracts)** — state shapes, commands, ruleset keys, behaviour tables per system. S16 (opposition) and S17 (mission areas) are built; S04, S05, S08 and S10–S15 carry the work of 2026-12-25 to 27 |
 | — | `../dev-questions.md` | **Live question queue (Q22+)** — pending decisions with proposals; answers become rulings in `01`; the text stays private (gitignored) |

@@ -9,6 +9,7 @@ import { execFile } from "node:child_process";
 import { crew, pick, serve, verdict, workersFor, reportOf } from "../tools/crew.mjs";
 import { ownWord, untilOurs } from "../tools/port.mjs";
 import { watchErrors } from "../tools/caught.mjs";
+import { ROWS } from "../tools/check_all.mjs";
 
 const later = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -118,4 +119,11 @@ test("an error on the console is a failure, each once; a warning is none, nor a 
   says("error", refused);
   assert.equal(heard.length, 1, heard.join());
   assert.match(heard[0], /^console: THREE\.WebGLProgram.*'minn'[^\0\n]*$/);
+});
+
+test("the check of everything runs every gate, and those side by side keep off one another's ports", () => {
+  const { scripts } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")), all = ROWS.flat();
+  for (const gate of ["smoke", "ui", "mobile", "gallery"]) assert.ok(scripts[gate] && all.some((c) => c.name === gate), gate);
+  const from = all.filter((c) => c.port).map((c) => c.port[1]).sort((a, b) => a - b);
+  for (let i = 1; i < from.length; i++) assert.ok(from[i] - from[i - 1] >= 10, `${from}`);
 });

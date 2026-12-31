@@ -287,8 +287,8 @@ appear (slice CF-9).
 | Standing still (`IDLE_SECONDS`), between requests or because he does not read | 20 s | closed. A player's socket is not meant: he has the pings |
 | A body, or anything but GET and HEAD | — | 413, 405, and closed: it is not read |
 
-- **Why 1200**: one page load is 71 requests, 70 files and the socket (`tools/page_load.mjs` lists them from the client's files; `npm run smoke` holds that list and the number in RUNNING.md against what its browser asks for). The eight tabs an address may play in
-  are 568, so 2.1 times that. After it a page every four seconds for good. It is a limit on floods, not on players.
+- **Why 1200**: one page load is 73 requests, 72 files and the socket (`tools/page_load.mjs` lists them from the client's files; `npm run smoke` holds that list and the number in RUNNING.md against what its browser asks for). The eight tabs an address may play in
+  are 584, so twice that. After it a page every four seconds for good. It is a limit on floods, not on players.
 - No more than `requestAddresses` (10 000) are remembered. One is forgotten when its burst is whole again (60 s), or the one quiet longest when there is no room.
 - Behind a proxy without `ADDRESS_HEADER` all players share it, and the log says so at the first request.
 

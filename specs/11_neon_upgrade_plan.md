@@ -1,9 +1,9 @@
 # 11 — Plan: the neon upgrade
 
-*Change plan, 2026-12-30, **ruled (D97) and being built**. A designer painted over six pictures of era 16 and wrote a brief. This document says
+*Change plan, 2026-12-30, **ruled (D97) and built**. A designer painted over six pictures of era 16 and wrote a brief. This document says
 what the painting does that the game does not, takes or refuses every point of the brief with a reason, and cuts what is taken
 into slices. Page only: no rule, no era, nothing in a view. The rulings are in section 6, the way it is built in section 7.
-The owner approved the new look on 2026-12-30 from its interim pictures; it is pinned when light and signs are put together. The painting and the pairs are private (`reports/neon/`).*
+The owner approved the new look on 2026-12-30 from its interim pictures, and it was pinned the same day. The painting and the pairs are private (`reports/neon/`).*
 
 ## 1. What the painting really changes
 

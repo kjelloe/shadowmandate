@@ -3,6 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { PLACES, kitsOf } from "../client/js/interior.js";
 import { siteKinds, siteName, whereIs, placeText, offerPlaces, jobPlace } from "../client/js/places.js";
 import { TRAIT_KEYS, LEGEND_COVER } from "../client/js/models.js";
@@ -91,4 +92,16 @@ test("the legend says that furniture inside a painted edge is cover, with its pi
   assert.match(NO[labelKey], /malt kant/i); assert.match(NO[labelKey], /dekning/i);
   // Its colours are those of the places themselves.
   for (const name of colours) assert.match(areaPalette.interiors.common[name] ?? "", /^#/, name);
+});
+
+test("the legend draws the row on cover, and in its own group", () => {
+  const page = readFileSync(new URL("../client/js/main.js", import.meta.url), "utf8").replace(/\/\/.*$/gm, "");
+  assert.match(page, /if \(group\.groupKey === LEGEND_COVER\.group\) list\.appendChild\(coverRow\(\)\)/);
+});
+
+test("the way home is no extraction, and the button after it does not promise the world (D93, D94)", () => {
+  for (const [texts, extraction, on] of [[EN, /extraction/i, "CONTINUE"], [NO, /uthenting/i, "FORTSETT"]]) {
+    assert.doesNotMatch(texts["debrief.title"], extraction);
+    assert.equal(texts["debrief.returnToWorld"], on);
+  }
 });

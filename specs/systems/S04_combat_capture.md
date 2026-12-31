@@ -206,7 +206,7 @@ patrols, for the disruptor) already in view with the engine's own `blocked`
 reason or null, so an aim line cannot disagree with the shot. Rivals and
 compound occupants: `drawn` only.
 
-**Not built:** charge and refill, noise radius of a shot, spread, bodies
+**Not built:** charge and refill for other items than the disruptor, noise radius of a shot, spread, bodies
 stopping shots (**Q86**, WH-3); what the street does about a
 drawn weapon (WH-2); push, stun, cover (WH-3). Aiming by name: era 14, below.
 

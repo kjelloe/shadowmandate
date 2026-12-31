@@ -1,7 +1,7 @@
 # Shadow Mandate — Version 1 Plan: "The Operative"
 
-*Created 2026-08-03. Status: **pre-code — design complete** (rulings D1–D26 locked,
-all 21 design questions answered). HTML twin: `plan-version1.html`.
+*Created 2026-08-03. Status: **a record of V1's scope as it was planned**; what
+it says of the state of the code is of August 2026. Verdicts: `V1_ACCEPTANCE.md`; the plan: `specs/10`, section 14. HTML twin: `plan-version1.html`.
 Design of record: `specs/01_design_of_record.md`. Fork source: `~/GIT/firepower`.*
 
 ## Version 1 definition

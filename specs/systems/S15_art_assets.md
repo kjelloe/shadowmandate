@@ -588,7 +588,7 @@ Counted at night, 8 places well inside the commercial district, four views, seed
 Signs alone in the 120 views the estimate calls loudest in each of these and 3192: at most 4.2%. **When the light changes, count and fit again.**
 What follows is how it works, with the numbers of 2026-12-27.
 
-**The plan's 1–1.5% is the average of a district; a single view stops at about 3%.** `loudness.js` weighs all signs of the city in every
+**Until D97: the plan's 1–1.5% is the average of a district; a single view stops at about 3%.** `loudness.js` weighs all signs of the city in every
 picture an operative can stand in: each place on a street and its kerbs, all four views, 3.5 cells across. It estimates from the area
 a sign shows, whether a building stands before it, and a weight for its kind and colour, fitted to pictures the probe counted.
 

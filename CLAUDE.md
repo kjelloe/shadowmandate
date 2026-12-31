@@ -4,7 +4,7 @@ Drop-in/drop-out covert-ops game. Sibling of Fireline Command
 (`~/GIT/firepower` — the fork source, never modified from here).
 
 **Status (2026-12-30): M0–M6 and M8 complete, M7 done but for the deploy (7e) and native GPU perf (7f),
-which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1882 green, era
+which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1886 green, era
 `sm-era-20`**, plus four browser gates (`smoke`, `ui`, `mobile`, `gallery`). **What is next, in which order,
 and what a public server still needs: `specs/10`, section 14 (the plan) and 12.3 (the deploy).** What was built when, and why: `dev-log.md`;
 which ruling is which: `specs/01` (D1–D103).
@@ -91,8 +91,8 @@ players, not only to baselines.
   gesture, so a probe cannot prove the gesture rule.
 - **A new thing on a wall goes into `hungOn` (`relief.js`), on a roof into `SPANS` (`dressing.js`), in a yard into `YARD_SPANS` (`yards.js`)**, or
   piers, plates and tanks go through it. Tall things stand in yards only (D99): cover is what the engine gives.
-- **A roof sign may hide no street** (`hidesStreet`, all four views). **A view holds at most about 3% strong colour, a
-  district 1–1.5% on average** (Q142, `loudness.js`): after a change to signs `INSIDE=8 ONLY=colour` and `LOUDEST=20
+- **A roof sign may hide no street** (`hidesStreet`, all four views). **Signs hold at most 5% of one view (4.2 by the
+  estimate) and average at most 2.5% in a commercial district; the test holds that average at 1 to 1.8** (D97, `loudness.js`): after a change to signs `INSIDE=8 ONLY=colour` and `LOUDEST=20
   node debugging/dbg_feel.mjs`, thin lines `dbg_tubes.mjs`. A place on a district border shows two districts.
 - The LEGEND is derived from `tokens.marks`; an exclusion states its reason. City Info's panes are shown and hidden, NEVER rebuilt.
 - **Advice for new players lives in `steps.js`**: a new piece needs its moment, both texts, a place in `STEP_ORDER` and a visit in
@@ -124,6 +124,7 @@ npm run smoke                               # real browser: loads, drops in, tic
 npm run ui                                  # real browser: the controls DO things
 npm run mobile                              # real browser: four phone screens, layout measured
 node debugging/dbg_sound_live.mjs           # the page with sound on: gestures, voices, warnings
+npm run check                               # all of these and the two below: suite, gates, pinned look, marks; CHECK_PORT=12300
 npm run gallery                             # every visual + portrait -> reports/gallery.png
 SIZE=128 npm run smoke                      # D26: render path at 128
 node --test test/citygen.test.js            # one file
@@ -190,7 +191,7 @@ node tools/repin_fixture.mjs "<reason>"     # deliberate fixture re-pin
 | `engine/` | pure reducer and subsystems: state, commands, reducer, snapshot, terrain, citygen, worldprobes, pathfind, agents, walk, detection, combat, protection, hq, contracts, jobs, goods, hands, upgrades, buildings, access, areas, civilians, raids, standoff, ai_firms, security, cameras, sensors, season, dormancy, view, mirror |
 | `server/` | all I/O: `ruleset.js` (loads `data/`), `ledger.js`, `identity.js`, `code_key.js`, `save.js` (the world on disk), `files.js`, `seating.js`, `limits.js`, `world.js` (pump, seats, event routing), `admit.js` (what a seat may send), `population.js`, `version.js`, `clock.js`, `ground.js` (what is told before landing), `homeward.js`, `line.js` (dead and slow connections), `lock.js`, `settings.js`, `paths.js`, `copies.js` + `restore.js`, `requests.js`, `preflight.js`, `index.js` (HTTP and socket) |
 | `data/` | every tuned number, 18 files + `buildings/` + the `ruleset.json` manifest with an era version |
-| `client/js/` | the browser client: `main.js`, `scene.js` (diorama), `minimap.js`, `terrain3d.js`, `models.js` (view-model decisions, unit-tested), `hand.js` + `handlayer.js` (weapons), `controls.js` (which button is there), `motion.js` + `smooth.js`, `cutaway.js`, `lighting.js`, `session.js` (the socket). The city: `cityscape.js`, `dressing.js`, `signs.js` + `signage.js` + `loudness.js`, `glow.js`, `citylook.js`, `houses.js` (how a block is laid out) + `housetops.js` (shaped roofs, towers), `bake.js`, `atmosphere.js`, `effects.js`, `grade.js` + `glowpass.js` (curve, glow), `relief.js`, `yards.js`, `landmarks.js`, `roadwork.js`, `grand.js` (built detail and large signs), `interior.js` (which place a compound is, what stands where) + `furniture.js` + `area3d.js`, `rooms.js` + `roombuild.js` (the room behind a menu), `crowd.js`, `traffic.js` + `trafficview.js`, `quality.js`. Interface: `zoom.js`, `toasts.js`, `keys.js`, `panes.js`, `keymark.js`, `keyhints.js`, `places.js`. Sound: `sound*.js` (S15) |
+| `client/js/` | the browser client: `main.js`, `scene.js` (diorama), `minimap.js`, `terrain3d.js`, `models.js` (view-model decisions, unit-tested), `hand.js` + `handlayer.js` (weapons), `controls.js` (which button is there), `motion.js` + `smooth.js`, `cutaway.js`, `lighting.js`, `session.js` (the socket). The city: `cityscape.js`, `dressing.js`, `signs.js` + `signage.js` + `loudness.js`, `glow.js`, `citylook.js`, `houses.js` (how a block is laid out) + `housetops.js` (shaped roofs, towers), `bake.js`, `atmosphere.js`, `effects.js`, `grade.js` + `glowpass.js` (curve, glow), `relief.js`, `yards.js`, `landmarks.js`, `roadwork.js`, `roofroom.js`, `grand.js` (built detail and large signs), `interior.js` (which place a compound is, what stands where) + `furniture.js` + `area3d.js`, `rooms.js` + `roombuild.js` (the room behind a menu), `crowd.js`, `traffic.js` + `trafficview.js`, `quality.js`, `pixelpass.js`. People and models: `figure.js`, `portraits.js`, `assets.js` + `asset_factory.js` + `asset_resolver.js`, `gallery.js`. Interface: `zoom.js`, `toasts.js`, `keys.js`, `panes.js`, `keymark.js`, `keyhints.js`, `places.js`, `attract.js`, `i18n.js`. Sound: `sound*.js` (S15) |
 | `client/assets/metadata/` | **all art direction**: `style_tokens.json` (materials, marks, body, Firm identity, tile palette, triangle budgets, lighting) + `asset_manifest.json` (role → builder) |
 | `client/i18n/` | `en.json` / `no.json`, key-parity enforced |
 | `test/` | suite + `helpers.js` + `fixture_hash.js` (the paired hash) + `fixtures/` |
@@ -454,7 +455,7 @@ is undeclared. A missed mirror field silently invalidates every future battery.
 - **A test that waits a fixed time is red on a busy machine.** Wait for the condition. Look at the load before looking for the fault.
 - **An id is a counter in the state, never the length of a list something leaves** (S05).
 
-What the newer test files guard: `client_interface` (zoom, toasts, keys, panes, the radar's frame) · `sound`, `sound_fog` ·
+What the newer test files guard: `client_interface` (zoom, toasts, keys, panes, the radar's frame) · `sound`, `sound_fog` · `city_character`, `water`, `panes`, `site_fronts`, `site_words` (cities, water, shop windows, fronts and names of sites) ·
 `dressing` (signs, loudness, furniture), `traffic`, `smooth` · `rulings_guarded`, `rulings_page` · `controls`, `claim`, `i18n_used`, `version_ports` · `world_save`, `restart` (a restart) · `city_asleep` (sleep, the calendar) · `give_up` (letting go, races) · `restock` (a compound's goods) · `goods` (one load, one job) · `rescue_loop` (what an AI does about a man in custody and about a burn) · `debrief` (what a sortie completed) · `ai_rhythm` · `slots` (ids, agent
 slots) · `code_key` · `who_is_who`, `whose_firm`, `career` · `weapons`, `hand`, `standoff` (S04, S08) ·
 `street_guard` (setting, protection, grace, fights) · `event_routing` (who is told

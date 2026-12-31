@@ -336,3 +336,22 @@ test("the page: a room only behind an open menu, never over an encounter, and ou
   assert.match(main, /say\("#outside", atTheDoor\(view, events\)\)/);
   assert.match(readFileSync(new URL("../client/index.html", import.meta.url), "utf8"), /<div id="notices">[\s\S]*?id="outside"[\s\S]*?id="man-down"/);
 });
+
+test("the window in the wall tells the hour, a man with goods has his case, and a lamp's halo faces whoever looks", async () => {
+  const s = await opened(), { rooms } = s, frame = { width: 800, height: 600, boxes: [] }, seen = { glass: 0, halo: 0 };
+  const draw = (more) => rooms.draw({ dark: 0, seconds: 1, dt: 1, azimuth: Math.PI / 4, frame, ...more });
+  const cases = () => { let n = 0; rooms.scene.traverse((o) => { if (o.name === "case" && o.visible) n++; }); return n; };
+  for (const kind of ROOM_KINDS) {
+    s.client.showRoom(kind);
+    draw({ carries: true }); assert.equal(cases(), 1, kind);
+    draw(); assert.equal(cases(), 0, kind);
+    const glass = rooms.scene.getObjectByName("glass"), halo = rooms.scene.getObjectByName("halo");
+    if (glass) { seen.glass++; const day = glass.material.color.getHex(); draw({ dark: 1 }); assert.notEqual(glass.material.color.getHex(), day, kind); }
+    if (halo) {
+      seen.halo++;
+      const way = () => halo.getWorldDirection(new THREE.Vector3());
+      draw(); const before = way(); draw({ azimuth: Math.PI * 0.75 }); assert.ok(before.dot(way()) < 0.9, kind);
+    }
+  }
+  assert.ok(seen.glass > 0 && seen.halo > 0, JSON.stringify(seen));
+});

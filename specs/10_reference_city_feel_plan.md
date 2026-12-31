@@ -1,8 +1,8 @@
 # 10 — Plan: a street worth walking down
 
 *Change plan, 2026-12-25, **ruled and partly built**. The rulings are D75–D103; where one of them and this
-text differ, the ruling holds. **Built:** CF-0 to CF-16, CE-1, SL-1, AI-2, AI-3, AI-4, RL-2, WH-0, WH-1, the street guard WH-1b to WH-1f and WH-3a, and the look of `11` and `12`.
-**Not built:** CE-2, CE-3, WH-2, WH-3, WH-4. **The current plan is section 14.**  Sections 1 to 7 are the plan as written, with the
+text differ, the ruling holds. **Built:** CF-0 to CF-16, CE-1, SL-1, AI-2, AI-3, AI-4, RL-2, IN-1 to IN-5, CV-1, CV-2, CV-4, WH-0, WH-1, the street guard WH-1b to WH-1f and WH-3a, and the look of `11` and `12`.
+**Not built:** CE-2, CE-3, CV-3, CV-5, IN-6, IN-7, IN-8, WH-2, WH-3, WH-4. **The current plan is section 14.**  Sections 1 to 7 are the plan as written, with the
 numbers of the day before the first slice; **section 8.4 says what was built instead, and section 12 has the
 rest: what was built since, the order of what is left, and the list before a public deploy.** Follows
 `09_reference_squad_city_lessons.md`, which compared the whole game; this one covers the feel of the
@@ -1001,7 +1001,7 @@ seats, a crowd in the browser.
 **All answered on 2026-12-25 (D75):** **Q67** setback, **Q68** computed crowd, **Q69** street plan (asks Q58
 again), **Q70** lanes, **Q71** doors and overhead scenery, **Q72** drawn weapon and standoff, **Q73** push and
 stun, **Q74** sound and rain, and Q56, Q57, Q62, Q63, Q66. Building them raised Q75–Q105 (D75–D79) and the
-audit after it Q106–Q110, which are open. The text of all of them is in `dev-questions.md`, private by rule.
+audit after it Q106–Q110, all answered since. The text of all of them is in `dev-questions.md`, private by rule.
 
 | Ruling | Where this plan meets it |
 |---|---|
@@ -1018,7 +1018,7 @@ audit after it Q106–Q110, which are open. The text of all of them is in `dev-q
 
 ## 12. What is built, what is left, and the list before a public deploy
 
-As of 2026-12-30, era `sm-era-17`, after a third audit at `3c85ffa` (the lists of all three are in the private `dev-log.md`;
+As of 2026-12-30, era `sm-era-17` (what came after stands in 12.1 and section 14), after a third audit at `3c85ffa` (the lists of all three are in the private `dev-log.md`;
 here only the subjects are named). Sizes are S, M, L relative to the slices already built.
 
 ### 12.1 What is built since section 8.4
@@ -1048,6 +1048,11 @@ here only the subjects are named). Sizes are S, M, L relative to the slices alre
 | **SL-1** | A line is clear both ways or not at all, water stops neither sight nor shots; whoever is looted is not told by whom (D75, D96) | `97e2b79` | 2026-12-30 | `sm-era-18` |
 | **AI-3** | AI Firms use the disruptor and keep no beat; a man leaves the door where he cannot cool; the alarm at a tent names no Firm (D95, D98) | `7d0b176` | 2026-12-30 | `sm-era-19` |
 | **FD-1 to FD-4, BD-1 to BD-5** | Drawn detail of people and houses: `12_visual_review.md` (D99) | `027c0bc`, `5abb761` | 2026-12-30 | — |
+| **RL-2, AI-4** | Four men to a Firm, five jobs for everybody, a restart with new dice (D100) | `c6105f5` | 2026-12-31 | `sm-era-20` |
+| **IN-1 to IN-4** | Seventeen kinds of places inside, their fronts and names (D101) | `b9825f7`, `7f9d61c`, `e95f7d5` | 2026-12-31 | — |
+| **IN-5** | Shop windows; the room behind a menu, what goes on at the door, the menu at the right on low phones, the ship's panel always in reach | `02fbe63`, `09b8dc6`, `9ebfe4e`, `8397a71` | 2026-12-31 | — |
+| **CV-1, CV-4** | Colours, heights, lamps, name and glyph by city; water that looks like water (D103) | `98a43f4` | 2026-12-31 | — |
+| **CV-2** | House types by city: towers, halls, rows, domes, clock towers | `e2bd67b` | 2026-12-31 | — |
 
 With that CF-0 to CF-16 are built. The stop of 8.3 was held on pictures (the look is approved,
 D83); **nobody but its makers has walked in the city since, and nobody has listened to the sound.**
@@ -1227,7 +1232,7 @@ Nineteen numbers in `data/` without a reader and a dozen unused exports: each go
 Large pictures in the repository: only on the owner's word, because taking them out of the history rewrites it. Q54, a
 band for the time to tier 3: after CE-1, when the pace is final.
 
-## 14. The plan from here (2026-12-31, after era 20 and the first eight interiors)
+## 14. The plan from here (2026-12-31, after era 20 and all seventeen interiors)
 
 Goal: **the owner walks in the city and says what it lacks, a few friends play on a real server, and the street fills with
 people.** Beside that the insides become places (`13`), which waits for nobody. What is built, with its commits: 12.1.
@@ -1236,14 +1241,16 @@ people.** Beside that the insides become places (`13`), which waits for nobody. 
 
 **In `dev_night`:** era 20, the seventeen insides, the fronts, the shop windows, `ws` 8.23.4, the rooms behind the menus (IN-5 whole), and **CV-1 and CV-4**
 (colours, heights, lamps, name and glyph by city; water that looks like water), **CV-2** (house types by city), the menu at the
-right on phones held sideways and the ship's panel always in reach; all approved by the owner and pinned. Suite 1882, four gates green.
+right on phones held sideways and the ship's panel always in reach; all approved by the owner and pinned. Suite 1886, four gates green.
 
 | # | What | State | Waits for |
 |---|---|---|---|
-| 1 | **CV-3** fronts: upper floors out by up to 0.1, arches, columns, lit bases | **Next** | Nobody. Shown before it is pushed |
-| 2 | **IN-6** floor plans: office, club, restaurant first | Not begun | An era, with a reading (S14) |
-| 3 | Questions on guests, from **Q227**: how many, by which hours, whether they hide anybody, what the AI does. Then **IN-8**, then **IN-7** | Not asked yet | The owner's answers |
-| 4 | Steps 3 to 8 below | Not begun | The playtest, except step 5 |
+| 1 | **CV-3** fronts: upper floors out by up to 0.1, arches, columns, lit bases | **Built, last checks** | The owner sees it before it is pushed |
+| 2 | Tests and gates that remove their own folders in `/tmp` | **Running** | Nobody |
+| 3 | **IN-6** floor plans: office, club, restaurant first, with darker walls and a light of its own for each | **Running** | An era, with a reading (S14); pictures shown first |
+| 4 | **CV-3b** roofs of the works and the port dressed again: pipes, vents, tanks, steam on the new house types | Next | CV-3, the same files |
+| 5 | **IN-8** guests, then **IN-7** sound | Questions Q227 to Q230 written | The owner's answers |
+| 6 | Steps 3 to 8 below | Not begun | The playtest, except step 5 |
 
 **Beside the queue, with the owner:** the playtest (14.3), which nothing holds up; the deploy (step 5), whose script and unit
 are ready and tested without the server. **To be settled:** the deploy can be done now, but in this order it comes after the
@@ -1282,7 +1289,7 @@ can be exploited does not wait (D96). The crowd changes how full a server's tick
 
 - **For the owner's playtest:** steps 3 to 6.
 - **For the owner's hands:** the machine, `deploy.env`, the daily copies fetched by another machine, the key in a password manager (12.3).
-- **For nobody:** CV-2, CV-3, 1f, and repairs of the page. New looks he has not seen are shown before they are pushed.
+- **For nobody:** CV-3, 1f, and repairs of the page. New looks he has not seen are shown before they are pushed.
 - **Stops the line and is asked:** a red gate that is no fault of the gate; arrival at tier 3 worse beyond chance; anything
   that goes further than a ruling; a change of the pinned look that he has not seen.
 
@@ -1299,6 +1306,7 @@ Half an hour, better with a second person, on the newest version; with sound; be
 7. The shop: is any upgrade worth its price? The disruptor with its three charges: useful, or fiddly?
 8. The sound after ten minutes: does anything tire? Is the city too quiet behind an open pane?
 9. A phone, upright (it starts nearer now) and sideways. Safari or Firefox once.
+10. Go into three compounds without reading the board: what place is each?
 
 | Answer | What follows |
 |---|---|
@@ -1335,7 +1343,13 @@ figure (150 triangles, about 700 now) only if a phone asks for it.
 | The floors inside are still about 80% plain at 3.5 cells | IN-6: furniture alone cannot mend it |
 | 128 draw calls on a tall phone in the fullest street staged; limit 120. Four patrols are 27 of them | A patrol as one mesh: with CE-2 |
 | The first evening of a player who meets four patrols on one round at a site to sabotage: AI Firms give up after 15 minutes, a person is told nothing | Q174 |
-| A page load grew from 55 to 69 requests in six days and no document noticed | IN-3 lets the gate count it |
+| A page load is 73 requests; the suite allows 75 (burst 1200, two loads in each of eight tabs). It was 55 a week ago | The slice that needs a third new file raises the burst or joins two |
+| Since CV-2 the roofs of the works are large, brown and bare, where the painting has pipes, vents and steam | CV-3b: roofs dressed again on the new house types |
+| The compound is grey and evenly lit beside the painting: no dark walls, few cold strips | With IN-6, light of each place |
+| Light and reflections, at most 5% on average (D97): no test, last counted before CV-1 | Counted with CV-3 |
+| Frame times of the new figures were never taken on a quiet machine; nothing was ever timed on a card | Asked of the Skred ally; then a probe |
+| Graffiti (NV-4) never built | Dropped unless he misses it |
+| The assault on a Firm's HQ (D63, "the long goal") stands in no milestone | M9, after WH-3 |
 | No large signs in residential streets: every wall that could carry one has balconies | Asked in passing, not wished for so far |
 | Fences round yards that stop walking and let sight pass; more grass | CE-3b (`14`) |
 | Compounds and yards in the look set: no pinned picture guards them | The next pinning |

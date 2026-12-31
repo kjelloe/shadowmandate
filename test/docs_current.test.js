@@ -14,6 +14,7 @@ test("every range of rulings in the entry documents ends with the last ruling", 
     assert.ok(ends.length > 0, `${path} names no range`);
     assert.deepEqual(ends, ends.map(() => last), path);
   }
+  assert.ok(read("specs/07_spec_map.md").includes(`(D1–D${last})`), "specs/07: the row of the design of record");
 });
 
 test("the index has a row for the last ruling", () => {
