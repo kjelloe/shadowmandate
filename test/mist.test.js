@@ -19,7 +19,8 @@ setAreaTokens(tokens.areaPalette);
 const linear = (hex) => paintColour(hex), mostOf = (share, dark, rain) => share * (look.mist.byDay + (1 - look.mist.byDay) * dark) * (1 + (look.mist.inRain - 1) * rain);
 const GROUNDS = { port: [["paving", terrain.districtStyles.port.paving[0]], ["frontage", terrain.districtStyles.port.paving[1]], ["road", terrain.tiles["1"]], ["open", terrain.tiles["0"]]],
   residential: [["lawn", terrain.districtStyles.residential.park.lawn], ["path", terrain.districtStyles.residential.park.path], ["paving", terrain.districtStyles.residential.paving[0]], ["road", terrain.tiles["1"]]],
-  compound: [["floor", tokens.areaPalette.tiles["0"]], ["corridor", tokens.areaPalette.tiles["1"]]] };
+  // The one place that will keep its mist is the cold store, which stands in a warehouse till it is built (interior.js, INSTEAD).
+  compound: ["floor_hall", "floor_room"].map((k) => [k, tokens.areaPalette.interiors.warehouse[k]]) };
 
 test("in the thickest mist a man stands out as much as without it, and every ring still stands out", () => {
   for (const [place, grounds] of Object.entries(GROUNDS)) for (const [hour, light, dark] of [["night", lighting, 1], ["day", lightingDay, 0]]) for (const rain of [0, 1]) {

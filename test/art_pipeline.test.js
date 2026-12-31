@@ -191,7 +191,7 @@ test("no world renderer carries colours of its own — tokens are the source of 
   // a file it did not read. A guard only protects what it reads.
   for (const file of ["scene.js", "minimap.js", "terrain3d.js", "area3d.js", "main.js", "portraits.js", "attract.js",
     "citylook.js", "glow.js", "signs.js", "signage.js", "loudness.js", "dressing.js", "atmosphere.js", "trafficview.js", "traffic.js", "cityscape.js",
-    "effects.js", "figure.js", "bake.js", "handlayer.js", "cutaway.js", "pixelpass.js"]) {
+    "effects.js", "figure.js", "bake.js", "handlayer.js", "cutaway.js", "pixelpass.js", "interior.js", "furniture.js"]) {
     const hexes = code(file).match(/\b0x[0-9A-Fa-f]{6}\b|#[0-9A-Fa-f]{6}\b/g) ?? [];
     assert.deepEqual(hexes, [],
       `${file} still hardcodes colours (${hexes.join(", ")}) — they belong in style_tokens.json`);

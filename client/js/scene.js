@@ -32,6 +32,7 @@ import { bodyPose, applyPose, layDown, wayToLie, WAYS, CURLED, KNEEL_DROP } from
 import { createSprites } from "./glow.js";
 import { createEffects } from "./effects.js";
 import { buildArea, setAreaTokens } from "./area3d.js";
+import { kitsOf } from "./interior.js";
 import { siteRoles, objectiveCell, buildingRole, siteVisual, burnedGuidance, coverShops, pinnedCells, hqInBuilding, moveTarget, walkOffset, pavementOffset, doorFront, ARRIVE_CLAMP, areaView, evacDisplay } from "./models.js";
 import { buildProcedural, applyTint, buildOutline, setHeld, setCase, FIGURE_HIP, FIGURE_HEIGHT } from "./asset_factory.js";
 import { slewAlpha, smoothTo, easeAngle, startGait, advanceGait, gaitPose, onPavement, lessMotion } from "./motion.js";
@@ -498,7 +499,7 @@ export function createScene(canvas) {
     if (cutOpen < 0.01) cutOpen = 0;
     cutaway.open(cutOpen);
     // As wide as the hole in the houses while that is open, else no wider than he needs.
-    thingCut.open(at ? Math.max(0.5, cutOpen) : 0);
+    thingCut.open(at ? Math.max(0.5, cutOpen) : 0); thingCut.uniforms.cutLow.value = -99;
     postCut.open(at ? 1 : 0);
     smokeCut.open(at ? 1 : 0);
     if (at) for (const cut of [cutaway, smokeCut, thingCut, postCut]) cut.aim(at.x, at.y + height / 2, at.z, drawnAzimuth, PITCH);
@@ -1034,8 +1035,8 @@ export function createScene(canvas) {
       aimed = [];
       hand.draw(now, { me: null, aims: [], placeOf });
       crowd.begin(camera); crowd.send();               // nobody out there
-      drawAreaMode(av, tick);
-      setGrade(gradeAt(tokens.look.grade, { compound: 1 }, 1));
+      drawAreaMode(av, tick, view.sites ?? []);
+      setGrade(gradeAt({ ...tokens.look.grade, districts: { compound: areaGroup.userData.grade } }, { compound: 1 }, 1));
       sweepTracks();
       effects.draw(now, fx, dust);
       fx.send(); dust.send();
@@ -1353,7 +1354,7 @@ export function createScene(canvas) {
   let areaGroup = null, areaGroupId = -1;
 
   const inArea = (gx, gy) => [AREA_ORIGIN.x + gx + 0.5, AREA_ORIGIN.z + gy + 0.5];
-  function drawAreaMode(av, tick) {
+  function drawAreaMode(av, tick, sites) {
     const { area, self } = av;
     // THE COMPOUND IS PLAYED AT STREET SCALE (playtest 13, finding 6: "size of
     // the map has to be scaled up at least 8 times... figures were only a few
@@ -1377,7 +1378,7 @@ export function createScene(canvas) {
     if (movePin) { movePin.visible = false; movePinRing.visible = false; }
     if (areaGroupId !== area.id) {
       if (areaGroup) free(areaGroup);
-      areaGroup = buildArea(area, AREA_ORIGIN.x, AREA_ORIGIN.z, { look: tokens.look, patch: (m) => thingCut.patch(m) });
+      areaGroup = buildArea(area, AREA_ORIGIN.x, AREA_ORIGIN.z, { look: tokens.look, patch: (m) => thingCut.patch(m), kit: kitsOf(sites, shown?.traits).get(area.siteId) });
       areaGroupId = area.id;
       scene.add(areaGroup);
     }
@@ -1431,11 +1432,11 @@ export function createScene(canvas) {
     const stateMark = detectionMark(self.detection);
     const sp = drawPerson(selfKey, "agent", walked.x, walked.z,
       { mark: stateMark, posture: POSTURE[self.stance], work: !!self.hands, facing: atWork(selfKey, self.hands, (id) => `aocc:${area.id}:${id}`), carries: inHand(self.carryKind) });
-    thingCut.open(1);
+    thingCut.open(1); thingCut.uniforms.cutLow.value = 0.02 - (FIGURE_HEIGHT * figureScale) / 2;
     thingCut.aim(sp.x, sp.y + (FIGURE_HEIGHT * figureScale) / 2, sp.z, drawnAzimuth, PITCH);
     toward.x = Math.sin(drawnAzimuth); toward.z = Math.cos(drawnAzimuth);
     looksAt.x = cx; looksAt.z = cz;
-    areaGroup.userData.frame({ tick, focus: looksAt, toward, span: longSide(), pixel: pictureCells / width, tilt: PITCH });
+    areaGroup.userData.frame({ tick, focus: looksAt, toward, span: longSide(), pixel: pictureCells / width, tilt: PITCH, still: stillLegs });
     ring(tokens.marks[stateMark], s.rings.own, sp);
 
     // Exit affordance: a steady ring on each entry door, in the landing mark —

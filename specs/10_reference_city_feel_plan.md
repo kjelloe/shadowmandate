@@ -1238,7 +1238,7 @@ people.** What could be built without his answer is built. What is built, with i
 |---|---|---|---|---|---|
 | 1 | **A fifth audit**, of eras 17 to 19 and of the new look, by two who built none of it | audit | — | **done 2026-12-30**; eleven of twelve faults of the page repaired, the premises went in on their own (D101) | Every finding reproduced; a phone still draws 128 calls in the fullest street staged (city 2025, 29,17; forty people), 114 without them: the patrols are 27 |
 | 1b | **RL-2** A full city: at most four men to a Firm (Q196, D100), five jobs for everybody who is there (D18), a building ends the count towards a burn (Q197); AI-4 and what else the audit found | engine | `sm-era-20` | **built 2026-12-31** | Never tier 3: 1 of 2400 (14 on era 19); 50 cities awake for 28 hours, everybody lands with a man and has five jobs (S14) |
-| 1c | **IN-0 to IN-8** Interiors that are places (D101) | page; IN-6 and IN-8 engine | IN-6, IN-8: bump | IN-0 **done**, look approved; IN-1 and IN-2 **running** | `13_interiors_plan.md`. It holds up neither the playtest nor the deploy |
+| 1c | **IN-0 to IN-8** Interiors that are places (D101) | page; IN-6 and IN-8 engine | IN-6, IN-8: bump | IN-0, IN-1 and IN-2 **built**: eight places; next IN-3, the other nine | `13_interiors_plan.md`. It holds up neither the playtest nor the deploy |
 | 2 | **The playtest** | owner | — | **now**: nothing stands before it | 14.3 |
 | 3 | **What the playtest asks for**, in one era: pace (Q173), rounds (Q174), prices | engine, page | one bump | after 1b and 2 | 14.4 |
 | 4 | **The first public city** (Q186): the script of a first evening in many cities on the era of step 3 | engine | no | after 3 | Home with pay in most runs; walked by the owner |

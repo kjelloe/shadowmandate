@@ -218,39 +218,20 @@ const facesIn = (group) => {
   });
   return out;
 };
-test("in a compound light and number hang on walls, stand still and are the same whenever he comes", () => {
-  for (let template = 0; template < 4; template++) {
-    const { group, tiles, width } = compound(template), faces = facesIn(group), paint = faces.filter((f) => f.kind === 6);
-    assert.ok(faces.length > 5);
+test("in a compound what is lit hangs on a wall, stands on something or lies as paint, stands still and is the same whenever he comes", () => {
+  for (let template = 0; template < 4; template++) for (const kit of ["shop", "metro"]) {
+    const { group } = compound(template, 3, { look, kit }), faces = facesIn(group);
+    assert.ok(faces.length > 40);
     for (const { kind, at } of faces) {
       assert.ok(kind === 0 || kind === 6, "it blinks or walks");
-      const mid = at.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(4), normal = at[1].clone().sub(at[0]).cross(at[2].clone().sub(at[0])).normalize();
-      assert.ok(Math.abs(normal.y) < 1e-6 && Math.min(...at.map((p) => p.y)) > 0.1, "it lies on the floor");
-      const cell = (k) => tiles[Math.floor(mid.z + normal.z * k) * width + Math.floor(mid.x + normal.x * k)];
-      assert.ok(cell(-0.1) === 4 && cell(0.1) !== 4, "it hangs in the air");
+      const normal = at[1].clone().sub(at[0]).cross(at[2].clone().sub(at[0])).normalize();
+      assert.ok(Math.abs(normal.y) < 1e-4 || kind === 6 || at[0].y > 0.05, "a lamp in the floor");
+      assert.ok(at.every((p) => p.y > 0 && p.y < 1.1), "over the walls");
     }
-    assert.ok(paint.length <= 2 * tokens.areaPalette.numbers && paint.length % 2 === 0, `${paint.length} digits`);
-    const ways = paint.map(({ at: [a, b, c] }) => b.clone().sub(a).cross(c.clone().sub(a)).normalize().toArray().map(Math.round).join());
-    assert.equal(new Set(ways).size, paint.length / 2, "two numbers look the same way");
     const key = (f) => f.at.map((p) => p.toArray().map((v) => v.toFixed(3))).join();
-    assert.deepEqual(facesIn(compound(template).group).map(key), faces.map(key));
+    assert.deepEqual(facesIn(compound(template, 3, { look, kit }).group).map(key), faces.map(key));
   }
-  assert.ok([0, 1, 2, 3].some((t) => facesIn(compound(t).group).some((f) => f.kind === 6)), "no number anywhere");
   assert.equal(facesIn(compound(0, 3, {}).group).length, 0, "and it is built without a look too");
-});
-
-test("a compound has a strip at every second cell along its walls, and one lit panel of glyphs", () => {
-  for (let template = 0; template < 4; template++) {
-    const { group, tiles, width, height } = compound(template), at = (x, y) => (x < 0 || y < 0 || x >= width || y >= height ? 4 : tiles[y * width + x]);
-    const lit = facesIn(group).filter((f) => f.kind === 0).map(({ at: p }) => ({ high: Math.abs(p[2].y - p[0].y), mid: p.reduce((a, v) => a.add(v), new THREE.Vector3()).divideScalar(4) }));
-    const strips = lit.filter((f) => f.high < 0.03), glyphs = lit.filter((f) => f.high > 0.16 && f.high < 0.18);
-    let faces = 0;
-    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (at(x, y) === 4) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (at(x + dx, y + dy) !== 4) faces++;
-    assert.ok(strips.length > faces * 0.38 && strips.length < faces * 0.6, `${template}: ${strips.length} strips on ${faces} walls`);
-    assert.ok(strips.every((s) => s.mid.y < 0.2), "along the skirting");
-    assert.ok(glyphs.length >= 5 && glyphs.length <= 12, `${glyphs.length} glyphs`);
-    assert.ok(glyphs.every((g) => g.mid.distanceTo(glyphs[0].mid) < 1.2), "two panels");
-  }
 });
 
 test("a sign does not drown its own writing, and what it throws into the street is whole", () => {

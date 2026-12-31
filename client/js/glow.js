@@ -178,7 +178,7 @@ export function createGlow(emitters, look, noise, { things = null, posts = null,
   // In wet ground: long toward the camera, broken up by the hollows the water lies in.
   const mirror = add("mirror", emitters.filter((e) => !e.pool && !e.tube && e.y < look.mirrorBelow), `
     void main() {
-      vShine = glowShine * shine() * glowWet * (glowPool.x < 0.0 ? roomLight(vec2(-1.0 - glowPool.x, glowPool.y) + floor(glowAt.xz * 0.9) * 17.0, glowTick / 10.0) : 1.0); vAt = position.xy;
+      vShine = glowShine * shine() * glowWet${flat ? " * step(0.0, dot(glowWall.xy, glowToward))" : ""} * (glowPool.x < 0.0 ? roomLight(vec2(-1.0 - glowPool.x, glowPool.y) + floor(glowAt.xz * 0.9) * 17.0, glowTick / 10.0) : 1.0); vAt = position.xy;
       vec2 across = vec2(glowToward.y, -glowToward.x);
       float high = (glowAt.y - glowAt.w) * glowClimb;
       // Longer than the mirror image, and more of it on the near side: uneven ground draws a light out.

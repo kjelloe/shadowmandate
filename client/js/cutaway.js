@@ -88,6 +88,7 @@ export function createCutaway(cfg) {
     cutUp: { value: new THREE.Vector3(0, 1, 0) },
     cutToward: { value: new THREE.Vector2(0, 1) },
     cutRadii: { value: new THREE.Vector2(0, 0) },
+    cutLow: { value: -99 },   // indoors: what lies flat on the floor hides nobody and is not opened
   };
   return {
     uniforms,
@@ -125,12 +126,12 @@ export function createCutaway(cfg) {
         shader.fragmentShader = shader.fragmentShader
           .replace("#include <common>", `#include <common>
             varying vec3 vCutPos;
-            ${HOLE}
+            ${HOLE} uniform float cutLow;
             // A 4 x 4 ordered pattern, 0 to 15/16.
             float cutHalf(vec2 a) { a = floor(a); return fract(a.x / 2.0 + a.y * a.y * 0.75); }
             float cutGrain(vec2 a) { return cutHalf(a * 0.5) * 0.25 + cutHalf(a); }`)
           .replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
-            vec3 cutD = vCutPos - cutAt;${within("cutRadii", cut)}`);
+            vec3 cutD = vCutPos - cutAt;${within("cutRadii", `if (cutD.y > cutLow) { ${cut} }`)}`);
       };
       material.needsUpdate = true;
     },

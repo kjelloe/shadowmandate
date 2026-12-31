@@ -154,3 +154,12 @@ Four kits in the real renderer on today's plans. Pictures: `reports/interiors/` 
 
 A budget of 60 draw calls was broken before the trial: four people cost about 45. It holds for the place without people. Not checked: a slow machine, a phone, the two lower qualities, reduced motion in a picture,
 live play, whether a stranger names the places.
+
+## 8. What is built (IN-1, IN-2, 2026-12-31)
+
+Office, restaurant, club, warehouse, shop, laboratory, metro station, power station, by the table of section 3 (`kitsOf`, `interior.js`; S15, S17). Two sites closer than 16 cells differ where the table allows it.
+What is not built borrows: bank and archive the office, department store the shop, clinic and server hall the laboratory, studio the club, control room the power station, depot and cold store the warehouse
+(`INSTEAD`). At least two things of the place are in every view at 6 cells. Draw calls never more than before; triangles at most 114,000 without people; building one takes no longer than before.
+
+**Open:** a sign-in fetches 75 files of the 75 allowed, so IN-3 adds no module; nobody who has not seen the places has named them yet; office floor and corners of club and power station are the plainest and wait for IN-6;
+no real phone, no graphics card.

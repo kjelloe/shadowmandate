@@ -54,7 +54,7 @@ function noiseTexture() {
 
 // How each district builds. A number, because a shader has to branch on it.
 export const WALL_KINDS = { panels: 0, brick: 1, ribs: 2, curtain: 3 };
-export const PAVING_KINDS = { slabs: 0, brick: 1, plates: 2, concrete: 3, wide: 4, grid: 5 };
+export const PAVING_KINDS = { slabs: 0, brick: 1, plates: 2, concrete: 3, wide: 4, grid: 5, boards: 6, carpet: 7 };
 
 const raw = (hex) => {
   const n = parseInt(hex.slice(1), 16);
@@ -440,6 +440,13 @@ const DETAIL = {
         tone += (wide.g - 0.5) * 0.24;
       } else if (vPaving < 4.5) {                            // wide, plain, kept clean
         tone = 1.0 + (tone - 1.0) * 0.45;
+      } else if (vPaving > 6.5) {                            // carpet in tiles, laid a quarter round
+        vec2 tile = floor(at / 0.125); float way = mod(tile.x + tile.y, 2.0);
+        tone += (way - 0.5) * 0.10 + (cityHash(tile) - 0.5) * 0.09 + 0.05 * cityFine * sin((way > 0.5 ? at.x : at.y) * 420.0);
+      } else if (vPaving > 5.5) {                            // boards, two metres and a half long
+        float row = floor(at.y / 0.042), shift = at.x / 0.25 + 0.37 * mod(row * 1.7, 2.7);
+        tone += (cityHash(vec2(floor(shift), row)) - 0.5) * 0.24 + (texture2D(cityNoise, at * vec2(0.9, 7.0)).b - 0.5) * 0.2;
+        tone *= 1.0 - (0.10 + 0.22 * cityFine) * max(cityLine(at.y / 0.042, 0.09), cityLine(shift, 0.014));
       } else {                                               // small grid
         tone *= 1.0 - 0.17 * cityFine * max(cityLine(at.x / 0.0625, 0.07), cityLine(at.y / 0.0625, 0.07));
       }

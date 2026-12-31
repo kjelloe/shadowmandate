@@ -164,6 +164,8 @@ export function createSignPile(look) {
       const w = (size * LETTER_WIDE) / 2, [ax, az] = [(nz * size) / 2, (-nx * size) / 2];
       return face([[x - ax, y + w, z - az], [x - ax, y - w, z - az], [x + ax, y - w, z + az], [x + ax, y + w, z + az]], letterUv(key), hex, k, MODES[mode], phase);
     },
+    // A letter painted on a floor, its top to the north.
+    letterLaid: (x, y, z, size, key, hex, more) => flat(x, y, z, 1, 0, size * LETTER_WIDE, size, letterUv(key), hex, more),
     // A small plain plate lying on the ground.
     plate: (x, y, z, ax, az, long, wide, hex, more) => flat(x, y, z, ax, az, long, wide, tileUv(SOLID), hex, more),
     solid: (x, y, z, nx, nz, wide, high, hex, more) => panel(x, y, z, nx, nz, wide, high, tileUv(SOLID), hex, more),

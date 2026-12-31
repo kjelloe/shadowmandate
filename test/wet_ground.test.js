@@ -6,6 +6,7 @@ import { json, openScene, operative, streetView } from "./feel_scene.js";
 import { TRAIT_STYLES } from "../client/js/terrain3d.js";
 import { createSprites } from "../client/js/glow.js";
 import { createCityLook } from "../client/js/citylook.js";
+import { KITS } from "../client/js/interior.js";
 import { litWindows } from "../client/js/cityscape.js";
 
 const SIZE = 24, tokens = json("client/assets/metadata/style_tokens.json"), { look } = tokens;
@@ -94,5 +95,5 @@ test("a compound's floor is damp, and a lamp on the far side of a wall leaves no
   const facing = /shine\(\) \* step\(0\.0, dot\(glowWall\.xy, glowToward\)\)/, halo = (flat) => createGlow([lamp], look.glow, null, { flat }).parts.halo.material.vertexShader;
   assert.match(halo(true), facing);
   assert.doesNotMatch(halo(false), facing, "a sign stands out from its wall and is seen from both sides");
-  assert.ok(look.wet.indoors > 0.4 && look.wet.indoors < 0.62, "damp, without puddles");
+  for (const [name, { wet }] of Object.entries(KITS)) assert.ok(wet < 0.62, `puddles in a ${name}`);
 });

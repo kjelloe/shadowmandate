@@ -1,4 +1,5 @@
-// client/js/area3d.js — the compound diorama (S17 mission areas).
+// client/js/area3d.js — the compound diorama (S17 mission areas): a dressed place (interior.js, furniture.js) poured into the meshes
+// a compound has: floor, walls, things, and what is lit.
 //
 // Like terrain3d, this file owns GEOMETRY only: every colour arrives through
 // setAreaTokens from style_tokens.json (areaPalette). One build per area id;
@@ -6,22 +7,20 @@
 // drawn by scene.js through the same manifest-driven visual pool the street
 // uses, so this file never learns what a guard looks like.
 //
-// WHAT STANDS HERE TELLS NO LIE ABOUT COVER OR SIGHT (S15). Furniture is on wall and
-// crate cells, where nobody can walk; paint is flat; and the lamps on the walls neither
-// move nor point: a beam that swept a floor would read as something that sees. The same holds
-// for the lit strips along the walls and the big painted number (NV-4).
+// WHAT STANDS HERE TELLS NO LIE ABOUT COVER OR SIGHT (S15; the rules in interior.js). Nothing in it moves or points, for whatever
+// swept a floor would read as something that sees; only a dance floor changes its light, slowly, and not under reduced motion.
 
 import * as THREE from "three";
 import { hash2 } from "./terrain3d.js";
 import { createCityLook, lampMap, mistMap, WALL_KINDS, PAVING_KINDS } from "./citylook.js";
 import { createGlow } from "./glow.js";
-import { createPiles, pour } from "./bake.js";
-import { createSignPile, glyphTile, LETTER_WIDE } from "./signs.js";
-import { areaShape, buildAreaShape } from "./areashape.js";
+import { createSignPile, glyphTile } from "./signs.js";
+import { KITS, SIDES, WALL, DOOR, COVER, houseShape, interiorPlan } from "./interior.js";
+import { DOORS, ISLANDS, LIES, LOW, NICHES } from "./furniture.js";
 
 // Raw /255, deliberately NOT THREE.Color(hex): colour management would
 // sRGB-decode the palette and darken the floor about fivefold — the same
-// trap the street tiles document. setRGB writes the floats straight through.
+// trap the street tiles document.
 function hexRgb(hex) {
   const n = parseInt(hex.slice(1), 16);
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
@@ -30,144 +29,260 @@ function hexRgb(hex) {
 let P = null;
 export function setAreaTokens(palette) { P = palette; }
 
-const AT_WALL = 4, AT_DOOR = 5, AT_COVER = 8, WALL_H = 1.1, CRATE_H = 0.5, CRATE_W = 0.72;
-const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-const BOX = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(1, 1, 1, 10);
+export const WALL_H = 1.1;
 
-// The four plans (warehouse, office, works, transit) as floor and wall.
-const AREA_DRESS = [
-  { floor: "concrete", wall: "ribs" }, { floor: "grid", wall: "panels" }, { floor: "plates", wall: "ribs" }, { floor: "slabs", wall: "panels" },
-];
-
-// Everything that stands in the compound: flat tiles, walls with cap and skirting,
-// crates with straps, and what hangs on the walls. `look`: tokens.look; `patch`: opens
-// what stands between the camera and the operative.
-export function buildArea(areaStatic, ox, oz, { look = null, patch = null } = {}) {
-  const { tiles, width: w, height: h, template = 0 } = areaStatic, group = new THREE.Group();
-  const dress = AREA_DRESS[template] ?? AREA_DRESS[0], at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? AT_WALL : tiles[y * w + x]);
-  const floor = createPiles(64), walls = createPiles(64), things = createPiles(64), m = new THREE.Matrix4(), color = new THREE.Color(), emitters = [], lamps = [];
-  const box = (pile, x, y, z, sx, sy, sz, hex, k = 1, extra = PAVING_KINDS[dress.floor]) => {
-    const [r, g, b] = hexRgb(hex);
-    pour(pile, BOX, m.makeScale(sx, sy, sz).setPosition(ox + x, y, oz + z), color.setRGB(r * k, g * k, b * k), extra);
-  };
-  const signs = look ? createSignPile(look.signs) : null, clock = { glowTick: { value: 0 }, glowNight: { value: 1 } };
-  // A big number, painted over two cells of wall, where the plan has such a wall: whose it is,
-  // nobody says. Those walls carry nothing else.
-  const wide = [];
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (const [dx, dy] of SIDES) {
-    const [ax, ay] = [Math.abs(dy), Math.abs(dx)];
-    if (at(x, y) === AT_WALL && at(x + ax, y + ay) === AT_WALL && x + ax < w && y + ay < h && [[0, 0], [ax, ay]].every(([i, j]) => ![AT_WALL, AT_DOOR, AT_COVER].includes(at(x + i + dx, y + j + dy)))) wide.push([hash2(0xa4ec + dx * 3 + dy * 5, x, y), x, y, dx, dy]);
-  }
-  let panelAt = null;
-  const numbers = [], plain = new Set(), text = String(1 + Math.floor(hash2(0xa4ed, areaStatic.id ?? 0, template) * 98)).padStart(2, "0");
-  // One lit panel of glyphs, on the first such wall; in a plan without one, on any wall.
-  const single = [];
-  if (!wide.length) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (const [dx, dy] of SIDES) if (at(x, y) === AT_WALL && at(x + dx, y + dy) === 0) single.push([hash2(0xa4ec + dx * 3 + dy * 5, x, y), x, y, dx, dy]);
-  const [first] = (wide.length ? wide : single).sort((a, b) => a[0] - b[0]);
-  if (first) {
-    const [, x, y, dx, dy] = first, half = wide.length ? 0.5 : 0, cols = wide.length ? 4 : 2, cx = x + 0.5 + Math.abs(dy) * half + dx * 0.51, cz = y + 0.5 + Math.abs(dx) * half + dy * 0.51, cell = 0.2;
-    plain.add(`${x},${y},${dx},${dy}`);
-    if (half) plain.add(`${x + Math.abs(dy)},${y + Math.abs(dx)},${dx},${dy}`);
-    box(things, cx, 0.6, cz, dx ? 0.02 : cols * cell + 0.08, 3 * cell + 0.06, dy ? 0.02 : cols * cell + 0.08, P.skirting);
-    for (let row = 0; row < 3; row++) for (let col = 0; col < cols; col++) {
-      const v = hash2(0xa4ef + template, col + row * 8, areaStatic.id ?? 0), along = (col - (cols - 1) / 2) * cell;
-      if (v < 0.8) signs?.glyph(ox + cx + dy * along + dx * 0.013, 0.6 + (1 - row) * cell, oz + cz - dx * along + dy * 0.013, dx, dy, cell * 0.86, glyphTile(v / 0.8), P.panel, { k: 0.85 });
-    }
-    panelAt = { x: cx + dx * 0.03, z: cz + dy * 0.03, dx, dy, half: (cols * cell) / 2 };
-  }
-  for (const [, x, y, dx, dy] of wide.sort((a, b) => a[0] - b[0])) {
-    if (numbers.length >= P.numbers) break;
-    if (numbers.some((n) => n.dx === dx && n.dy === dy)) continue;       // one to a side, so each view has its own
-    if ([[x, y], [x + Math.abs(dy), y + Math.abs(dx)]].some(([i, j]) => plain.has(`${i},${j},${dx},${dy}`))) continue;
-    numbers.push({ x, y, dx, dy });
-    plain.add(`${x},${y},${dx},${dy}`); plain.add(`${x + Math.abs(dy)},${y + Math.abs(dx)},${dx},${dy}`);
-  }
-  for (const { x, y, dx, dy } of numbers) {
-    // From the left as one stands before it: along (dy, -dx).
-    const cx = x + 0.5 + Math.abs(dy) * 0.5 + dx * 0.504, cz = y + 0.5 + Math.abs(dx) * 0.5 + dy * 0.504, size = 0.66;
-    [...text].forEach((key, i) => { const along = (i - 0.5) * size * LETTER_WIDE; signs?.letter(ox + cx + dy * along, 0.6, oz + cz - dx * along, dx, dy, size, key, P.number, { k: 0.45, mode: "paint" }); });
-  }
-  // What lies on the walls, stands before them and is painted on the floor (areashape.js).
-  const lying = { x: new THREE.Matrix4().makeRotationZ(Math.PI / 2), z: new THREE.Matrix4().makeRotationX(Math.PI / 2) }, piles = { floor, walls, things }, shape = areaShape(areaStatic, plain);
-  buildAreaShape(shape, { WALL_H, P,
-    put(pile, kind, x, y, z, sx, sy, sz, hex, k = 1, lean = null, extra = PAVING_KINDS[dress.floor]) {
-      const [r, g, b] = hexRgb(hex);
-      m.makeScale(sx, sy, sz); if (lean) m.premultiply(lying[lean]);
-      pour(piles[pile], kind === "cyl" ? CYL : BOX, m.setPosition(ox + x, y, oz + z), color.setRGB(Math.min(1, r * k), Math.min(1, g * k), Math.min(1, b * k)), extra);
-    } });
-  const lamp = (x, y, z, nx, nz, hex, more) => emitters.push({ x: ox + x, y, z: oz + z, color: hex, radius: 0.17, strength: 0.75, floor: 0.012, wall: [nx, nz], ...more });
-  if (panelAt) lamp(panelAt.x, 0.6, panelAt.z, panelAt.dx, panelAt.dy, P.panel, { width: panelAt.half, tall: 0.28, radius: 0.08, strength: 0.4 });
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const t = at(x, y), cx = x + 0.5, cz = y + 0.5, r = hash2(0xa4ea, x * 3 + template, y);
-      box(floor, cx, -0.025, cz, 1, 0.05, 1, P.tiles[String(t)] ?? P.tiles["0"]);
-      if (t === AT_DOOR) {
-        // A mat, and hatching along the sill.
-        for (let i = 0; i < 6; i++) box(floor, x + 0.12 + i * 0.152, 0.002, y + 0.08, 0.075, 0.006, 0.07, P.hatch);
-      }
-      if (t === AT_COVER) {
-        const half = CRATE_W / 2;
-        box(things, cx, CRATE_H / 2, cz, CRATE_W, CRATE_H, CRATE_W, P.crate, 0.88 + r * 0.24);
-        for (const y0 of [0.04, CRATE_H - 0.04]) box(things, cx, y0, cz, CRATE_W + 0.02, 0.05, CRATE_W + 0.02, P.crateEdge);
-        for (const [px, pz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(things, cx + px * (half - 0.02), CRATE_H / 2, cz + pz * (half - 0.02), 0.06, CRATE_H, 0.06, P.crateEdge);
-        if (r < 0.5) box(things, cx + (r - 0.25) * 0.6, CRATE_H + 0.06, cz - 0.08, 0.3, 0.12, 0.24, P.crateSmall);
-        else box(things, cx, CRATE_H + 0.012, cz, 0.5, 0.024, 0.44, P.sheet);
-      }
-      if (t !== AT_WALL) continue;
-      box(walls, cx, WALL_H / 2, cz, 1, WALL_H, 1, P.wallTop, 1, 0);
-      box(walls, cx, WALL_H + 0.001, cz, 1, 0.004, 1, P.wallTop, P.topShade, 0);      // nobody walks up there
-      for (const [dx, dy] of SIDES) {
-        const next = at(x + dx, y + dy);
-        if (next === AT_WALL) continue;
-        // Cap, skirting, and here and there a cabinet, a pipe, a screen or a lamp.
-        const face = (out, up, along, wide, high, deep, hex, k) => box(things, cx + dx * (0.5 + out) + (dx ? 0 : along), up, cz + dy * (0.5 + out) + (dy ? 0 : along), dx ? deep : wide, high, dy ? deep : wide, hex, k);
-        face(-0.02, WALL_H + 0.01, 0, 1, 0.03, 0.05, P.cap);
-        face(0.006, 0.035, 0, 1, 0.07, 0.014, P.skirting);
-        if (plain.has(`${x},${y},${dx},${dy}`)) continue;
-        // A cold strip low on the wall at every so many cells along it, and no cabinet there.
-        const strip = (dx ? y : x) % P.stripEvery === 0, roll = hash2(0xa4eb + dx * 7 + dy * 13, x, y), s = strip && roll >= 0.16 && roll < 0.28 ? 1 : roll;
-        if (strip) {
-          const along = 0.12, [px, pz] = [cx + dx * 0.512 + (dx ? 0 : along), cz + dy * 0.512 + (dy ? 0 : along)];
-          face(0.004, 0.16, along, 0.46, 0.05, 0.008, P.skirting);
-          signs?.solid(ox + px, 0.16, oz + pz, dx, dy, 0.42, 0.022, P.strip);
-          lamp(px, 0.16, pz, dx, dy, P.strip, { width: 0.19, tall: 0.01, radius: 0.09, strength: 0.5 });
+// ── A pile that is written straight into the arrays the card gets ──────────
+// A compound is some ten thousand boxes along the axes: through matrices and lists they took most of the time of going in.
+const FACES = [                            // normal, and the corners from outside
+  [1, 0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1, 1, 1], [-1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0, 1, 0], [0, 0, 1, 0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1], [0, 0, -1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 1, 1, 0], [0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 0],
+].map((f) => Float32Array.from(f));
+export const EAST = 1, WEST = 2, SOUTH = 4, NORTH = 8, TOP = 16, ROUND = 31;            // a box has no underside: it stands on something
+function createPile(corners) {
+  let n = 0, k = 0, position = new Float32Array(corners * 3), normal = new Int8Array(corners * 4), color = new Uint8Array(corners * 4), extra = new Float32Array(corners), index = new Uint32Array(corners * 1.5);
+  const larger = (old, need) => { if (need <= old.length) return old; const a = new old.constructor(Math.max(need, old.length * 2)); a.set(old); return a; };
+  const room = (more, edges) => { position = larger(position, (n + more) * 3); normal = larger(normal, (n + more) * 4); color = larger(color, (n + more) * 4); extra = larger(extra, n + more); index = larger(index, k + edges); };
+  const byte = (v) => Math.round(255 * Math.min(1, v));
+  return {
+    // `faces`: which of its sides anybody can see.
+    box(x0, y0, z0, sx, sy, sz, rgb, tone, kind, faces = ROUND) {
+      room(20, 30);
+      const r = byte(rgb[0] * tone), g = byte(rgb[1] * tone), b = byte(rgb[2] * tone);
+      for (let f = 0; f < 5; f++) {
+        if (!(faces & (1 << f))) continue;
+        const F = FACES[f], first = n;
+        for (let c = 3; c < 15; c += 3, n++) {
+          const p = n * 3, q = n * 4;
+          position[p] = x0 + F[c] * sx; position[p + 1] = y0 + F[c + 1] * sy; position[p + 2] = z0 + F[c + 2] * sz;
+          normal[q] = F[0] * 127; normal[q + 1] = F[1] * 127; normal[q + 2] = F[2] * 127;
+          color[q] = r; color[q + 1] = g; color[q + 2] = b; color[q + 3] = 255; extra[n] = kind;
         }
-        if (s < 0.16) {
-          face(0.03, 0.62, 0, 0.09, 0.03, 0.06, P.fixture);
-          lamp(cx + dx * 0.55 + (dx ? 0 : 0), 0.6, cz + dy * 0.55, dx, dy, s < 0.11 ? P.lampWarm : P.lampCool, { width: 0.03 });
-          if (look) lamps.push({ x: ox + cx + dx * 0.68, z: oz + cz + dy * 0.68, ...(s < 0.11 ? look.lamps.warm : look.lamps.cool), ...look.lamps.indoors });
-        } else if (s < 0.28) { face(0.03, 0.22, 0.2, 0.2, 0.36, 0.06, P.fixture); face(0.062, 0.28, 0.2, 0.15, 0.16, 0.004, P.skirting); }
-        else if (s < 0.40) { for (const a of [-0.3, -0.24]) face(0.025, WALL_H / 2, a, 0.03, WALL_H, 0.03, P.pipe); face(0.026, 0.7, 0, 1, 0.03, 0.03, P.pipe); }
-        else if (s < 0.47 && template !== 0) { face(0.012, 0.42, -0.1, 0.26, 0.16, 0.024, P.fixture); signs?.solid(ox + cx + dx * 0.526 + (dx ? 0 : -0.1), 0.42, oz + cz + dy * 0.526 + (dy ? 0 : -0.1), dx, dy, 0.22, 0.12, P.screen, { k: 0.8 }); lamp(cx + dx * 0.53 + (dx ? 0 : -0.1), 0.42, cz + dy * 0.53 + (dy ? 0 : -0.1), dx, dy, P.screen, { width: 0.1, tall: 0.06, radius: 0.07, strength: 0.5 }); }
+        index[k++] = first; index[k++] = first + 1; index[k++] = first + 2; index[k++] = first; index[k++] = first + 2; index[k++] = first + 3;
       }
+    },
+    // A ready shape, measured by s, turned by the nine numbers of `turn` (row by row), set down at x, y, z.
+    shape({ position: from, normal: up, index: edges }, x, y, z, s, turn, rgb, tone, kind) {
+      const count = from.length / 3, base = n, r = byte(rgb[0] * tone), g = byte(rgb[1] * tone), b = byte(rgb[2] * tone);
+      room(count, edges.length);
+      for (let i = 0; i < count; i++, n++) {
+        const px = from[i * 3] * s[0], py = from[i * 3 + 1] * s[1], pz = from[i * 3 + 2] * s[2], ux = up[i * 3], uy = up[i * 3 + 1], uz = up[i * 3 + 2], p = n * 3, q = n * 4;
+        for (let a = 0; a < 3; a++) { position[p + a] = [x, y, z][a] + turn[a * 3] * px + turn[a * 3 + 1] * py + turn[a * 3 + 2] * pz; normal[q + a] = 127 * (turn[a * 3] * ux + turn[a * 3 + 1] * uy + turn[a * 3 + 2] * uz); }
+        color[q] = r; color[q + 1] = g; color[q + 2] = b; color[q + 3] = 255; extra[n] = kind;
+      }
+      for (const i of edges) index[k++] = base + i;
+    },
+    geometry(name) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.BufferAttribute(position.slice(0, n * 3), 3));
+      geo.setAttribute("normal", new THREE.BufferAttribute(normal.slice(0, n * 4), 4, true));
+      geo.setAttribute("color", new THREE.BufferAttribute(color.slice(0, n * 4), 4, true));
+      geo.setAttribute(name, new THREE.BufferAttribute(extra.slice(0, n), 1));
+      geo.setIndex(new THREE.BufferAttribute(index.slice(0, k), 1));
+      geo.computeBoundingSphere();
+      return geo;
+    },
+  };
+}
+const shapeOf = (g, cut = 0) => ({ position: g.attributes.position.array, normal: g.attributes.normal.array, index: g.index.array.slice(0, g.index.count - cut) });
+// Round things have few sides, more where they are large; those that stand have no underside either.
+const STANDING = shapeOf(new THREE.CylinderGeometry(1, 1, 1, 8), 24), STOUT = shapeOf(new THREE.CylinderGeometry(1, 1, 1, 14), 42), LYING = shapeOf(new THREE.CylinderGeometry(1, 1, 1, 9)), DRUM = shapeOf(new THREE.CylinderGeometry(1, 1, 1, 18)), LARGE = 0.1;
+const UPRIGHT = [1, 0, 0, 0, 1, 0, 0, 0, 1], ALONG_X = [0, 1, 0, -1, 0, 0, 0, 0, 1], ALONG_Z = [1, 0, 0, 0, 0, -1, 0, 1, 0], ONES = [1, 1, 1];
+const yawed = (a) => { const c = Math.cos(a), s = Math.sin(a); return [c, 0, s, 0, 1, 0, -s, 0, c]; };
+const BOX = shapeOf(new THREE.BoxGeometry(1, 1, 1));
+// Benches in a bow: one shape for each pair of radii.
+const bows = new Map();
+const bowOf = (r0, r1) => {
+  const key = `${r0},${r1}`;
+  if (!bows.has(key)) {
+    const g = new THREE.LatheGeometry([[r0, 0], [r1, 0], [r1, 1], [r0, 1], [r0, 0]].map(([a, b]) => new THREE.Vector2(a, b)), 12, Math.PI * 0.32, Math.PI * 1.36).toNonIndexed();
+    g.computeVertexNormals();
+    bows.set(key, { position: g.attributes.position.array, normal: g.attributes.normal.array, index: Uint32Array.from({ length: g.attributes.position.count }, (_, i) => i) });
+  }
+  return bows.get(key);
+};
+
+const EX = [[1, 0], [0, -1], [-1, 0], [0, 1]], EW = SIDES;        // u and w of furniture.js in the world, by quarter turns
+const SEEN = [SOUTH | EAST | WEST | TOP, EAST | SOUTH | NORTH | TOP, NORTH | EAST | WEST | TOP, WEST | SOUTH | NORTH | TOP];      // of a thing in a wall, whose back nobody sees
+
+// Everything that stands in the compound. `kit`: which place it is (interior.js). `look`: tokens.look; `patch`: opens
+// what stands between the camera and the operative; `measure`: also say in userData.solids where each thing is, for the tests.
+export function buildArea(area, ox, oz, { look = null, patch = null, kit: kitName = "warehouse", measure = false } = {}) {
+  const kit = KITS[kitName], own = { ...P.interiors.common, ...P.interiors[kitName] }, { width: w, height: h } = area, S = P.shape;
+  const plan = interiorPlan(area, kit), { at, zones, site } = plan, group = new THREE.Group();
+  const floor = createPile(8000), walls = createPile(10000), things = createPile(120000), signs = look ? createSignPile(look.signs) : null, emitters = [], lamps = [], strips = [], solids = [];
+  const clock = { glowTick: { value: 0 }, glowNight: { value: 1 }, glowStill: { value: 0 } };
+  const paint = (name) => { const hex = own[name] ?? P[name]; if (!hex) throw new Error(`${kitName}: no colour "${name}"`); return hex; };
+  const rgbs = new Map(), rgbOf = (name) => { let c = rgbs.get(name); if (!c) rgbs.set(name, c = hexRgb(paint(name))); return c; };
+  let from = "wall";
+  const solid = measure ? (x0, y0, z0, x1, y1, z1) => solids.push([x0, y0, z0, x1, y1, z1, from]) : () => {};
+  const pavingOf = (zone) => PAVING_KINDS[kit.floor[zone] ?? kit.floor.hall], WIDE = PAVING_KINDS.wide;
+  // By its middle on the ground and its foot.
+  const thing = (x, y, z, sx, sy, sz, name, k = 1, faces = ROUND) => things.box(ox + x - sx / 2, y, oz + z - sz / 2, sx, sy, sz, rgbOf(name), k, 0, faces);
+  // On the floor one sees the top of a thing and nothing else.
+  const flat = (x, z, sx, sz, name, k = 1, y = 0.002, kind = WIDE) => floor.box(ox + x - sx / 2, y - 0.001, oz + z - sz / 2, sx, 0.002, sz, rgbOf(name), k, kind, TOP);
+  const pool = (x, z, tone, reach, strength) => { const t = own.lights[tone]; lamps.push({ x: ox + x, z: oz + z, reach, strength, core: t.core, edge: t.edge }); };
+
+  // The pen of furniture.js: a frame of its own at (x, z), turned by quarters. `faces`: which sides of its boxes are seen.
+  const pen = (x, z, turn, faces = ROUND) => {
+    const [ex, ez] = EX[turn], [wx, wz] = EW[turn], flip = turn % 2, inX = (u, v) => x + ex * u + wx * v, inZ = (u, v) => z + ez * u + wz * v;
+    const facing = (d) => ({ w: [wx, wz], "-w": [-wx, -wz], u: [ex, ez], "-u": [-ex, -ez] })[d];
+    const round = (shape, u, y, v, s, turned, name, k) => things.shape(shape, ox + inX(u, v), y, oz + inZ(u, v), s, turned, rgbOf(name), k, 0);
+    const p = {
+      box(u, y, v, su, sy, sv, name, k = 1, yaw = 0) {
+        const px = inX(u, v), pz = inZ(u, v), sx = flip ? sv : su, sz = flip ? su : sv;
+        if (yaw) things.shape(BOX, ox + px, y + sy / 2, oz + pz, [sx, sy, sz], yawed(yaw), rgbOf(name), k, 0); else thing(px, y, pz, sx, sy, sz, name, k, faces);
+        solid(px - sx / 2, y, pz - sz / 2, px + sx / 2, y + sy, pz + sz / 2);
+      },
+      cyl(u, y, v, r, high, name, k = 1) { round(r > LARGE ? STOUT : STANDING, u, y + high / 2, v, [r, high, r], UPRIGHT, name, k); const px = inX(u, v), pz = inZ(u, v); solid(px - r * 0.9, y, pz - r * 0.9, px + r * 0.9, y + high, pz + r * 0.9); },
+      lie(u, y, v, long, r, name, k = 1) { round(r > LARGE ? DRUM : LYING, u, y, v, [r, long, r], flip ? ALONG_Z : ALONG_X, name, k); const px = inX(u, v), pz = inZ(u, v), [hx, hz] = flip ? [r, long / 2] : [long / 2, r]; solid(px - hx, y - r, pz - hz, px + hx, y + r, pz + hz); },
+      wheel(u, y, v, r, wide, name) { round(LYING, u, y, v, [r, wide, r], flip ? ALONG_X : ALONG_Z, name, 1); },
+      disc(u, y, v, r, name, k = 1) { round(r > LARGE / 2 ? DRUM : LYING, u, y, v, [r, 0.004, r], flip ? ALONG_X : ALONG_Z, name, k); },
+      arc(u, y, v, r0, r1, high, name, k = 1) { round(bowOf(r0, r1), u, y, v, [1, high, 1], yawed((turn * Math.PI) / 2), name, k); const px = inX(u, v), pz = inZ(u, v); solid(px - r1, y, pz - r1, px + r1, y + high, pz + r1); },
+      arcLight(u, y, v, r, name) { round(STANDING, u, y, v, [r, 0.006, r], UPRIGHT, name, 1); },
+      panel(u, y, v, su, sy, name, k = 1) { thing(inX(u, v), y - sy / 2, inZ(u, v), flip ? 0.002 : su, sy, flip ? su : 0.002, name, k, SEEN[turn] & ~TOP); },
+      flat(u, v, su, sv, name, k = 1, y = 0.002) { flat(inX(u, v), inZ(u, v), flip ? sv : su, flip ? su : sv, name, k, y); },
+      lit(u, y, v, way, wide, high, name, k = 1) { const [nx, nz] = facing(way); signs?.solid(ox + inX(u, v), y, oz + inZ(u, v), nx, nz, wide, high, paint(name), { k }); },
+      glyph(u, y, v, size, r, name, k = 1) { signs?.glyph(ox + inX(u, v), y, oz + inZ(u, v), wx, wz, size, glyphTile(r), paint(name), { k, mode: "paint" }); },
+      letter(u, y, v, size, key, name, k = 1) { signs?.letter(ox + inX(u, v), y, oz + inZ(u, v), wx, wz, size, key, paint(name), { k, mode: "paint" }); },
+      pool(u, v, tone, reach, strength) { pool(inX(u, v), inZ(u, v), tone, reach, strength); },
+      halo(u, y, v, tone, radius, width = 0, strength = 0.5) { emitters.push({ x: ox + inX(u, v), y, z: oz + inZ(u, v), color: own.lights[tone].glow, radius, strength, floor: 0.012, wall: [wx, wz], width }); },
+    };
+    return p;
+  };
+
+  // ── Floor ──
+  const niche = new Map(plan.niches.flatMap((n) => Array.from({ length: n.long }, (_, i) => [n.side % 2 ? (n.y + i) * w + n.x : n.y * w + n.x + i, n])));
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const t = at(x, y), n = niche.get(y * w + x), zone = t === DOOR ? "hall" : zones[y * w + x] ?? n?.zone ?? "hall";
+    if (t === WALL && !n) continue;
+    flat(x + 0.5, y + 0.5, 1, 1, t === DOOR ? "sill" : t === COVER ? "island" : `floor_${zone}`, 0.97 + hash2(0xf401, x, y) * 0.06, 0, pavingOf(zone));
+    // A pattern laid in the floor, and a border of another tone along the walls.
+    if (t === WALL || t === COVER || t === DOOR) continue;
+    const kind = pavingOf(zone), inlay = kit.inlay[zone];
+    if (inlay === "chequer") for (const i of [0, 0.5]) flat(x + 0.25 + i, y + 0.25 + i, 0.5, 0.5, "inlay", 1, 0.001, kind);
+    // Panels of parquet, the boards of one brighter than those of the next, in darker frames.
+    if (inlay === "parquet") { if ((x + y) % 2) flat(x + 0.5, y + 0.5, 1, 1, "inlay", 1, 0.001, kind); flat(x + 0.5, y, 1, 0.045, "border", 1, 0.0015); flat(x, y + 0.5, 0.045, 1, "border", 1, 0.0015); }
+    if (inlay === "slabs") { flat(x + 0.5, y, 1, 0.026, "inlay", 1, 0.001, kind); flat(x, y + 0.5, 0.026, 1, "inlay", 1, 0.001, kind); }
+    if (kit.inlay.border) for (const [dx, dy] of SIDES) if (at(x + dx, y + dy) === WALL) { flat(x + 0.5 + dx * 0.35, y + 0.5 + dy * 0.35, dx ? 0.3 : 1, dy ? 0.3 : 1, "border", 1, 0.002); flat(x + 0.5 + dx * 0.19, y + 0.5 + dy * 0.19, dx ? 0.02 : 1, dy ? 0.02 : 1, kit.lines, 0.9, 0.003); }
+  }
+  const lying = { flat: (x, z, sx, sz, name, k, y, kind) => flat(x, z, sx, sz, name, k, y, kind ? PAVING_KINDS[kind] : WIDE), plate: (x, z, sx, sz, name, k, more) => signs?.plate(ox + x, 0.006, oz + z, 1, 0, sx, sz, paint(name), { k, ...more }),
+    letter: (x, z, size, key, name, k = 0.75) => signs?.letterLaid(ox + x, 0.006, oz + z, size, key, paint(name), { k, mode: "paint" }), pool, hash: (x, y) => hash2(0xf601 + site, x, y) };
+  for (const o of plan.opens) LIES[o.kind](o, lying);
+  if (area.objective && kit.goalRug) { const { x, y } = area.objective; LIES[kit.goalRug]({ x0: x - 1, x1: x + 2, y0: y - 0.5, y1: y + 1.5 }, lying); }
+
+  // ── Walls ──
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (at(x, y) !== WALL) continue;
+    const n = niche.get(y * w + x), [nx, nz] = n ? EW[n.side] : [0, 0], thick = n ? 1 - n.deep : 1, sx = nx ? thick : 1, sz = nz ? thick : 1, cx = x + 0.5 - (nx * (1 - thick)) / 2, cz = y + 0.5 - (nz * (1 - thick)) / 2;
+    // Between two whole cells of wall nobody sees anything.
+    const shut = (dx, dy) => x + dx >= 0 && y + dy >= 0 && x + dx < w && y + dy < h && at(x + dx, y + dy) === WALL && !niche.has((y + dy) * w + x + dx) && !n;
+    walls.box(ox + cx - sx / 2, 0, oz + cz - sz / 2, sx, WALL_H, sz, rgbOf("wall"), 1, 0, (shut(1, 0) ? 0 : EAST) | (shut(-1, 0) ? 0 : WEST) | (shut(0, 1) ? 0 : SOUTH) | (shut(0, -1) ? 0 : NORTH));
+    walls.box(ox + cx - sx / 2, WALL_H, oz + cz - sz / 2, sx, 0.003, sz, rgbOf("wall"), P.topShade, 0, TOP);      // nobody walks up there
+    for (const [dx, dy] of SIDES) {
+      if (at(x + dx, y + dy) === WALL) continue;
+      if (n && nx === dx && nz === dy) { const back = 0.48 - n.deep; thing(x + 0.5 + dx * back, WALL_H - 0.005, y + 0.5 + dy * back, dx ? 0.05 : 1, 0.03, dy ? 0.05 : 1, "cap"); continue; }
+      const f = (out, up, high, deep, name) => thing(x + 0.5 + dx * (0.5 + out), up, y + 0.5 + dy * (0.5 + out), dx ? deep : 1, high, dy ? deep : 1, name);
+      f(-0.02, WALL_H - 0.005, 0.03, 0.05, "cap"); f(0.006, 0, 0.04, 0.014, "skirting");
     }
   }
+  drawHouse();
+  for (const n of plan.niches) {
+    const mid = n.long / 2, [x, z] = n.side % 2 ? [n.x + (EW[n.side][0] > 0 ? 1 : 0), n.y + mid] : [n.x + mid, n.y + (EW[n.side][1] > 0 ? 1 : 0)], p = pen(x, z, n.side, SEEN[n.side]);
+    for (const s of [-1, 1]) { p.box(s * (mid - 0.03), 0, -n.deep / 2, 0.06, WALL_H, n.deep, "wall", 1.12); p.box(s * (mid - 0.03), 0, 0.012, 0.07, WALL_H, 0.03, "pier"); p.box(s * (mid - 0.03), WALL_H, -n.deep / 2, 0.06, 0.012, n.deep, "cap"); }
+    NICHES[n.kind](p, n);
+  }
+  from = "strip";
+  // What is left of the walls: a band as high as a door, and here and there something on it.
+  const c = kit.plain;
+  for (const f of plan.plain) {
+    const [dx, dy] = EW[f.side], p = pen(f.x + 0.5 + dx * 0.5, f.y + 0.5 + dy * 0.5, f.side, SEEN[f.side]), has = (k) => f.hangs.includes(k);
+    p.panel(0, 0.16, 0.004, 1, 0.24, c.band, 1); p.box(0, 0.28, 0.006, 1, 0.012, 0.012, "trim");
+    if (has("strip")) { p.lit(0, 0.315, 0.013, "w", 0.5, 0.016, c.strip); p.halo(0, 0.315, 0.02, c.strip, 0.07, 0.3, 0.22); p.pool(0, 0.12, c.strip, 0.5, 0.9); }
+    if (has("sconce")) { p.box(0, 0.36, 0.02, 0.05, 0.05, 0.035, "lampShade", 1.2); p.lit(0, 0.356, 0.0385, "w", 0.042, 0.012, c.sconce); p.halo(0, 0.38, 0.03, c.sconce, 0.13); p.pool(0, 0.18, c.sconce, 0.55, 2.4); }
+    if (c.pipes) for (const [y, r, name] of [[0.5, 0.026, "pipeA"], [0.57, 0.018, "pipeB"], [0.44, 0.014, "pipeA"]]) { p.lie(0, y, 0.035, 1, r, name); p.box(f.i % 2 ? 0.2 : -0.2, y - r - 0.004, 0.03, 0.02, 2 * r + 0.008, 0.05, "steel", 1.4); }
+    if (has("lampHigh")) { p.box(0, 0.82, 0.03, 0.09, 0.06, 0.06, "dark"); p.lit(0, 0.845, 0.061, "w", 0.07, 0.034, c.lampHigh); p.halo(0, 0.845, 0.06, c.lampHigh, 0.13); p.pool(0, 0.25, c.lampHigh, 0.8, 2.6); }
+    if (has("picture")) { p.box(0, 0.36, 0.008, 0.26, 0.2, 0.012, "trim"); p.box(0, 0.375, 0.015, 0.23, 0.17, 0.004, "cloth", 0.8); p.glyph(0, 0.46, 0.019, 0.13, f.v * 1.6, "pale", 0.4); }
+    if (has("sign")) { p.box(0, 0.4, 0.01, 0.3, 0.24, 0.016, "dark"); p.glyph(-0.06, 0.52, 0.02, 0.17, f.v * 2, c.sign, 0.65); p.glyph(0.07, 0.52, 0.02, 0.17, (f.v * 7) % 1, c.sign, 0.65); }
+    if (has("offer")) { p.box(0, 0.4, 0.01, 0.42, 0.26, 0.012, "white", 0.8); p.lit(0, 0.53, 0.0175, "w", 0.4, 0.24, "offer", 0.5); p.glyph(-0.1, 0.53, 0.019, 0.17, f.v, "white", 0.9); p.glyph(0.09, 0.53, 0.019, 0.17, (f.v * 7) % 1, "white", 0.9); }
+    if (has("roundel")) { p.disc(0, 0.56, 0.012, 0.15, "lineA"); p.disc(0, 0.56, 0.016, 0.1, "pale", 0.8); p.box(0, 0.525, 0.02, 0.4, 0.07, 0.008, "lineB"); for (const s of [-1, 0, 1]) p.glyph(s * 0.11, 0.56, 0.026, 0.07, (f.v * 9 + s * 0.3 + 1) % 1, "pale", 0.9); }
+  }
+  for (const s of plan.stands) ISLANDS[s.kind](pen(s.x, s.z, s.turn), s);
+
+  // ── Doors ──
+  from = "door";
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (at(x, y) === DOOR) {
+    const alongX = at(x - 1, y) === WALL || at(x + 1, y) === WALL, p = pen(x + 0.5, y + 0.5, alongX ? 0 : 1);
+    for (const s of [-1, 1]) { const [px, pz] = alongX ? [x + s, y] : [x, y - s]; if (at(px, pz) === WALL) DOORS[kit.door](p, s); }
+  }
+  from = "island"; for (const b of plan.blocks) { ISLANDS[b.kind](pen(b.x, b.z, b.turn), b); if (kit.over) pool(b.x, b.z, kit.over.tone, kit.over.reach, kit.over.strength * (0.6 + 0.5 * b.v)); }
+  from = "low"; for (const o of plan.low) LOW[o.kind](pen(o.x, o.z, o.turn), o);
+  // Light from the ceiling, which is off with the roof.
+  const up = kit.ceiling;
+  for (let y = 1; y < h; y++) for (let x = 1; x < w; x++) if (zones[y * w + x] && x % up.every === 1 && y % up.every === (zones[y * w + x] === "hall" ? 1 : 0)) {
+    if (up.panel) strips.push({ x0: ox + x + 0.5 - up.panel[0], x1: ox + x + 0.5 + up.panel[0], z0: oz + y + 0.5 - up.panel[1], z1: oz + y + 0.5 + up.panel[1], reach: up.reach, strength: up.strength, core: own.lights[up.tone].core });
+    else pool(x + 0.5, y + 0.5, up.tone, up.reach, up.strength);
+  }
+
+  // The house itself (houseShape): plates and small things on its walls, piers, the ledge, frames, lines.
+  function drawHouse() {
+    const shape = houseShape(area), bare = (x, y) => !niche.has(y * w + x), top = WALL_H + 0.03;
+    // A niche opens the wall, so what lies on the wall there goes, and what hangs on its face.
+    const whole = ({ x, y, dx, dy }) => { const n = niche.get(y * w + x); return !n || EW[n.side][0] !== dx || EW[n.side][1] !== dy; };
+    const at2 = (x, y, z, sx, sy, sz, name, k) => thing(x, y - sy / 2, z, sx, sy, sz, name, k);
+    for (const { x, y, open } of shape.tops) {
+      if (!bare(x, y)) continue;
+      const [e, west, s, n] = open.map((o) => (o ? 0.12 : 0)), sx = 1 - e - west, sz = 1 - n - s;
+      walls.box(ox + x + west, WALL_H, oz + y + n, sx, 0.03, sz, rgbOf("wall"), S.slab, S.deck, (e ? EAST : 0) | (west ? WEST : 0) | (s ? SOUTH : 0) | (n ? NORTH : 0) | TOP);
+    }
+    for (const p of shape.piers) {
+      if (!whole(p)) continue;
+      const { x, y, dx, dy, end, last } = p, along = end * (last ? 0.5 - S.pier / 2 : 0.5), ax = Math.abs(dy), az = Math.abs(dx);
+      at2(x + 0.5 + dx * (0.5 + S.pierOut / 2) + ax * along, WALL_H / 2 - 0.05, y + 0.5 + dy * (0.5 + S.pierOut / 2) + az * along, ax ? S.pier : S.pierOut, WALL_H - 0.1, az ? S.pier : S.pierOut, "pier");
+    }
+    for (const l of shape.ledges) {
+      if (!whole(l)) continue;
+      const { x, y, dx, dy } = l, course = (out, y0, high, k) => at2(x + 0.5 + dx * (0.5 + out / 2), y0, y + 0.5 + dy * (0.5 + out / 2), dx ? out : 1, high, dy ? out : 1, "pier", k);
+      course(S.ledgeOut, WALL_H - 0.12, 0.035, 1.25); course(0.004, WALL_H - 0.16, 0.045, 0.35);
+      for (const y0 of [0.38, 0.74]) course(0.003, y0, 0.016, 0.3);      // joints between the plates of the wall
+    }
+    for (const { x, y, dx, dy } of shape.jambs) for (const side of [-1, 1]) at2(x + 0.5 + dx * 0.47 + Math.abs(dy) * side * 0.47, WALL_H / 2, y + 0.5 + dy * 0.47 + Math.abs(dx) * side * 0.47, 0.06, WALL_H, 0.06, "frame", 0.8);
+    for (const { x, y, dx, dy } of shape.lines) flat(x + 0.5 + dx * 0.4, y + 0.5 + dy * 0.4, dx ? 0.028 : 1, dy ? 0.028 : 1, kit.lines, 1, 0.0045);
+    if (kit.paint) {
+      for (const { x, y } of shape.lanes) flat(x, y + 0.5, 0.045, 0.5, kit.lines, 1, 0.004);
+      for (const g of shape.gratings) { const put = (a, d, sx, sz, y, name, k) => flat(g.x + (g.alongX ? a : d), g.y + (g.alongX ? d : a), g.alongX ? sx : sz, g.alongX ? sz : sx, name, k, y); put(0, 0, 0.42, 0.16, 0.0025, "fixture"); put(0, 0, 0.39, 0.13, 0.0035, "skirting", 0.8); for (let i = 0; i < 7; i++) put(-0.165 + i * 0.055, 0, 0.018, 0.13, 0.0045, "fixture", 1.1); }
+    }
+    for (const t of shape.small) {
+      if (!bare(Math.floor(t.x), Math.floor(t.y))) continue;
+      const bar = (a, d, y, la, high, lc, name, k) => at2(t.x + (t.alongX ? a : d), y, t.y + (t.alongX ? d : a), t.alongX ? la : lc, high, t.alongX ? lc : la, name, k), pipe = pen(t.x, t.y, t.alongX ? 0 : 1);
+      if (t.kind === "tray") { bar(0, -0.14, top + 0.02, 1, 0.012, 0.16, "fixture"); for (const d of [-0.21, -0.07]) bar(0, d, top + 0.035, 1, 0.03, 0.008, "pipe", 1.4); for (const d of [-0.17, -0.13, -0.1]) pipe.lie(0, top + 0.036, d, 1, 0.012, "pipe", 1 + d); }
+      if (t.kind === "duct") { bar(0, 0.08, top + 0.07, 0.9, 0.11, 0.2, "fixture"); for (const a of [-0.3, 0, 0.3]) bar(a, 0.08, top + 0.07, 0.02, 0.124, 0.214, "pipe", 1.3); }
+      if (t.kind === "vents") for (const a of [-0.2, 0.05, 0.27]) { pipe.cyl(a, top, 0, 0.045, 0.14, "fixture"); pipe.cyl(a, top + 0.135, 0, 0.065, 0.02, "cap", 0.6); }
+      if (t.kind === "hatch") { bar(0, 0, top + 0.02, 0.36, 0.04, 0.36, "fixture"); bar(0, 0, top + 0.043, 0.28, 0.008, 0.28, "skirting"); }
+    }
+  }
+
+  // ── Into meshes ──
   const surface = look ? createCityLook(look) : null;
-  surface?.lampsOf(lampMap(lamps, [], ox, oz, w, h));
-  surface?.mistOf(mistMap(() => look.mist.indoors, w, h));
-  group.userData.free = () => surface?.free();
-  const add = (pile, kind, role) => {
+  surface?.lampsOf(lampMap(lamps, strips, ox, oz, w, h));
+  // Mist lies where there is a reason for it: in a cold store, and in no other place.
+  if (kit.mist) surface?.mistOf(mistMap(() => look.mist.indoors, w, h));
+  Object.assign(group.userData, { free: () => surface?.free(), solids, plan, kit: kitName, grade: own.grade });
+  for (const [pile, kind] of [[floor, "ground"], [walls, "mass"], [things, "thing"]]) {
     const material = new THREE.MeshLambertMaterial({ vertexColors: true });
     if (kind !== "ground") patch?.(material);
-    surface?.patch(material, kind, { kind: WALL_KINDS[dress.wall] });
-    for (const geometry of pile.geometries({ extra: kind === "mass" ? "deck" : "paving" })) {
-      const mesh = new THREE.Mesh(geometry, material);
-      if (role) mesh.userData.role = role;
-      group.add(mesh);
-    }
-  };
-  add(floor, "ground"); add(walls, "mass"); add(things, "thing");
+    surface?.patch(material, kind, { kind: WALL_KINDS[kit.wall] });
+    group.add(new THREE.Mesh(pile.geometry(kind === "mass" ? "deck" : "paving"), material));
+  }
   const lit = signs?.build(clock, patch);
   if (lit) group.add(lit);
   const glow = surface && emitters.length ? createGlow(emitters, look.glow, surface.uniforms.cityNoise.value, { flat: true }) : null;
   if (glow) { group.add(glow.group); glow.show({ halos: true, mirrors: true }); }
-  // Always the same evening in here: a damp floor, and lit by its own lamps. But the scene lights its floor by the hour, so the
+  // Always the same evening in here: lit by its own lamps. But the scene lights its floor by the hour, so
   // mist has the floor's own colour: the blue of the night lay on a grey floor in blotches.
-  group.userData.frame = ({ tick, focus, toward, span, pixel, tilt }) => {
-    const time = (tick % 36000) / 10;
-    clock.glowTick.value = Math.max(0, tick % 36000);
-    surface?.frame({ time, dark: 1, wet: look.wet.indoors, rain: 0, focus, toward, span, pixel, mistOwn: look.mist.indoorsLift });
-    glow?.frame({ tick: Math.max(0, tick % 36000), dark: 1, wet: look.wet.indoors, toward, tilt });
+  group.userData.frame = ({ tick, focus, toward, span, pixel, tilt, still }) => {
+    const now = Math.max(0, tick % 36000);
+    clock.glowTick.value = now; clock.glowStill.value = still ? 1 : 0;
+    surface?.frame({ time: now / 10, dark: 1, wet: kit.wet, rain: 0, focus, toward, span, pixel, still, mistOwn: look.mist.indoorsLift });
+    glow?.frame({ tick: now, dark: 1, wet: kit.wet, toward, tilt, still });
   };
   return group;
 }

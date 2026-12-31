@@ -237,7 +237,7 @@ const SIGNS = [
   ["roof beacon", terrain.roofDecor.beacon],
   ["tail light", body.taillight], ["port lamp", tokens.effects.ship.port], ["starboard lamp", tokens.effects.ship.starboard],
   ...tokens.dressing.vending.concat(tokens.dressing.lanterns).filter((hex) => hueOf(hexParts(hex)).saturation >= 0.3).map((hex) => ["dressing", hex]),
-  ["compound screen", tokens.areaPalette.screen], ...tokens.dressing.holo.hues.map((hex) => ["hologram", hex]),
+  ["compound screen", tokens.areaPalette.interiors.common.screen], ...tokens.dressing.holo.hues.map((hex) => ["hologram", hex]),
 ];
 const GLOWS = [
   ["lit window", terrain.windows.lit], ["cool window", terrain.windows.cool],
@@ -248,7 +248,7 @@ const PALE = [
   ["head light", body.headlight], ["stall", tokens.dressing.stallLight], ["column", tokens.dressing.columnLight],
   ["badge", tokens.dressing.badge], ...districts.flatMap(([name]) => (tokens.dressing.signage[name].hues ?? []).map((hex) => [`${name} light`, hex])), ["train window", tokens.traffic.train.window], ["behind a door", body.indoors],
   ["ship's engine", tokens.effects.ship.engine], ["ship's lamp", tokens.effects.ship.lamp], ["spray", tokens.effects.ship.spray.color], ["paper", tokens.effects.ship.paperColor],
-  ["strip over a door", tokens.dressing.trim.hex], ["stud", tokens.dressing.stud.hex], ["compound strip", tokens.areaPalette.strip], ["compound number", tokens.areaPalette.number], ["compound wall edge", tokens.areaPalette.cap],
+  ["strip over a door", tokens.dressing.trim.hex], ["stud", tokens.dressing.stud.hex], ["compound strip", tokens.areaPalette.interiors.shop.strip], ...Object.entries(tokens.areaPalette.interiors).filter(([, own]) => own.cap).map(([kit, own]) => [`wall edge of a ${kit}`, own.cap]),
 ];
 
 test("no sign or light is close to a colour that means something", () => {

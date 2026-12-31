@@ -565,8 +565,7 @@ where, from the static city alone; `dressing.js` draws it; shares, hues and size
 - **A picture in the air** over a stall, none within 7 cells of the next: one line of three is drawn, so it needs no transparent pass; now and then a band
   slips aside, not under reduced motion. Not where it would hide the street behind a low house (`hidesStreet`).
 - **Roofs of works and port**: pipes from cell to cell of a house, and a second thing beside the first (`runs`, `more`).
-- **Compounds**: a pale upper edge on the walls, a lit strip at every second cell along the skirting, one lit panel of glyphs, a big painted number on up to two walls that look different ways.
-  All of it hangs on walls, stands still and points nowhere.
+- **Compounds**: what is lit there belongs to the place it is ("Compounds are places", below). It stands still and points nowhere.
 - All in the one mesh of the signs: no draw call more in the street, one in a compound.
 
 ### Moments (NV-5, 2026-12-30; specs/11)
@@ -633,7 +632,7 @@ the curve and no tint. Our additive shaders are left out of it: they are light l
 - **Lamps light the ground, they do not lie on it.** `lampMap` (`citylook.js`) is a map of all lamps' light, gold under the lamp and orange at the rim
   (`look.lamps`), and the shaders of ground, walls and things multiply their own colour by it. Lamps that blink are in a second map. No lamp has a pool of
   its own any more. A wall is lit at its foot only. A little light lies before every lit window near the ground (`litWindows` in
-  `cityscape.js` reads them off the walls as built). Compounds have smaller pools (`look.lamps.indoors`) and a damp floor (`wet.indoors`).
+  `cityscape.js` reads them off the walls as built). Lamps and damp of a compound are those of its place (`KITS` in `interior.js`).
 - **Some rooms are far brighter than others** (`windowLife.bright`, `brighter`), and a little of them lies on the wall round them.
 
 **Wet ground.** Every night is damp (`wet.night`), every dry day dry; puddles, with a dark shore, come with rain only. What shines stands in the
@@ -651,7 +650,7 @@ fewer looks into textures on wet ground (`setRich`), so that they cost no more t
 
 ## Mist, green things and shade (NV-6, 2026-12-30; specs/11)
 
-- **Low mist** lies in parks, in the port and thinly in compounds (`look.mist`, `mistMap` in `citylook.js`): slow banks, thicker at night and in rain, without an edge
+- **Low mist** lies in parks, in the port and, of all compounds, in a cold store alone, once it is built (`look.mist`, `mistMap` in `citylook.js`): slow banks, thicker at night and in rain, without an edge
   anywhere, still under reduced motion. **It lies on the ground and under everybody**: it is in the shaders of the ground, of the feet of walls and of parks, never in
   a figure's. So it hides nobody, and since it is paler than any coat, a man in it stands out at least as well. It is
   never paler than dry paving, on which every mark has to stand out anyway: a mark on a dark road loses in it what it would lose on the pavement beside it. No draw call; the lowest level of
@@ -711,9 +710,8 @@ bars there in works and port; a square grating in the middle of each junction; a
 
 ## Compounds and yards (BD-3, 2026-12-30; specs/12, Q195)
 
-- **Compounds** (`areashape.js`, `areaPalette.shape`, `test/areashape.test.js`): plates, trays, ducts and hatches on the tops of walls, piers, a ledge, posts at doors, and on the floor joints of slabs, gratings lying flat, a painted lane from the gate, a line round each group of crates. Each plan has
-  one long thing of its own on its walls: steel boxes (warehouse), coolers (office), a boiler (works), a belt (transit). **Crates stay the only thing that reads as cover**: everything else lies on walls, is flat, or is paint, and has none of a crate's colours. Nothing on a wall is higher than its distance from
-  the edge. Nothing shines or looks anywhere (D83).
+- **Compounds** (`houseShape` in `interior.js`, `areaPalette.shape`, `test/areashape.test.js`): plates, trays, ducts and hatches on the tops of walls, piers, a ledge, posts at doors, and paint: a line round each island of cover, a lane from the gate. Nothing on a wall is higher than its distance from
+  the edge. The crates, the painted numbers, the lit panel and the long things on the outer walls went with IN-2: what the place is says more.
 - **Yards** (`yards.js`, `dressing.yards`, `test/yards.test.js`) hold tanks, pipes, steel boxes, frames and reels up to 0.3 cell, higher than the knee (Q195), **because the engine gives a yard strong cover and slow ground, and on no other ground**. They stand in the corners of a cell and along walls, 0.24 from every line people walk along, so
   at 45 degrees they hide nobody who walks there. They open round the operative like everything that stands about. Loose crates give way to them (`looseIn`).
 
@@ -785,3 +783,30 @@ Page only, `figure.js` and `drawPerson`. Nothing here is told to the page that i
 - It is asked once, when the scene is made (`lessMotion` in `motion.js`). Who changes it in his system loads the page again.
 - **A pass that runs the curve itself keeps the renderer's own out** (`toneMapped: false` in `pixelpass.js`, `NoToneMapping` while `glowpass.js` draws). Else three.js puts a second one into the program, the card refuses it, and the picture is one
   colour. That is said on the console and nowhere else, so an error on the console turns every gate red (S14), and `npm run smoke` counts the colours at every level and in the pixel look.
+
+## Compounds are places (IN-1, IN-2, 2026-12-31; specs/13, D101)
+
+Page only. The engine knows wall, door, floor and cover, as before.
+
+**Which place it is** (`kitsOf` in `interior.js`): by the type of the site and the trait of its district, the table of specs/13. Where the table names two, the site's own number says which; then whoever is like a
+neighbour (nearer than 16 cells along the streets) takes his other one if that is like fewer. Every seat is sent all sites and all traits, so everybody sees the same place, and the same one again
+at a later visit. Eight are built: office, restaurant, club, warehouse, shop, laboratory, metro station, power station. **`INSTEAD` is the one list of those that are not**, and of what stands there till they are (IN-3).
+
+**The rules** (`test/interiors.test.js`; each holds for every place on every plan):
+
+| On | Stands |
+|---|---|
+| Cover | Furniture in the corners of the cell, up to 0.3 high. The cross through the middle, where people walk and stand, is free by 0.2 to each side. So nobody stands in a thing, and from no side is more than half of a man behind one |
+| Floor | Paint. What has a height lies where four cells meet, 0.6 by 0.6, and is under the knee (0.055): it is no cover and does not look like any |
+| The strip beside a wall | 0.28 deep: what belongs to the wall. A thing may be tall here, for nobody walks here |
+| Wall | A niche of up to 0.74 is cut into it for whatever is large: a stage, a kitchen pass, a train, a turbine. A back stays, at full height, so the wall hides what the engine says it hides |
+
+- **Cover is seen as cover**: the same painted edge on the floor round every island, in every place.
+- **What tells the place** (`large`) is in the hall on two sides that look different ways. Whatever the objective is has its reason on the wall beside it: a till, a safe, a sample fridge.
+- **Something of the place is in every view** at six cells, from every cell and all four sides: where fewer than two things stand near, one lies on the floor.
+- **Closed.** Nobody is painted in. Chairs are on the tables, shutters down, lamps left on for the cleaners. Glyphs are the game's own. No gambling, no drugs (D23).
+- **Nothing sweeps, blinks or watches** (D83). A dance floor wanders slowly through two colours and stands still under reduced motion.
+- **Marks win** (D97): every floor is at least 15 brighter than a coat by day and by night; no lamp and no lit thing has the colour of a mark, so a club has magenta and blue, not violet and cyan, and its floor is dark slate, not black. `debugging/dbg_interior_marks.mjs` measures it in the picture.
+- **Budget**: three meshes, one for signs, three for glow, as before: no draw call more. At most 116,000 triangles without people. Boxes are written straight into the arrays the card gets (`createPile` in
+  `area3d.js`), without the underside and without sides that nobody can see: with twice the triangles, going in takes no longer than before.
+- `debugging/dbg_interiors.mjs` photographs any place on any plan.
