@@ -755,6 +755,35 @@ agree in all 142 columns. **Never tier 3: 0 of 2400 against 1 of 2400**, no diff
 64 cities of 100 minutes one by one: nobody stood for 20 minutes, nobody was bailed more than twice on one job, one Firm went into one compound at most 7 times in 20 minutes. 16 cities of 28 hours (12 with three AI Firms, 4 with eight):
 places and jobs in the city as on era 20, nothing in a wrong state. AI Firms: no rejected command on seeds 4711, 1000, 1685 and 90210, over 12000 and 60000 ticks.
 
+**Era 22, the same instrument** (IN-6b, 2027-01-01: a round inside the shared office plan, and floor plans for shop, bank, metro and server hall, S17): 300 cities, 60000 ticks, the same eight sets of dice. Era 21 was run again and gave its numbers of before. Three trees, so that the two changes can be told apart.
+**Never tier 3: 0 of 2400 on era 21, 5 with the office's rounds alone (p 0.06), 9 with both (0.4%; p 0.004 against era 21).** That is more than chance. Eight cities, one of them twice: nobody stands still in them; they get 9 to 12 jobs done where the mean is 27. The step is the rounds' as far as it can be told: the plans on top of them add 7 and take 3 away (p 0.34).
+
+| Mean of a world | Era 21 | … with the office's rounds | Era 22 | 21 to 22 |
+|---|---|---|---|---|
+| Tier 2 after, minutes | 16.9 | 17.5 | 17.3 | +0.4 ± 0.1 |
+| Tier 3 after, minutes | 44.5 | 45.2 | 45.1 | +0.6 ± 0.4 |
+| Jobs done | 27.0 | 26.6 | 26.8 | −0.23 ± 0.17 |
+| … surveillance | 8.72 | 8.59 | 8.71 | −0.02 ± 0.09 |
+| … extraction | 5.89 | 5.79 | 5.87 | −0.02 ± 0.11 |
+| Burns | 39.6 | 40.9 | 40.7 | +1.1 ± 0.3 |
+| Captures | 12.4 | 12.6 | 12.6 | +0.2 ± 0.2 |
+| Banked | 5599 | 5519 | 5552 | −47 ± 47 |
+
+Jobs inside that were done, of those taken, and burns per time somebody went in, eight runs each:
+
+| Place | Surveillance | Extraction | Burned |
+|---|---|---|---|
+| The shared office plan (clinic, and archive, laboratory, cold store there) | 75% → 70% | 78% → 76% | 0.11 → 0.40 |
+| Shop | 64% → 57% | 70% → 75% | 0.70 → 0.70 |
+| Bank | 80% → 74% by the rounds → **72%** | 81% → 78% | 0.13 → 0.52 |
+| Metro | 50% → **66%** | 77% → 78% | 0.76 → 0.70 |
+| Server hall as a vault (was the shared office) | 76% → 70% by the rounds → **65%** | 79% → 71% | 0.12 → 0.63 |
+| Server hall as a relay (was the works) | 65% → 72% | 78% → 81% | 0.63 → 0.62 |
+| All seventeen | 64.7% → 64.7% | 77.9% → 76.8% | 0.58 → 0.62 |
+
+**To watch a bank, or a server hall that is a vault, got harder; a metro got clearly easier** (it was the hardest of all). Not tuned. 64 cities of 100 minutes one by one: nobody stood for 20 minutes, nobody was bailed more than twice on one job, nobody went into one compound more than 7 times in 20 minutes.
+16 cities of 28 hours: nothing in a wrong state. AI Firms: no rejected command on seeds 4711, 1000, 1685 and 90210, over 12000 and 60000 ticks.
+
 **Who has not moved for twenty minutes?** (2026-12-29) Asked of 64 single cities, 1000 to 1063, 60000 ticks each: in 9 on era 14
 and 11 on era 13 somebody had stood on one spot for the last 20 minutes and more (in 2 of the 11 only a second man
 nobody plays). The causes are in S07. The averages above do not show it, so ask it of every era.

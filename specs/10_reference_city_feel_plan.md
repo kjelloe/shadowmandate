@@ -1,8 +1,8 @@
 # 10 — Plan: a street worth walking down
 
-*Change plan, 2026-12-25, **ruled and partly built**. The rulings are D75–D105; where one of them and this
+*Change plan, 2026-12-25, **ruled and partly built**. The rulings are D75–D106; where one of them and this
 text differ, the ruling holds. **Built:** CF-0 to CF-16, CE-1, SL-1, AI-2, AI-3, AI-4, RL-2, IN-1 to IN-5, CV-1 to CV-4, WH-0, WH-1, the street guard WH-1b to WH-1f and WH-3a, and the look of `11` and `12`.
-**Not built:** CE-2, CE-3, CV-5, IN-6, IN-7, IN-8, WH-2, WH-3, WH-4. **The current plan is section 14.**  Sections 1 to 7 are the plan as written, with the
+**Not built:** CE-2, CE-3, CV-5, IN-7, IN-8, WH-2, WH-3, WH-4. **The current plan is section 14.**  Sections 1 to 7 are the plan as written, with the
 numbers of the day before the first slice; **section 8.4 says what was built instead, and section 12 has the
 rest: what was built since, the order of what is left, and the list before a public deploy.** Follows
 `09_reference_squad_city_lessons.md`, which compared the whole game; this one covers the feel of the
@@ -1250,8 +1250,8 @@ right on phones held sideways and the ship's panel always in reach; all approved
 | 2 | **CV-3b** roofs of the works and the port dressed again: pipes, vents, tanks, steam on the new house types | **Done** 2027-01-01 | CV-3, the same files |
 | 3 | **LT-1** light: roofs in tones, lamps with dark between, one large sign for several small ones, less hue in the walls by day | **Done** 2027-01-01 (D105), pinned | |
 | 3c | **LT-1b** compounds: the lamp at the door, the cold strips, walls at 70%; furniture as bright as before | **Done** 2027-01-01 | |
-| 3b | **IN-6b** rounds inside the shared office plan; plans for shop, bank, metro and server hall, one era | **Ruled (D105)**, building | A reading (S14) |
-| 4 | **IN-8** guests, then **IN-7** sound | **Ruled (D104)**, after IN-6b | Nobody |
+| 3b | **IN-6b** rounds inside the shared office plan; plans for shop, bank, metro and server hall (era `sm-era-22`) | **Done** 2027-01-01 (D105, D106) | |
+| 4 | **IN-8** guests, then **IN-7** sound | **Ruled (D104)**, next | Nobody |
 | 5 | Steps 3 to 8 below | Not begun | The playtest, except step 5 |
 
 **Beside the queue, with the owner:** the playtest (14.3), which nothing holds up; the deploy (step 5), whose script and unit

@@ -4,14 +4,14 @@ Drop-in/drop-out covert-ops game. Sibling of Fireline Command
 (`~/GIT/firepower` — the fork source, never modified from here).
 
 **Status (2026-12-30): M0–M6 and M8 complete, M7 done but for the deploy (7e) and native GPU perf (7f),
-which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1937 green, era
-`sm-era-21`**, plus four browser gates (`smoke`, `ui`, `mobile`, `gallery`). **What is next, in which order,
+which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1938 green, era
+`sm-era-22`**, plus four browser gates (`smoke`, `ui`, `mobile`, `gallery`). **What is next, in which order,
 and what a public server still needs: `specs/10`, section 14 (the plan) and 12.3 (the deploy).** What was built when, and why: `dev-log.md`;
-which ruling is which: `specs/01` (D1–D105).
+which ruling is which: `specs/01` (D1–D106).
 
 **All battery baselines before era 12 are void.** The last battery ran on era 3; `0006-pacing` was withdrawn
 (D90), and the same instrument ran here for eras 12 to 20, several runs of 300 (HS-1, S14). The 36% that never
-reached tier 3 is 0.04% on era 20 (0.6% on 19, 0.5% on 18, 0.75% on 17, 0.8% on 16, 1.9% on 15) and **ruled acceptable** (D90): it holds nothing up.
+reached tier 3 is 0.04% on era 20 (0.6% on 19, 0.5% on 18, 0.75% on 17, 0.8% on 16, 1.9% on 15) and **ruled acceptable** (D90, D106): it holds nothing up. It is 0 on era 21 and 0.4% on era 22 (S14).
 Q54 (the band for D19's time unit) is open;
 `unlockCompletions` stays untouched until then, and D42 stands: no reward is cut for being popular.
 
@@ -40,6 +40,7 @@ players, not only to baselines.
 | `sm-era-19` | AI-3: D95 (Q182), D68, D98 (Q191) | AI Firms put a patrol out now and then, with a person's charges and reach; they act at no beat, by dice the server puts into the city (`seatFirms.dice`; `aiOffset` is gone); a board of passes they cannot pay for sends them home; burned at the door of a site to watch they walk away to cool; the alarm at a tent does not say who is there (S05, S07, S11) |
 | `sm-era-20` | RL-2: D100 (Q196, Q197), D98 (Q192) | A Firm has four men at most and the one longest in custody makes room, so whoever lands has a man; five jobs on every board; a building ends the count towards a burn; no line through a corner where two houses touch; a restart has new dice; AI Firms look round a market, read heat by the band and keep no beat at nightfall (S03–S07, S10) |
 | `sm-era-21` | IN-6: D101 (Q212) | The office, the club and the restaurant have floor plans of their own, drawn in `data/areas.json`; which place a site is, the engine says (S16, S17) |
+| `sm-era-22` | IN-6b: D105 (Q232, Q233) | The shop, the bank, the metro and the server hall have floor plans of their own too; the guards of the shared office plan walk inside it (S16, S17) |
 
 ## Where a rule lives (one home each; ask there, restate it nowhere)
 
@@ -110,7 +111,7 @@ once, and bought the same man out 26 times into the same patrol.
 
 ## Read first
 
-1. `specs/00_document_index.md` — document map, rulings D1–D105
+1. `specs/00_document_index.md` — document map, rulings D1–D106
 2. `plan-version1.md` — the operational plan (milestones M0–M7, gates)
 3. `plan-implementation-order.md` — slice-by-slice execution order, per-milestone
    STATUS markers (battery lane: `batch/README.md`)

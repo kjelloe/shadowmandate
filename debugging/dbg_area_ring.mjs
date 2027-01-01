@@ -16,7 +16,7 @@ import { buildAreaGrid, guardRoute, AT_WALL, TEMPLATE_COUNT } from "../engine/ar
 import { findPath } from "../engine/pathfind.js";
 import { RULES } from "../test/helpers.js";
 const CFG = RULES.areas, W = CFG.width | 0, H = CFG.height | 0;
-const names = ["warehouse", "office", "industrial", "transit", "open office", "club", "restaurant"];
+const names = ["warehouse", "office", "industrial", "transit", "open office", "club", "restaurant", "shop", "bank", "metro", "server hall"];
 const SEEDS = [1000, 1411, 4711, 90210, 2026, ...Array.from({ length: Number(process.argv[2] ?? 0) }, (_, i) => 3000 + 17 * i)];
 for (let t = 0; t < TEMPLATE_COUNT; t++) {
   let inWall = 0, unreachable = 0, total = 0, coversObj = 0, minD = 99;

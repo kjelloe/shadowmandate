@@ -4,13 +4,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { houseShape, KITS, WALL, DOOR, COVER } from "../client/js/interior.js";
 import { buildArea, setAreaTokens, WALL_H } from "../client/js/area3d.js";
-import { buildAreaGrid } from "../engine/areas.js";
+import { TEMPLATE_COUNT, buildAreaGrid } from "../engine/areas.js";
 import { RULES } from "./helpers.js";
 import { json } from "./feel_scene.js";
 
 const tokens = json("client/assets/metadata/style_tokens.json"), { width, height } = RULES.areas, SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 setAreaTokens(tokens.areaPalette);
-const PLANS = [0, 1, 2, 3, 4, 5, 6].flatMap((template) => [3, 7, 11].map((siteId) => {
+const PLANS = Array.from({ length: TEMPLATE_COUNT }, (_, t) => t).flatMap((template) => [3, 7, 11].map((siteId) => {
   const tiles = Array.from(buildAreaGrid(4711, siteId, RULES.areas, template).tiles), at = (x, y) => (x < 0 || y < 0 || x >= width || y >= height ? WALL : tiles[y * width + x]), area = { tiles, width, height, template, siteId };
   return { area, at, shape: houseShape(area) };
 }));

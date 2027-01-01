@@ -68,14 +68,17 @@ function roll(rng, lo, hi) {
 // open yard around a plant block, transit is parallel loading bays.
 export const AREA_WAREHOUSE = 0, AREA_OFFICE = 1, AREA_INDUSTRIAL = 2, AREA_TRANSIT = 3;
 
-// Three places have a plan of their own (IN-6, specs/13), drawn as pictures in data/areas.json: `rows`, and `rounds`, the way its guards walk.
+// Seven places have a plan of their own (IN-6, IN-6b, specs/13), drawn as pictures in data/areas.json: `rows`, and `rounds`, the way its guards walk.
 //   # wall   . floor   , floor of rooms and corridors   + door   o cover   * the objective
 //   1-9 one of the cells with that number is a door, the others are wall   a-n all cells with that letter are cover, or none
 // The dice of the site choose those, and whether the house is laid the other way round.
 export const AREA_OPEN_OFFICE = 4, AREA_CLUB = 5, AREA_RESTAURANT = 6;
-export const TEMPLATE_COUNT = 7;
-const DRAWN = { [AREA_OPEN_OFFICE]: "office", [AREA_CLUB]: "club", [AREA_RESTAURANT]: "restaurant" };
-const TEMPLATE_BY_PLACE = { office: AREA_OPEN_OFFICE, club: AREA_CLUB, restaurant: AREA_RESTAURANT };
+export const AREA_SHOP = 7, AREA_BANK = 8, AREA_METRO = 9, AREA_SERVER_HALL = 10;
+export const TEMPLATE_COUNT = 11;
+const TEMPLATE_BY_PLACE = {
+  office: AREA_OPEN_OFFICE, club: AREA_CLUB, restaurant: AREA_RESTAURANT, shop: AREA_SHOP, bank: AREA_BANK, metro: AREA_METRO, serverhall: AREA_SERVER_HALL,
+};
+const DRAWN = Object.fromEntries(Object.entries(TEMPLATE_BY_PLACE).map(([place, template]) => [template, place]));
 
 // Site types (engine/citygen.js order): 0 cache, 1 vault, 2 lab, 3 relay,
 // 4 transit, 5 warehouse. A cache is a depot and a lab is a building full of
@@ -166,6 +169,7 @@ export function buildAreaGrid(worldSeed, siteId, cfg, template) {
     }
     // The objective room is the deepest one, off the far end of the spine.
     objective = room(w - 8, spineY + 2, w - 3, h - 3, AT_CORRIDOR, true);
+    rounds = cfg.officeRounds.map(([x, y]) => ({ x, y }));
     // Cover along the spine — a long straight corridor with nothing in it is a
     // shooting gallery, and the guard ring crosses this floor. Placed on a
     // stride rather than by rolling positions: three random rolls produced as
@@ -262,7 +266,7 @@ export function buildAreaGrid(worldSeed, siteId, cfg, template) {
       queue.push(j);
     }
   }
-  return { tiles: t, objective, open, rounds };
+  return { tiles: t, objective, open, rounds, drawn: template in DRAWN };
 }
 
 // A plan from its picture. The outer walls and the way in from the street are laid already.
@@ -373,8 +377,8 @@ export function guardRoute(worldSeed, siteId, cfg, guardIdx, grid = null) {
     { x: inset, y: 8 }, { x: w - 1 - inset, y: 8 },
     { x: w - 1 - inset, y: h - 6 }, { x: inset, y: h - 6 },
   ]).map(snap);
-  // Rotate the loop so guards start on different legs.
-  const off = guardIdx % pts.length;
+  // Rotate the loop so guards start on different legs, evenly along a long one.
+  const off = Math.trunc(guardIdx * pts.length / (cfg.guardsPerArea | 0)) % pts.length;
   return pts.slice(off).concat(pts.slice(0, off));
 }
 
@@ -395,7 +399,7 @@ export function areaFor(state, siteId, cfg) {
     }),
     terminals: [(() => {
       const rng = rngFor(state.worldSeed, siteId, 0x7e12), w = cfg.width | 0, y = (cfg.height | 0) - 4;
-      if (!grid.rounds) return { id: 0, x: 3 + roll(rng, 0, w - 7), y };
+      if (!grid.drawn) return { id: 0, x: 3 + roll(rng, 0, w - 7), y };
       // In a drawn plan it stands on free floor, never in a wall, a door or the furniture.
       const free = Array.from({ length: w - 6 }, (_, i) => 3 + i).filter((x) => [AT_COURT, AT_CORRIDOR].includes(grid.tiles[y * w + x]));
       return { id: 0, x: free[roll(rng, 0, free.length - 1)], y };

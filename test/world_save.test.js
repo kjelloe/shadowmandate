@@ -61,7 +61,10 @@ function played(t, more) {
   const { id } = leadAgent(world.state, he.firmId);
   world.submit({ type: CMD_MOVE, agentId: id, cellX: 20, cellY: 20 });
   run(world, d.clock, 40);
-  assert.ok(world.state.firms.some((f) => f.isAi && f.state !== 0), "the test needs an AI Firm in the city");
+  // They pause between two sorties, now and then all at once.
+  const oneIsIn = () => world.state.firms.some((f) => f.isAi && f.state !== 0);
+  for (let waits = 0; !oneIsIn() && waits < 60; waits++) run(world, d.clock, 100);
+  assert.ok(oneIsIn(), "the test needs an AI Firm in the city");
   return { ...d, world, he };
 }
 const plain = ({ rules, events, ...state }) => state;

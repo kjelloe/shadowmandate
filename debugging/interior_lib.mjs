@@ -8,7 +8,7 @@ import { KITS, kitsOf } from "../client/js/interior.js";
 
 export const KIT_NAMES = Object.keys(KITS), TRAITS = TRAIT_STYLES.map((_, i) => i);
 // The plan each place is mostly met on: warehouse, office, works, transit.
-export const PLAN_OF = { club: 5, restaurant: 6, office: 4, warehouse: 0, shop: 0, laboratory: 1, metro: 3, power: 2, bank: 1, archive: 1, store: 0, clinic: 1, studio: 2, serverhall: 2, control: 2, depot: 3, coldstore: 0 };
+export const PLAN_OF = { club: 5, restaurant: 6, office: 4, warehouse: 0, shop: 7, laboratory: 1, metro: 9, power: 2, bank: 8, archive: 1, store: 0, clinic: 1, studio: 2, serverhall: 10, control: 2, depot: 3, coldstore: 0 };
 
 // The site that the page itself takes for that place: a type, a district and a number, and no word about the kit.
 export function siteOf(kit, from = 3) {

@@ -348,8 +348,8 @@ export const ISLANDS = {
   // Server hall
   // Cabinets shoulder to shoulder, a door of mesh to each side, small lights that stay as they are.
   serverrow: (p, { size, v }) => each(size === "one" ? [0] : [-0.2, 0, 0.2], (u, i) => {
-    p.box(u, 0, 0, 0.18, 0.018, 0.23, "dark"); p.box(u, 0.018, 0, 0.19, 0.25, 0.25, "rackBody", 1 + 0.12 * (i % 2)); p.box(u, 0.268, 0, 0.17, 0.012, 0.22, "rackBody", 1.8); for (let k = 0; k < 4; k++) p.box(u - 0.054 + k * 0.036, 0.28, 0, 0.016, 0.004, 0.17, "dark");
-    for (const [way, s] of [["w", 1], ["-w", -1]]) { p.box(u, 0.03, s * 0.1265, 0.17, 0.225, 0.004, "dark"); for (let r = 0; r < 7; r++) { const y = 0.05 + r * 0.03, h = twig(v + i * 0.3 + 1, r + s); if (r % 2) p.box(u, y - 0.011, s * 0.129, 0.155, 0.019, 0.003, "rackBody", 1.7); if (h > 0.18) p.lit(u - 0.06 + 0.016 * Math.floor(h * 3), y, s * 0.1315, way, 0.026, 0.009, h > 0.6 ? "ledA" : "ledB", 1); if (h > 0.45) p.lit(u + 0.03 + 0.02 * ((h * 7) % 1), y, s * 0.1315, way, 0.05 * ((h * 13) % 1) + 0.012, 0.006, "ledA", 0.7); } p.pool(u, s * 0.13, "rack", 0.4, 1.9); }
+    p.box(u, 0, 0, 0.18, 0.018, 0.23, "dark"); p.box(u, 0.018, 0, 0.19, 0.25, 0.25, "rackBody", 1 + 0.12 * (i % 2)); p.box(u, 0.268, 0, 0.17, 0.012, 0.22, "rackBody", 1.8); for (const k of [-1, 1]) p.box(u + k * 0.04, 0.28, 0, 0.04, 0.004, 0.17, "dark");
+    for (const [way, s] of [["w", 1], ["-w", -1]]) { p.box(u, 0.03, s * 0.1265, 0.17, 0.225, 0.004, "dark"); for (let r = 0; r < 4; r++) { const y = 0.06 + r * 0.052, h = twig(v + i * 0.3 + 1, r + s); if (r % 2) p.box(u, y - 0.014, s * 0.129, 0.155, 0.03, 0.003, "rackBody", 1.7); if (h > 0.18) p.lit(u - 0.06 + 0.016 * Math.floor(h * 3), y, s * 0.1315, way, 0.026, 0.009, h > 0.6 ? "ledA" : "ledB", 1); if (h > 0.45) p.lit(u + 0.03 + 0.02 * ((h * 7) % 1), y, s * 0.1315, way, 0.05 * ((h * 13) % 1) + 0.012, 0.006, "ledA", 0.7); } p.pool(u, s * 0.13, "rack", 0.4, 1.9); }
   }),
   // Drums with cable, standing on edge.
   cabledrum: (p, { size }) => each(size === "one" ? [0] : [-0.15, 0.14], (u, i) => { const r = i ? 0.1 : 0.125, c = i ? "cordB" : "cordA"; for (const s of [-1, 1]) { p.disc(u, r, s * 0.075, r, "drumWood", 1.1, 0.016); p.disc(u, r, s * 0.086, 0.022, "steel", 1.5); for (const a of [-1, 1]) p.box(u + a * r * 0.55, 0, s * 0.075, 0.03, 0.016, 0.03, "dark"); } p.disc(u, r, 0, r * 0.76, c, 1.1, 0.13); for (const w of [-0.03, 0.03]) p.disc(u, r, w, r * 0.775, c, 0.8, 0.005); }),
@@ -360,7 +360,7 @@ export const ISLANDS = {
   },
   // Blowers: a box with a round grille on top.
   coolers: (p, { size }) => each(size === "one" ? [0] : [-0.145, 0.145], (u) => { p.box(u, 0, 0, 0.26, 0.02, 0.24, "dark"); p.box(u, 0.02, 0, 0.27, 0.14, 0.25, "casing"); p.box(u, 0.16, 0, 0.275, 0.01, 0.255, "casing", 1.25); p.cyl(u, 0.17, 0, 0.105, 0.012, "steel", 1.3); p.cyl(u, 0.182, 0, 0.09, 0.002, "dark"); for (let k = 0; k < 3; k++) p.box(u, 0.184, 0, 0.17, 0.004, 0.026, "casing", 1.2, k * 1.047); p.cyl(u, 0.186, 0, 0.022, 0.008, "steel", 1.7); for (const s of [-1, 1]) for (let k = 0; k < 6; k++) p.box(u, 0.035 + k * 0.018, s * 0.1265, 0.21, 0.007, 0.004, "dark"); }),
-  battery: (p, { u0 = 0 }) => { for (const s of [-1, 1]) { const u = u0 + s * 0.064; p.box(u, 0, 0, 0.12, 0.19, 0.2, "casing", s > 0 ? 1 : 0.9); p.box(u, 0.19, 0, 0.1, 0.01, 0.18, "casing", 1.35); for (let k = 0; k < 4; k++) p.box(u, 0.03 + k * 0.022, 0.102, 0.08, 0.01, 0.004, "dark"); p.lit(u, 0.155, 0.1025, "w", 0.05, 0.022, "ledB", 0.7); } },
+  battery: (p, { u0 = 0 }) => { for (const s of [-1, 1]) { const u = u0 + s * 0.064; p.box(u, 0, 0, 0.12, 0.19, 0.2, "casing", s > 0 ? 1 : 0.9); p.box(u, 0.19, 0, 0.1, 0.01, 0.18, "casing", 1.35); for (const y of [0.035, 0.075]) p.box(u, y, 0.102, 0.08, 0.022, 0.004, "dark"); p.lit(u, 0.155, 0.1025, "w", 0.05, 0.022, "ledB", 0.7); } },
   // Control room
   // Desks in a bow, their tops full of small lamps and keys.
   consoles: (p, { size, v }) => {
@@ -1051,7 +1051,7 @@ export const NICHES = {
     p.panel(0, 0.54, -deep + 0.012, L, 1.08, "shade"); p.box(0, 0, -deep / 2 - 0.04, L, 0.03, deep - 0.1, "dark"); p.flat(0, -0.02, L, 0.18, "airA", 0.9, 0.004); p.box(0, 0.93, -0.3, L, 0.02, 0.24, "steel", 1.4); each(across(5, -0.38, -0.2), (w, i) => p.box(0, 0.95, w, L, 0.024, 0.026, CORDS[i % 3]));
     each(across(n, -L / 2, L / 2), (u, i) => {
       p.box(u, 0.03, front - 0.2, W - 0.016, 0.82, 0.4, "rackBody", 1 + 0.14 * (i % 2)); p.box(u, 0.85, front - 0.2, W - 0.03, 0.014, 0.37, "rackBody", 1.9); p.box(u, 0.05, front + 0.002, W - 0.05, 0.77, 0.004, "dark", 0.8); p.box(u + W / 2 - 0.035, 0.36, front + 0.008, 0.01, 0.12, 0.012, "steel", 1.8);
-      for (let r = 0; r < 17; r++) { const y = 0.075 + r * 0.044, h = twig(v + i * 0.37, r); if (h < 0.12) continue; p.panel(u, y, front + 0.005, W - 0.07, 0.03, "rackBody", 1.5 + 0.5 * h); if (h > 0.25) p.lit(u - W * 0.28 + 0.02 * Math.floor(h * 4), y, front + 0.0075, "w", 0.02, 0.012, h > 0.68 ? "ledA" : "ledB", 1); if (h > 0.5) p.lit(u + W * 0.12, y, front + 0.0075, "w", W * 0.28 * ((h * 11) % 1) + 0.01, 0.009, "ledA", 0.8); }
+      for (let r = 0; r < 13; r++) { const y = 0.075 + r * 0.058, h = twig(v + i * 0.37, r); if (h < 0.12) continue; p.panel(u, y, front + 0.005, W - 0.07, 0.04, "rackBody", 1.5 + 0.5 * h); if (h > 0.25) p.lit(u - W * 0.28 + 0.02 * Math.floor(h * 4), y, front + 0.0075, "w", 0.02, 0.012, h > 0.68 ? "ledA" : "ledB", 1); if (h > 0.5) p.lit(u + W * 0.12, y, front + 0.0075, "w", W * 0.28 * ((h * 11) % 1) + 0.01, 0.009, "ledA", 0.8); }
       p.lit(u, 0.838, front + 0.003, "w", W - 0.05, 0.012, "ledA", 0.9);
     });
     for (const u of across(long, -L / 2, L / 2)) { p.pool(u, 0.1, "rack", 0.85, 3.4); p.halo(u, 0.45, front + 0.06, "rack", 0.1, 0.32, 0.32); }

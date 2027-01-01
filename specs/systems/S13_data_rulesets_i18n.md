@@ -54,9 +54,20 @@ M0: layout exists with firepower-derived seed values where reused; ruleset
 manifest hash test; i18n parity test; D8 grep test. Every later slice adds
 its keys here first.
 
-## Era 21 (2026-12-31) — the current ruleset
+## Era 22 (2027-01-01) — the current ruleset
 
-`data/ruleset.json` is **`sm-era-21`** (slice IN-6: D101/Q212). Rules in S16 and S17, the reading in S14.
+`data/ruleset.json` is **`sm-era-22`** (slice IN-6b: D105/Q232, Q233). Rules in S16 and S17, the reading in S14.
+
+| File | Key | Change |
+|---|---|---|
+| `areas.json` | `plans.shop`, `plans.bank`, `plans.metro`, `plans.serverhall` | new, as the three of era 21 |
+| `areas.json` | `officeRounds` | new: the guards' way through the shared office plan, which was the ring around it |
+
+No new state and no new event. A save of era 21 is put aside as S10 says; bank, tier and paid upgrades stay.
+
+## Era 21 (2026-12-31)
+
+`data/ruleset.json` was `sm-era-21` (slice IN-6: D101/Q212). Rules in S16 and S17, the reading in S14.
 
 | File | Key | Change |
 |---|---|---|

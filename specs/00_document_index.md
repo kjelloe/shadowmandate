@@ -3,7 +3,7 @@
 **Project codename:** multisyndicate
 **Game title:** Shadow Mandate
 **Status:** In production — design of record established 2026-07-31; M0–M6 and M8 built, M7 built
-but for the deploy, the street plan (`10`) mostly built on the client's side; era `sm-era-21`, 1937 tests (updated 2027-01-01)
+but for the deploy, the street plan (`10`) mostly built on the client's side; era `sm-era-22`, 1938 tests (updated 2027-01-01)
 
 ## Reading order
 
@@ -235,6 +235,7 @@ but for the deploy, the street plan (`10`) mostly built on the client's side; er
 | D103 | Cities that differ (Q217–Q226) | New ground in one era before the deploy; one large line a city; 40 to 58% built; three colour sets a district kind; fences after it; night market as cover; upper floors out by 0.1; a shut station; a glyph and a name for each city |
 | D104 | Guests who react (Q227–Q230) | 4 to 8 in open places, by kind and hour; they run from a weapon, a man put down or hands at work; two beside him halve how fast guards notice him; AI by the same rule |
 | D105 | Floor plans and light (Q231–Q233, LT-1) | Watching the office, club and restaurant stays at the level of the other places; next era: guards inside the shared office plan, own plans for shop, bank, metro and server hall; light: four of five points taken, compounds shown again |
+| D106 | The second floor plans (Q234, Q235) | 0.4% of worlds that never reach tier 3 is accepted for era 22; the shared office plan stays the easiest |
 
 **Open owner questions:** Q173 (the pace) and Q174 (four patrols on one round), both for the playtest; Q54 (a band for time to tier 3) after the playtest. **No battery has been run since era 3**; the one
 for era 12 was withdrawn (D90), and local runs of the same instrument stand in for it (`systems/S14`).

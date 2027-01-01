@@ -7,7 +7,7 @@ Every spec below is written and built, but for what its own text says is not.*
 
 | Layer | Documents | Status |
 |---|---|---|
-| Design of record | `01_design_of_record.md` (D1–D105), terminology contract | Grows with every ruling |
+| Design of record | `01_design_of_record.md` (D1–D106), terminology contract | Grows with every ruling |
 | Technical foundation | `02_technical_foundation.md` — stack, fork plan, module disposition | A record of the fork: the engine has moved on, `CLAUDE.md` has today's layout |
 | Operational plans | `../plan-version1.md`, `../plan-version2.md` (+ HTML); **`10_reference_city_feel_plan.md`, section 14, has the order of what is left** | V1 built but for the deploy |
 | Lessons and changes from the 1993 reference | `08` (missions), `09` (squad and city), `10` (the street) | `09` waits for M9 but for what `10` took over |

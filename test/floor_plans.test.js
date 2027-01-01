@@ -1,4 +1,4 @@
-// test/floor_plans.test.js — floor plans of their own for the office, the club and the restaurant (IN-6; S17, S16, specs/13, D101).
+// test/floor_plans.test.js — floor plans of their own for seven places, and the rounds inside the shared office (IN-6, IN-6b; S17, S16, specs/13, D101, D105).
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -12,18 +12,20 @@ import { buildView } from "../engine/view.js";
 import { TRAITS, placesOf } from "../engine/places.js";
 import { generateCity } from "../engine/citygen.js";
 import {
-  AREA_CLUB, AREA_OPEN_OFFICE, AREA_RESTAURANT, AT_CORRIDOR, AT_COURT, AT_COVER, AT_DOOR, AT_WALL, TEMPLATE_COUNT, areaEntryDoors, areaTemplateFor, buildAreaGrid, enterArea, guardRoute,
+  AREA_BANK, AREA_CLUB, AREA_METRO, AREA_OPEN_OFFICE, AREA_RESTAURANT, AREA_SERVER_HALL, AREA_SHOP, AT_CORRIDOR, AT_COURT, AT_COVER, AT_DOOR, AT_WALL, TEMPLATE_COUNT, areaEntryDoors, areaTemplateFor, buildAreaGrid, enterArea, guardRoute,
 } from "../engine/areas.js";
 import { interiorPlan, KITS, kitsOf } from "../client/js/interior.js";
 import { TRAIT_STYLES } from "../client/js/terrain3d.js";
-import { compoundOf, openings } from "../debugging/area_gaps_lib.mjs";
+import { compoundOf, openings, rounds } from "../debugging/area_gaps_lib.mjs";
 import { hostedServer } from "./live_server.js";
 import { makeWorld, placeAgent, RULES } from "./helpers.js";
 
 const CFG = RULES.areas, W = CFG.width, H = CFG.height, SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-const OWN = { office: AREA_OPEN_OFFICE, club: AREA_CLUB, restaurant: AREA_RESTAURANT };
+const OWN = { office: AREA_OPEN_OFFICE, club: AREA_CLUB, restaurant: AREA_RESTAURANT, shop: AREA_SHOP, bank: AREA_BANK, metro: AREA_METRO, serverhall: AREA_SERVER_HALL };
+const SHARED_OFFICE = { place: "clinic", type: 2, trait: 2 };
 // A site type and a district in which such a place may lie.
-const LIES_AT = { office: { place: "office", type: 1, trait: 0 }, club: { place: "club", type: 3, trait: 2 }, restaurant: { place: "restaurant", type: 1, trait: 1 } };
+const LIES_AT = { office: { place: "office", type: 1, trait: 0 }, club: { place: "club", type: 3, trait: 2 }, restaurant: { place: "restaurant", type: 1, trait: 1 },
+  shop: { place: "shop", type: 0, trait: 2 }, bank: { place: "bank", type: 1, trait: 3 }, metro: { place: "metro", type: 4, trait: 2 }, serverhall: { place: "serverhall", type: 3, trait: 4 } };
 const SEEDS = Array.from({ length: 60 }, (_, i) => 1000 + 37 * i);
 const DRAWN = Object.entries(OWN).flatMap(([place, template]) => SEEDS.map((seed, i) => {
   const grid = buildAreaGrid(seed, i % 14, CFG, template), at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? AT_WALL : grid.tiles[y * W + x]);
@@ -41,7 +43,7 @@ function roomAt({ at }, x0, y0) {
   return { cells, doors, has: (x, y) => met.has(`${x},${y}`) };
 }
 
-test("an office, a club and a restaurant have their own plan in every city, and nothing else has", () => {
+test("seven places have their own plan in every city, and nothing else has", () => {
   const met = {};
   for (let i = 0; i < 60; i++) {
     const { sites, districts } = generateCity(1000 + i, 64, RULES.citygen), places = placesOf(sites, districts.map((d) => d.trait));
@@ -104,7 +106,7 @@ test("a guard's round is legal in every drawn plan, and stays out of sneak sight
   }
 });
 
-test("each is recognised by its rooms: a corridor with offices, one large floor, a kitchen between the tables and the till", () => {
+test("each is recognised by its shape alone", () => {
   for (const c of DRAWN) {
     const hall = roomAt(c, 11, H - 2), goal = roomAt(c, c.objective.x, c.objective.y), rooms = [];
     for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) if (![AT_WALL, AT_DOOR].includes(c.at(x, y)) && ![hall, goal, ...rooms].some((r) => r.has(x, y))) rooms.push(roomAt(c, x, y));
@@ -118,10 +120,46 @@ test("each is recognised by its rooms: a corridor with offices, one large floor,
       const mid = c.objective.x < W / 2 ? 11 : 5;
       for (let y = 5; y < 11; y++) for (let x = mid; x < mid + 8; x++) assert.equal(c.at(x, y), AT_COURT, `${c.name}: something stands on the dance floor`);
       assert.equal(rooms.length, 2, c.name);
+    } else if (c.place === "shop") {
+      // Aisles: five shelves four cells long, some of them too high to look over, and single tills in a line before the way out.
+      for (const x of [3, 7, 11, 15, 19]) for (let y = 7; y < 11; y++) { assert.ok([AT_COVER, AT_WALL].includes(c.at(x, y)) && c.at(x + 1, y) === c.at(x, y), `${c.name}: the shelf at ${x}`); assert.ok([x - 1, x + 2].every((i) => c.at(i, y) === AT_COURT), `${c.name}: no aisle beside ${x}`); }
+      const tills = Array.from({ length: W }, (_, x) => x).filter((x) => c.at(x, 13) === AT_COVER);
+      assert.ok(tills.length === 4 && tills.every((x, i) => c.at(x, 12) === AT_COVER && (!i || x - tills[i - 1] === 3)), `${c.name}: the tills at ${tills}`);
+      assert.equal(rooms.length, 2, c.name);
+    } else if (c.place === "bank") {
+      // One line from wall to wall between the hall and the people behind it, and a vault with a wall of three cells to the side.
+      const line = Array.from({ length: W }, (_, x) => c.at(x, 7));
+      assert.equal(line.filter((t) => t === AT_COVER).length, 12, c.name);
+      assert.equal(line.filter((t) => t === AT_CORRIDOR).length, 5, c.name);
+      for (const y of [1, 2, 4]) assert.ok([6, 7, 8, 15, 16, 17].every((x) => c.at(x, y) === AT_WALL), `${c.name}: a thin vault`);
+      assert.ok(c.objective.x > 8 && c.objective.x < 15 && goal.cells.length === 24, `${c.name}: ${goal.cells.length}`);
+    } else if (c.place === "metro") {
+      // Two carriages stand between two platforms, each free from end to end along the edge.
+      for (const y of [7, 8]) assert.equal(Array.from({ length: W - 2 }, (_, x) => c.at(x + 1, y)).filter((t) => t === AT_WALL).length, 18, c.name);
+      for (const y of [5, 9]) for (let x = 1; x < W - 1; x++) assert.equal(c.at(x, y), AT_COURT, `${c.name}: something stands on the edge of the platform`);
+      const columns = Array.from({ length: W }, (_, x) => x).filter((x) => c.at(x, 10) === AT_COVER);
+      assert.ok(columns.length === 5 && columns.every((x, i) => !i || x - columns[i - 1] === 4), `${c.name}: ${columns}`);
+    } else if (c.place === "serverhall") {
+      // Six rows of racks, one way: wall and cover by turns, a free aisle between any two.
+      assert.equal(rooms.length, 0, c.name);
+      for (const [y, tile, least, most] of [[6, AT_WALL, 11, 11], [8, AT_COVER, 12, 16], [10, AT_WALL, 16, 16], [12, AT_COVER, 14, 16]]) { const n = Array.from({ length: W - 2 }, (_, x) => c.at(x + 1, y)).filter((t) => t === tile).length; assert.ok(n >= least && n <= most, `${c.name}: row ${y}, ${n}`); }
+      for (const y of [7, 9, 11, 13]) for (let x = 1; x < W - 1; x++) assert.equal(c.at(x, y), AT_COURT, `${c.name}: an aisle is shut`);
     } else {
       const kitchen = rooms.sort((a, b) => b.cells.length - a.cells.length)[0];
       assert.ok(rooms.length === 2 && kitchen.cells.length >= 35 && nextTo(kitchen, hall) && nextTo(kitchen, goal) && nextTo(kitchen, rooms[1]) && nextTo(goal, hall), c.name);
     }
+  }
+});
+
+// Nobody guarded the inside of the plan that other places share (D105, Q232).
+test("the rounds of the shared office lead through its hall and into one of its rooms, and not past its back wall", () => {
+  for (const [nth, seed] of SEEDS.slice(0, 12).entries()) {
+    const c = compoundOf(SHARED_OFFICE, seed, nth), walk = rounds(c, 4000), at = (x, y) => c.grid.tiles[y * W + x], share = (ok) => walk.flat().filter((i) => ok(i % W, Math.trunc(i / W))).length / walk.flat().length;
+    assert.equal(c.grid.drawn, false);
+    assert.ok(share((x, y) => y > 2 && y < 7 && x < 17 && at(x, y) !== AT_WALL) > 0.05, `${seed}: nobody looks into a room`);
+    assert.ok(share((x, y) => y >= 8 && x < 16) > 0.5, `${seed}: nobody walks the hall`);
+    assert.equal(share((x, y) => y === 1 || (x > 16 && y < 8)), 0, `${seed}: he goes round the outside`);
+    for (const t of [0, 500, 3000]) assert.equal(new Set(walk[t]).size, CFG.guardsPerArea, `${seed}: two on one cell`);
   }
 });
 
@@ -141,7 +179,7 @@ test("the terminal stands on free floor in a drawn plan, and somebody can stand 
 });
 
 test("in every drawn plan one gets in, to the objective and out again unseen, whenever one starts, and can watch it unseen", () => {
-  for (const [place, at] of Object.entries(LIES_AT)) {
+  for (const [place, at] of Object.entries({ ...LIES_AT, shared: SHARED_OFFICE })) {
     for (const [nth, seed] of SEEDS.slice(0, 6).entries()) {
       const o = openings(compoundOf(at, seed, nth), { ticks: 4000, starts: 6 });
       for (const w of o.ways) assert.ok(w.t2 >= 0 && w.t2 - w.t0 < 1800, `${place}, ${seed}: from tick ${w.t0} there is no way (${JSON.stringify(w)})`);
@@ -191,13 +229,13 @@ test("an AI Firm does both kinds of job that lie inside, in every drawn plan, an
 test("a seat is sent the plan of the compound it stands in, and of no other", () => {
   const s = [...Array(20).keys()].map((dice) => job("club", KIND_EXTRACTION, dice)).find(Boolean), before = buildView(s, 0, RULES.detection);
   assert.deepEqual(before.areas, []);
-  assert.ok(!JSON.stringify(before).includes('"rounds"'));
+  assert.ok(!/rounds"/i.test(JSON.stringify(before)));
   assert.equal(enterArea(s, s.agents[0], CFG), null);
   const inside = buildView(s, 0, RULES.detection), [area] = inside.areas;
   assert.equal(area.template, AREA_CLUB);
   assert.deepEqual(area.tiles, [...buildAreaGrid(s.worldSeed, area.siteId, CFG, AREA_CLUB).tiles]);
   // Where the guards will walk is learned by watching them (D45).
-  assert.ok(!/rounds|"wp"/.test(JSON.stringify(inside)));
+  assert.ok(!/rounds|"wp"/i.test(JSON.stringify(inside)));
   assert.deepEqual(buildView(s, 5, RULES.detection).areas, []);
 });
 
@@ -212,6 +250,12 @@ test("the kitchen has its own floor, and the pass opens on it; the bar has its c
       for (let i = 0; i < pass.long; i++) assert.deepEqual([zone(pass.x + i, pass.y - 1), zone(pass.x + i, pass.y + 1)], ["back", "hall"], c.name);
       for (const b of plan.blocks) assert.ok((b.zone === "back") === ["range", "prep"].includes(b.kind), `${c.name}: ${b.kind} in ${b.zone}`);
     } else assert.ok(!plan.zones.includes("back"), c.name);
+    // What a shape is for stands in it (IN-6b): tills before the way out, tellers in the line, trains on the track, a rack in every row.
+    const blocksAt = (y0, y1) => plan.blocks.filter((b) => b.zone === "hall" && b.z > y0 && b.z < y1), nichesOf = (kind) => plan.niches.filter((n) => n.kind === kind);
+    if (c.place === "shop") { assert.ok(blocksAt(12, 14).filter((b) => b.kind === "tills").length >= 4, c.name); assert.ok(!blocksAt(0, 12).some((b) => b.kind === "tills"), c.name); }
+    if (c.place === "bank") assert.ok(blocksAt(7, 8).length >= 20 && blocksAt(7, 8).every((b) => b.kind === "teller"), c.name);
+    if (c.place === "metro") assert.ok(nichesOf("train").length === 4 && nichesOf("train").every((n) => n.long === 9 && (n.side === 0 ? n.y === 8 : n.side === 2 && n.y === 7)), c.name);
+    if (c.place === "serverhall") { assert.ok(new Set(nichesOf("racks").map((n) => `${n.y} ${n.x > W / 2}`)).size >= 5, c.name); assert.ok(blocksAt(12, 13).filter((b) => b.kind === "serverrow").length >= 8, c.name); }
     if (c.place === "club") {
       const bar = plan.niches.find((n) => n.kind === "bar" && n.y === 0 && plan.blocks.some((b) => b.kind === "counter" && b.x > n.x && b.x < n.x + n.long && b.z < 3.1)), [dance] = plan.opens;
       assert.equal(bar?.long, 5, c.name);

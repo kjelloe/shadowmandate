@@ -102,7 +102,7 @@ park or watch the objective, cover on both ways in, the AI gets home. Six new pl
 | **IN-3** | The other nine | Bank, archive, department store, clinic, studio, server hall, control room, depot, cold store | no | L | The same |
 | **IN-4** | Outside and words | Fronts, signs, names on the board and the banner | no | M | `ui`, `mobile`, Norwegian |
 | **IN-5** | Rooms behind panes | Safehouse, market, cover shop, cubby, tent; the houses themselves get relief (fifth audit) | no | M | The pane stays readable, one draw of a small scene |
-| **IN-6** | Plans of their own | Section 4; **office, club, restaurant built**, section 9; shop, bank, metro, server hall open | bump | L | S14; never tier 3 no worse beyond chance |
+| **IN-6** | Plans of their own | Section 4; **built**: office, club, restaurant (section 9), shop, bank, metro, server hall (section 10) | bump | L | S14; never tier 3 no worse beyond chance |
 | **IN-8** | Guests who react (D101, D104) | People of the engine in places that would be open: they notice an intruder, flee or raise the alarm. Ruled in D104: how many, by which hours, whether they hide anybody, how the AI treats them | bump | L | S14; no guest who does nothing |
 | **IN-7** | Sound | A bed for each kit: hum, dripping, a fridge, a bass through a wall | no | S | Nothing unseen is heard |
 
@@ -171,4 +171,10 @@ what was measured in S14 and S16. Which place a site is moved from the page to `
 
 **The floors:** the kitchen and the store are furnished to the walls; the office's hall has desks in two rows where it stood empty. The club is still plain beside its dance floor, and has to be: cover there would close the floor that makes it a club.
 
-**Open:** shop, bank, metro and server hall, the other four of section 4. Each needs a picture of 14 rows in `data/areas.json`, its name in `DRAWN` and `TEMPLATE_BY_PLACE` (`engine/areas.js`), an era and a reading.
+**A further place** needs a picture of 14 rows in `data/areas.json`, its name in `TEMPLATE_BY_PLACE` (`engine/areas.js`), an era and a reading.
+
+## 10. The other four (IN-6b, 2027-01-01, era `sm-era-22`; D105)
+
+Shop, bank, metro and server hall, each known by its shape alone; the table is in S17, the reading in S14. The same furniture as before, put where the shape wants it (`interior.js`): tills on the small islands before the way out (`few`), the
+tellers' grille along the whole counter (`row`), trains on the track between the platforms (`standing`), racks in every row. The server hall would have gone over the budget of triangles: its cabinets and racks have fewer and larger units now.
+**Left on the four old plans:** warehouse, department store, depot, cold store, archive, laboratory, clinic, studio, control room, power station.

@@ -2,8 +2,9 @@
 //   node debugging/dbg_area_gaps.mjs 12        # sites for each plan
 import { compoundOf, openings } from "./area_gaps_lib.mjs";
 const n = Number(process.argv[2] ?? 8), PLANS = {
-  warehouse: { place: "warehouse", type: 5, trait: 0 }, office: { place: "serverhall", type: 1, trait: 4 }, industrial: { place: "power", type: 3, trait: 0 }, transit: { place: "depot", type: 4, trait: 0 },
-  "open office": { place: "office", type: 1, trait: 0 }, club: { place: "club", type: 3, trait: 2 }, restaurant: { place: "restaurant", type: 1, trait: 1 } };
+  warehouse: { place: "warehouse", type: 5, trait: 0 }, office: { place: "clinic", type: 2, trait: 2 }, industrial: { place: "power", type: 3, trait: 0 }, transit: { place: "depot", type: 4, trait: 0 },
+  "open office": { place: "office", type: 1, trait: 0 }, club: { place: "club", type: 3, trait: 2 }, restaurant: { place: "restaurant", type: 1, trait: 1 },
+  shop: { place: "shop", type: 0, trait: 2 }, bank: { place: "bank", type: 1, trait: 3 }, metro: { place: "metro", type: 4, trait: 2 }, "server hall": { place: "serverhall", type: 3, trait: 4 } };
 const mid = (list) => [...list].sort((a, b) => a - b)[Math.trunc(list.length / 2)];
 let shut = 0;
 for (const [name, at] of Object.entries(PLANS)) {

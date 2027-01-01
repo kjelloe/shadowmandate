@@ -53,11 +53,11 @@ export function openings(c, { ticks = 6000, starts = 12, sight = CFG.guardSightR
   const blind = Array.from({ length: 60 }, (_, k) => { let run = 0, worst = 0; for (let n = 0; n < line.length * STEP; n++) { run = seen(line[Math.trunc(n / STEP)], 400 + k * 53 + n) ? run + 1 : 0; worst = Math.max(worst, run); } return worst; });
   const vantage = cells.filter((i) => Math.max(Math.abs(i % W - grid.objective.x), Math.abs(Math.trunc(i / W) - grid.objective.y)) <= 1);
   const watched = vantage.map((i) => walk.filter((_, t) => seen(i, t)).length / ticks);
-  const stood = area_moves(walk);
+  const stood = longestStand(walk);
   return { ways, blind: blind.filter((n) => n > RULES.detection.burnTicks).length / blind.length, watched, vantage, line, stood };
 }
 // The longest any guard stands on one cell, in ticks.
-function area_moves(walk) {
+function longestStand(walk) {
   let worst = 0;
   for (const g of walk[0].keys()) { let run = 0; for (let t = 1; t < walk.length; t++) { run = walk[t][g] === walk[t - 1][g] ? run + 1 : 0; worst = Math.max(worst, run); } }
   return worst;

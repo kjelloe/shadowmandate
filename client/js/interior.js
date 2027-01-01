@@ -22,7 +22,7 @@ export { PLACES, NEAR, placesOf as kitsOf };
 // `lies`: paint on the largest pieces of open floor, one after the other. `goal`: why the objective is where it is.
 // For the places with a plan of their own (IN-6): `back`, the largest room that is neither hall nor goal; `islandsIn`, `kindsIn`: islands and low things by kind of
 // room; `row`: what a straight island of five cells and more is, and `before`: what the wall opposite it has; `through`: the room behind the wall that the first large
-// thing opens.
+// thing opens. (IN-6b) `few`: what a hall's island of two cells is; `standing`: a large thing on walls two cells thick with the hall on both sides only.
 export const KITS = {
   club: {
     wall: "panels", floor: { hall: "wide", goal: "carpet", room: "carpet" }, wet: 0.5, lines: "trim", inlay: { hall: "chequer", border: true },
@@ -53,7 +53,7 @@ export const KITS = {
   },
   warehouse: {
     wall: "ribs", floor: { hall: "concrete", goal: "grid", room: "concrete" }, wet: 0.4, lines: "beam", inlay: { hall: "slabs", room: "slabs", border: true }, paint: true,
-    large: { kind: "highrack", long: [6, 5, 4, 3], n: 3 },
+    large: { kind: "highrack", long: [6, 5, 4, 3], n: 7 },
     islands: [["rack", "stack"], ["stack", "stack", "forklift"], ["rack", "stack"], ["stack", "drums", "forklift"]],
     walls: { hall: [{ kind: "dock", long: 4, outer: true, most: 3 }, { kind: "highrack", long: 3 }, { kind: "bench", long: 2, deep: 0.4 }], room: [{ kind: "highrack", long: 2, deep: 0.5 }, { kind: "bench", long: 1, deep: 0.4 }], goal: [{ kind: "bench", long: 2, deep: 0.4 }, { kind: "shelves", long: 2, deep: 0.4, load: ["carton", "drum", "steel", "beam"] }] },
     low: { share: 0.4, kinds: ["empties", "bay", "jack", "empties", "bay"] },
@@ -63,7 +63,7 @@ export const KITS = {
   shop: {
     wall: "panels", floor: { hall: "grid", goal: "concrete", room: "concrete" }, wet: 0.25, lines: "lineA", inlay: { hall: "chequer", border: true },
     large: { kind: "fridges", long: [5, 4, 3], n: 2 },
-    islands: [["gondola", "baskets"], ["chest", "gondola"], ["gondola", "produce", "tills"], ["chest", "produce"]],
+    islands: [["gondola", "baskets"], ["chest", "gondola"], ["gondola", "produce"], ["chest", "produce"]], few: ["tills", "baskets"], islandsIn: { room: [["chest", "baskets"], ["baskets", "baskets"]] },
     walls: { hall: [{ kind: "goodswall", long: 3 }, { kind: "shutters", long: 3, deep: 0.3, outer: true, most: 3 }, { kind: "checkout", long: 3, most: 2 }, { kind: "greens", long: 2 }], room: [{ kind: "goodswall", long: 2 }, { kind: "goodswall", long: 1 }], goal: [{ kind: "shelves", long: 2, deep: 0.4, load: ["carton", "carton", "crate", "goodsB"] }, { kind: "shelves", long: 1, deep: 0.4, load: ["carton", "crate"] }] },
     low: { share: 0.32, kinds: ["mat", "basketlow", "bucket", "flatboxes"] },
     goal: { kind: "stockroom", long: 3 }, goalRug: "bays", lies: [{ kind: "aisle", most: [9, 2] }, { kind: "aisle", most: [7, 2] }, { kind: "aisle", most: [6, 2] }],
@@ -80,7 +80,7 @@ export const KITS = {
   },
   metro: {
     wall: "brick", floor: { hall: "slabs", goal: "boards", room: "slabs" }, wet: 0.45, lines: "edge", inlay: { hall: "slabs", border: true },
-    large: { kind: "train", long: [10, 9, 8, 7, 6, 5, 4], n: 2, outer: true },
+    large: { kind: "train", long: [9], n: 4, standing: true },
     islands: [["benchrow", "column"], ["kiosk", "column"], ["benchrow", "tickets"], ["tickets", "column", "kiosk"]],
     walls: { hall: [{ kind: "gates", long: 3, most: 2 }, { kind: "steps", long: 3, most: 2 }, { kind: "posters", long: 2, deep: 0.16 }, { kind: "linemap", long: 2, deep: 0.16 }], room: [{ kind: "posters", long: 2, deep: 0.16 }, { kind: "posters", long: 1, deep: 0.16 }], goal: [{ kind: "linemap", long: 2, deep: 0.16 }, { kind: "shelves", long: 1, deep: 0.4, load: ["paper", "steel", "cloth"] }] },
     low: { share: 0.3, kinds: ["blindway", "luggage", "papers", "blindway"] },
@@ -99,7 +99,7 @@ export const KITS = {
   bank: {
     wall: "panels", floor: { hall: "slabs", goal: "slabs", room: "carpet" }, wet: 0.45, lines: "trim", inlay: { hall: "chequer", goal: "slabs", border: true },
     large: { kind: "grille", long: [5, 4, 3], n: 2 },
-    islands: [["writing", "urn"], ["posts", "posts"], ["teller", "urn"], ["marblebench", "posts"]],
+    row: ["teller", "teller"], islands: [["writing", "urn"], ["posts", "posts"], ["marblebench", "posts"]], islandsIn: { room: [["marblebench", "urn"], ["writing", "urn"]] },
     walls: { hall: [{ kind: "deposit", long: 3 }, { kind: "pillars", long: 3 }, { kind: "deposit", long: 2 }], room: [{ kind: "deposit", long: 2 }, { kind: "pillars", long: 1 }, { kind: "deposit", long: 1 }], goal: [{ kind: "deposit", long: 2 }, { kind: "deposit", long: 1 }] },
     low: { share: 0.3, kinds: ["brassrose", "runner", "sacks", "brassrose"] },
     goal: { kind: "vault", long: 3 }, goalRug: "rosette", lies: [{ kind: "rosette", most: [7, 4] }, { kind: "rosette", most: [5, 3] }, { kind: "rosette", most: [4, 3] }],
@@ -143,7 +143,7 @@ export const KITS = {
   },
   serverhall: {
     wall: "panels", floor: { hall: "grid", goal: "grid", room: "grid" }, wet: 0.2, lines: "edgeLight", inlay: { hall: "slabs", room: "slabs", goal: "slabs" },
-    large: { kind: "racks", long: [6, 5, 4, 3], n: 3 },
+    large: { kind: "racks", long: [6, 5, 4, 3], n: 7 }, row: ["serverrow", "serverrow"],
     islands: [["serverrow", "serverrow"], ["serverrow", "battery", "crashcart"], ["coolers", "coolers"], ["serverrow", "cabledrum", "cabledrum"]],
     walls: { hall: [{ kind: "fanwall", long: 2 }, { kind: "racks", long: 3 }, { kind: "patchwall", long: 2 }], room: [{ kind: "racks", long: 2 }, { kind: "patchwall", long: 1 }], goal: [{ kind: "patchwall", long: 2 }, { kind: "fanwall", long: 1 }] },
     low: { share: 0.32, kinds: ["opentile", "venttile", "patchcords", "venttile"] },
@@ -221,7 +221,7 @@ export function interiorPlan({ tiles, width: w, height: h, siteId, id = 0, objec
   // Straight islands of five cells and more: a counter, if the place has one.
   const rowOf = Array.from({ length: kit.row ? groups : 0 }, (_, g) => { const on = [...group.keys()].filter((i) => group[i] === g), xs = on.map((i) => i % w), ys = on.map((i) => Math.floor(i / w)), wide = Math.max(...xs) - Math.min(...xs) + 1, high = Math.max(...ys) - Math.min(...ys) + 1; return on.length >= 5 && Math.min(wide, high) === 1 && { x: Math.min(...xs), y: Math.min(...ys), long: on.length, alongX: high === 1 }; });
   for (const b of blocks) {
-    const sets = kit.islandsIn?.[b.zone] ?? kit.islands, set = rowOf[b.group] ? kit.row : sets[(b.group + shift) % sets.length], alone = set[2] && b.size === "row" && !met.has(b.group);
+    const sets = kit.islandsIn?.[b.zone] ?? kit.islands, set = rowOf[b.group] ? kit.row : kit.few && cells[b.group] === 2 && b.zone === "hall" ? kit.few : sets[(b.group + shift) % sets.length], alone = set[2] && b.size === "row" && !met.has(b.group);
     if (alone) met.add(b.group);
     b.kind = alone ? set[2] : b.size === "one" && !(cells[b.group] === 1 && (b.x % 1 < 0.5) === (b.z % 1 < 0.5)) ? set[1] ?? set[0] : set[0];
   }
@@ -242,7 +242,7 @@ export function interiorPlan({ tiles, width: w, height: h, siteId, id = 0, objec
   const give = (run, a, item) => {
     const cells = Array.from({ length: item.long }, (_, i) => (run.alongX ? [a + i, run.b] : [run.b, a + i]));
     // Some look out of the house, and some there are only so many of.
-    if (a < run.from || a + item.long > run.from + run.long || cells.some(([x, y]) => taken.has(`${x},${y}`)) || (item.outer && !outer(run)) || niches.filter((n) => n.kind === item.kind).length >= (item.most ?? 99)) return false;
+    if (a < run.from || a + item.long > run.from + run.long || cells.some(([x, y]) => taken.has(`${x},${y}`)) || (item.outer && !outer(run)) || (item.standing && (outer(run) || run.room !== hall || cells.some(([x, y]) => zones[(y - 2 * SIDES[run.side][1]) * w + x - 2 * SIDES[run.side][0]] !== "hall"))) || niches.filter((n) => n.kind === item.kind).length >= (item.most ?? 99)) return false;
     cells.forEach(([x, y]) => taken.add(`${x},${y}`));
     niches.push({ ...item, side: run.side, zone: run.zone, x: cells[0][0], y: cells[0][1], deep: Math.min(item.deep ?? NICHE, ...cells.map(([x, y]) => depth(x, y, SIDES[run.side]))), v: v(0xf201 + run.side, a, run.b) });
     return true;
