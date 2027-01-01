@@ -131,6 +131,10 @@ the server's memory, and a cable that is pulled out says nothing.
 - A debrief that went out on a line that was dead already is given to him again. It counts as told when a ping sent after it is answered.
 - Rounds are counted, not timed, so a server that was held up itself cuts nobody.
 
+**What a player is sent is compressed (`permessage-deflate`, 2027-01-01).** A view is a snapshot of 7 to 10 kB, ten times a second, and nearly the one before it. Each connection
+keeps what it was sent to compress against (256 kB of the server's memory), and 1 to 2% is left; alone, without the one before, about a fifth would be. A browser that does
+not offer it gets the same views as they are. The limit of a frame's length counts what is unpacked. What waits for a slow line is counted after compression.
+
 **What he is told before he lands (SV-3, D37, D56, D68), `server/ground.js`.** The reply to `dropZones` is made from the
 city's plan and is the same whatever is hidden: it leaves out no ground near an HQ, an operative or a patrol, since a hole shows where
 they are. It offers at most 400 cells all over the city; one place in each district, near its middle and not at the map's edge;

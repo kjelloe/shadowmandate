@@ -1242,7 +1242,7 @@ people.** Beside that the insides become places (`13`), which waits for nobody. 
 
 **In `dev_night`:** era 20, the seventeen insides, the fronts, the shop windows, `ws` 8.23.4, the rooms behind the menus (IN-5 whole), and **CV-1 and CV-4**
 (colours, heights, lamps, name and glyph by city; water that looks like water), **CV-2** (house types by city), the menu at the
-right on phones held sideways and the ship's panel always in reach; all approved by the owner and pinned. **CV-3** (fronts) and **CV-3b** (roofs) since 2027-01-01. Suite 1922, four gates green.
+right on phones held sideways and the ship's panel always in reach; all approved by the owner and pinned. **CV-3** (fronts) and **CV-3b** (roofs) since 2027-01-01. Suite 1925, four gates green.
 
 | # | What | State | Waits for |
 |---|---|---|---|

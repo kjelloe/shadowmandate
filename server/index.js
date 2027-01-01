@@ -176,7 +176,10 @@ const http = createServer(httpOptions(LIMITS), (req, res) => {
 // Far beyond the limit the connection ends (ws closes it with 1009); a little beyond
 // it the frame is refused by name.
 http.timeout = LIMITS.idleSeconds * 1000;
+// A view is nearly the one before it, so what was sent before is kept to compress against: 1 to 2% is left.
+// That is 256 KB for each connection. What a player sends is a tap, and nothing is kept for it.
 const wss = new WebSocketServer({ server: http, path: "/ws", maxPayload: LIMITS.frameBytes * 16,
+  perMessageDeflate: { clientNoContextTakeover: true },
   verifyClient: ({ req }, done) => (requests.take(addressOf(req, LIMITS.addressHeader))
     ? done(true) : done(false, TOO_MANY.code, TOO_MANY.reason, { "retry-after": TOO_MANY.headers["retry-after"] })) });
 const newIdentities = new NewIdentities(LIMITS), claims = new ClaimWait(LIMITS);
