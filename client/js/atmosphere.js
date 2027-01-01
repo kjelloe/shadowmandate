@@ -64,7 +64,7 @@ const finish = (geometry, material) => {
 export function createAtmosphere(look, noise, { still = false } = {}) {
   const uniforms = {
     airTime: { value: 0 }, airRain: { value: 0 }, airWind: { value: new THREE.Vector2(look.wind[0], look.wind[1]) },
-    airAt: { value: new THREE.Vector3() }, airSpan: { value: 4 }, airPixel: { value: 0.003 }, airLight: { value: new THREE.Color() },
+    airAt: { value: new THREE.Vector3() }, airSpan: { value: 4 }, airPixel: { value: 0.003 }, airLight: { value: new THREE.Color() }, airNight: { value: 0 },
   };
   const group = new THREE.Group(), R = look.rain;
   const base = { uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide };
@@ -152,21 +152,21 @@ export function createAtmosphere(look, noise, { still = false } = {}) {
   return {
     group, uniforms, rain, splash, litter,
     // Steam from the vents of the street and smoke from the works' stacks:
-    // [{ x, y, z, phase, stack }]. `patch` opens them round the operative.
+    // [{ x, y, z, phase, stack }], `stack` 0 a vent, 1 a stack, between them a flue; `lit`: how much of the warm light below it catches by night. `patch` opens them round the operative.
     setPlumes(list, patch) {
       if (plumes) { plumes.removeFromParent(); plumes.geometry.dispose(); plumes.material.dispose(); plumes = null; }
       if (!list.length) return null;
       const PUFFS = 6, at = [], more = [];
-      for (const p of list) for (let k = 0; k < PUFFS; k++) { at.push(p.x, p.y, p.z, p.phase); more.push(k / PUFFS, p.stack ? 1 : 0); }
+      for (const p of list) for (let k = 0; k < PUFFS; k++) { at.push(p.x, p.y, p.z, p.phase); more.push(k / PUFFS, p.stack, p.lit ?? 0); }
       const g = card(SQUARE);
       g.setAttribute("plumeAt", new THREE.InstancedBufferAttribute(new Float32Array(at), 4));
-      g.setAttribute("plumeKind", new THREE.InstancedBufferAttribute(new Float32Array(more), 2));
+      g.setAttribute("plumeKind", new THREE.InstancedBufferAttribute(new Float32Array(more), 3));
       g.instanceCount = at.length / 4;
-      const S = look.steam, mat = new THREE.ShaderMaterial({ ...base, uniforms: { ...uniforms, plumeNoise: { value: noise }, toneA: { value: new THREE.Color(S.steam) }, toneB: { value: new THREE.Color(S.smoke) }, share: { value: new THREE.Vector2(S.steamOpacity, S.smokeOpacity) } },
+      const S = look.steam, mat = new THREE.ShaderMaterial({ ...base, uniforms: { ...uniforms, plumeNoise: { value: noise }, toneA: { value: new THREE.Color(S.steam) }, toneB: { value: new THREE.Color(S.smoke) }, toneLit: { value: new THREE.Color(look.lamps.warm.glow) }, share: { value: new THREE.Vector2(S.steamOpacity, S.smokeOpacity) } },
         vertexShader: `
           #include <common>
-          attribute vec4 plumeAt; attribute vec2 plumeKind; uniform float airTime; uniform vec2 airWind;
-          varying vec2 vAt; varying float vShare, vStack, vSeed;
+          attribute vec4 plumeAt; attribute vec3 plumeKind; uniform float airTime, airNight; uniform vec2 airWind;
+          varying vec2 vAt; varying float vShare, vStack, vSeed, vLit;
           void main() {
             float stack = plumeKind.y;
             // A vent breathes: two seconds out, six at rest (specs/10, 3.8). A stack never rests.
@@ -177,6 +177,7 @@ export function createAtmosphere(look, noise, { still = false } = {}) {
             vec3 transformed = plumeAt.xyz + vec3(airWind.x, 0.0, airWind.y) * life * life * mix(0.5, 1.6, stack) + vec3(0.0, up, 0.0);
             transformed.x += 0.03 * sin(plumeKind.x * 40.0 + airTime);
             vAt = position.xy; vStack = stack; vSeed = plumeKind.x + plumeAt.w;
+            vLit = plumeKind.z * airNight * (1.0 - life) * (1.0 - life);
             vShare = out_ * smoothstep(0.0, 0.15, life) * (1.0 - life) * (1.0 - life * 0.3);
             vec3 normal = vec3(0.0, 1.0, 0.0);
             #include <project_vertex>
@@ -187,12 +188,12 @@ export function createAtmosphere(look, noise, { still = false } = {}) {
           }`,
         fragmentShader: `
           #include <common>
-          uniform vec3 toneA, toneB, airLight; uniform vec2 share; uniform sampler2D plumeNoise; uniform float airTime;
-          varying vec2 vAt; varying float vShare, vStack, vSeed;
+          uniform vec3 toneA, toneB, toneLit, airLight; uniform vec2 share; uniform sampler2D plumeNoise; uniform float airTime;
+          varying vec2 vAt; varying float vShare, vStack, vSeed, vLit;
           void main() {
             float d = length(vAt), n = texture2D(plumeNoise, vAt * 0.13 + vec2(vSeed, airTime * 0.012)).r;
             float body = smoothstep(1.0, 0.15, d + (n - 0.5) * 0.9);
-            vec4 diffuseColor = vec4(mix(toneA, toneB, vStack) * airLight * (0.8 + 0.4 * n), body * vShare * mix(share.x, share.y, vStack));
+            vec4 diffuseColor = vec4(mix(toneA, toneB, vStack) * airLight * (0.8 + 0.4 * n) + toneLit * vLit, body * vShare * mix(share.x, share.y, vStack));
             #include <clipping_planes_fragment>
             gl_FragColor = diffuseColor;
             #include <colorspace_fragment>
@@ -204,10 +205,10 @@ export function createAtmosphere(look, noise, { still = false } = {}) {
       return plumes;
     },
     get plumes() { return plumes; },
-    frame({ time, rain: now, focus, span, pixel, light }) {
+    frame({ time, rain: now, focus, span, pixel, light, dark = 1 }) {
       uniforms.airTime.value = still ? 0 : time; uniforms.airRain.value = now;
       uniforms.airAt.value.set(focus.x, 0, focus.z); uniforms.airSpan.value = span; uniforms.airPixel.value = pixel;
-      uniforms.airLight.value.copy(light);
+      uniforms.airLight.value.copy(light); uniforms.airNight.value = dark;
       rain.visible = splash.visible = now > 0.01 && showRain && !still;
       litter.visible = showLitter && now < 0.95;
     },

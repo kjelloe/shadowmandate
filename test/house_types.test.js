@@ -301,12 +301,12 @@ test("a shaped roof is closed: what looks along the house at each end is the who
   }
 });
 
-test("nothing stands on a shaped roof, and nothing on a hall touches its frames", () => {
+test("nothing stands on a shaped roof but what is planned for it (roof_slopes.test.js), and nothing on a hall touches its frames", () => {
   let checked = 0;
   for (const c of CITIES) {
     const plan = dressed(c), capped = new Set(base(c).filter((b) => b.cap).map((b) => b.y * c.size + b.x)), cellOf = (t) => Math.floor(t.z) * c.size + Math.floor(t.x);
     const things = plan.roof.filter((t) => t.kind !== "rim").map((t) => [t, boxOfThing(t, SPANS[t.kind])]).concat(plan.rails.filter((t) => t.kind === "roof").map((t) => [t, boxOfRail(t)]), plan.signs.map((s) => [s, boxOfSign(s)]).filter(([, box]) => box));
-    for (const [t] of things) assert.ok(!capped.has(cellOf(t)), `a ${t.kind} on a shaped roof`);
+    for (const [t] of things) assert.ok(t.cap || !capped.has(cellOf(t)), `a ${t.kind} on a shaped roof`);
     for (const d of c.decor) if (["mast", "tank", "garden"].includes(d.kind)) assert.ok(!capped.has(d.y * c.size + d.x));
     assert.ok(!c.instances.some((b) => b.sub && capped.has(b.y * c.size + b.x)));
     for (const b of base(c)) if (b.cap) roofRelief(b, plan.roofs, { size: c.size, pads: new Map() }, c.cfg.relief, () => assert.fail("a flat roof's relief under a shaped one"));

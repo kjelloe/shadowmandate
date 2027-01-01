@@ -10,6 +10,7 @@ import { hidesStreet, PITCH } from "./signage.js";
 import { massBefore } from "./cutaway.js";
 import { kitsOf } from "./interior.js";
 import { FACES, hungOn } from "./relief.js";
+import { lineOf, highAt } from "./houses.js";
 
 const WATER = 10;
 // Half the ground each takes, and how high it stands.
@@ -46,6 +47,73 @@ export function landmarkPlan({ seed, size, tile, base, roofs, index, free }, cfg
     if (mine.length < cfg.blockLeast) continue;
     const kind = h(0x8a04, b.x, b.y) < 0.5 ? "bigdish" : "bigdome";
     if (!place(mine, kind)) place(mine, kind === "bigdish" ? "bigdome" : "bigdish");
+  }
+  return out;
+}
+
+// ── On shaped roofs ────────────────────────────────────────────────────────
+
+// How high each stands over its roof there, one that lies as much more as its slope climbs (dressing.js has its ground, SPANS).
+export const ON_SLOPE = { panes: 0.02, bend: 0.115, trunk: 0.12, vent: 0.11, bigvent: 0.12, boiler: 0.17, fans: 0.07, flue: 0.27 };
+// These lie along the slope; the others stand upright on a plinth.
+const LYING = new Set(["panes", "bend", "trunk"]);
+const STEAM_UP = 0.3, EVEN = 0.012;
+// What stands and lies on the roofs of rows, long houses and halls: { things, glazing, patches }. A thing stands on the roof that is under it: `y` is
+// the highest place of its ground, `plinth` fills up what the slope leaves open; what lies has the slope itself, `lean`. `turn`: its front looks down the slope.
+// `glazing`: lit panes on the steep side of saw-teeth and roof lights; `patches`: places mended with another sheet, for housetops.js.
+// `room`: roofroom.js. `spans`: dressing.js's SPANS. `cfg`: tokens.dressing.slopes.
+export function slopePlan({ seed, tile, base, index, room, boxOf, spans, size }, cfg) {
+  const out = { things: [], glazing: [], patches: [] }, houses = new Map(), h = (salt, a, b = 0) => hash2(seed ^ salt, a, b);
+  for (const b of base.values()) if (b.cap && cfg.things[b.style]) houses.set(b.cap, b);
+  for (const [cap, first] of houses) {
+    const X = cap.axis === "x", [lo, hi, a, b] = X ? [cap.z0, cap.z1, cap.x0, cap.x1] : [cap.x0, cap.x1, cap.z0, cap.z1], wide = hi - lo, hip = cap.hip ? Math.min(wide / 2, (b - a) / 2 - 0.02) : 0;
+    const place = (l, s) => (X ? { x: l, z: lo + s * wide } : { x: lo + s * wide, z: l }), high = (s) => cap.y + cap.rise * highAt(cap, s), cellAt = ({ x, z }) => base.get(Math.floor(z) * size + Math.floor(x)) ?? first;
+    for (const { along, s, wide: w = 0.07 } of cap.chimneys ?? []) { const { x, z } = place(a + along * (b - a), s); room.take({ kind: "chimney", x0: x - w / 2, x1: x + w / 2, z0: z - w / 2, z1: z + w / 2 }); }
+    const line = lineOf(cap), sides = [];
+    for (let i = 0; i + 1 < line.length; i++) {
+      const [[s0, t0], [s1, t1]] = [line[i], line[i + 1]], run = (s1 - s0) * wide, up = (t1 - t0) * cap.rise, lean = Math.atan2(Math.abs(up), run), down = up > 0 ? -1 : 1, turn = X ? (down > 0 ? 0 : Math.PI) : (down * Math.PI) / 2;
+      sides.push({ s0, s1, run, lean, turn, steep: Math.abs(up) > run * 1.05 && Math.abs(up) > 0.05, up, middle: cap.y + (cap.rise * (t0 + t1)) / 2, i });
+    }
+    // A vault is many narrow strips: each half of it is one side.
+    const half = (s0, s1, i) => ({ s0, s1, i, up: i ? -1 : 1, run: (s1 - s0) * wide, turn: X ? (i ? 0 : Math.PI) : (i ? 1 : -1) * Math.PI / 2 });
+    const flat = cap.shape === "vault" ? [half(0.06, 0.5, 0), half(0.5, 0.94, 1)] : sides.filter((g) => !g.steep && g.run >= 0.14), from = a + hip + cfg.air, to = b - hip - cfg.air;
+    // The glass of saw-teeth and roof lights: behind some of it somebody works.
+    for (const g of sides) if (g.steep) for (let l = Math.floor(a); l < b; l++) {
+      const v = h(0xd101 + g.i, l * 64 + first.x, first.y), l0 = Math.max(l + 0.07, a + hip + 0.05), l1 = Math.min(l + 0.93, b - hip - 0.05);
+      if (l1 - l0 < 0.3 || v >= cfg.glazing) continue;
+      const s = (g.s0 + g.s1) / 2, at = place((l0 + l1) / 2, s);
+      out.glazing.push({ ...at, y: g.middle, wide: l1 - l0, deep: Math.hypot(g.run, g.up) * 0.7, lean: g.lean, turn: g.turn, v: v / cfg.glazing, b: cellAt(at) });
+    }
+    for (const g of flat) for (let l = from, k = 0; l < to; k++) {
+      const key = (salt) => h(salt + g.i * 16, Math.round(first.x * 97 + k * 7), first.y), length = 0.22 + 0.34 * key(0xd202), w = Math.min(g.run - 0.04, 0.1 + 0.24 * key(0xd203));
+      if (key(0xd201) < cfg.patches && l + length < to) {
+        const s = g.s0 + (0.02 + (g.run - 0.04 - w) * key(0xd204)) / wide;
+        out.patches.push({ cap, b: cellAt(place(l + length / 2, s)), l0: l, l1: l + length, s0: s, s1: s + w / wide, shade: key(0xd205) < 0.5 ? cfg.shades[0] : cfg.shades[1] });
+      }
+      l += 0.6;
+    }
+    // Things, place by place along the house; where the one drawn has no room, glass or a few small pipes may have it.
+    const table = Object.entries(cfg.things[first.style]), ridgeOf = (g) => (g.up > 0 ? 1 : 0);
+    const settle = (kind, g, l, key) => {
+      const [hx, hz] = spans[kind], lying = LYING.has(kind), want = key(0xd303), least = g.s0 * wide + hz + 0.02 + (g.s0 === 0 ? 0.05 : 0), most = g.s1 * wide - hz - 0.02 - (g.s1 === 1 ? 0.05 : 0), mid = Math.max(from + hx, Math.min(to - hx, l + (key(0xd304) - 0.5) * 0.2));
+      if (least > most || mid - hx < from - 1e-6 || mid + hx > to + 1e-6) return null;
+      for (const share of [want, 0.5, 1 - want, (want + ridgeOf(g)) / 2, ridgeOf(g)]) {
+        const c = least + (most - least) * share, at = place(mid, c / wide), ground = [-hz, 0, hz].map((d) => high((c + d) / wide)), foot = Math.min(...ground), lean = Math.atan2(Math.abs(ground[2] - ground[0]), 2 * hz), top = lying ? ground[1] : Math.max(...ground) + 0.003, up = ON_SLOPE[kind] + (lying ? hz * Math.tan(lean) : 0);
+        // What lies wants an even place: no bend under it.
+        if (lying && Math.abs(2 * ground[1] - ground[0] - ground[2]) > 2 * EVEN) continue;
+        const t = { kind, style: first.style, ...at, y: top, turn: g.turn, v: key(0xd302), lean, b: cellAt(at), cap, ...(!lying && { plinth: [2 * hx + 0.02, top - foot + 0.002, 2 * hz + 0.02] }) };
+        if (room.free(boxOf(t)) && !hidesStreet(index, tile, { ...at, ax: X ? 1 : 0, az: X ? 0 : 1, half: hx, low: foot, high: top + up + (kind === "flue" ? STEAM_UP : 0) })) return t;
+      }
+      return null;
+    };
+    const left = [], put = (t) => { if (t) { room.take(boxOf(t)); out.things.push(t); } return t; };
+    for (let l = from + 0.25, k = 0; l < to; l += cfg.step, k++) for (const g of flat) {
+      const key = (salt) => h(salt + g.i * 16, first.x * 97 + k * 7, first.y);
+      let sum = 0;
+      const roll = key(0xd301), kind = table.find(([, share]) => roll < (sum += share))?.[0];
+      if (kind && !put(settle(kind, g, l, key))) left.push([key(0xd305) < 0.4 ? "panes" : "vent", g, l, key]);
+    }
+    for (const one of left) put(settle(...one));
   }
   return out;
 }

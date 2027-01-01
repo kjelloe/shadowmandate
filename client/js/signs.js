@@ -202,6 +202,11 @@ export function createSignPile(look) {
     letterLaid: (x, y, z, size, key, hex, more) => flat(x, y, z, 1, 0, size * LETTER_WIDE, size, letterUv(key), hex, more),
     // A small plain plate lying on the ground.
     plate: (x, y, z, ax, az, long, wide, hex, more) => flat(x, y, z, ax, az, long, wide, tileUv(SOLID), hex, more),
+    // A plain pane that leans back: `lean` 0 lies on its back, a quarter turn stands. Its foot is toward (nx, nz).
+    slant: (x, y, z, nx, nz, wide, deep, lean, hex, { k = 1, mode = "steady", phase = 0 } = {}) => {
+      const [dx, dy, dz] = [(nx * Math.cos(lean) * deep) / 2, (-Math.sin(lean) * deep) / 2, (nz * Math.cos(lean) * deep) / 2], ax = (nz * wide) / 2, az = (-nx * wide) / 2;
+      face([[x - ax + dx, y + dy, z - az + dz], [x + ax + dx, y + dy, z + az + dz], [x + ax - dx, y - dy, z + az - dz], [x - ax - dx, y - dy, z - az - dz]], tileUv(SOLID), hex, k, MODES[mode], phase);
+    },
     solid: (x, y, z, nx, nz, wide, high, hex, more) => panel(x, y, z, nx, nz, wide, high, tileUv(SOLID), hex, more),
     screen: (x, y, z, nx, nz, wide, high, hex, phase) => panel(x, y, z, nx, nz, wide, high, [0.5 / ATLAS, 6 / ROWS + 0.5 / HIGH, 0.25 - 0.5 / ATLAS, 7 / ROWS - 0.5 / HIGH], hex, { phase, frames: SCREENS }),
     build(uniforms, patch) {

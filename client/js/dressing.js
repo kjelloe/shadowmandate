@@ -22,7 +22,7 @@ import { yardPlan, YARD_SPANS } from "./yards.js";
 import { createRoom, boxOfThing, boxOfRail, boxOfSign, boxOfDecor } from "./roofroom.js";
 import { postPlan, frameGround } from "./houses.js";
 import { depthPlan, outAt, archRise } from "./fronts.js";
-import { landmarkPlan, displayPlan, hoodPlan, railPlan, frontPlan } from "./landmarks.js";
+import { landmarkPlan, slopePlan, displayPlan, hoodPlan, railPlan, frontPlan } from "./landmarks.js";
 
 const FACES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const STREET = 1, TRANSIT = 6, BLOCK = 4;
@@ -61,7 +61,7 @@ const draw = (table, h) => {
 };
 // Half the ground each of them takes on a roof, along its front and from front to back; the tall ones want it flat.
 export const SPANS = { ac: [0.165, 0.055], duct: [0.255, 0.18], vent: [0.082, 0.072], hatch: [0.045, 0.045], bigvent: [0.075, 0.075], stair: [0.09, 0.075], dish: [0.155, 0.07], tower: [0.1, 0.1], laundry: [0.155, 0.02],
-  skylight: [0.219, 0.125], crate: [0.145, 0.065], solar: [0.15, 0.14], dome: [0.13, 0.13], flag: [0.125, 0.01], run: [0.5, 0.05], boiler: [0.12, 0.06], fans: [0.15, 0.055], tanks: [0.17, 0.17], bigdish: [0.2, 0.2], bigdome: [0.21, 0.21], lantern: [0.13, 0.13] };
+  skylight: [0.219, 0.125], crate: [0.145, 0.065], solar: [0.15, 0.14], dome: [0.13, 0.13], flag: [0.125, 0.01], run: [0.5, 0.05], boiler: [0.12, 0.06], fans: [0.15, 0.055], tanks: [0.17, 0.17], bigdish: [0.2, 0.2], bigdome: [0.21, 0.21], lantern: [0.13, 0.13], panes: [0.2, 0.105], trunk: [0.62, 0.065], bend: [0.27, 0.17], flue: [0.05, 0.05] };
 const TALL = new Set(["tower", "flag"]);
 // Where a run of pipes may lie across two cells of one house, clear of their bands: [least, most].
 const laneOf = (cells, alongZ, roofs) => [Math.max(...cells.map((c) => (alongZ ? c.x0 : c.z0) + (roofs?.at(c).inset[alongZ ? 1 : 3] ?? 0))) + 0.045, Math.min(...cells.map((c) => (alongZ ? c.x1 : c.z1) - (roofs?.at(c).inset[alongZ ? 0 : 2] ?? 0))) - 0.045];
@@ -77,7 +77,7 @@ export function dressingPlan({ tiles, size, seed, districts, blocks, roads, site
   const tile = (x, y) => (x < 0 || y < 0 || x >= size || y >= size ? -1 : tiles[y * size + x]);
   const road = (x, y) => tile(x, y) === STREET || tile(x, y) === TRANSIT;
   const h = (salt, x, y) => hash2(seed ^ salt, x, y);
-  const out = { studs: [], air: [], roof: [], front: [], kerb: [], wall: [], road: [], parked: [], over: [], signs: [], vents: [], lamps: [], displays: [], hoods: [], rails: [], yard: [], fronts: [], posts: [], outs: [], feet: [], glass: [], light: [] };
+  const out = { studs: [], air: [], roof: [], front: [], kerb: [], wall: [], road: [], parked: [], over: [], signs: [], vents: [], lamps: [], displays: [], hoods: [], rails: [], yard: [], fronts: [], posts: [], glazing: [], patches: [], outs: [], feet: [], glass: [], light: [] };
 
   const base = new Map(), onTop = new Set(), index = massIndex(blocks.instances, size);
   for (const b of blocks.instances) if (b.sub) onTop.add(b.y * size + b.x); else base.set(b.y * size + b.x, b);
@@ -291,6 +291,11 @@ export function dressingPlan({ tiles, size, seed, districts, blocks, roads, site
       if (least <= most && room.free(box, line)) { out.roof.push(pipe); room.take(box); }
     }
   }
+  // Shaped roofs have a plan of their own.
+  if (roofs && cfg.slopes) {
+    const { things, glazing, patches } = slopePlan({ seed, size, tile, base, index, room, boxOf: (t) => boxOfThing(t, SPANS[t.kind]), spans: SPANS }, cfg.slopes);
+    out.roof.push(...things); out.glazing = glazing; out.patches = patches;
+  }
   for (const b of open) {
     const kind = first(b);
     if (!kind) continue;
@@ -302,11 +307,25 @@ export function dressingPlan({ tiles, size, seed, districts, blocks, roads, site
     const second = busy.has(b.y * size + b.x) ? null : draw(cfg.more[b.style], h(0x42f5, b.x, b.y));
     if (second) onTo(b, { kind: second, style: b.style, y: b.h, turn: Math.floor(h(0x42f6, b.x, b.y) * 2) * Math.PI / 2, v: h(0x42f7, b.x, b.y), x: (b.x0 + b.x1) / 2 + (h(0x42f8, b.x, b.y) < 0.5 ? -0.24 : 0.24), z: (b.z0 + b.z1) / 2 + (h(0x42f9, b.x, b.y) < 0.5 ? -0.2 : 0.2) });
   }
+  // Works, port and research: what is still bare gets something after all.
+  if (roofs && cfg.slopes) {
+    const dressedCells = new Set(out.roof.filter((t) => t.kind !== "rim").map((t) => Math.floor(t.z) * size + Math.floor(t.x)));
+    for (const b of open) {
+      const at = b.y * size + b.x, table = cfg.slopes.things[b.style];
+      if (!table || busy.has(at) || dressedCells.has(at)) continue;
+      for (let i = 0; i < 2; i++) {
+        const kind = draw(table, h(0xd401 + i, b.x, b.y));
+        if (kind) onTo(b, { kind, style: b.style, y: b.h, lean: 0, turn: Math.floor(h(0xd403 + i, b.x, b.y) * 4) * Math.PI / 2, v: h(0xd405 + i, b.x, b.y), x: b.x0 + (b.x1 - b.x0) * (0.25 + 0.5 * h(0xd407 + i, b.x, b.y)), z: b.z0 + (b.z1 - b.z0) * (0.25 + 0.5 * h(0xd409 + i, b.x, b.y)) });
+      }
+    }
+  }
   // Something small in one corner of every third roof.
   for (const b of open) if (h(0x41f1, b.x, b.y) < 0.36) {
     const [cx, cz] = [h(0x41f2, b.x, b.y) < 0.5 ? b.x0 + 0.13 : b.x1 - 0.13, h(0x41f3, b.x, b.y) < 0.5 ? b.z0 + 0.13 : b.z1 - 0.13];
     onTo(b, { kind: h(0x41f4, b.x, b.y) < 0.5 ? "hatch" : "vent", style: b.style, y: b.h, turn: 0, v: h(0x41f5, b.x, b.y), x: cx, z: cz });
   }
+
+  for (const t of out.roof) if (t.kind === "panes") t.lit = t.v < cfg.slopes.lit;
 
   const facade = { storey: cfg.storey, door: cfg.door };
   if (roofs && cfg.hoods) out.hoods = hoodPlan({ seed, base, road, plan: out, decor: blocks.decor, facade }, cfg.hoods);
@@ -382,6 +401,11 @@ export const PARKED_AT = 0.262;
 // Nobody ever sees the underside of a box, so it has none.
 const openBox = () => { const g = new THREE.BoxGeometry(1, 1, 1); g.setIndex(Array.from(g.index.array).filter((_, i) => i < 18 || i >= 24)); return g; };
 const BOX = openBox(), CYL = new THREE.CylinderGeometry(1, 1, 1, 8), CONE = new THREE.ConeGeometry(1, 1, 8);
+// Nor the foot of whatever stands upright; one that lies or leans has both its ends.
+const footless = (whole) => { const g = whole.clone(), { normal } = g.attributes, corners = Array.from(g.index.array), kept = []; for (let i = 0; i < corners.length; i += 3) if (normal.getY(corners[i]) > -0.99) kept.push(...corners.slice(i, i + 3)); g.setIndex(kept); return g; };
+const THIN = new THREE.CylinderGeometry(1, 1, 1, 5), CYL_UP = footless(CYL), THIN_UP = footless(THIN), CONE_UP = footless(CONE), THIN_CONE = footless(new THREE.ConeGeometry(1, 1, 5));
+// A pipe or post as thin as this has five sides: nearer than a player comes nobody can count them.
+const SLIM = 0.0225;
 const BALL = new THREE.IcosahedronGeometry(1, 1), DOME = new THREE.SphereGeometry(1, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2);
 
 function createKit() {
@@ -396,8 +420,8 @@ function createKit() {
   return {
     piles,
     at(x, y, z, ry = 0, s = 1) { frame.compose(pos.set(x, y, z), quat.setFromEuler(turn.set(0, ry, 0)), scl.set(s, s, s)); },
-    box: add(BOX), cyl: (x, y, z, r, h, hex, more) => add(CYL)(x, y, z, r, h, r, hex, more),
-    cone: (x, y, z, r, h, hex, more) => add(CONE)(x, y, z, r, h, r, hex, more),
+    box: add(BOX), cyl: (x, y, z, r, h, hex, more) => add(more?.rx || more?.rz ? (r < SLIM ? THIN : CYL) : r < SLIM ? THIN_UP : CYL_UP)(x, y, z, r, h, r, hex, more),
+    cone: (x, y, z, r, h, hex, more) => add(more?.rx || more?.rz ? CONE : r < SLIM ? THIN_CONE : CONE_UP)(x, y, z, r, h, r, hex, more),
     ball: (x, y, z, r, hex, more) => add(BALL)(x, y, z, r, r, r, hex, more),
     dome: (x, y, z, r, hex, more) => add(DOME)(x, y, z, r, r, r, hex, more),
     // A geometry that has colours of its own.
@@ -448,6 +472,21 @@ const THINGS = {
     // The slit of an observatory, and a walk round its foot.
     for (let i = 0; i < 5; i++) { const a = 0.25 + i * 0.29; k.box(0, 0.045 + Math.sin(a) * 0.183, Math.cos(a) * 0.183, 0.04, 0.008, 0.055, C.dark, { rx: Math.PI / 2 - a }); }
   },
+  // On a slope: z runs down it, and `lean` is how steep it is.
+  panes: (k, C, t) => { const m = { rx: t.lean }; k.box(0, 0.004, 0, 0.4, 0.016, 0.21, C.roofSteel, m); for (const x of [-0.0665, 0.0665]) k.box(x, 0.014, 0, 0.009, 0.006, 0.2, C.dark, m); if (!t.lit) k.box(0, 0.0125, 0, 0.385, 0.003, 0.192, C.glass, m); },
+  bend: (k, C, t) => {
+    const fall = Math.tan(t.lean), at = (z) => 0.045 - z * fall;
+    k.box(0.02, at(-0.12), -0.12, 0.44, 0.055, 0.07, C.roofPale); k.box(0.225, at(0.01), 0.01, 0.07, 0.055, 0.26 / Math.cos(t.lean), C.roofPale, { rx: t.lean });
+    k.box(-0.215, at(-0.12) + 0.02, -0.12, 0.05, 0.095, 0.085, C.roofSteel); k.box(0.225, at(0.145) - 0.01, 0.145, 0.084, 0.09, 0.03, C.roofSteel);
+    for (const x of [-0.1, 0.08]) k.box(x, at(-0.12) - 0.035, -0.12, 0.014, 0.05, 0.08, C.dark);
+  },
+  trunk: (k, C, t) => {
+    const fall = Math.tan(t.lean), y = 0.05 + 0.05 * fall, foot = y + 0.05 * fall;
+    k.box(0, y, 0, 1.12, 0.06, 0.1, C.roofPale); k.box(-0.57, y + 0.012, 0, 0.09, 0.1, 0.125, C.roofSteel); k.box(0.575, y + 0.005, 0, 0.085, 0.08, 0.12, C.roofSteel);
+    for (const x of [-0.27, 0.02, 0.31]) k.box(x, y, 0, 0.014, 0.07, 0.112, C.roofSteel);
+    for (const x of [-0.4, 0.45]) k.box(x, y - 0.03 - foot / 2, 0, 0.02, foot, 0.11, C.dark);
+  },
+  flue: (k, C, t) => { const high = 0.2 + 0.05 * t.v; k.cyl(0, high / 2, 0, 0.022, high, C.roofPale); k.cyl(0, high * 0.7, 0, 0.026, 0.012, C.roofSteel); k.cyl(0, 0.015, 0, 0.042, 0.03, C.roofSteel); k.cyl(0, high + 0.006, 0, 0.03, 0.012, C.roofSteel); },
   // A small lit room of glass on the roof: its panes are signs' stuff, drawn below.
   lantern: (k, C) => {
     k.box(0, 0.012, 0, 0.24, 0.024, 0.24, C.roofSteel); k.box(0, 0.05, 0, 0.18, 0.052, 0.18, C.roofPale);
@@ -585,11 +624,21 @@ export function buildDressing(plan, cfg, { storey, uniforms, look, patchThing, p
     }
     kit.at(t.x, t.y, t.z, t.turn);
     THINGS[t.kind](kit, C, t);
+    if (t.kind === "panes" && t.lit) {
+      const hex = (t.v * 7) % 1 < 0.7 ? cfg.stallLight : cfg.lampCool, [nx, nz] = [Math.round(Math.sin(t.turn)), Math.round(Math.cos(t.turn))], up = 0.0135 / Math.cos(t.lean);
+      for (const i of [-1, 0, 1]) signs.slant(t.x + nz * i * 0.1325, t.y + up, t.z - nx * i * 0.1325, nx, nz, 0.118, 0.188, t.lean, hex, { k: cfg.slopes.k * (0.75 + 0.5 * ((t.v * 13 + i * 0.37 + 1) % 1)) });
+      emitters.push({ x: t.x, y: t.y + 0.05, z: t.z, color: hex, strength: 0.2, radius: 0.2, floor: 0, far: true });
+    }
     if (t.kind !== "lantern") continue;
     const hex = t.v < 0.6 ? cfg.stallLight : cfg.lampCool;
     for (const [nx, nz] of FACES) for (const along of [-0.045, 0.045]) signs.solid(t.x + nx * 0.0915 + nz * along, t.y + 0.052, t.z + nz * 0.0915 + nx * along, nx, nz, 0.076, 0.034, hex, { k: 0.7 });
     for (const px of [-0.045, 0.045]) for (const pz of [-0.045, 0.045]) signs.plate(t.x + px, t.y + 0.0785, t.z + pz, 1, 0, 0.074, 0.074, hex, { k: 0.34 + 0.2 * ((t.v * 5 + px * 9 + pz * 31 + 2) % 1) });
     emitters.push({ x: t.x, y: t.y + 0.045, z: t.z, color: hex, strength: 0.28, radius: 0, floor: t.y + 0.004, pool: [0.22, 0.22], far: true });
+  }
+  // Lit glass in saw-teeth and roof lights.
+  for (const t of plan.glazing ?? []) {
+    const hex = t.v < 0.75 ? cfg.stallLight : cfg.lampCool, [nx, nz] = [Math.round(Math.sin(t.turn)), Math.round(Math.cos(t.turn))], out = 0.004, n = 4;
+    for (let i = 0; i < n; i++) { const along = ((i + 0.5) / n - 0.5) * t.wide; signs.slant(t.x + nx * out * Math.sin(t.lean) + nz * along, t.y + out * Math.cos(t.lean), t.z + nz * out * Math.sin(t.lean) - nx * along, nx, nz, t.wide / n - 0.014, t.deep, t.lean, hex, { k: cfg.slopes.k * (0.55 + 0.7 * ((t.v * 11 + i * 0.41) % 1)) }); }
   }
   // Lit shop windows: glass in three panes, a frame, and an awning over it.
   for (const t of plan.displays ?? []) {

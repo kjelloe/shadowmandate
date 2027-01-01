@@ -18,7 +18,7 @@ async function stage() {
   const { leadAgent } = await import("../engine/hq.js");
   const { cellToWorld } = await import("../shared/fixedmath.js");
   const wanted = [], { tick } = World.prototype;
-  let usual = null;
+  let usual = null, again = null;
   const stand = (a, x, y) => Object.assign(a, { x: cellToWorld(x), y: cellToWorld(y), targetX: cellToWorld(x), targetY: cellToWorld(y), route: [], routeIdx: 0, insideBuildingId: -1, insideAreaId: -1 });
   const tentOf = (state, firmId) => state.hqs.find((h) => h.firmId === firmId);
   const bare = (firm) => Object.assign(firm, { protectedUntil: 0, shieldUntil: 0, graceTicks: 0 });
@@ -35,7 +35,7 @@ async function stage() {
     },
     // An AI Firm is sent to the cache of `me`, who is far from it; with nothing in it, it finds nothing.
     raid(state, me, them, cache) {
-      const raider = state.firms.find((f) => f.isAi && f.state === 1);
+      const raiders = state.firms.filter((f) => f.isAi && f.state === 1);
       state.raids = []; state.patrols = [];
       tentOf(state, me).cacheResources = cache;
       // Rolled by the engine itself, in its own place in the tick: whoever else could be the one is
@@ -46,23 +46,30 @@ async function stage() {
       state.rules = { ...usual, security: { ...usual.security, raids: { ...usual.security.raids, everyTicks: 1, chancePct: 100, warningTicks: 2, durationTicks: cache ? 6000 : 200 } } };
       const tent = tentOf(state, me), other = leadAgent(state, them), home = tentOf(state, them);
       stand(other, home.cellX, home.cellY);               // whoever stood at the tent goes home
-      raider.protectedUntil = 0;
-      leadAgent(state, raider.id).contractIds = [];       // between two jobs, or he does those first
-      if (cache) stand(leadAgent(state, raider.id), tent.cellX, tent.cellY);
+      // The engine draws the raider, so each of them is ready, between two jobs, or he does those first.
+      for (const raider of raiders) {
+        raider.protectedUntil = 0;
+        leadAgent(state, raider.id).contractIds = [];
+        if (cache) stand(leadAgent(state, raider.id), tent.cellX, tent.cellY);
+      }
     },
   };
   process.on("message", (m) => wanted.push(m));
   process.on("disconnect", () => process.exit());
   World.prototype.tick = function staged() {
     for (const { scene, me, them, cache } of wanted.splice(0)) {
+      if (scene === "raid") again = { scene, me, them, cache };
       if (scene === "raid" && !this.state.firms.some((f) => f.isAi && f.state === 1)) {
         const ai = this.state.firms.find((f) => f.isAi), { x, y } = this.state.dropZones?.[0] ?? { x: 4, y: 4 };
         this.state = apply(this.state, { type: 10, firmId: ai.id, cellX: x, cellY: y });
       }
       scenes[scene](this.state, me, them, cache);
     }
+    // A Firm raids between two jobs only, and one that takes a job in the warning lets the raid run out.
+    for (const r of this.state.raids) { const a = leadAgent(this.state, r.byFirmId); if (a) a.contractIds = []; }
     const out = tick.call(this);
-    if (usual && this.state.raids.length) { this.state.rules = usual; usual = null; }
+    if (usual && this.state.raids.length) { this.state.rules = usual; usual = again = null; }
+    else if (again) wanted.push(again);                 // whoever was to come went home in that very tick
     return out;
   };
 }

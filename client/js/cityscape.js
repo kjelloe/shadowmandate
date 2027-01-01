@@ -16,7 +16,7 @@ import { createAtmosphere } from "./atmosphere.js";
 import { createTrafficView, vehicleGeometry, VEHICLES } from "./trafficview.js";
 import { massIndex } from "./cutaway.js";
 import { roadworkPlan, buildRoadwork } from "./roadwork.js";
-import { capShape, frameShape, manySided } from "./housetops.js";
+import { capShape, frameShape, manySided, patchShape } from "./housetops.js";
 import { outShape, footShape, outAt } from "./fronts.js";
 import { FACES as SIDES, addRelief, hungOn, showRelief } from "./relief.js";
 
@@ -153,7 +153,7 @@ export function buildCity({ tiles, size, seed, districts = null, sites = null, t
   // The shape of the houses, once it is known what hangs on them and stands on them.
   const tops = [...new Map(boxes.filter((b) => b.cap).map((b) => [b.cap, b]))].map(([cap, b]) => ({ b, draw: (put) => capShape(cap, terrain.relief, put) }));
   const frames = [...new Map(boxes.filter((b) => b.hall).map((b) => [b.hall, b]))].map(([hall, b]) => ({ b, draw: (put) => frameShape(hall, plan.posts, cfg.frames, terrain.relief.shades, put) }));
-  const out = plan.outs.map((t) => ({ b: t.b, draw: (put) => outShape(t, { seed, upper: terrain.facade.frontTones[1] }, terrain.relief.shades, put) })), feet = plan.feet.map((t) => ({ b: t.b, draw: (put) => footShape(t, terrain.relief.shades, put) }));
+  const out = plan.outs.map((t) => ({ b: t.b, draw: (put) => outShape(t, { seed, upper: terrain.facade.frontTones[1] }, terrain.relief.shades, put) })), feet = [...plan.feet.map((t) => ({ b: t.b, draw: (put) => footShape(t, terrain.relief.shades, put) })), ...plan.patches.map((t) => ({ b: t.b, draw: (put) => patchShape(t, put) }))];
   addRelief(houses, { instances: boxes, details: feet, shapes: [...tops, ...frames, ...out, ...boxes.filter((b) => b.cut).map((b) => ({ b, draw: (put) => manySided(b, terrain.relief, terrain.facade.storey, put) }))], size, plan: plan.roofs, pads: plan.pads, things: plan.roof, hung: hungOn(plan, decor, terrain.facade, terrain.facade.storey), storey: terrain.facade.storey, darkUv: DARK_UV,
     colourOf: paintOf, facadeOf: (b, side) => baysOn(b, SIDES[side]) }, terrain.relief);
   const windows = uncovered(lit, plan.signs).map((w) => onFront(w, plan.outs));
@@ -172,9 +172,12 @@ export function buildCity({ tiles, size, seed, districts = null, sites = null, t
   group.add(glow.group);
   const air = createAtmosphere(tokens.look, noise, { still });
   group.add(air.group);
+  const litGlass = [...plan.glazing, ...plan.roof.filter((t) => t.lit)], litBelow = (t) => (litGlass.some((o) => Math.hypot(o.x - t.x, o.z - t.z) < 1.1) ? 0.34 : 0.16);
   air.setPlumes([
     ...plan.vents.map((v) => ({ ...v, stack: 0 })),
     ...(blocks?.userData.smoke ?? []).map((s) => ({ ...s, stack: 1 })),
+    // A flue on a roof lets out steam, less than a stack and all the time.
+    ...plan.roof.filter((t) => t.kind === "flue").map((t) => ({ x: t.x, y: t.y + 0.24, z: t.z, phase: t.v, stack: 0.4, lit: litBelow(t) })),
   ], (m) => cutSmoke?.patch(m));
   const traffic = createTrafficView({ tiles, size, seed, tokens, manifest, patch: thing, patchStill: (m, kind) => (kind === "sign" ? cutThings?.patch(m) : thing(m)) });
   group.add(traffic.group);
@@ -206,7 +209,7 @@ export function buildCity({ tiles, size, seed, districts = null, sites = null, t
       look.frame({ time, dark: s.dark, dusk: s.dusk, wet: s.wet, rain: s.rain, focus: s.focus, toward: s.toward, span: s.span, pixel: s.pixel, still });
       glow.frame({ tick: Math.max(0, s.tick % 36000), dark: s.dark, wet: s.wet, toward: s.toward, tilt: s.tilt, still: glowClock.glowStill.value > 0.5 });
       glowClock.glowTick.value = s.tick % 36000; glowClock.glowNight.value = s.dark; glowClock.glowPixel.value = s.dot;
-      air.frame({ time, rain: s.rain, focus: s.focus, span: s.span, pixel: s.pixel, light: s.air });
+      air.frame({ time, rain: s.rain, focus: s.focus, span: s.span, pixel: s.pixel, light: s.air, dark: s.dark });
       traffic.frame({ tick: s.tick, dt: s.dt, dark: s.dark, focus: s.focus, near: s.near, people: s.people, groundAt, glow: light, shade, lamps: level.lamps, wet: s.wet, toward: s.toward });
       light.toward(s.toward);
       light.send(); shade.send();

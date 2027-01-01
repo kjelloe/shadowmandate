@@ -948,6 +948,22 @@ plans (`depthPlan`) and draws them; a habit without a `front` has flat walls as 
 - **It is relief**: poured into the houses' own meshes, no draw call more, opened with them. Pieces that stand out are drawn at every level of quality (`shapes` of `addRelief`), the feet are gone at the lowest (`details`).
 - Tests: `test/fronts.test.js`, on all four habits of two cities: four views, 169 places a cell, three heights. A new front goes into the tokens and must pass there.
 
+## What stands on shaped roofs (CV-3b, 2026-12-31; specs/14, D103)
+
+Roofs of works, port and research are dressed on their slopes too. The plan is `slopePlan` (`landmarks.js`), its shares `dressing.slopes`;
+offices, government and homes are not in the table and have nothing there.
+
+- **It lies on the slope or stands on a plinth.** Glass (`panes`), a bent duct (`bend`) and a long one (`trunk`) lean as the roof leans there and need an even
+  place; vents, fans, boilers and flues stand upright on a plinth from the highest place under them down to the lowest. A vault counts as two sides.
+- **It has ground like everything else**: `SPANS` and `roofroom.js`, so nothing touches a chimney, a sign or a neighbour, and nothing reaches over an end of its house.
+- **It hides no street**: `hidesStreet` is asked with its height in `ON_SLOPE`, a flue with its steam. What has no room tries nearer the ridge; then glass or small pipes may have the place.
+- **Light**: some panes are lit, dimly, with a pool on their roof; the steep glass of saw-teeth and roof lights shines in some lengths. Both are in the signs' draw call.
+- **Steam** from a flue is one more `stack` value (0.4) in the plumes' draw call. By night its foot takes warm light, more beside lit glass (`lit`). The lowest level has no plumes; with
+  reduced motion they stand still.
+- **Patches** are other sheets a hair over the roof (`patchShape`, `housetops.js`), part of the relief.
+- Flat roofs of the three kinds that would be bare get something from the same table; what stood there before is placed first.
+- **What nobody sees costs nothing**: an upright pipe has no foot, and one thinner than `SLIM` five sides, everywhere in the city. That paid for all of the above.
+
 ## Water (CV-4, 2026-12-31; specs/14)
 
 Until now a cell of water was a shallow dent in the asphalt, in nearly its colour, and nobody saw it.

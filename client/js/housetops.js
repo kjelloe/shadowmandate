@@ -75,6 +75,12 @@ export function capShape(cap, cfg, put) {
   for (const { along, s, high, wide = 0.07 } of cap.chimneys ?? []) { const [x, , z] = p(a + along * (b - a), s, 0); block(x, z, wide, wide, cap.y, cap.y + cap.rise + high); }
 }
 
+// A place on such a roof that was mended: another sheet, a hair over the old one. `patch`: of landmarks.js's slopePlan.
+export function patchShape({ cap, l0, l1, s0, s1, shade }, put) {
+  const X = cap.axis === "x", lo = X ? cap.z0 : cap.x0, wide = (X ? cap.z1 : cap.x1) - lo, p = (l, s) => { const y = cap.y + cap.rise * highAt(cap, s) + 0.004, c = lo + s * wide; return X ? [l, y, c] : [c, y, l]; }, up = (highAt(cap, s1) - highAt(cap, s0)) * cap.rise, run = (s1 - s0) * wide;
+  quadTo(put)(p(l0, s0), p(l1, s0), p(l1, s1), p(l0, s1), X ? [0, run, -up] : [-up, run, 0], shade, DECK.plain);
+}
+
 // One hall's frames: posts before the wall, leaning in at 45 degrees over the eaves, and a girder across the roof. No higher over the roof than
 // it is in from the edge.
 export function frameShape(hall, posts, cfg, S, put) {

@@ -90,8 +90,8 @@ test("roofs are as full as they were: what had no room has moved", () => {
 
 test("the table says no less than is drawn", () => {
   const { plan } = CITIES[0];
-  for (const kind of Object.keys(SPANS)) for (const v of [0.1, 0.3, 0.45, 0.6, 0.95]) {
-    const box = drawn({ roof: [{ kind, style: "industrial", x: 0, y: 0, z: 0, turn: 0, v }] }), [w, d] = SPANS[kind];
+  for (const kind of Object.keys(SPANS)) for (const v of [0.1, 0.3, 0.45, 0.6, 0.95]) for (const lean of [0, 0.3]) {
+    const box = drawn({ roof: [{ kind, style: "industrial", x: 0, y: 0, z: 0, turn: 0, v, lean }] }), [w, d] = SPANS[kind];
     assert.ok(Math.max(box.max.x, -box.min.x) <= w + 0.001 && Math.max(box.max.z, -box.min.z) <= d + 0.001, `${kind} takes ${Math.max(box.max.x, -box.min.x).toFixed(3)} x ${Math.max(box.max.z, -box.min.z).toFixed(3)}, the table says ${w} x ${d}`);
   }
   const turns = new Set();
