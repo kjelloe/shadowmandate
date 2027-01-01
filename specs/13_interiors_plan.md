@@ -103,7 +103,7 @@ park or watch the objective, cover on both ways in, the AI gets home. Six new pl
 | **IN-4** | Outside and words | Fronts, signs, names on the board and the banner | no | M | `ui`, `mobile`, Norwegian |
 | **IN-5** | Rooms behind panes | Safehouse, market, cover shop, cubby, tent; the houses themselves get relief (fifth audit) | no | M | The pane stays readable, one draw of a small scene |
 | **IN-6** | Plans of their own | Section 4 | bump | L | S14; never tier 3 no worse beyond chance |
-| **IN-8** | Guests who react (D101) | People of the engine in places that would be open: they notice an intruder, flee or raise the alarm. To be ruled first: how many, by which hours, whether they hide anybody, how the AI treats them | bump | L | S14; no guest who does nothing |
+| **IN-8** | Guests who react (D101, D104) | People of the engine in places that would be open: they notice an intruder, flee or raise the alarm. Ruled in D104: how many, by which hours, whether they hide anybody, how the AI treats them | bump | L | S14; no guest who does nothing |
 | **IN-7** | Sound | A bed for each kit: hum, dripping, a fridge, a bass through a wall | no | S | Nothing unseen is heard |
 
 **Order:** IN-0, then IN-1 and IN-2 as one picture, IN-3, IN-4, IN-5; IN-6 with another era of the engine, then IN-8; IN-7 at the end. None of it holds up the playtest or the deploy.

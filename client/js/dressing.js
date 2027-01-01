@@ -21,6 +21,7 @@ import { roofPlan, deckOver, hungOn } from "./relief.js";
 import { yardPlan, YARD_SPANS } from "./yards.js";
 import { createRoom, boxOfThing, boxOfRail, boxOfSign, boxOfDecor } from "./roofroom.js";
 import { postPlan, frameGround } from "./houses.js";
+import { depthPlan, outAt, archRise } from "./fronts.js";
 import { landmarkPlan, displayPlan, hoodPlan, railPlan, frontPlan } from "./landmarks.js";
 
 const FACES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -76,7 +77,7 @@ export function dressingPlan({ tiles, size, seed, districts, blocks, roads, site
   const tile = (x, y) => (x < 0 || y < 0 || x >= size || y >= size ? -1 : tiles[y * size + x]);
   const road = (x, y) => tile(x, y) === STREET || tile(x, y) === TRANSIT;
   const h = (salt, x, y) => hash2(seed ^ salt, x, y);
-  const out = { studs: [], air: [], roof: [], front: [], kerb: [], wall: [], road: [], parked: [], over: [], signs: [], vents: [], lamps: [], displays: [], hoods: [], rails: [], yard: [], fronts: [], posts: [] };
+  const out = { studs: [], air: [], roof: [], front: [], kerb: [], wall: [], road: [], parked: [], over: [], signs: [], vents: [], lamps: [], displays: [], hoods: [], rails: [], yard: [], fronts: [], posts: [], outs: [], feet: [], glass: [], light: [] };
 
   const base = new Map(), onTop = new Set(), index = massIndex(blocks.instances, size);
   for (const b of blocks.instances) if (b.sub) onTop.add(b.y * size + b.x); else base.set(b.y * size + b.x, b);
@@ -191,6 +192,22 @@ export function dressingPlan({ tiles, size, seed, districts, blocks, roads, site
     if (d.kind !== "door" || h(0x6b01, d.x, d.y) >= (cfg.trim.share[d.style] ?? 0)) continue;
     out.signs.push({ kind: "trim", x: d.x + 0.5 + d.dirX * (d.wall + 0.016), y: 0.262, z: d.y + 0.5 + d.dirZ * (d.wall + 0.016), nx: d.dirX, nz: d.dirZ, long: cfg.trim.long, hex: cfg.trim.hex, v: h(0x6b02, d.x, d.y), mode: "steady", style: d.style });
   }
+
+  // ── What stands out from the walls, and the foot under it (fronts.js) ── Fire escapes keep their place; a box hangs on the new wall, or goes.
+  // Shop windows were here first; hooded lamps come last (below) and take what masonry is left.
+  if (cfg.relief && cfg.displays) out.displays = displayPlan({ seed, base, road, plan: out, decor: blocks.decor, facade: { storey: cfg.storey, door: cfg.door } }, cfg.displays);
+  if (cfg.relief && cfg.depth) {
+    const hung = hungOn({ signs: out.signs, fronts: out.fronts, posts: out.posts, displays: out.displays, wall: out.wall.filter((w) => w.kind === "escape") }, blocks.decor, { storey: cfg.storey, door: cfg.door }, cfg.storey);
+    Object.assign(out, depthPlan({ seed, size, base, road, hung, styles: cfg.styles, storey: cfg.storey }, cfg.depth));
+    const by = Map.groupBy(out.outs, (t) => `${t.nx},${t.nz},${t.b.x},${t.b.y}`), sides = (w) => by.get(`${w.nx},${w.nz},${Math.floor(w.x - w.nx * 0.1)},${Math.floor(w.z - w.nz * 0.1)}`) ?? [];
+    out.wall = out.wall.flatMap((w) => {
+      if (w.kind !== "unit") return [w];
+      const l = w.nx ? w.z : w.x, near = sides(w).filter((t) => l + 0.042 > t.from && l - 0.042 < t.to && w.y + 0.058 > t.y0 - Math.SQRT2 * t.by && w.y - 0.06 < (t.top ?? t.y1)), on = outAt(near, l, w.y);
+      if (!near.length) return [w];
+      return on && w.y - 0.06 > on.y0 && w.y + 0.058 < on.y1 && l - 0.042 > on.from && l + 0.042 < on.to ? [{ ...w, x: w.x + w.nx * on.by, z: w.z + w.nz * on.by }] : [];
+    });
+  }
+
   for (const m of roads.markings) {
     if (!m.crossing) continue;
     for (const end of [-1, 1]) {
@@ -292,7 +309,6 @@ export function dressingPlan({ tiles, size, seed, districts, blocks, roads, site
   }
 
   const facade = { storey: cfg.storey, door: cfg.door };
-  if (roofs && cfg.displays) out.displays = displayPlan({ seed, base, road, plan: out, decor: blocks.decor, facade }, cfg.displays);
   if (roofs && cfg.hoods) out.hoods = hoodPlan({ seed, base, road, plan: out, decor: blocks.decor, facade }, cfg.hoods);
 
   // ── In yards, where the engine gives cover (Q195) ──
@@ -315,6 +331,9 @@ export function dressingPlan({ tiles, size, seed, districts, blocks, roads, site
       if (kerb && !lampAt.has(`${s.x},${s.y},${s.dx},${s.dy}`)) out.kerb.push({ kind: kerb, ...spot(0.322, along + 0.11), v: h(0x6f06 + i, s.x, s.y) });
     });
   }
+  // A tree has no room under a floor that stands out.
+  const shaded = new Set(out.outs.map((t) => `${t.nx},${t.nz},${t.b.x},${t.b.y}`));
+  out.front = out.front.filter((s) => s.kind !== "tree" || !shaded.has(`${s.nx},${s.nz},${Math.floor(s.x - s.nx * 0.12)},${Math.floor(s.z - s.nz * 0.12)}`));
   out.front = out.front.filter((s) => !out.fronts.some((t) => beforeFront(t, s, 0.14)) && !out.posts.some((t) => Math.abs(t.x - s.x) + Math.abs(t.z - s.z) < 0.26));
   // Over some stalls a picture hangs in the air, each on its own. Its lower edge is over every head.
   const { holo } = cfg, stalls = out.front.filter((t) => t.kind === "stall").map((t) => [h(0x6c01, Math.floor(t.x * 64), Math.floor(t.z * 64)), t]).sort((a, b) => a[0] - b[0]);
@@ -583,6 +602,16 @@ export function buildDressing(plan, cfg, { storey, uniforms, look, patchThing, p
     for (const [x, w, h] of [[-0.3, 0.05, 0.6], [0.02, 0.09, 0.35], [0.33, 0.04, 0.75]]) kit.box(x * wide, low + (h * tall) / 2, 0.0125, w, h * tall, 0.002, C.dark);
     shine(t.x + t.nx * 0.02, y, t.z + t.nz * 0.02, hex, { tall: tall / 2, width: wide / 2, radius: 0.06, strength, wall: [t.nx, t.nz], far: true });
   }
+  // The lit glass of a base: between its bars, and lower at the shoulders of an arch.
+  for (const t of plan.glass ?? []) {
+    const hex = cfg.depth.tones[t.tone], high = t.high - t.low, arch = t.kind === "arch", tall = high - (arch ? archRise(t) : 0), n = Math.max(1, Math.round(t.wide / 0.12)), wide = t.wide / n;
+    const pane = (along, y0, y1, w, k) => signs.solid(t.x + t.nx * 0.006 + t.nz * along, t.low + (y0 + y1) / 2, t.z + t.nz * 0.006 - t.nx * along, t.nx, t.nz, w, y1 - y0, hex, { k: t.k * k });
+    // Brightest under its ceiling; something stands before it lower down.
+    for (let i = 0; i < n; i++) { const v = (t.v * 13 + i * 0.37) % 1, along = (i + 0.5 - n / 2) * wide, own = 0.75 + 0.5 * v, sill = tall * (0.18 + 0.35 * ((v * 7) % 1)); pane(along, sill, tall * 0.72, wide - 0.012, own); pane(along, tall * 0.72, tall - 0.004, wide - 0.012, own * 1.7); pane(along, 0.004, sill, wide - 0.012, own * 0.35); }
+    if (arch) pane(0, tall + 0.006, tall + (high - tall) * 0.62, t.wide * 0.74, 0.9);
+  }
+  // A thin line of light along the lower edge of what stands out.
+  for (const t of plan.outs ?? []) if (t.lit) signs.solid(t.x + t.nx * (t.by + 0.0015), t.y0 + (t.thin ? 0.005 : 0.009), t.z + t.nz * (t.by + 0.0015), t.nx, t.nz, t.wide - 0.02, t.thin ? 0.008 : 0.012, cfg.depth.tones[t.lit.tone], { k: t.lit.edge ?? cfg.depth.edge });
   for (const t of plan.fronts ?? []) {
     const put = { kit, C: { ...C, ...cfg.fronts.common, ...cfg.fronts.kinds[t.kind] }, w: t.wide }, at = (x, y, z) => [t.x + t.nz * x + t.nx * z, t.y + y, t.z - t.nx * x + t.nz * z, t.nx, t.nz];
     kit.at(t.x, t.y, t.z, Math.atan2(t.nx, t.nz));

@@ -17,6 +17,7 @@ import { createTrafficView, vehicleGeometry, VEHICLES } from "./trafficview.js";
 import { massIndex } from "./cutaway.js";
 import { roadworkPlan, buildRoadwork } from "./roadwork.js";
 import { capShape, frameShape, manySided } from "./housetops.js";
+import { outShape, footShape, outAt } from "./fronts.js";
 import { FACES as SIDES, addRelief, hungOn, showRelief } from "./relief.js";
 
 const painted = (geometry, hex) => {
@@ -64,15 +65,22 @@ export function uncovered(windows, signs) {
     && Math.abs(dx ? z - s.z : x - s.x) < s.halfWide && Math.abs(dx ? x - s.x : z - s.z) < 0.1));
 }
 
-// What lights the ground: the lamps, and a little from every lit window near it.
-function lightsOf(lamps, windows, { look, terrain }) {
+// A window of a floor that stands out stands out with it.
+export function onFront(w, outs) {
+  const [nx, nz] = w.wall, t = outAt(outs.filter((o) => o.nx === nx && o.nz === nz && Math.abs(nx ? w.x - o.x : w.z - o.z) < 0.01), nx ? w.z : w.x, w.y);
+  return t ? { ...w, x: w.x + nx * t.by, z: w.z + nz * t.by } : w;
+}
+
+// What lights the ground: the lamps, a little from every lit window near it, and what falls out from under a floor or a canopy (`bases`, fronts.js).
+function lightsOf(lamps, windows, bases, { look, terrain, dressing }) {
   const { reach, warm, cool, rooms } = look.lamps;
   const posts = lamps.filter((l) => l.state !== "off").map((l) => { const { ax, az } = lampReach(l); return { x: l.x + 0.5 + l.dx + ax, z: l.y + 0.5 + l.dz + az, reach, blinks: { blinkA: "A", blinkB: "B" }[l.state], cool: !l.warm, ...(l.warm ? warm : cool) }; });
   const panes = windows.filter((w) => w.y < 2 * terrain.facade.storey).map(({ x, z, wall: [dx, dz], wide, warm: w }) => {
     const hx = dz ? wide * 0.35 : 0, hz = dx ? wide * 0.35 : 0;
     return { x0: x - hx, x1: x + hx, z0: z - hz, z1: z + hz, reach: rooms.reach, core: w ? rooms.core : cool.core, strength: rooms.strength };
   });
-  return [posts, panes];
+  const { depth } = dressing, under = bases.map(({ a, c, tone, strength }) => ({ x0: Math.min(a.x, c.x), x1: Math.max(a.x, c.x), z0: Math.min(a.z, c.z), z1: Math.max(a.z, c.z), reach: depth.reach, core: depth.tones[tone], strength }));
+  return [posts, [...panes, ...under]];
 }
 // And the same windows as they stand in wet ground.
 const inWater = (windows, { look, terrain }) => windows.map(({ x, y, z, wall, wide, warm, first, pane }) => ({ pane, far: !first, x, y, z, wall, tall: 0.06, radius: 0.06, width: Math.min(0.08, wide * 0.25), floor: 0.045,
@@ -145,10 +153,11 @@ export function buildCity({ tiles, size, seed, districts = null, sites = null, t
   // The shape of the houses, once it is known what hangs on them and stands on them.
   const tops = [...new Map(boxes.filter((b) => b.cap).map((b) => [b.cap, b]))].map(([cap, b]) => ({ b, draw: (put) => capShape(cap, terrain.relief, put) }));
   const frames = [...new Map(boxes.filter((b) => b.hall).map((b) => [b.hall, b]))].map(([hall, b]) => ({ b, draw: (put) => frameShape(hall, plan.posts, cfg.frames, terrain.relief.shades, put) }));
-  addRelief(houses, { instances: boxes, shapes: [...tops, ...frames, ...boxes.filter((b) => b.cut).map((b) => ({ b, draw: (put) => manySided(b, terrain.relief, terrain.facade.storey, put) }))], size, plan: plan.roofs, pads: plan.pads, things: plan.roof, hung: hungOn(plan, decor, terrain.facade, terrain.facade.storey), storey: terrain.facade.storey, darkUv: DARK_UV,
+  const out = plan.outs.map((t) => ({ b: t.b, draw: (put) => outShape(t, { seed, upper: terrain.facade.frontTones[1] }, terrain.relief.shades, put) })), feet = plan.feet.map((t) => ({ b: t.b, draw: (put) => footShape(t, terrain.relief.shades, put) }));
+  addRelief(houses, { instances: boxes, details: feet, shapes: [...tops, ...frames, ...out, ...boxes.filter((b) => b.cut).map((b) => ({ b, draw: (put) => manySided(b, terrain.relief, terrain.facade.storey, put) }))], size, plan: plan.roofs, pads: plan.pads, things: plan.roof, hung: hungOn(plan, decor, terrain.facade, terrain.facade.storey), storey: terrain.facade.storey, darkUv: DARK_UV,
     colourOf: paintOf, facadeOf: (b, side) => baysOn(b, SIDES[side]) }, terrain.relief);
-  const windows = uncovered(lit, plan.signs);
-  look.lampsOf(lampMap(...lightsOf(features.lamps, windows, tokens), 0, 0, size, size));
+  const windows = uncovered(lit, plan.signs).map((w) => onFront(w, plan.outs));
+  look.lampsOf(lampMap(...lightsOf(features.lamps, windows, plan.light, tokens), 0, 0, size, size));
   // Low mist lies in parks and in the port, on open ground and in the streets alike.
   const green = new Set(parkPlacements(tiles, size, seed, districts).map((p) => p.y * size + p.x)), { park, port } = tokens.look.mist;
   look.mistOf(mistMap((x, z) => (green.has(z * size + x) ? park : TRAIT_STYLES[districts?.traits?.[districts.owner[z * size + x]]] === "port" ? port : 0), size, size, (x, z) => tiles[z * size + x] === 10));

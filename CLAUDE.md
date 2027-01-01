@@ -4,10 +4,10 @@ Drop-in/drop-out covert-ops game. Sibling of Fireline Command
 (`~/GIT/firepower` — the fork source, never modified from here).
 
 **Status (2026-12-30): M0–M6 and M8 complete, M7 done but for the deploy (7e) and native GPU perf (7f),
-which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1891 green, era
+which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1900 green, era
 `sm-era-20`**, plus four browser gates (`smoke`, `ui`, `mobile`, `gallery`). **What is next, in which order,
 and what a public server still needs: `specs/10`, section 14 (the plan) and 12.3 (the deploy).** What was built when, and why: `dev-log.md`;
-which ruling is which: `specs/01` (D1–D103).
+which ruling is which: `specs/01` (D1–D104).
 
 **All battery baselines before era 12 are void.** The last battery ran on era 3; `0006-pacing` was withdrawn
 (D90), and the same instrument ran here for eras 12 to 20, several runs of 300 (HS-1, S14). The 36% that never
@@ -90,7 +90,7 @@ players, not only to baselines.
   rival = no rival; person = AI). Sound is on for a first visit (Q136). Playwright's `evaluate()` counts as a user
   gesture, so a probe cannot prove the gesture rule.
 - **A new thing on a wall goes into `hungOn` (`relief.js`), on a roof into `SPANS` (`dressing.js`), in a yard into `YARD_SPANS` (`yards.js`)**, or
-  piers, plates and tanks go through it. Tall things stand in yards only (D99): cover is what the engine gives.
+  piers, plates and tanks go through it. What must stay seen on a wall is planned BEFORE the fronts (`dressing.js`). Tall things stand in yards only (D99): cover is what the engine gives.
 - **A roof sign may hide no street** (`hidesStreet`, all four views). **Signs hold at most 5% of one view (4.2 by the
   estimate) and average at most 2.5% in a commercial district; the test holds that average at 1 to 1.8** (D97, `loudness.js`): after a change to signs `INSIDE=8 ONLY=colour` and `LOUDEST=20
   node debugging/dbg_feel.mjs`, thin lines `dbg_tubes.mjs`. A place on a district border shows two districts.
@@ -108,7 +108,7 @@ once, and bought the same man out 26 times into the same patrol.
 
 ## Read first
 
-1. `specs/00_document_index.md` — document map, rulings D1–D103
+1. `specs/00_document_index.md` — document map, rulings D1–D104
 2. `plan-version1.md` — the operational plan (milestones M0–M7, gates)
 3. `plan-implementation-order.md` — slice-by-slice execution order, per-milestone
    STATUS markers (battery lane: `batch/README.md`)
@@ -191,7 +191,7 @@ node tools/repin_fixture.mjs "<reason>"     # deliberate fixture re-pin
 | `engine/` | pure reducer and subsystems: state, commands, reducer, snapshot, terrain, citygen, worldprobes, pathfind, agents, walk, detection, combat, protection, hq, contracts, jobs, goods, hands, upgrades, buildings, access, areas, civilians, raids, standoff, ai_firms, security, cameras, sensors, season, dormancy, view, mirror |
 | `server/` | all I/O: `ruleset.js` (loads `data/`), `ledger.js`, `identity.js`, `code_key.js`, `save.js` (the world on disk), `files.js`, `seating.js`, `limits.js`, `world.js` (pump, seats, event routing), `admit.js` (what a seat may send), `population.js`, `version.js`, `clock.js`, `ground.js` (what is told before landing), `homeward.js`, `line.js` (dead and slow connections), `lock.js`, `settings.js`, `paths.js`, `copies.js` + `restore.js`, `requests.js`, `preflight.js`, `index.js` (HTTP and socket) |
 | `data/` | every tuned number, 18 files + `buildings/` + the `ruleset.json` manifest with an era version |
-| `client/js/` | the browser client: `main.js`, `scene.js` (diorama), `minimap.js`, `terrain3d.js`, `models.js` (view-model decisions, unit-tested), `hand.js` + `handlayer.js` (weapons), `controls.js` (which button is there), `motion.js` + `smooth.js`, `cutaway.js`, `lighting.js`, `session.js` (the socket). The city: `cityscape.js`, `dressing.js`, `signs.js` + `signage.js` + `loudness.js`, `glow.js`, `citylook.js`, `houses.js` (how a block is laid out) + `housetops.js` (shaped roofs, towers), `bake.js`, `atmosphere.js`, `effects.js`, `grade.js` + `glowpass.js` (curve, glow), `relief.js`, `yards.js`, `landmarks.js`, `roadwork.js`, `roofroom.js`, `grand.js` (built detail and large signs), `interior.js` (which place a compound is, what stands where) + `furniture.js` + `area3d.js`, `rooms.js` + `roombuild.js` (the room behind a menu), `crowd.js`, `traffic.js` + `trafficview.js`, `quality.js`, `pixelpass.js`. People and models: `figure.js`, `portraits.js`, `assets.js` + `asset_factory.js` + `asset_resolver.js`, `gallery.js`. Interface: `zoom.js`, `toasts.js`, `keys.js`, `panes.js`, `keymark.js`, `keyhints.js`, `places.js`, `attract.js`, `i18n.js`. Sound: `sound*.js` (S15) |
+| `client/js/` | the browser client: `main.js`, `scene.js` (diorama), `minimap.js`, `terrain3d.js`, `models.js` (view-model decisions, unit-tested), `hand.js` + `handlayer.js` (weapons), `controls.js` (which button is there), `motion.js` + `smooth.js`, `cutaway.js`, `lighting.js`, `session.js` (the socket). The city: `cityscape.js`, `dressing.js`, `signs.js` + `signage.js` + `loudness.js`, `glow.js`, `citylook.js`, `houses.js` (how a block is laid out) + `housetops.js` (shaped roofs, towers) + `fronts.js` (ground floor and overhang), `bake.js`, `atmosphere.js`, `effects.js`, `grade.js` + `glowpass.js` (curve, glow), `relief.js`, `yards.js`, `landmarks.js`, `roadwork.js`, `roofroom.js`, `grand.js` (built detail and large signs), `interior.js` (which place a compound is, what stands where) + `furniture.js` + `area3d.js`, `rooms.js` + `roombuild.js` (the room behind a menu), `crowd.js`, `traffic.js` + `trafficview.js`, `quality.js`, `pixelpass.js`. People and models: `figure.js`, `portraits.js`, `assets.js` + `asset_factory.js` + `asset_resolver.js`, `gallery.js`. Interface: `zoom.js`, `toasts.js`, `keys.js`, `panes.js`, `keymark.js`, `keyhints.js`, `places.js`, `attract.js`, `i18n.js`. Sound: `sound*.js` (S15) |
 | `client/assets/metadata/` | **all art direction**: `style_tokens.json` (materials, marks, body, Firm identity, tile palette, triangle budgets, lighting) + `asset_manifest.json` (role → builder) |
 | `client/i18n/` | `en.json` / `no.json`, key-parity enforced |
 | `test/` | suite + `helpers.js` + `fixture_hash.js` (the paired hash) + `fixtures/` |
@@ -255,7 +255,7 @@ is undeclared. A missed mirror field silently invalidates every future battery.
 - **The look is pinned as PICTURES** (Q56): `debugging/look/`, a street per district
   by night and day, drawn on the CPU so every machine draws the same. Compare after
   any change to tokens, lights or meshes; re-pin only on purpose, and say so in the
-  dev-log. The owner approved the present set on 2026-12-31, with the colours and the water of CV-1 and CV-4 and the house types of CV-2.
+  dev-log. The owner approved the present set on 2027-01-01, with the colours, water, house types and fronts of CV-1 to CV-4.
 - **Signals and decoration keep apart.** A new mark, sign or lamp colour must pass
   `test/look_order.test.js`: people 40 steps darker than paving, no sign near a mark.
 - **Look at `npm run gallery`.** Every visual, every portrait, real renderer,
@@ -466,7 +466,7 @@ what) · `admit`, `socket`, `session`, `population` (seats, tabs, the band) ·
 `feel_probe` (the probe's own arithmetic) · `money`, `before_he_lands`, `silent_line`, `line`, `kept_a_week`,
 `clock`, `one_server`, `hostile` (SV-3) · `copies`, `requests`, `preflight`, `deploy` (OP-1a) · `keyboard` (CF-9, CF-10) · `upgrades`,
 `hands`, `aim_by_name`, `engage`, `debts`, `page_era14` (era 14) · `kept_upgrades` (SV-4) · `hands_who_is_who` (D68 with a man on the ground),
-`rulings_era14` · `nobody_stands_still`, `ai_lets_go`, `refusals_say_no_more` (era 15) · `street_pace` (era 16: pace, rounds, a patrol's back, how it is drawn) · `page_cf11`, `page_cf12`, `page_cf13`, `page_cf15`, `page_nv7`, `crowd` (passers-by as instances), `marks_win` (every mark against every ground), `wet_ground`, `glow_pass`, `neon`, `moments`, `mist` (D97) · `relief`, `roadwork`, `landmarks`, `yards`, `roofs_apart`, `house_types`, `areashape`, `interiors` (houses, streets, compounds), `room_behind_menu`, `page_audit` (faults of the fifth audit), `figures`, `cloth`, `shapes`, `poses` (people; D99), `gates` (the harness of `ui` and `mobile`) · `docs_current` (ruling ranges and eras in the documents)
+`rulings_era14` · `nobody_stands_still`, `ai_lets_go`, `refusals_say_no_more` (era 15) · `street_pace` (era 16: pace, rounds, a patrol's back, how it is drawn) · `page_cf11`, `page_cf12`, `page_cf13`, `page_cf15`, `page_nv7`, `crowd` (passers-by as instances), `marks_win` (every mark against every ground), `wet_ground`, `glow_pass`, `neon`, `moments`, `mist` (D97) · `relief`, `roadwork`, `landmarks`, `yards`, `roofs_apart`, `house_types`, `fronts`, `areashape`, `interiors` (houses, streets, compounds), `room_behind_menu`, `page_audit` (faults of the fifth audit), `figures`, `cloth`, `shapes`, `poses` (people; D99), `gates` (the harness of `ui` and `mobile`) · `docs_current` (ruling ranges and eras in the documents)
 · `ai_upgrades` (era 17: AI Firms at the market, what a rival could notice, `carried.ai`; a stunned patrol and a charge), `disruptor_charge`, `sight_count` (S03: in sight and out of it) · `honest_lines` (era 18: lines clear both ways, water, the page's mark against the shot) · `ai_disruptor`, `ai_habits` (era 19) · `four_men`, `five_jobs` (era 20).
 
 ## Workflow

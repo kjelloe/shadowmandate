@@ -315,7 +315,7 @@ SSSSSSSSS
 
 ## 10. Slices
 
-*Built and pinned on 2026-12-31: CV-1, CV-2, CV-4. CV-3 is being built. The rest waits as `10`, section 14 says.*
+*Built and pinned: CV-1, CV-2, CV-4 (2026-12-31), CV-3 (2027-01-01). The rest waits as `10`, section 14 says.*
 
 | # | Slice | What | Size | Era | Done when |
 |---|---|---|---|---|---|

@@ -222,3 +222,10 @@ export function postPlan(halls, { road, hung }, cfg) {
 }
 // The ground on the roof that the frames of a hall take, for roofroom.js.
 export const frameGround = (hall, cfg) => frameLines(hall, cfg).map((l) => (hall.axis === "x" ? { kind: "frame", x0: l - cfg.half, x1: l + cfg.half, z0: hall.z0, z1: hall.z1 } : { kind: "frame", x0: hall.x0, x1: hall.x1, z0: l - cfg.half, z1: l + cfg.half }));
+
+// ── What stands out from a wall (fronts.js) ────────────────────────────────
+
+// How far a line of sight climbs while it comes one cell nearer to a wall: the camera looks down at 45 degrees along the diagonal.
+export const SLOPE = Math.SQRT2;
+// The room such a piece takes on its wall: half its width, from, to. What stands out hides as much of the wall under it as it stands out.
+export const roomOf = (t) => [t.wide / 2 - 0.0005, t.kind ? 0 : t.y0 - SLOPE * t.by, t.kind ? t.high : t.top ?? t.y1 + (t.thin ? 0.004 : 0.02)];

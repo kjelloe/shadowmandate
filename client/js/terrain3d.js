@@ -582,7 +582,7 @@ export function blockMassing(tiles, size, seed, districts = null) {
         const h = storeys * storey + FACADE.parapet * (1 + 0.1 * (cap ? hash2(seed ^ 0x9a7a, ax, ay) : hash2(seed ^ 0x9a7a, x, y)));
         const tone = clamp01(baseTone + (cap ? 0 : (hash2(seed ^ 0x0b70, x, y) - 0.5) * 0.12));
         const box = cellBox(tiles, size, seed, x, y, joined);
-        instances.push({ x, y, ...box, h, storeys, tone, paint, style, sub: false, lot: ay * size + ax, ...(habit && { form: template, like }) });
+        instances.push({ x, y, ...box, h, storeys, tone, paint, style, sub: false, lot: ay * size + ax, ...(habit && { form: template, like, ...(habit.front && { front: habit.front }) }) });
         const wallAt = ([dx, dy]) => (dx ? Math.abs((dx > 0 ? box.x1 : box.x0) - x - 0.5)
           : Math.abs((dy > 0 ? box.z1 : box.z0) - y - 0.5));
         const on = (dir) => ({ x, y, dirX: dir[0], dirZ: dir[1], wall: wallAt(dir), style });
@@ -611,7 +611,7 @@ export function blockMassing(tiles, size, seed, districts = null) {
         const isDoor = x === doorX && y === doorY;
         if (isDoor) decor.push({ kind: "door", ...on(front) });
         const face = streetFace(tiles, size, x, y);
-        if (face && styleCfg?.balcony && storeys >= 3) {
+        if (face && styleCfg?.balcony && storeys >= 3 && habit?.front?.balcony !== false) {
           decor.push({ kind: "balcony", ...on(face), floors: Math.min(4, storeys - 2) });
         }
         const shop = front && !isDoor && styleCfg?.shopfront && hash2(seed ^ 0x5a0f, x, y) < 0.5;
@@ -781,7 +781,7 @@ function coveredBy(next, b, [dx]) {
   return spans ? next : null;
 }
 
-const tonesOf = (b, seed) => (FACADE.tones ? FACADE.tones[Math.floor(hash2(seed ^ 0x70e5, b.like ?? b.lot, 1) * FACADE.tones.length)] : [1, 1]);
+const tonesOf = (b, seed) => (b.front ? FACADE.frontTones : FACADE.tones ? FACADE.tones[Math.floor(hash2(seed ^ 0x70e5, b.like ?? b.lot, 1) * FACADE.tones.length)] : [1, 1]);
 
 // What relief.js asks of a wall: how many windows stand side by side on it, and which part of a bay is glass.
 export function baysOn(b, [dx]) {
@@ -803,6 +803,13 @@ export function gardenBox(b) {
   return { x0: x - hx, x1: x + hx, z0: z - hz, z1: z + hz };
 }
 
+// Which pane of the sheet a place on a wall of this box shows, for whatever stands before that wall with the same windows (fronts.js): (along, high) -> uv.
+const sheetAt = (b, seed) => [0x2b5f, 0x2b60].map((salt) => Math.floor(hash2(seed ^ salt, b.x, b.y) * SHEET_SLOTS));
+export function paneUv(b, side, seed) {
+  const [offU, offV] = sheetAt(b, seed), dir = FACES[side], { bays } = baysOn(b, dir), [from, to] = dir[0] ? [b.z0, b.z1] : [b.x0, b.x1], back = side === 0 || side === 3;
+  return (l, y) => [(offU + side * 5 + bays * (back ? to - l : l - from) / (to - from)) / SHEET_SLOTS, (offV + y / FACADE.storey) / SHEET_SLOTS];
+}
+
 // The facade kit (specs/10, 4.2). From below: a plinth without windows, storeys
 // of one window row each, a ledge under every third, a parapet. Windows are
 // whole and of one size on every building; no wall stretches them.
@@ -812,8 +819,7 @@ function buildFacade(pile, b, next, rgb, bay, seed) {
   const shaded = (k) => rgb.map((c) => Math.min(1, c * k));
   // A house has a base and what stands on it, in two tones; which is the lighter one is its own.
   const [base, upper] = b.sub ? [1, 1] : tonesOf(b, seed);
-  const offU = Math.floor(hash2(seed ^ 0x2b5f, b.x, b.y) * SHEET_SLOTS);
-  const offV = Math.floor(hash2(seed ^ 0x2b60, b.x, b.y) * SHEET_SLOTS);
+  const [offU, offV] = sheetAt(b, seed);
   wallsOf(b).forEach(([[ax, az], [bx, bz], dir], side) => {
     const bays = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / bay));
     const cover = coveredBy(next[side], b, dir);
@@ -829,7 +835,7 @@ function buildFacade(pile, b, next, rgb, bay, seed) {
       if (s === 0 && !b.sub) { strip(y, y + storey, plinthShade * base); continue; }
       const cutIn = s % 3 === 0 ? ledge : 0;
       if (cutIn) strip(y, y + ledge, ledgeShade);
-      strip(y + cutIn, y + storey, upper, (row + cutIn / storey) / SHEET_SLOTS, (row + 1) / SHEET_SLOTS);
+      strip(y + cutIn, y + storey, s < (b.front?.out?.from ?? 0) ? base * FACADE.plinthShade : upper, (row + cutIn / storey) / SHEET_SLOTS, (row + 1) / SHEET_SLOTS);
     }
     const eaves = lift + b.storeys * storey;
     if (lift + b.h > eaves + 1e-6 && !(cover && cover.h >= b.h)) strip(eaves, lift + b.h, parapetShade);

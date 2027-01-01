@@ -1,8 +1,8 @@
 # 10 — Plan: a street worth walking down
 
-*Change plan, 2026-12-25, **ruled and partly built**. The rulings are D75–D103; where one of them and this
-text differ, the ruling holds. **Built:** CF-0 to CF-16, CE-1, SL-1, AI-2, AI-3, AI-4, RL-2, IN-1 to IN-5, CV-1, CV-2, CV-4, WH-0, WH-1, the street guard WH-1b to WH-1f and WH-3a, and the look of `11` and `12`.
-**Not built:** CE-2, CE-3, CV-3, CV-5, IN-6, IN-7, IN-8, WH-2, WH-3, WH-4. **The current plan is section 14.**  Sections 1 to 7 are the plan as written, with the
+*Change plan, 2026-12-25, **ruled and partly built**. The rulings are D75–D104; where one of them and this
+text differ, the ruling holds. **Built:** CF-0 to CF-16, CE-1, SL-1, AI-2, AI-3, AI-4, RL-2, IN-1 to IN-5, CV-1 to CV-4, WH-0, WH-1, the street guard WH-1b to WH-1f and WH-3a, and the look of `11` and `12`.
+**Not built:** CE-2, CE-3, CV-5, IN-6, IN-7, IN-8, WH-2, WH-3, WH-4. **The current plan is section 14.**  Sections 1 to 7 are the plan as written, with the
 numbers of the day before the first slice; **section 8.4 says what was built instead, and section 12 has the
 rest: what was built since, the order of what is left, and the list before a public deploy.** Follows
 `09_reference_squad_city_lessons.md`, which compared the whole game; this one covers the feel of the
@@ -1053,6 +1053,7 @@ here only the subjects are named). Sizes are S, M, L relative to the slices alre
 | **IN-5** | Shop windows; the room behind a menu, what goes on at the door, the menu at the right on low phones, the ship's panel always in reach | `02fbe63`, `09b8dc6`, `9ebfe4e`, `8397a71` | 2026-12-31 | — |
 | **CV-1, CV-4** | Colours, heights, lamps, name and glyph by city; water that looks like water (D103) | `98a43f4` | 2026-12-31 | — |
 | **CV-2** | House types by city: towers, halls, rows, domes, clock towers | `e2bd67b` | 2026-12-31 | — |
+| **CV-3** | Fronts: upper floors that stand out, arches, columns, lit ground floors, one to each house type | with this line | 2027-01-01 | — |
 
 With that CF-0 to CF-16 are built. The stop of 8.3 was held on pictures (the look is approved,
 D83); **nobody but its makers has walked in the city since, and nobody has listened to the sound.**
@@ -1241,17 +1242,15 @@ people.** Beside that the insides become places (`13`), which waits for nobody. 
 
 **In `dev_night`:** era 20, the seventeen insides, the fronts, the shop windows, `ws` 8.23.4, the rooms behind the menus (IN-5 whole), and **CV-1 and CV-4**
 (colours, heights, lamps, name and glyph by city; water that looks like water), **CV-2** (house types by city), the menu at the
-right on phones held sideways and the ship's panel always in reach; all approved by the owner and pinned. Suite 1891, four gates green.
+right on phones held sideways and the ship's panel always in reach; all approved by the owner and pinned. **CV-3** (fronts) since 2027-01-01. Suite 1900, four gates green.
 
 | # | What | State | Waits for |
 |---|---|---|---|
-| 1 | **CV-3** fronts: upper floors out by up to 0.1, arches, columns, lit bases | **Built, last checks** | The owner sees it before it is pushed |
-| 2 | Tests and gates that remove their own folders in `/tmp` | **Done 2026-12-31** | Nobody |
-| 3 | **IN-6** floor plans: office, club, restaurant first, with darker walls and a light of its own for each | **Running** | An era, with a reading (S14); pictures shown first |
-| 4 | **CV-3b** roofs of the works and the port dressed again: pipes, vents, tanks, steam on the new house types | Next | CV-3, the same files |
-| 5 | **LT-1** light with gaps, from the engine ally's look at our pictures (2026-12-31): pools of lamp light with dark between them; compounds at about half the even light, dark walls, short cold strips, one warm lamp at the place that matters; one large sign for five small in one street of each district; by day the hue in the roof and less of it in the walls | After 3 and 4, a trial first | Pictures, then the owner's yes: it changes the pinned look |
-| 6 | **IN-8** guests, then **IN-7** sound | Questions Q227 to Q230 written | The owner's answers |
-| 7 | Steps 3 to 8 below | Not begun | The playtest, except step 5 |
+| 1 | **IN-6** floor plans: office, club, restaurant first, with darker walls and a light of its own for each | **Running** | An era, with a reading (S14); pictures shown first |
+| 2 | **CV-3b** roofs of the works and the port dressed again: pipes, vents, tanks, steam on the new house types | Next | CV-3, the same files |
+| 3 | **LT-1** light with gaps, from the engine ally's look at our pictures (2026-12-31): pools of lamp light with dark between them; compounds at about half the even light, dark walls, short cold strips, one warm lamp at the place that matters; one large sign for five small in one street of each district; by day the hue in the roof and less of it in the walls | After 3 and 4, a trial first | Pictures, then the owner's yes: it changes the pinned look |
+| 4 | **IN-8** guests, then **IN-7** sound | **Ruled (D104)**, after IN-6 | Nobody |
+| 5 | Steps 3 to 8 below | Not begun | The playtest, except step 5 |
 
 **Beside the queue, with the owner:** the playtest (14.3), which nothing holds up; the deploy (step 5), whose script and unit
 are ready and tested without the server. **To be settled:** the deploy can be done now, but in this order it comes after the
@@ -1271,7 +1270,7 @@ is the street grid, and with it two in five office blocks that are too small for
 | 1e | **IN-5** Rooms behind panes (Q213) | page | — | **done 2026-12-31**: shop windows seen from the street, and the room behind the menu; the tent has no menu and so no room | The pane stays readable |
 | 1f | **IN-6** Floor plans of their own: office, club, restaurant first (Q212) | engine, page | bump | after 1h | S14; never tier 3 no worse beyond chance; before step 5, because eras cost nothing till then |
 | 1g | **IN-8** Guests who react (Q210), then **IN-7** sound | engine, page | bump | after 1f, and after he has ruled on numbers, hours, hiding and what the AI does | With CE-2 if it comes first: the same people |
-| 1h | **CV-1** colours, heights and glyph by city, **CV-4** water that looks like water; then **CV-2** house types, **CV-3** fronts (`14`, D103) | page | — | CV-1, CV-4 and CV-2 **done 2026-12-31**, approved and pinned; CV-3 next | He has seen them, then pinned |
+| 1h | **CV-1** colours, heights and glyph by city, **CV-4** water that looks like water; then **CV-2** house types, **CV-3** fronts (`14`, D103) | page | — | **Done 2027-01-01**, approved and pinned | He has seen them, then pinned |
 | 2 | **The playtest** | owner | — | **now**: nothing stands before it | 14.3 |
 | 3 | **What the playtest asks for**, in one era: pace (Q173), rounds (Q174), prices | engine, page | one bump | after 1b and 2 | 14.4 |
 | 3a | **CE-3a** The ground anew: street plan, places, one large line, a character for each city | engine, page | bump, re-pin, reading | after 2; he sees four plans side by side before it is built | `14`, section 10; distance between cities at least 0.5; S14 |
@@ -1290,7 +1289,7 @@ can be exploited does not wait (D96). The crowd changes how full a server's tick
 
 - **For the owner's playtest:** steps 3 to 6.
 - **For the owner's hands:** the machine, `deploy.env`, the daily copies fetched by another machine, the key in a password manager (12.3).
-- **For nobody:** CV-3, 1f, and repairs of the page. New looks he has not seen are shown before they are pushed.
+- **For nobody:** 1f, 1g, LT-1, and repairs of the page. New looks he has not seen are shown before they are pushed.
 - **Stops the line and is asked:** a red gate that is no fault of the gate; arrival at tier 3 worse beyond chance; anything
   that goes further than a ruling; a change of the pinned look that he has not seen.
 
@@ -1344,10 +1343,10 @@ figure (150 triangles, about 700 now) only if a phone asks for it.
 | The floors inside are still about 80% plain at 3.5 cells | IN-6: furniture alone cannot mend it |
 | 128 draw calls on a tall phone in the fullest street staged; limit 120. Four patrols are 27 of them | A patrol as one mesh: with CE-2 |
 | The first evening of a player who meets four patrols on one round at a site to sabotage: AI Firms give up after 15 minutes, a person is told nothing | Q174 |
-| A page load is 73 requests; the suite allows 75 (burst 1200, two loads in each of eight tabs). It was 55 a week ago | The slice that needs a third new file raises the burst or joins two |
+| A page load is 74 requests; the suite allows 75 (burst 1200, two loads in each of eight tabs). It was 55 a week ago | The slice that needs a third new file raises the burst or joins two |
 | Since CV-2 the roofs of the works are large, brown and bare, where the painting has pipes, vents and steam | CV-3b: roofs dressed again on the new house types |
 | The compound is grey and evenly lit beside the painting: no dark walls, few cold strips | LT-1 |
-| Light and reflections, at most 5% on average (D97): no test, last counted before CV-1 | Counted with CV-3 |
+| Light and reflections, at most 5% on average (D97): no test, last counted before CV-1 | Light on wet ground inside research 1.00% after CV-3; the average of light alone with LT-1 |
 | Frame times of the new figures were never taken on a quiet machine; nothing was ever timed on a card | A probe by the ally's method: read one pixel back after each frame; 32 frames, the first 7 dropped, the lower quarter; the part off and on seven times, the whole twice, on a quiet machine |
 | Walkers who do not walk through one another: each claims his next cell in the order of ids, else the free cell at his right, else he waits; the player's cell and the one ahead first. Untried by anybody | CE-2 |
 | Sound beds: one long loop for a hum; drips and clicks as events at uneven times, not in the loop | IN-7 |

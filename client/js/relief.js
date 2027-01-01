@@ -12,6 +12,7 @@
 import * as THREE from "three";
 import { hash2 } from "./terrain3d.js";
 import { CHUNK } from "./bake.js";
+import { roomOf } from "./houses.js";
 
 export const FACES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const EAST = 0, WEST = 1, SOUTH = 2, NORTH = 3;
@@ -187,6 +188,7 @@ export function hungOn(plan, decor, facade, storey) {
   }
   for (const t of plan.fronts ?? []) take(t.x, t.z, t.nx, t.nz, t.wide / 2 + 0.01, 0, 0.56);
   for (const t of plan.displays ?? []) take(t.x, t.z, t.nx, t.nz, 0.225, 0.04, 0.188);
+  for (const t of [...(plan.outs ?? []), ...(plan.feet ?? [])]) take(t.x, t.z, t.nx, t.nz, ...roomOf(t));
   for (const t of plan.hoods ?? []) take(t.x, t.z, t.nx, t.nz, 0.034, t.y - 0.03, t.y + 0.03);
   for (const t of plan.posts ?? []) take(t.x, t.z, t.nx, t.nz, t.half + 0.004, 0, 9);
   for (const t of plan.wall) t.kind === "unit" ? take(t.x, t.z, t.nx, t.nz, 0.042, t.y - 0.06, t.y + 0.058) : take(t.x, t.z, t.nx, t.nz, 0.122, storey - 0.01, t.storeys * storey);
@@ -287,14 +289,14 @@ export function plinths(things, cfg, put) {
 
 // Numbers of corners as they come: lists of the page's own kind would take half the time of the whole city.
 function growing() {
-  const pile = { used: 0, always: 0, position: new Float32Array(3 << 12), normal: new Float32Array(3 << 12), color: new Float32Array(3 << 12), deck: new Float32Array(1 << 12),
-    grow() { for (const name of ["position", "normal", "color", "deck"]) { const more = new Float32Array(pile[name].length * 2); more.set(pile[name]); pile[name] = more; } } };
+  const pile = { used: 0, always: 0, position: new Float32Array(3 << 12), normal: new Float32Array(3 << 12), color: new Float32Array(3 << 12), deck: new Float32Array(1 << 12), uv: new Float32Array(2 << 12),
+    grow() { for (const name of ["position", "normal", "color", "deck", "uv"]) { const more = new Float32Array(pile[name].length * 2); more.set(pile[name]); pile[name] = more; } } };
   return pile;
 }
 
 // All of it, into the meshes of the houses as bake.js has cut them. `meshes`: of buildBlocks, already split; `colourOf(b)`: the colour its facade
-// was painted in; `facadeOf(b)`: its bays and panes; `shapes`: [{ b, draw(put) }], what is drawn at every level and belongs to the house of `b`. Returns how many triangles came to it.
-export function addRelief(meshes, { instances, size, plan, pads, hung, things = [], shapes = [], colourOf, facadeOf, storey, darkUv }, cfg) {
+// was painted in; `facadeOf(b)`: its bays and panes; `shapes`: [{ b, draw(put) }], what is drawn at every level and belongs to the house of `b`; `details`: the same, but gone at the lowest. Returns how many triangles came to it.
+export function addRelief(meshes, { instances, size, plan, pads, hung, things = [], shapes = [], details = [], colourOf, facadeOf, storey, darkUv }, cfg) {
   const piles = new Map();
   let count = 0;
   const into = (b) => {
@@ -302,7 +304,7 @@ export function addRelief(meshes, { instances, size, plan, pads, hung, things = 
     let pile = piles.get(key);
     if (!pile) piles.set(key, pile = growing());
     const [r, g, bl] = colourOf(b);
-    const put = (corners, n, shade, deck) => {
+    const put = (corners, n, shade, deck, uvs) => {
       if (pile.used + 4 > pile.deck.length) pile.grow();
       const [kr, kg, kb] = [Math.min(1, r * shade), Math.min(1, g * shade), Math.min(1, bl * shade)], { position, normal, color } = pile;
       for (let k = 0; k < 4; k++) {
@@ -310,6 +312,7 @@ export function addRelief(meshes, { instances, size, plan, pads, hung, things = 
         position[i] = c[0]; position[i + 1] = c[1]; position[i + 2] = c[2];
         normal[i] = n[0]; normal[i + 1] = n[1]; normal[i + 2] = n[2];
         color[i] = kr; color[i + 1] = kg; color[i + 2] = kb;
+        pile.uv[pile.used * 2] = uvs ? uvs[k][0] : darkUv; pile.uv[pile.used * 2 + 1] = uvs ? uvs[k][1] : darkUv;
         pile.deck[pile.used++] = deck;
       }
       count += 2;
@@ -318,6 +321,7 @@ export function addRelief(meshes, { instances, size, plan, pads, hung, things = 
   };
   plinths(things.filter((t) => t.plinth || t.rise), cfg, (b, ...a) => { const { pile, put } = into(b); put(...a); pile.always = pile.used; });
   for (const { b, draw } of shapes) { const { pile, put } = into(b); draw(put); pile.always = pile.used; }
+  for (const { b, draw } of details) draw(into(b).put);
   for (const b of instances) {
     const { put } = into(b);
     if (b.storeys) roofRelief(b, plan, { size, pads }, cfg, put);
@@ -330,7 +334,7 @@ export function addRelief(meshes, { instances, size, plan, pads, hung, things = 
     const old = geometry.attributes.position.count, corners = pile.used, whole = new THREE.BufferGeometry();
     const joined = (name, per, more) => { const all = new Float32Array((old + corners) * per); if (geometry.attributes[name]) all.set(geometry.attributes[name].array); if (more) all.set(more.subarray(0, corners * per), old * per); whole.setAttribute(name, new THREE.BufferAttribute(all, per)); };
     joined("position", 3, pile.position); joined("normal", 3, pile.normal); joined("color", 3, pile.color); joined("deck", 1, pile.deck);
-    joined("uv", 2, new Float32Array(corners * 2).fill(darkUv));
+    joined("uv", 2, pile.uv);
     const index = new Uint32Array(plain + (corners / 4) * 6);
     index.set(geometry.index.array);
     for (let q = 0, i = plain, v = old; q < corners / 4; q++, v += 4) { index[i++] = v; index[i++] = v + 1; index[i++] = v + 2; index[i++] = v; index[i++] = v + 2; index[i++] = v + 3; }

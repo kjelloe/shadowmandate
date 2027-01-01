@@ -919,6 +919,35 @@ habit over `districtStyles[kind].houses`, `windows.form`, `terrain.relief` and `
 - How far two cities are apart: `node debugging/dbg_house_types.mjs`. Pictures: `dbg_cities.mjs`, whose first lines say what each city builds.
 - Tests: `test/house_types.test.js`. A new habit goes into the tokens, a new roof into `TOPS`, a new tower into `TOWERS`, and all must pass there on all four habits of a kind.
 
+## Fronts along a street (CV-3, 2026-12-31; specs/14 candidate 7, D103/Q224)
+
+Page only. Each of the 24 habits of CV-2 has a `front` in its tokens, so that a type is known by its foot, which is often all one sees at the usual zoom. `fronts.js`
+plans (`depthPlan`) and draws them; a habit without a `front` has flat walls as before.
+
+| Kind | The four fronts, in the order of the habits |
+|---|---|
+| Port | short canopies over shut shutters / piers and arched lights / one long canopy over shutters / a canopy here and there |
+| Works | a long canopy over glass / a row of small arches / stout columns and shutters / small canopies and arches |
+| Offices | columns under a long upper floor / flat glass under one / bays with a small roof, columns and glass / two-storey arches |
+| Government | two-storey arches / a close colonnade / wide pillars / slim pillars under a low belt; pale light, no shop light |
+| Research | belts over glass, wide / narrow panes / in bays / a canopy over a band of glass |
+| Homes | bays / arches at the street / a belt on slim posts / canopies over glass |
+
+- **What stands out** (`out`) runs from the floor `from` to the floor of the uppermost storey, at most 0.1 cell out (`by`; ruled in Q224), with the windows of the wall behind it (`paneUv`). The
+  uppermost storey stands back behind it, on a ledge or a small roof (`hood`). A `canopy` is a thin plate at 0.285, over the doors.
+- **Nobody is hidden who was in sight.** The camera looks down at 45 degrees along the diagonal, so a line of sight climbs `SLOPE` (the root of 2) per cell towards a wall. A piece therefore ends
+  `SLOPE * by` under the roof of its house and `by` short of a free corner or a lower neighbour: whoever is behind it was behind the house already. The cut-away needs to know nothing of it.
+- **What hangs on a wall is seen as before.** A piece leaves out the stretch of every door, sign, tube, fire escape, post, shop window and site front, wider by `by` at each side; so do columns.
+  Whatever is to be kept is planned BEFORE the fronts in `dressing.js`, shop windows (`displays`) and lights over doors included. What comes after takes what is left: hooded lamps
+  (`hoods`) have become fewer, and boxes on a wall move out onto the piece, or go.
+- **Nothing looks like a way or like cover.** Arches and glass stand on a wall as high as the knee, shutters are shut, a column is at most 0.1 out and thinner than a person. All of it is over the strip that nobody walks on,
+  which exists before a street only, so never at a door of the engine.
+- **Light**: on some houses (`lit.share`, by the seed) the glass of the base shines, brightest under its ceiling, a thin line runs along the lower edge of the piece, and light falls on the pavement through the lamp map (`plan.light`). Two tones,
+  `dressing.depth.tones`, both pale, so that none is a mark or a sign.
+- **Lower floors are pale and upper ones dark** where a house has a front (`facade.frontTones`).
+- **It is relief**: poured into the houses' own meshes, no draw call more, opened with them. Pieces that stand out are drawn at every level of quality (`shapes` of `addRelief`), the feet are gone at the lowest (`details`).
+- Tests: `test/fronts.test.js`, on all four habits of two cities: four views, 169 places a cell, three heights. A new front goes into the tokens and must pass there.
+
 ## Water (CV-4, 2026-12-31; specs/14)
 
 Until now a cell of water was a shallow dent in the asphalt, in nearly its colour, and nobody saw it.
