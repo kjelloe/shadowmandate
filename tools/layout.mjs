@@ -463,6 +463,25 @@ export async function walkThrough(page, proc, url, look, { tap = false, wire = n
       await page.waitForFunction((asked) => window.__smView.agents.find((a) => a.state === 1)?.drawn > 0 || (!asked && document.querySelector("#hand .asking")), asked, { timeout: 5000 }).catch(() => {});
     }
   };
+  // In a place with guests in it he has his disruptor at hand, and one of them is in reach (D104).
+  await askFor(proc, "guestHouse", firm);
+  await seen("#city-btn");
+  await press("#city-btn");
+  await page.waitForFunction(() => [...document.querySelectorAll("#board-list .job-place")].some((el) => /(right here|akkurat her).*(OPEN|ÅPENT)/.test(el.textContent)), null, { timeout: LONG });
+  await page.evaluate(() => [...document.querySelectorAll("#board-list li")].find((li) => /(right here|akkurat her).*(OPEN|ÅPENT)/.test(li.querySelector(".job-place")?.textContent)).querySelector("button").click());
+  await press("#cityinfo .close");
+  await seen("#begin-btn");
+  await press("#begin-btn");
+  await seen("#exit-area-btn");
+  await askFor(proc, "guestNear", firm);
+  await press('#hand [data-item="1"]');
+  await page.waitForFunction(() => window.__smAims().some((a) => !a.blocked), null, { timeout: LONG });
+  await quiet();
+  await settled();
+  await visit("guests");
+  await askFor(proc, "guestsLeft", firm);
+  await gone("#exit-area-btn");
+  await quiet();
   await askFor(proc, "noCharge", firm);
   await draw();
   await quiet();

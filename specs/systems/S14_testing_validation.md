@@ -784,6 +784,35 @@ Jobs inside that were done, of those taken, and burns per time somebody went in,
 **To watch a bank, or a server hall that is a vault, got harder; a metro got clearly easier** (it was the hardest of all). Not tuned. 64 cities of 100 minutes one by one: nobody stood for 20 minutes, nobody was bailed more than twice on one job, nobody went into one compound more than 7 times in 20 minutes.
 16 cities of 28 hours: nothing in a wrong state. AI Firms: no rejected command on seeds 4711, 1000, 1685 and 90210, over 12000 and 60000 ticks.
 
+**Era 23, the same instrument** (IN-8, 2027-01-01: guests in six kinds of place, S17): 300 cities, 60000 ticks, the same eight sets of dice, paired with the runs of era 22. **Never tier 3: 9 of 2400 on era 22, 4 on era 23 (p 0.23)**: no difference that chance does not make. Three cities, one of them twice: 9 to 11 jobs done, nobody stands still in them.
+
+| Mean of a world | Era 22 | Era 23 | Difference |
+|---|---|---|---|
+| Tier 2 after, minutes | 17.28 | 17.20 | −0.09 ± 0.12 |
+| Tier 3 after, minutes | 45.08 | 45.06 | −0.03 ± 0.37 |
+| Jobs done | 26.79 | 26.86 | +0.08 ± 0.16 |
+| … surveillance | 8.71 | 8.76 | +0.06 ± 0.08 |
+| … extraction | 5.87 | 5.84 | −0.03 ± 0.11 |
+| Burns | 40.71 | 40.46 | −0.25 ± 0.34 |
+| Captures | 12.64 | 12.46 | −0.18 ± 0.21 |
+| Banked | 5552 | 5587 | +35 ± 46 |
+
+Visits to the six places, by their hours: how many got the work done, and in how many he was burned. The third column is era 22 at the hours when they WOULD be open (300 worlds), and it is the one to compare with:
+
+| | Open, era 23 | Shut, era 23 | The same hours, era 22: open / shut |
+|---|---|---|---|
+| Shop | 52% done, 85% burned | 96%, 28% | 56%, 90% / 100%, 35% |
+| Bank | 60%, 75% | 97%, 21% | 55%, 72% / 99%, 20% |
+| Clinic | 78%, 53% | 99%, 12% | 76%, 54% / 99%, 9% |
+| Club | 96%, 27% | 39%, 89% | 93%, 34% / 37%, 89% |
+| Restaurant | 69%, 45% | 64%, 78% | 77%, 45% / 66%, 78% |
+| Metro | 75%, 60% | | 72%, 65% |
+| All six | **72.2%, 59.6%** | **81.9%, 41.4%** | 70.3%, 62.9% / 82.4%, 41.4% |
+
+**What looks like open against shut is day against night**, and it was so without guests: 11789 visits to an open place, 5365 to a shut one. What guests do themselves, in a world of 100 minutes: they notice hands at work 3.0 times, in 1.5 visits; **every one of them but 5 of 7195 got out**, and 2.8 times the alarm went up (the rest: silenced, or at its highest already).
+The cover: 2.8% of the time that a guard had somebody in sight, and 0.13 times a world somebody was seen for more than 3 s and not burned (300 worlds; 0 on era 22). **AI Firms never draw in a compound and put nobody down there, so two of the three things a guest notices, and the stunner, are in no reading.**
+64 cities of 100 minutes one by one: nobody stood for 20 minutes, nobody was bailed more than twice on one job, nobody went into one compound more than 7 times in 20 minutes. 16 cities of 28 hours: nothing in a wrong state. AI Firms: no rejected command on seeds 4711, 1000, 1685, 90210, 1274 and 1137, over 12000 and 60000 ticks.
+
 **Who has not moved for twenty minutes?** (2026-12-29) Asked of 64 single cities, 1000 to 1063, 60000 ticks each: in 9 on era 14
 and 11 on era 13 somebody had stood on one spot for the last 20 minutes and more (in 2 of the 11 only a second man
 nobody plays). The causes are in S07. The averages above do not show it, so ask it of every era.

@@ -47,7 +47,7 @@ const TOLD = {
   standoffBetrayed: "alert", standoffCombat: "alert", pactAgreed: "good.small", pactBroken: "alert",
   handsStarted: "tool", handsStopped: "scuffle", standoffEnded: "standoff.over",
   perimeterAlarm: "alert", raidIncoming: "raid", raidDispatched: "raid", defenceBreached: "alert",
-  beamTripped: "alert", areaAlarm: "alert", protectionEnded: "warn",
+  beamTripped: "alert", areaAlarm: "alert", guestAlarmed: "warn", guestStunned: "spark", protectionEnded: "warn",
   evacStarted: "evac.called", evacCancelled: "evac.off", evacReady: "good.small", firmExtracted: "ship.away",
   raidEnded: "good.small", raidSucceeded: "alert", defenceNoticed: "warn", postContested: "warn", postDeadlocked: "good.small",
   rejected: "refused", serverError: "refused",

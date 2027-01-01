@@ -166,6 +166,11 @@ shot. A miss is a use. Holstering brings nothing back; a landing or a new operat
 **Why 120 seconds (Q183):** a stun lasts 300 ticks. A charge that is back sooner than that keeps one patrol out for as long as somebody stands beside it (60 and 90 seconds:
 always). With 1200, one patrol can be held for four minutes at a stretch and 80% of the time, two at once 4% (20 minutes, the patrols kept on their cells). AI Firms fire it now and then since era 19 (S07). `test/disruptor_charge.test.js`.
 
+## AS BUILT — the disruptor in a compound (IN-8, 2027-01-01, era `sm-era-23`; D104/Q229)
+
+It may be drawn in a compound while there are guests in it, and used there on a guest and on nobody else: `useItem` with `guestId`. Reach, line, charges and the time the hand needs are those of the street, in the compound's own cells
+(`lineRefusal`, `readyRefusal`). Guards and rivals cannot be stunned with it there, and every other weapon is still `agent_inside_area`. What he carried in drawn he can put away. `aim[]` lists the guests, kind `guest`.
+
 ## AS BUILT — in the hand (WH-1, 2026-12-25, era `sm-era-6`; D75: Q72, Q76, Q79)
 
 A weapon is in the hand or it is not, and everybody who sees the agent sees

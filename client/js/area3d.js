@@ -106,8 +106,8 @@ const EX = [[1, 0], [0, -1], [-1, 0], [0, 1]], EW = SIDES;        // u and w of 
 const SEEN = [SOUTH | EAST | WEST | TOP, EAST | SOUTH | NORTH | TOP, NORTH | EAST | WEST | TOP, WEST | SOUTH | NORTH | TOP];      // of a thing in a wall, whose back nobody sees
 
 // Everything that stands in the compound. `kit`: which place it is (interior.js). `look`: tokens.look; `patch`: opens
-// what stands between the camera and the operative; `measure`: also say in userData.solids where each thing is, for the tests.
-export function buildArea(area, ox, oz, { look = null, patch = null, kit: kitName = "warehouse", measure = false } = {}) {
+// what stands between the camera and the operative; `open`: there are guests, by its hours (IN-8); `measure`: also say in userData.solids where each thing is, for the tests.
+export function buildArea(area, ox, oz, { look = null, patch = null, kit: kitName = "warehouse", measure = false, open = false } = {}) {
   const wallTone = calm?.walls ?? 1, cold = calm && !calm.strip.not.includes(kitName), kit = KITS[kitName], own = { ...P.interiors.common, ...P.interiors[kitName] }, { width: w, height: h } = area, S = P.shape;
   const plan = interiorPlan(area, kit), { at, zones, site } = plan, group = new THREE.Group();
   const floor = createPile(8000), walls = createPile(10000), things = createPile(120000), signs = look ? createSignPile(look.signs) : null, emitters = [], lamps = [], strips = [], solids = [];
@@ -132,6 +132,7 @@ export function buildArea(area, ox, oz, { look = null, patch = null, kit: kitNam
     const facing = (d) => ({ w: [wx, wz], "-w": [-wx, -wz], u: [ex, ez], "-u": [-ex, -ez] })[d];
     const round = (shape, u, y, v, s, turned, name, k) => things.shape(shape, ox + inX(u, v), y, oz + inZ(u, v), s, turned, rgbIn(name), k, 0);
     const p = {
+      open,
       box(u, y, v, su, sy, sv, name, k = 1, yaw = 0) {
         const px = inX(u, v), pz = inZ(u, v), sx = flip ? sv : su, sz = flip ? su : sv;
         if (yaw) things.shape(BOX, ox + px, y + sy / 2, oz + pz, [sx, sy, sz], yawed(yaw), rgbIn(name), k, 0); else thing(px, y, pz, sx, sy, sz, name, k, faces);
@@ -247,15 +248,17 @@ export function buildArea(area, ox, oz, { look = null, patch = null, kit: kitNam
     p.box(u, 0, 0.02, 0.05, 0.03, 0.04, "dark"); p.box(u, 0, 0.02, 0.022, high, 0.022, "dark", 1.4); p.box(u, high - 0.02, (v - 0.12) / 2, 0.026, 0.022, v + 0.12, "dark", 1.4); p.box(u, WALL_H, -0.1, 0.05, high - 0.02 - WALL_H, 0.04, "dark", 1.4); p.box(u, high - 0.03, v, 0.13, 0.03, 0.13, "lampShade", 1.2);
     for (const [way, a, b] of [["w", 0, 0.061], ["-w", 0, -0.061], ["u", 0.061, 0], ["-u", -0.061, 0]]) p.lit(u + a, high - 0.055, v + b, way, 0.12, 0.05, "warm");
     p.pool(u + 0.3 * room, 0.35, "warm", reach, strength);
+    // The sign of an open house, lit on both sides, under the lamp. Off it is not there.
+    if (open) { p.box(u, high - 0.3, v, 0.24, 0.15, 0.02, "dark"); for (const [way, k] of [["w", 1], ["-w", -1]]) p.lit(u, high - 0.225, v + k * 0.0115, way, 0.22, 0.13, "pale", 0.9); p.glyph(u, high - 0.225, v + 0.013, 0.12, 0.37, "dark", 1); p.pool(u + 0.2 * room, 0.5, "cool", 0.9, 1.8); }
     emitters.push({ x: ox + d.x + 0.5 - dx * (0.5 - v) + ex * u, y: high - 0.055, z: oz + d.y + 0.5 - dy * (0.5 - v) + ez * u, color: own.lights.warm.glow, radius: 0.13, strength: 0.6, floor: 0.012 });
   }
   from = "island"; for (const b of plan.blocks) { ISLANDS[b.kind](pen(b.x, b.z, b.turn), b); if (kit.over) pool(b.x, b.z, kit.over.tone, kit.over.reach, kit.over.strength * (0.6 + 0.5 * b.v)); }
   from = "low"; for (const o of plan.low) LOW[o.kind](pen(o.x, o.z, o.turn), o);
   // Light from the ceiling, which is off with the roof.
-  const up = kit.ceiling;
+  const up = kit.ceiling, lively = open ? 1.35 : 1;
   for (let y = 1; y < h; y++) for (let x = 1; x < w; x++) if (zones[y * w + x] && x % up.every === 1 && y % up.every === (zones[y * w + x] === "hall" ? 1 : 0)) {
-    if (up.panel) strips.push({ x0: ox + x + 0.5 - up.panel[0], x1: ox + x + 0.5 + up.panel[0], z0: oz + y + 0.5 - up.panel[1], z1: oz + y + 0.5 + up.panel[1], reach: up.reach, strength: up.strength, core: own.lights[up.tone].core });
-    else pool(x + 0.5, y + 0.5, up.tone, up.reach, up.strength);
+    if (up.panel) strips.push({ x0: ox + x + 0.5 - up.panel[0], x1: ox + x + 0.5 + up.panel[0], z0: oz + y + 0.5 - up.panel[1], z1: oz + y + 0.5 + up.panel[1], reach: up.reach, strength: up.strength * lively, core: own.lights[up.tone].core });
+    else pool(x + 0.5, y + 0.5, up.tone, up.reach, up.strength * lively);
   }
 
   // The house itself (houseShape): plates and small things on its walls, piers, the ledge, frames, lines.

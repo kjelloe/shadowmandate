@@ -114,8 +114,8 @@ export function validate(command) {
       return INT(command.agentId) && INT(command.slot);
     // Q86: whom he means, by name. A place alone is how it was said before (combat.js, targetOf).
     case CMD_USE_ITEM:
-      return INT(command.agentId) && INT(command.slot) && MAYBE(command.targetAgentId) && MAYBE(command.patrolId)
-        && (INT(command.targetAgentId ?? command.patrolId) || (INT(command.cellX) && INT(command.cellY)));
+      return INT(command.agentId) && INT(command.slot) && MAYBE(command.targetAgentId) && MAYBE(command.patrolId) && MAYBE(command.guestId)
+        && (INT(command.targetAgentId ?? command.patrolId ?? command.guestId) || (INT(command.cellX) && INT(command.cellY)));
     case CMD_TAKEDOWN:
       return INT(command.agentId) && MAYBE(command.targetAgentId) && MAYBE(command.guardId);
     case CMD_CUT_JUNCTION:

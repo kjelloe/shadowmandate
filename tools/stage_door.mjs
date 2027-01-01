@@ -4,7 +4,10 @@
 //
 //   node --import ./tools/stage_door.mjs server/index.js     (with an "ipc" channel, as there)
 
-import { districtAt } from "../engine/detection.js";
+import { areaGridFor } from "../engine/areas.js";
+import { abandonContract } from "../engine/contracts.js";
+import { districtAt, hasLineOfSight } from "../engine/detection.js";
+import { openSites } from "../engine/guests.js";
 import { World } from "../server/world.js";
 import "./stage.mjs";
 
@@ -46,6 +49,7 @@ function toPhase(state, night) {
   const wanted = night ? dayTicks + (nightTicks >> 1) : dayTicks >> 1;
   state.tick += (((wanted - (state.tick % cycle)) % cycle) + cycle) % cycle;
 }
+const leave = (state, me) => Object.assign(me, { insideAreaId: -1, areaCol: -1, areaRow: -1, drawn: 0, route: [], routeIdx: 0, detection: 0 });
 const SCENES = {
   crowd(state, firmId) {
     const me = state.agents.find((a) => a.firmId === firmId && a.state === 1);
@@ -88,6 +92,25 @@ const SCENES = {
   menAway(state, firmId) { const me = leadOf(state, firmId); for (const a of state.agents) if (a.firmId === firmId && a !== me) Object.assign(a, { state: 0, firmId: -1 }); },
   day(state) { toPhase(state, 0); },
   night(state) { toPhase(state, 1); },
+  // At the site of a place that is open by day (D104), and the first two offers on his board are to watch this one and one that is shut.
+  guestHouse(state, firmId) {
+    toPhase(state, 0);
+    for (const id of leadOf(state, firmId).contractIds.slice(1)) abandonContract(state, leadOf(state, firmId), id);
+    const me = leadOf(state, firmId), open = openSites(state), at = [1, 0].map((now) => state.sites.find((s) => open.get(s.id) === now)), x = at[0].cellX * 256 + 128, y = at[0].cellY * 256 + 128;
+    const offered = state.offers.find((o) => o.firmId === firmId).contractIds.map((id) => state.contractPool.find((c) => c.id === id)).filter((c) => c.acceptedBy < 0 && !me.contractIds.includes(c.id));
+    at.forEach((site, i) => Object.assign(offered[i], { kind: 1, siteId: site.id, siteIdB: -1 }));
+    Object.assign(leave(state, me), { x, y, targetX: x, targetY: y, insideBuildingId: -1 });
+    state.patrols = []; state.standoffs = [];
+  },
+  // He is in there: nobody on guard, and two cells from him a guest who stays where he is.
+  guestNear(state, firmId) {
+    const me = leadOf(state, firmId), area = state.areas[me.insideAreaId], cfg = state.rules.areas, grid = areaGridFor(state, area.siteId, cfg), plan = { width: cfg.width, height: cfg.height, cells: grid.tiles };
+    const near = Array.from(grid.tiles, (tile, i) => ({ tile, x: i % cfg.width, y: Math.trunc(i / cfg.width) })).filter((p) => p.tile < 2 && Math.max(Math.abs(p.x - me.areaCol), Math.abs(p.y - me.areaRow)) === 2)
+      .find((p) => hasLineOfSight(plan, me.areaCol, me.areaRow, p.x, p.y));
+    area.guards = [];
+    area.guests = [{ id: area.nextGuestId++, x: near.x, y: near.y, facing: 4, cool: 0, toX: near.x, toY: near.y, restUntil: state.tick + 1e6, runs: 0, stunnedUntil: 0 }];
+  },
+  guestsLeft(state, firmId) { leave(state, leadOf(state, firmId)); },
   hotAtHome(state, firmId) { homeOf(state, firmId).heat = state.rules.detection.heat.max; },
   coolAtHome(state, firmId) { homeOf(state, firmId).heat = 0; },
 };

@@ -42,7 +42,7 @@ import { createGlowPass } from "./glowpass.js";
 import { lightFrom } from "./lighting.js";
 import { gradeAt, setGrade, districtsRound } from "./grade.js";
 import { createHandLayer } from "./handlayer.js";
-import { aimMarks, apart, armedAgent, insidePicture } from "./hand.js";
+import { aimMarks, apart, insidePicture, isDrawn } from "./hand.js";
 import { createCutaway, figureBehindMass } from "./cutaway.js";
 import { defaultZoom, nextStep, nearestStep } from "./zoom.js";
 import { markSide, openHalf, cellsForBoth, farthestOut, middleFor } from "./keymark.js";
@@ -856,7 +856,7 @@ export function createScene(canvas) {
   // Q93. Drawing eases the picture out until a target at full range is in it, and
   // holstering eases it back. Under reduced motion it changes at once.
   function easeZoom(view, dt) {
-    const cfg = tokens.camera.drawn, want = armedAgent(view)?.drawn && !zoomIsHis ? 1 : 0;
+    const cfg = tokens.camera.drawn, want = isDrawn(view) && !zoomIsHis ? 1 : 0;
     drawnShare += (want - drawnShare) * (stillLegs ? 1 : slewAlpha(dt, cfg.easeSeconds / 3));
     if (Math.abs(want - drawnShare) < 0.002) drawnShare = want;
     const out = drawnZoom(zoomCells, cfg, width / height);
@@ -865,7 +865,7 @@ export function createScene(canvas) {
     if (keyMark && himAt && !zoomIsHis) {
       shownCells = Math.max(shownCells, Math.min(farthestOut(width), cellsForBoth(onPicture(keyMark.x + 0.5 - himAt.x, keyMark.y + 0.5 - himAt.z), picture())));
     }
-    if (!armedAgent(view)?.drawn && !keyMark) zoomIsHis = false;
+    if (!isDrawn(view) && !keyMark) zoomIsHis = false;
     pictureCells += (shownCells - pictureCells) * (stillLegs ? 1 : slewAlpha(dt, tokens.camera.stepSeconds));
     if (Math.abs(shownCells / pictureCells - 1) < 0.001) pictureCells = shownCells;
     for (const [at, to] of [["x", "toX"], ["y", "toY"]]) {
@@ -1045,10 +1045,7 @@ export function createScene(canvas) {
     // stays loaded and hidden — exit is a visibility flip, not a rebuild.
     const av = areaView(view);
     if (av) {
-      aimed = [];
-      hand.draw(now, { me: null, aims: [], placeOf });
-      crowd.begin(camera); crowd.send();               // nobody out there
-      drawAreaMode(av, tick, view.sites ?? []);
+      drawAreaMode(av, tick, view, now);
       setGrade(gradeAt({ ...tokens.look.grade, districts: { compound: areaGroup.userData.grade } }, { compound: 1 }, 1));
       sweepTracks();
       effects.draw(now, fx, dust);
@@ -1365,11 +1362,11 @@ export function createScene(canvas) {
   // Built off-map so the street never shows behind it: past the map edge the
   // backdrop is the night void, which is what "elsewhere" should look like.
   const AREA_ORIGIN = { x: -60, z: -60 };
-  let areaGroup = null, areaGroupId = -1;
+  let areaGroup = null, areaGroupId = -1, areaOpen = false;
 
   const inArea = (gx, gy) => [AREA_ORIGIN.x + gx + 0.5, AREA_ORIGIN.z + gy + 0.5];
-  function drawAreaMode(av, tick, sites) {
-    const { area, self } = av;
+  function drawAreaMode(av, tick, view, now) {
+    const { area, self } = av, sites = view.sites ?? [], open = sites.find((s) => s.id === area.siteId)?.open === 1;
     // THE COMPOUND IS PLAYED AT STREET SCALE (playtest 13, finding 6: "size of
     // the map has to be scaled up at least 8 times... figures were only a few
     // pixels"). That factor is not a guess — it is exactly what the old framing
@@ -1390,10 +1387,10 @@ export function createScene(canvas) {
     };
     if (city) city.group.visible = false;
     if (movePin) { movePin.visible = false; movePinRing.visible = false; }
-    if (areaGroupId !== area.id) {
+    if (areaGroupId !== area.id || areaOpen !== open) {
       if (areaGroup) free(areaGroup);
-      areaGroup = buildArea(area, AREA_ORIGIN.x, AREA_ORIGIN.z, { look: tokens.look, patch: (m) => thingCut.patch(m), kit: kitsOf(sites, shown?.traits).get(area.siteId) });
-      areaGroupId = area.id;
+      areaGroup = buildArea(area, AREA_ORIGIN.x, AREA_ORIGIN.z, { look: tokens.look, patch: (m) => thingCut.patch(m), kit: kitsOf(sites, shown?.traits).get(area.siteId), open });
+      areaGroupId = area.id; areaOpen = open;
       scene.add(areaGroup);
     }
     areaGroup.visible = true;
@@ -1443,9 +1440,24 @@ export function createScene(canvas) {
       const p = drawPerson(`aocc:${area.id}:${o.id}`, "rival", ...inArea(o.x, o.y), { down: o.state === 2, cells: true, carries: inHand(o.carrying) });
       ring(tokens.marks.rival, s.rings.npc, p);
     }
+    // Guests are drawn as the street's people are. Who runs has a ring that points where he runs, who is stunned the arcs.
+    crowd.begin(camera);                                // and nobody out there
+    const guestKey = (id) => `aguest:${area.id}:${id}`;
+    for (const g of area.guests ?? []) {
+      const p = drawPerson(guestKey(g.id), "civilian", ...inArea(g.x, g.y), { look: lookOf(g.id + 5 * area.id), seed: g.id + 1, cells: true, posture: g.runs && !g.stunned ? "hurry" : null, heading: octantToRadians(g.facing * 2) });
+      if (g.stunned) effects.arcs({ ...p.mid, y: 0 }, now, fx);
+      else if (g.runs) { const size = s.rings.npc * 1.55, mark = takeRing(tokens.marks.guestRuns, size, "beak"); mark.position.set(p.mid.x, 0.04, p.mid.z); mark.rotation.z = Math.PI + (p.heading ?? 0); mark.geometry = beakGeo(pointFoot((p.heading ?? 0) - drawnAzimuth - Math.PI, RING_RADIUS * size) / size - 1.17 * RING_RADIUS); }
+    }
+    crowd.send();
+    const aims = aimMarks(view).map((a) => { const [x, z] = inArea(a.cellX, a.cellY); return { ...a, at: guestKey(a.id), spot: { x, y: 0, z } }; });
     const stateMark = detectionMark(self.detection);
     const sp = drawPerson(selfKey, "agent", walked.x, walked.z,
-      { mark: stateMark, posture: POSTURE[self.stance], work: !!self.hands, facing: atWork(selfKey, self.hands, (id) => `aocc:${area.id}:${id}`), carries: inHand(self.carryKind) });
+      { mark: stateMark, posture: POSTURE[self.stance], work: !!self.hands, facing: atWork(selfKey, self.hands, (id) => `aocc:${area.id}:${id}`) ?? facingAim(selfKey, aims), drawn: self.drawn, carries: inHand(self.carryKind) });
+    for (const a of aims) { const p = placeOf(a.at) ?? a.spot; takeRing(tokens.marks[a.blocked ? "aimBlocked" : "aimClear"], s.rings.npc * 1.8, true).position.set(p.x, 0.04, p.z); }
+    const chosen = aims.find((a) => a.at === chosenAt);
+    if (chosen) { const p = placeOf(chosen.at) ?? chosen.spot; drawSquare(p.x, 0.05, p.z, s.rings.npc * 2.54); }
+    hand.draw(now, { me: aims.length ? sp : null, heading: sp.heading, aims, placeOf, pixel: pictureCells / width });
+    aimed = aims;
     thingCut.open(1); thingCut.uniforms.cutLow.value = 0.02 - (FIGURE_HEIGHT * figureScale) / 2;
     thingCut.aim(sp.x, sp.y + (FIGURE_HEIGHT * figureScale) / 2, sp.z, drawnAzimuth, PITCH);
     toward.x = Math.sin(drawnAzimuth); toward.z = Math.cos(drawnAzimuth);
@@ -1463,7 +1475,7 @@ export function createScene(canvas) {
     // reads identically indoors. Gone once he has the goods — the objective
     // is the DOOR then, and the door rings are already on. By his hands and not by the room: it
     // is filled again as soon as another job for it is on a board (D82).
-    if (keyMark) drawSquare(AREA_ORIGIN.x + keyMark.x + 0.5, 0.05, AREA_ORIGIN.z + keyMark.y + 0.5);
+    if (keyMark && !chosen) drawSquare(AREA_ORIGIN.x + keyMark.x + 0.5, 0.05, AREA_ORIGIN.z + keyMark.y + 0.5);
 
     ensureBeacon();
     if (self.carryKind !== 7) {

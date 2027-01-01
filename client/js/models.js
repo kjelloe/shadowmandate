@@ -375,6 +375,9 @@ export function disguiseFor(content, disguiseId) {
   return content?.disguises?.disguises?.find((d) => d.id === (disguiseId | 0)) ?? null;
 }
 
+// What sent a guest running (D104).
+const GUEST_SAW = { weapon: "toast.guest.weapon", down: "toast.guest.down", work: "toast.guest.work" };
+
 // Events worth interrupting the player for. Everything else is noise.
 const TOASTS = {
   perimeterAlarm: { key: "alarm.perimeter", alarm: true },
@@ -405,6 +408,7 @@ const TOASTS = {
   credentialGained: { key: "toast.credentialGained" },
   // S17 mission areas: the indoor events a player must be TOLD about.
   areaAlarm: { key: "toast.areaAlarm", alarm: true },
+  guestStunned: { key: "toast.guestStunned" },
   areaSuppressed: { key: "toast.areaSuppressed" },
   guardDowned: { key: "toast.guardDowned" },
   agentDumped: { key: "toast.agentDumped", alarm: true },
@@ -451,6 +455,8 @@ export function toastsFor(events, firmId, own = null) {
     if (e.type === "standoffBetrayed") {
       return e.byFirmId === firmId ? { key: "toast.standoffCaught", event: e } : { key: "toast.standoffBetrayed", alarm: true, event: e };
     }
+    if (e.type === "guestAlarmed") return { key: GUEST_SAW[e.reason], alarm: true, event: e };
+    if (e.type === "areaAlarm" && e.by === "guest") return { key: "toast.guestGotOut", alarm: true, event: e };
     if (e.type === "pactBroken") {
       return e.byFirmId === firmId ? { key: "toast.pactBrokenByYou", args: [e.reputationCost], alarm: true, event: e }
         : { key: "toast.pactBroken", alarm: true, event: e };
@@ -847,7 +853,9 @@ export function journalLine(e, firmId) {
     case "assetExtracted": return { key: "journal.assetExtracted", args: [] };
     case "surveillancePass":
       return { key: "journal.surveillancePass", args: [e.pass ?? 1, e.of ?? 1] };
-    case "areaAlarm": return { key: "journal.areaAlarm", args: [e.stage ?? 1] };
+    case "areaAlarm": return { key: e.by === "guest" ? "journal.guestGotOut" : "journal.areaAlarm", args: [e.stage ?? 1] };
+    case "guestAlarmed": return { key: GUEST_SAW[e.reason], args: [] };
+    case "guestStunned": return { key: "toast.guestStunned", args: [] };
     case "areaSuppressed": return { key: "journal.areaSuppressed", args: [] };
     case "guardDowned": return { key: "journal.guardDowned", args: [] };
     case "agentDumped": return { key: "journal.agentDumped", args: [] };
@@ -1151,7 +1159,7 @@ export function firmsPanel(view, metIds) {
 export const LEGEND_GROUPS = [
   { key: "legend.group.you", marks: ["agentUnseen", "agentNoticed", "agentBurned", "ownHq", "dropZone", "protected", "aimClear", "aimBlocked", "viewFrame", "keyMark"] },
   { key: "legend.group.threat", marks: ["patrol", "patrolAlert", "patrolDown", "camera", "cameraDisabled",
-    "beamLive", "beamDark", "guard", "guardAlert", "guardDown"] },
+    "beamLive", "beamDark", "guard", "guardAlert", "guardDown", "guestRuns"] },
   { key: "legend.group.work", marks: ["objective", "siteActive", "siteOffered", "site", "pinned", "terminal"] },
   { key: "legend.group.places", marks: ["informant", "market", "coverShop", "cubby", "holding",
     "junction", "junctionCut"] },
@@ -1175,7 +1183,7 @@ export const LEGEND_COVER = { group: "legend.group.threat", shape: "cover", labe
 const LEGEND_SHAPES = {
   // As on the radar, where a dot is two pixels and its colour alone tells little.
   triangle: ["patrol"], diamond: ["rival"], hollow: ["cameraDisabled", "rivalHq"], square: ["keyMark"],
-  ring: ["ownHq", "objective", "pinned", "coverShop", "protected", "patrolAlert"],
+  ring: ["ownHq", "objective", "pinned", "coverShop", "protected", "patrolAlert", "guestRuns"],
   line: ["beamLive", "beamDark", "aimClear", "patrolDown"], dashes: ["aimBlocked"], frame: ["viewFrame"],
 };
 const legendShape = (mark) => Object.keys(LEGEND_SHAPES).find((s) => LEGEND_SHAPES[s].includes(mark)) ?? "dot";

@@ -91,6 +91,8 @@ function populatedWorld() {
   s.firms[9].nameId = 11;
   const areaErr = enterArea(s, insider, RULES.areas);
   if (areaErr) throw new Error(`fixture enterArea failed: ${areaErr}`);
+  // IN-8: guests, whatever kind of place it is. Ten different values, so that no two fields can change places unseen.
+  Object.assign(s.areas[0], { guestsDue: 21, nextGuestId: 22, guests: [{ id: 23, x: 4, y: 5, facing: 2, cool: 24, toX: 6, toY: 7, restUntil: 25, runs: 1, stunnedUntil: 26 }] });
   return s;
 }
 
@@ -117,6 +119,7 @@ test("the populated world actually populates — otherwise this file proves noth
   assert.ok(s.areas.length > 0 && s.areas[0].guards.length > 0
     && s.areas[0].terminals.length > 0,
     "no populated mission area — the twins' area writers go uncompared");
+  assert.ok(s.areas[0].guests.length > 0 && s.areas[0].guestsDue > 0, "no guest — the twins' guest writers go uncompared");
   assert.ok(s.agents.some((a) => a.itemReadyTick > 0),
     "no agent is between item uses — the cadence field goes uncompared at its default");
   assert.ok(s.agents.some((a) => a.drawn > 0 && a.standUntil > 0 && a.retreatUntil > 0),

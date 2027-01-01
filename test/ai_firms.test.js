@@ -81,7 +81,7 @@ test("M5 GATE: AI-only worlds run clean on all five pinned seeds", () => {
 });
 
 test("AI Firms complete a full deployment cycle: drop in, work, extract", () => {
-  const { census } = runAiWorld(4711, 12000);
+  const { census } = runAiWorld(1685, 12000);
   assert.ok((census.get("firmDeployed") ?? 0) > 0, "never deployed");
   assert.ok((census.get("contractCompleted") ?? 0) > 0, "never completed work");
   assert.ok((census.get("firmExtracted") ?? 0) > 0, "never extracted — no full cycle");

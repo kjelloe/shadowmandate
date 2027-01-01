@@ -56,17 +56,25 @@ export function whereIs(view, map, cellX, cellY, walk) {
   };
 }
 
+// Whether the place is open (D104): of a job that is done inside it, and of a place that has hours.
+const WATCH = 1, FETCH = 2;
+function hoursOf(view, c) {
+  const site = (view.sites ?? []).find((s) => s.id === c.siteId);
+  return site && !c.recovery && (c.kind === WATCH || c.kind === FETCH) && site.cellX === c.goalX && site.cellY === c.goalY ? site.open ?? -1 : -1;
+}
+const withHours = (text, open, t) => (open < 0 ? text : t(open ? "board.isOpen" : "board.isShut", text));
+
 // Where every offer on the board is, by its number: district, walk and direction from him, where
 // it leads on to, and which of two it is when nothing else tells them apart. The engine says
 // where (`goalX`, `goalY`).
 export function offerPlaces(view, offers, map, walk, t) {
   const rows = offers.filter((c) => c.goalX >= 0).map((c) => {
     const text = atStart(placeText(whereIs(view, map, c.goalX, c.goalY, walk), t, true)), next = (view.sites ?? []).find((s) => s.id === c.siteIdB);
-    return { id: c.id, kind: c.kind, text: next ? t("board.then", text, siteName(view, map, next, t)) : text };
+    return { id: c.id, kind: c.kind, open: hoursOf(view, c), text: next ? t("board.then", text, siteName(view, map, next, t)) : text };
   });
   return new Map(rows.map((r) => {
     const alike = rows.filter((x) => x.kind === r.kind && x.text === r.text);
-    return [r.id, alike.length > 1 ? t("board.twin", r.text, alike.indexOf(r) + 1, alike.length) : r.text];
+    return [r.id, withHours(alike.length > 1 ? t("board.twin", r.text, alike.indexOf(r) + 1, alike.length) : r.text, r.open, t)];
   }));
 }
 
@@ -86,7 +94,11 @@ export function placeText(where, t, toward = false) {
 // small window (`brief`) too: the arrow says how far it is.
 export function jobPlace(view, map, job, walk, t, brief = false) {
   const site = (view.sites ?? []).find((s) => s.id === job.siteId);
-  if (ownAgent(view)?.insideAreaId >= 0) return site ? siteName(view, map, site, t) : "";
+  const him = ownAgent(view);
+  if (him?.insideAreaId >= 0) {
+    const name = site ? siteName(view, map, site, t) : "", among = view.areas?.find((a) => a.id === him.insideAreaId)?.amongGuests;
+    return !among ? name : brief || !name ? t("place.amongGuestsShort") : t("place.amongGuests", name);
+  }
   const where = whereIs(view, map, job.goalX, job.goalY, walk);
   return placeText(brief && where.kind ? { ...where, seconds: null } : where, t);
 }

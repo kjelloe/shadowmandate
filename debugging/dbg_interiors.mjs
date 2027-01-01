@@ -1,7 +1,7 @@
 // debugging/dbg_interiors.mjs — pictures of a compound as one place or another (specs/13, S15).
 //
 //   SHOTS='[{"name":"a","kit":"club","template":2,"at":[5,8],"quarter":0,"zoom":3.5,"w":1280,"h":720}]' OUT=dir node debugging/dbg_interiors.mjs
-//   `cast`: { guards: [[x, y, facing, alerted, down]], rivals: [[x, y]] }; `level`: low, medium, high; `pixel`: the pixel look; `still`: reduced motion (all of
+//   `cast`: { guards: [[x, y, facing, alerted, down]], rivals: [[x, y]], guests: [[x, y, facing, runs, stunned]] }; `open`: 1 open, 0 shut; `level`: low, medium, high; `pixel`: the pixel look; `still`: reduced motion (all of
 //   the run). A shot without `kit` belongs to CLIENT=/old/checkout, whose page is shown.
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";

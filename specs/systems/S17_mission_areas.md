@@ -195,3 +195,24 @@ Seven places have a plan of their own, wherever they lie (office, club and resta
 - Only surveillance and extraction are played inside. A courier, a sabotage, an acquisition and a post to defend are at the site's cell in the street, and no plan touches them.
 - **What is checked of every plan** (`test/floor_plans.test.js`, `debugging/dbg_area_ring.mjs`, `debugging/dbg_area_gaps.mjs`): the two doors of the objective's room look different ways; no floor is shut off and no door leads nowhere;
   the strip inside the way in is free; a waypoint is legal and not in sneak sight of the way in; from any moment there is a way in, to the objective and out again unseen, and a place to watch it from that no round sees.
+
+## Guests who react (IN-8, 2027-01-01, era `sm-era-23`; D104/Q227–Q230) — `engine/guests.js`
+
+| Place | Open (day is 0 to 1000, night 1000 to 2000 of the clock in S03) | Guests |
+|---|---|---|
+| shop, bank, clinic | by day | 4 to 8 |
+| club | by night | 4 to 8 |
+| restaurant | from the middle of the day's light to the middle of the night | 4 to 8 |
+| metro | always | 4 to 8, by night 4 |
+
+- **No other place has hours.** The board says OPEN or CLOSED of a job that is done inside one of the six, and of no other job.
+- **They are there while the compound is awake.** Whoever goes into an empty and quiet one finds others. When it opens with somebody inside they come in by the door one after another; when it shuts they walk out, and no alarm goes up.
+- **Where they go**: the floor that one comes to from the street without going through a door; they stop at no spot from which the work at the objective is in their sight, nor at the way in. On the way from one spot to the next they may
+  come past it. They block nobody. In a bank they stay before the counter.
+- **What a guest notices**: a drawn weapon, a man put down (a guard, an operative), hands at work on the objective: the goods being taken, or the place being watched for a job. Within 4 cells (the longer axis) and with a clear line, and nothing else.
+- **Then he runs** to the door, 4 ticks a cell: faster than MOVE, slower than HURRY. If he gets out, the alarm goes up one stage, unless the terminal keeps it silent. He runs on when whoever frightened him has left.
+- **He never fights and nobody can hurt him** (D6). The stunner stops him for 300 ticks; then he runs on. It may be drawn and used in a compound, on guests alone, while there are any (S04).
+- **Among guests** (`isAmongGuests`, S03): two or more within 2 cells who neither run nor stand stunned, no weapon drawn, not in a HURRY.
+- **AI Firms** have the same cover, and where they wait for the guards to turn away they go by the same function. They wait for no opening and keep to no hour: a place that is shut is as good to them as one that is open. They draw nothing in a compound, as before.
+- **What a seat is told**: everybody in the compound sees the guests, whether one runs and whether one stands stunned, never where he is going or for how long (D45). `guestAlarmed` and `guestStunned` go to the Firms inside.
+- A site's place can change when another site comes up beside it (`placesOf`); a guest whose floor is then a wall is gone.

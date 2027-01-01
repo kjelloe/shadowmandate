@@ -221,11 +221,15 @@ export function itemRefusal(state, actor, slot, at, combatCfg) {
   const spec = combatCfg.items[ITEM_KEYS[slot]];
   if (!spec) return "unknown_item";
   if (actor.insideAreaId >= 0) return "agent_inside_area";
-  const hand = handRefusal(actor, slot, spec);
+  return readyRefusal(state, actor, slot, combatCfg) ?? at.refusal ?? reachRefusal(state, actor, slot, at, combatCfg) ?? (at.unclear ? "which_target" : null);
+}
+
+// The half of it that is about his hands, wherever he is.
+export function readyRefusal(state, actor, slot, combatCfg) {
+  const hand = handRefusal(actor, slot, combatCfg.items[ITEM_KEYS[slot]]);
   if (hand) return hand;
   if (state.tick < (actor.itemReadyTick | 0)) return "item_not_ready";
-  if (slot === ITEM_DISRUPTOR && disruptorCharge(state, actor, combatCfg).charges === 0) return "no_charge";
-  return at.refusal ?? reachRefusal(state, actor, slot, at, combatCfg) ?? (at.unclear ? "which_target" : null);
+  return slot === ITEM_DISRUPTOR && disruptorCharge(state, actor, combatCfg).charges === 0 ? "no_charge" : null;
 }
 
 // Q181: what the disruptor holds, and the ticks until the next charge is back (0 when it is full).
@@ -249,14 +253,12 @@ function handRefusal(actor, slot, spec) {
 // be attacked at all (Q63). What the aim line shows, and what the AI asks before
 // it decides to draw.
 export function reachRefusal(state, actor, slot, at, combatCfg) {
-  const spec = combatCfg.items[ITEM_KEYS[slot]];
-  const here = agentCell(actor);
-  if (manhattanCells(here, at) > spec.range) return "out_of_range";
-  if (!isPassable(tileAt(state.map, at.x, at.y))
-    || !hasLineOfSight(state.map, here.x, here.y, at.x, at.y)) {
-    return "no_line_of_fire";
-  }
-  return streetAttackRefusal(state, actor, at.victim);
+  return lineRefusal(state.map, agentCell(actor), at, combatCfg.items[ITEM_KEYS[slot]]) ?? streetAttackRefusal(state, actor, at.victim);
+}
+// On the map of the street, or of a compound (areas.js).
+export function lineRefusal(map, here, at, { range }) {
+  if (manhattanCells(here, at) > range) return "out_of_range";
+  return !isPassable(tileAt(map, at.x, at.y)) || !hasLineOfSight(map, here.x, here.y, at.x, at.y) ? "no_line_of_fire" : null;
 }
 
 // WH-1. Drawing is visible at once and usable after `drawTicks`; swapping costs
@@ -266,7 +268,8 @@ export function drawRefusal(state, actor, slot, combatCfg) {
   const spec = combatCfg.items[ITEM_KEYS[slot]];
   if (!spec) return "unknown_item";
   if (!spec.needsDrawn) return "not_drawable";
-  if (actor.insideAreaId >= 0) return "agent_inside_area";
+  // In a compound nothing is drawn (D76) but the stunner, where there are guests to stop with it (D104).
+  if (actor.insideAreaId >= 0 && !(slot === ITEM_DISRUPTOR && state.areas.find((a) => a.id === actor.insideAreaId).guests.length)) return "agent_inside_area";
   if (actor.drawn === slot + 1) return null;
   if (state.tick < (actor.itemReadyTick | 0)) return "item_not_ready";
   return null;
@@ -307,6 +310,17 @@ export function itemCatalog(combatCfg) {
   });
 }
 
+function busyHands(state, actor, spec) {
+  actor.itemReadyTick = (state.tick + (spec.ticks | 0)) | 0;
+  if (spec.standTicks) actor.standUntil = (state.tick + spec.standTicks) | 0;
+  actor.caughtId = -1;
+  letGo(state, actor, "let_go");
+}
+export function emptyCharge(state, actor, combatCfg) {
+  busyHands(state, actor, combatCfg.items.disruptor);
+  actor.disruptorFullTick = (Math.max(actor.disruptorFullTick, state.tick) + ticksPerCharge(combatCfg)) | 0;
+}
+
 // Using a primary. The suppressor is the stealth tool — silent, but it fails
 // loudly if the target can see it coming (D6/S04).
 export function useItem(state, actor, slot, at, combatCfg, detCfg, agentsCfg) {
@@ -316,12 +330,7 @@ export function useItem(state, actor, slot, at, combatCfg, detCfg, agentsCfg) {
   const here = agentCell(actor), { victim } = at;
   const districtId = districtAt(state, here.x, here.y);
   // Shared by every item: hands are busy, whichever tool they held (Q76).
-  const startCadence = () => {
-    actor.itemReadyTick = (state.tick + (spec.ticks | 0)) | 0;
-    if (spec.standTicks) actor.standUntil = (state.tick + spec.standTicks) | 0;
-    actor.caughtId = -1;
-    letGo(state, actor, "let_go");
-  };
+  const startCadence = () => busyHands(state, actor, spec);
   // The shot as anybody who sees it sees it. No condition: that is the victim's.
   const shotFired = (hit, targetAgentId) => state.events.push({
     type: "shotFired", agentId: actor.id, slot, fromX: actor.x, fromY: actor.y,
@@ -351,8 +360,7 @@ export function useItem(state, actor, slot, at, combatCfg, detCfg, agentsCfg) {
   }
 
   if (slot === ITEM_DISRUPTOR) {
-    startCadence();
-    actor.disruptorFullTick = (Math.max(actor.disruptorFullTick, state.tick) + ticksPerCharge(combatCfg)) | 0;
+    emptyCharge(state, actor, combatCfg);
     let hit = 0;
     // Disables patrol perception locally: the patrol loses its alert and
     // stands down for a while. Cheap, quiet, and buys a window.

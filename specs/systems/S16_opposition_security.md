@@ -942,3 +942,8 @@ that caught it, and it cost one probe run.
 `dbg_area_ring.mjs` asks whether a waypoint is legal. That says nothing of three guards who walk at once: together they can shut a house that each of them leaves open. `debugging/dbg_area_gaps.mjs` walks the guards as the engine does and asks, for
 all eleven plans: from twelve moments, is there a way in, to the objective and out again that nobody sees; is there a place to watch the objective from that no round sees; how often is somebody burned who runs straight in without looking; how long
 does a guard stand still. It ends with 1 when a plan is shut. Straight in and blind is the lazy way and may cost: 60 to 80% are burned in ten of the plans. The shared office had 12% while its rounds went round the outside; **since era 22 they go inside** (D105/Q232) and it has 36%. More is not to be had there without shutting it: the objective lies six cells from the way in.
+
+## Guests and the alarm (IN-8, 2027-01-01, era `sm-era-23`; D104)
+
+A guest who gets out raises the compound's alarm by ONE stage, as a burn does, and the terminal silences it the same way. His gap: he notices three things and only within 4 cells, he can be caught up with in a HURRY, and the stunner stops him. No spot where a guest stops has the
+objective's room before it, so a place that is open can be watched and robbed like one that is shut; what remains is who walks by. The rest is in S17.

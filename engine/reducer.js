@@ -31,7 +31,7 @@ import {
 } from "./combat.js";
 import { dropIn, activateEvac, cancelEvac, extract, flyHome, stepHqs, hqOf, redropAgent } from "./hq.js";
 import {
-  enterArea, exitArea, orderAreaMove, takedown, hackTerminal, stepAreas,
+  enterArea, exitArea, orderAreaMove, takedown, hackTerminal, stepAreas, stunGuest,
 } from "./areas.js";
 import {
   acceptContract, abandonContract, siteAction, stepContracts, reapContracts,
@@ -124,6 +124,7 @@ export function copyState(state) {
       ...ar,
       guards: ar.guards.map((g) => ({ ...g })),
       terminals: ar.terminals.map((t) => ({ ...t })),
+      guests: ar.guests.map((g) => ({ ...g })),
     })),
     credentials: (state.credentials ?? []).map((c) => ({ ...c })),
     raids: (state.raids ?? []).map((r) => ({ ...r })),
@@ -213,6 +214,10 @@ function applyUseItem(next, command) {
   if (agent.state !== AGENT_ACTIVE) return reject(next, command, "agent_not_active");
   const r = next.rules;
   if (!r) return reject(next, command, "no_ruleset");
+  if (command.guestId !== undefined) {
+    const refused = stunGuest(next, agent, command.slot, command.guestId, r.areas, r.combat);
+    return refused ? reject(next, command, refused) : next;
+  }
   const at = targetOf(next, agent, command.slot, command, sightOf(next, agent.firmId));
   const err = useItem(next, agent, command.slot, at, r.combat, r.detection, r.agents);
   if (err) return reject(next, command, err);

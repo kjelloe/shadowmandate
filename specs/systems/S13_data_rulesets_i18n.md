@@ -54,9 +54,20 @@ M0: layout exists with firepower-derived seed values where reused; ruleset
 manifest hash test; i18n parity test; D8 grep test. Every later slice adds
 its keys here first.
 
-## Era 22 (2027-01-01) — the current ruleset
+## Era 23 (2027-01-01) — the current ruleset
 
-`data/ruleset.json` is **`sm-era-22`** (slice IN-6b: D105/Q232, Q233). Rules in S16 and S17, the reading in S14.
+`data/ruleset.json` is **`sm-era-23`** (slice IN-8: D104). Rules in S17, S03 and S04, the reading in S14.
+
+| File | Key | Change |
+|---|---|---|
+| `areas.json` | `guests` | new: hours by place, how many, paces, rests, what they notice, the cover |
+
+New state: `areas[].guests`, `guestsDue`, `nextGuestId`. New events: `guestAlarmed`, `guestStunned`; `areaAlarm` has `by: "guest"` when it was one. `useItem` takes a `guestId`. The view has `sites[].open`,
+`areas[].guests` and `areas[].amongGuests`. A save of era 22 is put aside as S10 says; bank, tier and paid upgrades stay.
+
+## Era 22 (2027-01-01)
+
+`data/ruleset.json` was `sm-era-22` (slice IN-6b: D105/Q232, Q233). Rules in S16 and S17, the reading in S14.
 
 | File | Key | Change |
 |---|---|---|

@@ -144,6 +144,11 @@ export function hashStateLocal(state) {
     for (const tm of ar.terminals) {
       w.writeI32LE(tm.id); w.writeI32LE(tm.x); w.writeI32LE(tm.y);
     }
+    w.writeI32LE(ar.guestsDue); w.writeI32LE(ar.nextGuestId);
+    for (const g of ar.guests) {
+      w.writeI32LE(g.id); w.writeI32LE(g.x); w.writeI32LE(g.y); w.writeU8(g.facing); w.writeI32LE(g.cool);
+      w.writeI32LE(g.toX); w.writeI32LE(g.toY); w.writeI32LE(g.restUntil); w.writeU8(g.runs); w.writeI32LE(g.stunnedUntil);
+    }
   }
   for (const c of state.contractPool) {
     w.writeI32LE(c.id); w.writeI32LE(c.kind); w.writeI32LE(c.tier);

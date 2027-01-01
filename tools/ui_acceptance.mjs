@@ -891,6 +891,37 @@ async function handsAndFights(tools) {
   await pressHand(SIDEARM);
   fight = await until(lying, (x) => x.capture, 40);
   check("and whoever is left standing can take the other", fight.capture, JSON.stringify(fight));
+
+  // --- a place with guests in it (D104) --------------------------------------
+  await askFor(server.proc, "alone", firm);
+  await askFor(server.proc, "guestHouse", firm);
+  await evalT(() => document.getElementById("city-btn").click(), undefined, "open the board");
+  const board = await until(() => evalT(() => [...document.querySelectorAll("#board-list li:not(.locked) .job-place")].map((el) => el.textContent), undefined, "read the hours"), (x) => x.some((s) => /OPEN/.test(s)) && x.some((s) => /CLOSED/.test(s)));
+  check("the board says of a place with hours whether it is open", board.some((s) => /OPEN/.test(s)) && board.some((s) => /CLOSED/.test(s)) && board.length >= 5, JSON.stringify(board));
+  await evalT(() => { [...document.querySelectorAll("#board-list li")].find((li) => /right here.*OPEN/.test(li.querySelector(".job-place")?.textContent)).querySelector("button").click(); document.querySelector("#cityinfo .close").click(); }, undefined, "take the job in the open one");
+  const house = () => evalT(() => { const v = window.__smView, a = v.areas?.[0]; return { begin: !document.getElementById("begin-btn").hidden, guests: a?.guests?.map((g) => [g.runs, g.stunned]) ?? null, slots: [...document.querySelectorAll("#hand [data-item]")].filter((b) => !b.hidden).map((b) => b.dataset.item).join(), aims: window.__smAims().filter((x) => !x.blocked).length,
+    drawn: v.agents.find((x) => x.state === 1)?.drawn, toasts: [...document.querySelectorAll(".toast")].map((el) => el.textContent) }; }, undefined, "read the house");
+  await until(house, (x) => x.begin);
+  await evalT(() => document.getElementById("begin-btn").click(), undefined, "go in");
+  let inn = await until(house, (x) => x.guests?.length >= 4);
+  check("four guests or more are in it, and the disruptor is the one weapon at hand", inn.guests?.length >= 4 && inn.guests.length <= 8 && inn.slots === "1", JSON.stringify(inn));
+  await askFor(server.proc, "guestNear", firm);
+  await until(house, (x) => x.guests?.length === 1);
+  await pressHand(DISRUPTOR);
+  const frightened = await until(house, (x) => x.toasts.some((s) => /guest saw a weapon/i.test(s)), 60);
+  check("a guest who sees it runs, and the page says what he saw", frightened.drawn === DISRUPTOR + 1 && frightened.toasts.some((s) => /guest saw a weapon/i.test(s)), JSON.stringify(frightened));
+  await askFor(server.proc, "guestNear", firm);
+  inn = await until(house, (x) => x.aims === 1);
+  for (let i = 0; i < 20 && !inn.guests?.[0]?.[1]; i++) {
+    await evalT(() => {
+      const t = window.__smAims().find((a) => !a.blocked), r = document.getElementById("view").getBoundingClientRect();
+      if (t) document.getElementById("view").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, pointerId: 1, pointerType: "mouse", clientX: r.left + t.sx, clientY: r.top + t.sy }));
+    }, undefined, "stop him");
+    inn = await until(house, (x) => x.guests?.[0]?.[1], 1);
+  }
+  check("and a tap on him with the disruptor stops him", !!inn.guests?.[0]?.[1], JSON.stringify(inn));
+  await pressHand(DISRUPTOR);
+  await askFor(server.proc, "guestsLeft", firm);
 }
 
 async function downAndBack(tools) {

@@ -6,7 +6,7 @@
 // here works out a range, a line of fire or a protection for itself, so what the
 // player is shown cannot disagree with what happens to his shot.
 
-import { ownAgent } from "./models.js";
+import { areaView, ownAgent } from "./models.js";
 
 const CMD_USE_ITEM = 30, CMD_DRAW = 38, CMD_HOLSTER = 39, CMD_STANDOFF_CHOICE = 50;
 const TICKS_PER_SECOND = 10, DISRUPTOR = 1;
@@ -18,13 +18,22 @@ export function armedAgent(view) {
   return a && a.state === 1 && !(a.insideAreaId >= 0) && !(a.insideBuildingId >= 0) ? a : null;
 }
 
+// In a compound the stunner works, on guests (D104): while there are any, or as long as he has something to put away.
+export function amongGuests(view) {
+  const a = ownAgent(view), area = areaView(view)?.area;
+  return area && a.state === 1 && (area.guests?.length || a.drawn) ? a : null;
+}
+
+// Who has a weapon out, wherever he stands.
+export const isDrawn = (view) => !!(armedAgent(view) ?? amongGuests(view))?.drawn;
+
 // One row per item that is held to be used. `busy` is 0..1 of the item's own
 // time and is shared by all of them (Q76): both buttons run down together.
 export function handSlots(view, items) {
-  const agent = armedAgent(view);
+  const street = armedAgent(view), agent = street ?? amongGuests(view);
   if (!agent) return [];
   const longest = Math.max(1, ...(items ?? []).map((i) => i.ticks));
-  return (items ?? []).filter((i) => i.needsDrawn).map(({ slot, key }) => {
+  return (items ?? []).filter((i) => i.needsDrawn && (street || i.slot === DISRUPTOR && areaView(view).area.guests.length || agent.drawn === i.slot + 1)).map(({ slot, key }) => {
     const drawn = agent.drawn === slot + 1, waits = agent.itemReadyIn | 0, held = agent[key];
     return {
       slot, nameKey: `item.${key}`, drawn,
@@ -44,9 +53,9 @@ export function handSlots(view, items) {
 const AIM_NEAR_CELLS = 5, AIM_AT_MOST = 6;
 
 export function aimMarks(view) {
-  const agent = armedAgent(view);
+  const street = armedAgent(view), agent = street ?? amongGuests(view);
   if (!agent || !agent.drawn) return [];
-  const here = [Math.floor(agent.x / 256), Math.floor(agent.y / 256)];
+  const here = street ? [Math.floor(agent.x / 256), Math.floor(agent.y / 256)] : [agent.areaCol, agent.areaRow];
   // The engine's aim says who is in reach; whether anything is left to fire is in the charges.
   const empty = agent.drawn - 1 === DISRUPTOR && agent.disruptor?.charges === 0;
   return (agent.aim ?? [])
@@ -58,7 +67,7 @@ export function aimMarks(view) {
 
 const AIM_REASONS = ["out_of_range", "no_line_of_fire", "street_attacks_off", "target_protected"];
 export function aimLabelKey({ kind, blocked }) {
-  if (!blocked) return kind === "patrol" ? "aim.stun" : "aim.fire";
+  if (!blocked) return kind === "patrol" || kind === "guest" ? "aim.stun" : "aim.fire";
   if (blocked === "no_charge") return "aim.no_charge";
   return `aim.${AIM_REASONS.includes(blocked) ? blocked : "blocked"}`;
 }
@@ -108,17 +117,17 @@ export function targetUnder(points, x, y, reach = 24) {
 // Aimed at a blocked target too: the view may be a tick old, a refusal costs
 // nothing, and the answer is then the engine's own.
 export function fireCommand(view, target) {
-  const agent = armedAgent(view);
+  const agent = armedAgent(view) ?? amongGuests(view);
   if (!agent || !agent.drawn) return null;
   // By name (Q86): whoever is marked is whoever is hit, whoever shares his cell.
-  const whom = target.kind === "patrol" ? { patrolId: target.id } : { targetAgentId: target.id };
+  const whom = target.kind === "guest" ? { guestId: target.id } : target.kind === "patrol" ? { patrolId: target.id } : { targetAgentId: target.id };
   return { type: CMD_USE_ITEM, agentId: agent.id, slot: agent.drawn - 1, ...whom };
 }
 
 // Whether the muzzle may flash before the server has answered: only for a shot the
 // view itself says will go. Anything else waits for the engine's word.
 export function flashesNow(view, target) {
-  const agent = armedAgent(view);
+  const agent = armedAgent(view) ?? amongGuests(view);
   return !!agent?.drawn && !target.blocked && !(agent.itemReadyIn > 0);
 }
 
@@ -164,7 +173,7 @@ export function handPress(view, items, slot, armed, now) {
   if (!row || row.drawn) return harmless(row?.command ?? null, armed);
   return hostilePress(view, `draw${slot}`, "hand.warn", row.command, armed, now);
 }
-// A patrol is nobody's operative.
+// A patrol is nobody's operative, and neither is a guest.
 export function firePress(view, target, armed, now) {
   const command = fireCommand(view, target);
   if (target.kind !== "agent") return harmless(command, armed);

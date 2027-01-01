@@ -27,7 +27,7 @@ const GROUNDS = districts.flatMap(([name, style]) => HOURS.flatMap(([hour, light
     shown: shownColour(rawColour(hex, 1 - look.wet.darker * wet * 0.75), [0, 1, 0], { ...view, lamp: lampLight(lamp, part, dark) }),
   })))));
 }));
-const RINGS = ["agentUnseen", "agentNoticed", "agentBurned", "protected", "rival", "patrol", "patrolAlert", "patrolDown", "objective", "pinned", "ownHq", "rivalHq", "coverShop", "aimClear", "aimBlocked"];
+const RINGS = ["agentUnseen", "agentNoticed", "agentBurned", "protected", "rival", "patrol", "patrolAlert", "patrolDown", "objective", "pinned", "ownHq", "rivalHq", "coverShop", "aimClear", "aimBlocked", "guestRuns"];
 const seen = (hex, grade) => onScreen(paintColour(hex), grade);
 
 // The edge does for a ring what no colour can: where a lamp has the mark's own colour, it stands

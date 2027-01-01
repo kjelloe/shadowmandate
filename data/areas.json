@@ -12,6 +12,27 @@
   "alarmStageTicks": 200,
   "alarmMaxStage": 2,
   "alarmSightBonusPct": 130,
+  "guests": {
+    "note": "S17, IN-8 (D104). Hours by kind of place and the world's clock: 0 to 1000 is the day, 1000 to 2000 the night, so 500 is the middle of the afternoon. atNight: how many after dark, where it is not count. noticeCells: how near he must be to notice a weapon, a man put down or hands at work. strollTicks, runTicks: ticks a cell; an operative takes 7 sneaking, 5 at MOVE, 3 in a hurry, so a runner beats MOVE and loses to HURRY. restTicks: how long he stays at a spot. arriveTicks: between two who come in when it opens with somebody inside. companyOf guests within companyCells: a guard needs companySlows times as long. fromRow: in front of the counter.",
+    "count": [4, 8],
+    "hours": {
+      "shop": { "from": 0, "to": 1000 },
+      "bank": { "from": 0, "to": 1000 },
+      "clinic": { "from": 0, "to": 1000 },
+      "club": { "from": 1000, "to": 2000 },
+      "restaurant": { "from": 500, "to": 1500 },
+      "metro": { "from": 0, "to": 2000, "atNight": [4, 4] }
+    },
+    "fromRow": { "bank": 8 },
+    "noticeCells": 4,
+    "strollTicks": 10,
+    "runTicks": 4,
+    "restTicks": [60, 400],
+    "arriveTicks": 25,
+    "companyCells": 2,
+    "companyOf": 2,
+    "companySlows": 2
+  },
   "note_tiles": "Area tile ids reuse the street vocabulary where it fits: 0 open court, 1 corridor, 4 wall (impassable), 5 door (entry/exit), 8 cover crates. Walls block movement AND sight.",
   "officeRounds": [[13, 11], [13, 8], [14, 5], [13, 8], [9, 9], [9, 11]],
   "plans": {

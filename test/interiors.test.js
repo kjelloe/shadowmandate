@@ -25,11 +25,12 @@ const calm = () => setAreaTokens(P, { ...tokens.tone.compounds, on: !!process.en
 calm();
 const areaOf = (template, siteId) => { const g = buildAreaGrid(4711, siteId, RULES.areas, template); return { id: 0, siteId, template, width: W, height: H, tiles: Array.from(g.tiles), objective: g.objective, doors: areaEntryDoors(g.tiles, W, H) }; };
 const atOf = ({ tiles }) => (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? WALL : tiles[y * W + x]);
+const OPENS = Object.keys(RULES.areas.guests.hours);          // with guests in it, it is furnished in another way (IN-8)
 // The places that share the four plans on each of them, on two sites; those with a plan of their own on that, on four (IN-6).
-const HOUSES = KIT_NAMES.flatMap((kit) => (PLAN_OF[kit] > 3 ? [PLAN_OF[kit]] : [0, 1, 2, 3]).flatMap((template) => (template > 3 ? [3, 8, 1, 2] : [3, 8]).map((siteId) => {
-  const area = areaOf(template, siteId), opened = [], group = buildArea(area, 0, 0, { look, kit, measure: true, patch: (m) => opened.push(m) }), [floor, walls, things] = group.children;
-  return { name: `${kit} on plan ${template}, site ${siteId}`, kit, template, area, at: atOf(area), group, floor, walls, things, opened, ...group.userData };
-})));
+const HOUSES = KIT_NAMES.flatMap((kit) => (PLAN_OF[kit] > 3 ? [PLAN_OF[kit]] : [0, 1, 2, 3]).flatMap((template) => (template > 3 ? [3, 8, 1, 2] : [3, 8]).flatMap((siteId) => (OPENS.includes(kit) ? [false, true] : [false]).map((open) => {
+  const area = areaOf(template, siteId), opened = [], group = buildArea(area, 0, 0, { look, kit, open, measure: true, patch: (m) => opened.push(m) }), [floor, walls, things] = group.children;
+  return { name: `${kit} on plan ${template}, site ${siteId}${open ? ", open" : ""}`, kit, open, template, area, at: atOf(area), group, floor, walls, things, opened, ...group.userData };
+}))));
 const corners = ({ geometry }, each) => { const p = geometry.attributes.position.array; for (let i = 0; i < p.length; i += 3) each(p[i], p[i + 1], p[i + 2]); };
 // How far a point over the floor is from the nearest wall.
 const toWall = (at, x, z) => { let far = 9; for (let cz = Math.floor(z) - 1; cz <= Math.floor(z) + 1; cz++) for (let cx = Math.floor(x) - 1; cx <= Math.floor(x) + 1; cx++) if (at(cx, cz) === WALL) far = Math.min(far, Math.hypot(Math.max(cx - x, 0, x - cx - 1), Math.max(cz - z, 0, z - cz - 1))); return far; };
@@ -318,7 +319,7 @@ test("every floor is well brighter than a coat (the rule is 15, wanted are 28), 
 });
 
 test("no lamp and no lit thing in a compound has the colour of a mark", () => {
-  const MARKS = ["agentNoticed", "agentBurned", "rival", "protected", "patrolAlert", "keyMark", "ownHq", "objective"], far = (hex, m) => colourApart(shownPaint(hex), shownPaint(marks[m])), lit = new Set();
+  const MARKS = ["agentNoticed", "agentBurned", "rival", "protected", "patrolAlert", "keyMark", "ownHq", "objective", "guestRuns"], far = (hex, m) => colourApart(shownPaint(hex), shownPaint(marks[m])), lit = new Set();
   for (const [kind, parts] of Object.entries(P.interiors.common.lights)) for (const [part, hex] of Object.entries(parts)) for (const m of MARKS) assert.ok(far(hex, m) >= 0.08, `${kind} ${part} is ${far(hex, m).toFixed(3)} from ${m}`);
   const source = readFileSync(new URL("../client/js/furniture.js", import.meta.url), "utf8");
   for (const [, name] of source.matchAll(/p\.lit\([^;]*?"(?:w|-w|u|-u)", [^;]*?, "(\w+)"/g)) lit.add(name);
@@ -330,12 +331,12 @@ test("no lamp and no lit thing in a compound has the colour of a mark", () => {
 
 test("a compound stays in its budget, in the meshes it had, in reach of the cut-away, and is the same whenever he comes", () => {
   calm();                                // a scene has read the tokens since
-  for (const { name, group, floor, walls, things, opened, kit, area } of HOUSES) {
+  for (const { name, group, floor, walls, things, opened, kit, area, open } of HOUSES) {
     let triangles = 0; for (const o of meshesOf(group)) { const n = o.geometry.instanceCount; triangles += ((o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3) * (Number.isFinite(n) ? n : 1); }
     assert.ok(triangles <= 116000, `${name}: ${Math.round(triangles)} triangles`);       // and four people in 120,000
     assert.ok(meshesOf(group).length <= 8, `${name}: ${meshesOf(group).length} meshes`);
     assert.ok([walls, things].every((m) => opened.includes(m.material)) && !opened.includes(floor.material));
-    if (area.siteId === 3) meshesOf(buildArea({ ...area, id: 77 }, 0, 0, { look, kit })).forEach((m, i) => assert.deepEqual(m.geometry.attributes.position.array, meshesOf(group)[i].geometry.attributes.position.array, name));
+    if (area.siteId === 3) meshesOf(buildArea({ ...area, id: 77 }, 0, 0, { look, kit, open })).forEach((m, i) => assert.deepEqual(m.geometry.attributes.position.array, meshesOf(group)[i].geometry.attributes.position.array, name));
   }
 });
 

@@ -1,5 +1,5 @@
 // debugging/dbg_interior_marks.mjs — dbg_marks.mjs for the floors of compounds (specs/13): every mark, and a man against his ground, in the real picture.
-//   node debugging/dbg_interior_marks.mjs        # every place by night; KITS=club,shop  DAY=1  PIXEL=1  LEVEL=low  LEAST=0.1  JSON=file
+//   node debugging/dbg_interior_marks.mjs        # every place by night; KITS=club,shop  DAY=1  OPEN=1 (with guests in it)  PIXEL=1  LEVEL=low  LEAST=0.1  JSON=file
 import { readFileSync, writeFileSync } from "node:fs";
 import { openStage, NIGHT, DAY, ROOT } from "./six_lib.mjs";
 import { areaShot, interiorStage, KIT_NAMES, PLAN_OF, siteOf } from "./interior_lib.mjs";
@@ -18,12 +18,12 @@ try {
     const every = KITS[kit].ceiling.every, under = ([x, y]) => x % every === 1 && y % every === 1, wall = plan.niches.find((n) => n.zone === "hall" && n.side === 0), [open, next] = plan.opens;
     const spots = { floor: hall.find((p) => !under(p) && p[0] % every === 3 % every) ?? hall[5], "under a lamp": hall.find(under) ?? hall[0], "on cover": plan.blocks.map((b) => [Math.floor(b.x), Math.floor(b.z)]).find(([x, y]) => at(x, y) === COVER), "objective's room": [g.objective.x + 1, g.objective.y],
       "what lies on the floor": [open.x0 + 1, open.y0 + 1], "its other half": [open.x1 - 1, open.y1 - 1], ...(next && { "the next": [next.x0 + 1, next.y0 + 1] }), "before a thing in the wall": [wall.x + 1, wall.y + 1] };
-    const base = (at, more = {}, cast = {}) => { const v = areaShot(state, { kit, id: areaId, at, stance: 1, cast, ...more }); return v; };
+    const base = (at, more = {}, cast = {}) => { const v = areaShot(state, { kit, id: areaId, at, stance: 1, cast, open: env.OPEN ? 1 : 0, ...more }); return v; };
     const near = ([x, y]) => SIDES.map(([a, b]) => [x + a, y + b]).find(([a, b]) => at(a, b) !== WALL) ?? [x, y];
     for (const [spot, p] of Object.entries(spots)) {
       const MARKS = { "own ring": [m.agentUnseen, base(p)], noticed: [m.agentNoticed, base(p, { detection: 1 })], burned: [m.agentBurned, base(p, { detection: 2 })],
         guard: [m.guard, base(near(p), {}, { guards: [[...p, 1]] })], "guard alarmed": [m.guardAlert, base(near(p), {}, { guards: [[...p, 1, 1]] })],
-        rival: [m.rival, base(near(p), {}, { rivals: [p] })], objective: [m.objective, base(near(p), { objective: { x: p[0], y: p[1] } })] };
+        rival: [m.rival, base(near(p), {}, { rivals: [p] })], ...(env.OPEN && { "a guest who runs": [m.guestRuns, base(near(p), {}, { guests: [[...p, 1, 1]] })] }), objective: [m.objective, base(near(p), { objective: { x: p[0], y: p[1] } })] };
       await stage.page.evaluate((o) => window.against(o), { view: base(p), hour, rain: 0, zoom: 3.5, want: { hex: m.agentUnseen } });
       for (const [mark, [hex, view]] of Object.entries(MARKS)) rows[`${kit} | ${spot} | ${mark}`] = await stage.page.evaluate((o) => window.against(o), { view, hour, rain: 0, want: { hex, place: mark === "objective" } });
       rows[`${kit} | ${spot} | HIMSELF`] = await stage.page.evaluate((o) => window.against(o), { view: base(p), hour, rain: 0, want: { hex: "#000000", person: true } });

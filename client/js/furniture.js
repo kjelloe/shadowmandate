@@ -17,8 +17,10 @@ export const chairUp = (p, u, y, w, dw) => {
   p.box(u, y, w, 0.062, 0.012, 0.062, "chair", 1.35); p.box(u, y - 0.05, w + dw * 0.036, 0.062, 0.062, 0.01, "chair", 0.9);
   for (const a of [-1, 1]) for (const b of [-1, 1]) p.box(u + a * 0.026, y + 0.012, w + b * 0.026, 0.009, 0.066, 0.009, "chairLeg");
 };
+// With guests in the house (IN-8) the chairs are down, round a candle.
 export const tableUp = (p, u, w, v) => {
   p.box(u, 0, w, 0.09, 0.008, 0.09, "dark"); p.box(u, 0.008, w, 0.02, 0.072, 0.02, "steel"); p.box(u, 0.08, w, 0.2, 0.012, 0.2, "linen");
+  if (p.open) { for (const b of [-1, 1]) { const at = b * 0.116; p.box(u, 0.034, w + at, 0.056, 0.012, 0.056, "chair", 1.35); p.box(u, 0.046, w + at + b * 0.026, 0.056, 0.052, 0.01, "chair", 0.9); for (const a of [-0.022, 0.022]) p.box(u + a, 0, w + at, 0.009, 0.034, 0.045, "chairLeg"); } p.cyl(u, 0.092, w, 0.01, 0.022, "paper", 1.3); for (const way of ["w", "-w"]) p.lit(u, 0.122, w + (way === "w" ? 0.004 : -0.004), way, 0.014, 0.018, "warm"); p.cyl(u - 0.055, 0.092, w + 0.03, 0.02, 0.006, "paper", 1.1); return; }
   for (const a of [-0.052, 0.052]) for (const b of [-1, 1]) if (a < 0 || b > 0 || v * 7 % 1 > 0.25) chairUp(p, u + a, 0.092, w + b * 0.062, b);
 };
 export const crate = (p, u, y, w, a, high, b, k = 1) => { p.box(u, y, w, a, high, b, "crate", k); for (const s of [-1, 1]) p.box(u + s * (a / 2 - 0.008), y, w, 0.01, high + 0.002, b + 0.004, "crateEdge"); p.box(u, y + high, w, a, 0.004, b, "crateEdge", 1.5); };
@@ -548,7 +550,7 @@ export const NICHES = {
   shutters: (p, { long, v }) => {
     const L = long - 0.2;
     // The front to the street: shutters down, a little of the night under them, plants before them.
-    each(across(long, -L / 2, L / 2), (u) => { const W = L / long - 0.06; p.box(u, 0.04, -0.1, W, 0.66, 0.012, "steel", 0.8); for (let i = 0; i < 16; i++) p.box(u, 0.05 + i * 0.041, -0.092, W, 0.012, 0.012, "steel", 1.35); p.box(u, 0.7, -0.08, W + 0.04, 0.09, 0.08, "wood"); p.lit(u, 0.022, -0.1, "w", W, 0.03, "street", 0.9); for (const s of [-1, 1]) p.box(u + s * (W / 2 + 0.014), 0, -0.08, 0.028, 0.74, 0.07, "wood"); planter(p, u, 0.1, W * 0.7, 0.1, v + u); });
+    each(across(long, -L / 2, L / 2), (u) => { const W = L / long - 0.06; p.box(u, 0.04, -0.1, W, 0.66, 0.012, "steel", 0.8); for (let i = 0; i < (p.open ? 3 : 16); i++) p.box(u, (p.open ? 0.57 : 0.05) + i * 0.041, -0.092, W, 0.012, 0.012, "steel", 1.35); if (p.open) { p.lit(u, 0.3, -0.0925, "w", W - 0.04, 0.5, "street", 0.55); for (const c of [-W / 4, W / 4]) p.box(u + c, 0.05, -0.088, 0.016, 0.5, 0.01, "wood", 1.3); p.pool(u, 0.1, "moon", 0.7, 1.6); } p.box(u, 0.7, -0.08, W + 0.04, 0.09, 0.08, "wood"); p.lit(u, 0.022, -0.1, "w", W, 0.03, "street", 0.9); for (const s of [-1, 1]) p.box(u + s * (W / 2 + 0.014), 0, -0.08, 0.028, 0.74, 0.07, "wood"); planter(p, u, 0.1, W * 0.7, 0.1, v + u); });
   },
   windows: (p, { long, v }) => {
     const L = long - 0.12;
@@ -701,8 +703,8 @@ export const NICHES = {
   // Three tills in a row, their numbers on poles, the way out behind them shut.
   checkout: (p, { long, deep, v }) => {
     const L = long - 0.14;
-    p.panel(0, 0.45, -deep + 0.012, L, 0.9, "band"); for (let k = 0; k < 9; k++) p.box(0, 0.1 + k * 0.06, -deep + 0.03, L * 0.94, 0.02, 0.014, "steel", 1.4); p.lit(0, 0.72, -deep + 0.03, "w", L * 0.8, 0.02, "strip");
-    each(across(long * 2, -L / 2, L / 2), (u, i) => { p.box(u, 0, -0.26, 0.13, 0.09, 0.62, "white", 0.9); p.box(u, 0.09, -0.36, 0.1, 0.006, 0.4, "dark"); p.box(u, 0.012, 0.052, 0.12, 0.024, 0.003, "rail"); p.box(u, 0.09, -0.06, 0.08, 0.06, 0.07, "steel", 1.3); p.lit(u, 0.13, -0.0235, "w", 0.06, 0.03, "screen", i % 3 ? 0.35 : 0.8); p.box(u + 0.06, 0.09, -0.12, 0.012, 0.24, 0.012, "steel", 1.6); p.box(u + 0.06, 0.32, -0.12, 0.1, 0.09, 0.024, i % 3 ? "steel" : "white", 1.2); p.letter(u + 0.06, 0.365, -0.106, 0.08, String(i + 1), i % 3 ? "white" : "dark"); if (i % 2) chair(p, u + 0.15, -0.18, 1); });
+    p.panel(0, 0.45, -deep + 0.012, L, 0.9, "band"); if (p.open) p.lit(0, 0.34, -deep + 0.016, "w", L * 0.9, 0.5, "street", 0.5); else for (let k = 0; k < 9; k++) p.box(0, 0.1 + k * 0.06, -deep + 0.03, L * 0.94, 0.02, 0.014, "steel", 1.4); p.lit(0, 0.72, -deep + 0.03, "w", L * 0.8, 0.02, "strip");
+    each(across(long * 2, -L / 2, L / 2), (u, i) => { p.box(u, 0, -0.26, 0.13, 0.09, 0.62, "white", 0.9); p.box(u, 0.09, -0.36, 0.1, 0.006, 0.4, "dark"); p.box(u, 0.012, 0.052, 0.12, 0.024, 0.003, "rail"); p.box(u, 0.09, -0.06, 0.08, 0.06, 0.07, "steel", 1.3); p.lit(u, 0.13, -0.0235, "w", 0.06, 0.03, "screen", i % 3 && !p.open ? 0.35 : 0.8); p.box(u + 0.06, 0.09, -0.12, 0.012, 0.24, 0.012, "steel", 1.6); p.box(u + 0.06, 0.32, -0.12, 0.1, 0.09, 0.024, i % 3 && !p.open ? "steel" : "white", 1.2); p.letter(u + 0.06, 0.365, -0.106, 0.08, String(i + 1), i % 3 && !p.open ? "white" : "dark"); if (i % 2) chair(p, u + 0.15, -0.18, 1); });
     for (const u of across(long, -L / 2, L / 2)) p.pool(u, -0.1, "strip", 0.85, 2.2);
   },
   // Fruit and greens on slanting shelves under a mirror and a green blind.
@@ -751,7 +753,7 @@ export const NICHES = {
       const C = T / cars, u = u0 - T / 2 + C * (c + 0.5), long1 = C - 0.05;
       p.box(u, 0.035, mid, long1 - 0.1, 0.04, W - 0.1, "dark"); p.box(u, 0.07, mid, long1, 0.1, W, "train"); p.box(u, 0.17, mid, long1, 0.14, W - 0.004, "dark", 1.2); p.box(u, 0.31, mid, long1, 0.035, W, "train", 1.1); p.box(u, 0.345, mid, long1 - 0.02, 0.025, W - 0.1, "train", 1.25); p.box(u, 0.105, mid + W / 2 + 0.001, long1, 0.03, 0.004, "lineA");
       for (const a of across(Math.max(1, Math.round(long1 / 0.9)), -long1 / 2, long1 / 2)) { p.box(u + a, 0.37, mid, 0.4, 0.03, 0.2, "steel", 1.4); for (let k = 0; k < 4; k++) p.box(u + a - 0.15 + k * 0.1, 0.4, mid, 0.02, 0.004, 0.18, "dark"); }
-      const n = Math.max(2, Math.round(long1 / 0.3)); each(across(n, -long1 / 2 + 0.03, long1 / 2 - 0.03), (a, i) => { const door = i % 3 === 1; if (door) { p.box(u + a, 0.075, mid + W / 2 + 0.003, 0.22, 0.24, 0.008, "steel", 1.5); for (const s of [-1, 1]) p.lit(u + a + s * 0.05, 0.235, mid + W / 2 + 0.0085, "w", 0.07, 0.1, "carLight", 0.75); p.box(u + a, 0.075, mid + W / 2 + 0.008, 0.006, 0.24, 0.002, "dark"); } else p.lit(u + a, 0.24, mid + W / 2 + 0.0015, "w", 0.24, 0.1, "carLight", 0.85); });
+      const n = Math.max(2, Math.round(long1 / 0.3)); each(across(n, -long1 / 2 + 0.03, long1 / 2 - 0.03), (a, i) => { const door = i % 3 === 1; if (door && p.open) { p.lit(u + a, 0.195, mid + W / 2 + 0.0065, "w", 0.18, 0.22, "carLight", 1); for (const s of [-1, 1]) p.box(u + a + s * 0.13, 0.075, mid + W / 2 + 0.005, 0.08, 0.24, 0.01, "steel", 1.5); p.pool(u + a, 0.1, "carGlow", 0.5, 1.6); } else if (door) { p.box(u + a, 0.075, mid + W / 2 + 0.003, 0.22, 0.24, 0.008, "steel", 1.5); for (const s of [-1, 1]) p.lit(u + a + s * 0.05, 0.235, mid + W / 2 + 0.0085, "w", 0.07, 0.1, "carLight", 0.75); p.box(u + a, 0.075, mid + W / 2 + 0.008, 0.006, 0.24, 0.002, "dark"); } else p.lit(u + a, 0.24, mid + W / 2 + 0.0015, "w", 0.24, 0.1, "carLight", 0.85); });
       for (const a of [-long1 / 2 + 0.25, long1 / 2 - 0.25]) for (const s of [-0.07, 0.07]) p.wheel(u + a + s, 0.038, mid + W / 2 - 0.03, 0.034, 0.03, "steel");
     }
     // Its nose, sloped, with a dark pane.
@@ -764,7 +766,7 @@ export const NICHES = {
   gates: (p, { long, deep, v }) => {
     const L = long - 0.14, n = long * 3;
     p.panel(0, 0.5, -deep + 0.012, L, 1, "tile", 0.8); p.box(0, 0, -deep + 0.03, L * 0.9, 0.6, 0.02, "dark"); for (const u of across(long * 10, -L * 0.44, L * 0.44)) p.box(u, 0, -deep + 0.05, 0.012, 0.6, 0.012, "steel", 1.5); p.flat(0, -0.3, L, 0.6, "edge", 0.6, 0.0035);
-    each(across(n, -L / 2, L / 2), (u, i) => { p.box(u, 0, -0.2, 0.09, 0.13, 0.42, "steel", 1.2); p.box(u, 0.13, -0.2, 0.1, 0.014, 0.44, "lineA"); p.box(u, 0.04, 0.012, 0.07, 0.06, 0.004, "dark"); if (i < n - 1) p.box(u + L / n / 2, 0.03, -0.2, L / n - 0.1, 0.09, 0.012, "glassP"); p.lit(u, 0.1, 0.0125, "w", 0.05, 0.03, i % 4 === 1 ? "pale" : "screen", 0.7); });
+    each(across(n, -L / 2, L / 2), (u, i) => { p.box(u, 0, -0.2, 0.09, 0.13, 0.42, "steel", 1.2); p.box(u, 0.13, -0.2, 0.1, 0.014, 0.44, "lineA"); p.box(u, 0.04, 0.012, 0.07, 0.06, 0.004, "dark"); if (i < n - 1 && !p.open) p.box(u + L / n / 2, 0.03, -0.2, L / n - 0.1, 0.09, 0.012, "glassP"); p.lit(u, 0.1, 0.0125, "w", 0.05, 0.03, p.open || i % 4 === 1 ? "pale" : "screen", 0.7); });
     p.box(0, 0.62, -0.1, L, 0.14, 0.05, "lineB"); each(across(long * 3, -L * 0.45, L * 0.45), (u, i) => p.glyph(u, 0.69, -0.073, 0.12, (v + i * 0.27) % 1, "pale", 0.9)); for (const u of across(long, -L / 2, L / 2)) { p.pool(u, -0.1, "cool", 0.8, 2.6); }
   },
   // Steps that lead up into the wall, a grille across them, handrails.
@@ -859,7 +861,7 @@ export const NICHES = {
     p.panel(0, 0.52, -deep + 0.012, L, 1.04, "wood", 0.9); p.box(0, 0, -deep + 0.07, L, 0.22, 0.12, "wood", 1.2); for (const u of across(n * 2, -L / 2, L / 2)) { p.box(u, 0.03, -deep + 0.133, W / 2 - 0.03, 0.16, 0.004, "wood", 1.6); p.box(u, 0.1, -deep + 0.138, 0.016, 0.016, 0.008, "brass"); } p.flat(0, -deep / 2, L, deep, "marbleDark", 1, 0.004);
     p.box(0, 0, -0.02, L, 0.02, 0.2, "marbleDark"); p.box(0, 0.02, -0.02, L, 0.09, 0.16, "marble", 0.85); p.box(0, 0.11, -0.02, L + 0.02, 0.014, 0.21, "marble", 1.15); p.box(0, 0.5, -0.05, L, 0.07, 0.07, "wood", 1.5); p.box(0, 0.57, -0.05, L + 0.02, 0.014, 0.1, "brass"); p.box(0, 0.29, -0.05, L, 0.014, 0.022, "brass", 1.2);
     each(across(n, -L / 2, L / 2), (u, i) => {
-      const shut = twig(v, i) < 0.3; p.box(u, 0.03, 0.062, W - 0.08, 0.066, 0.004, "marbleDark", 1.15); for (const s of [-1, 1]) p.box(u + (s * W) / 2, 0.124, -0.05, 0.026, 0.38, 0.03, "brass", 0.95);
+      const shut = !p.open && twig(v, i) < 0.3; p.box(u, 0.03, 0.062, W - 0.08, 0.066, 0.004, "marbleDark", 1.15); for (const s of [-1, 1]) p.box(u + (s * W) / 2, 0.124, -0.05, 0.026, 0.38, 0.03, "brass", 0.95);
       if (shut) { p.box(u, 0.13, -0.055, W - 0.03, 0.37, 0.012, "wood", 1.7); for (const y of [0.18, 0.26, 0.34, 0.42]) p.box(u, y, -0.047, W - 0.05, 0.008, 0.008, "wood", 1.1); } else { for (const a of across(8, u - W / 2 + 0.02, u + W / 2 - 0.02)) p.box(a, 0.3, -0.05, 0.007, 0.2, 0.007, "brass", 1.3); p.box(u, 0.124, -0.16, 0.02, 0.05, 0.02, "brass"); p.box(u, 0.17, -0.16, 0.13, 0.024, 0.05, "lampGreen"); p.lit(u, 0.168, -0.134, "w", 0.12, 0.01, "warm"); p.pool(u, -0.16, "warm", 0.4, 2.6); p.halo(u, 0.2, -0.13, "warm", 0.09, 0.05); }
       p.box(u, 0.505, -0.013, 0.09, 0.06, 0.004, "brass", 1.2); p.letter(u, 0.535, -0.009, 0.055, String((i % 9) + 1), "marbleDark", 1); p.box(u + 0.08, 0.124, 0.05, 0.06, 0.004, 0.04, "paper");
     });

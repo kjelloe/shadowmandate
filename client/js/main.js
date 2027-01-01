@@ -679,6 +679,7 @@ function renderHand(view) {
   const host = $("#hand"), rows = handSlots(view, session.content?.items);
   host.hidden = !rows.length;
   $("#world").classList.toggle("armed", rows.some((r) => r.drawn));
+  for (const [slot, { b }] of handButtons) b.hidden = !rows.some((r) => r.slot === slot);
   for (const row of rows) {
     if (!handButtons.has(row.slot)) {
       const b = document.createElement("button");

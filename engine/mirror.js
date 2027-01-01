@@ -153,6 +153,11 @@ export function mirrorState(state) {
     // MIRROR AUDIT exists to prevent.
     alarms: (state.alarms ?? []).map((a) => ({ ...a })),
     credentials: (state.credentials ?? []).map((c) => ({ ...c })),
+    // Inside a compound x counts from its own wall, and its plan comes from the seed: nothing to reflect, for guards,
+    // terminals and guests alike. Copied, as above.
+    areas: (state.areas ?? []).map((ar) => ({
+      ...ar, guards: ar.guards.map((g) => ({ ...g })), terminals: ar.terminals.map((t) => ({ ...t })), guests: ar.guests.map((g) => ({ ...g })),
+    })),
     raids: (state.raids ?? []).map((r) => ({ ...r })),
     pacts: state.pacts.map((p) => ({ ...p })),
     firms: state.firms.map((f) => ({

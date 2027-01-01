@@ -114,6 +114,11 @@ ten minutes indoors and one glimpse burned a man who had been noticed for 2.9 se
 The page has no line of its own: it draws what `view.agents[].aim` says, and that asks the same function (S04). `test/honest_lines.test.js`: no one-way pair over 20 cities nor in any
 compound, and a mark that says "in reach" is a shot that is not refused.
 
+## AS BUILT — among guests (IN-8, 2027-01-01, era `sm-era-23`; D104/Q230)
+
+Whoever stands among guests of a compound (S17) is counted by its guards every second tick only (`companySlows` in `data/areas.json`): from NOTICED to BURNED it takes 60 ticks and not 30. The first glimpse still makes him NOTICED at once, as
+everywhere; that is not a length of time that could be doubled. Patrols and cameras in the street know no guests.
+
 ## AS BUILT — in sight and out of it are two counts (2026-12-29, era `sm-era-17`)
 
 `detectTimer` counts one of two things, and `agent.inSight` (0 or 1, hashed) says which. Whenever he is seen or lost it begins again at 1

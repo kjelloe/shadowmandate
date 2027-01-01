@@ -19,12 +19,13 @@
 import { mix32, seedSfc32, sfc32Next } from "../shared/prng.js";
 import { findPath } from "./pathfind.js";
 import { agentCell, hasLineOfSight, burnAgent, countSight, decayDetection } from "./detection.js";
-import { downAgent } from "./combat.js";
+import { downAgent, emptyCharge, lineRefusal, readyRefusal, ITEM_DISRUPTOR } from "./combat.js";
 import { jobOf } from "./jobs.js";
 import { CARRY_AREA_ASSET, handsFull, putDown } from "./goods.js";
 import { sightPctAt } from "./season.js";
 import { hasCredential } from "./access.js";
 import { placesOf } from "./places.js";
+import { firmsIn, isAmongGuests, isUneasy, seatGuests, stepGuests } from "./guests.js";
 import {
   AGENT_ACTIVE, AGENT_DOWNED, DET_UNSEEN, DET_NOTICED, DET_BURNED,
 } from "./state.js";
@@ -404,6 +405,7 @@ export function areaFor(state, siteId, cfg) {
       const free = Array.from({ length: w - 6 }, (_, i) => 3 + i).filter((x) => [AT_COURT, AT_CORRIDOR].includes(grid.tiles[y * w + x]));
       return { id: 0, x: free[roll(rng, 0, free.length - 1)], y };
     })()],
+    guests: [], guestsDue: 0, nextGuestId: 0,       // who is there while it is open (guests.js)
   };
   state.areas.push(area);
   return area;
@@ -420,7 +422,7 @@ const passable = (tiles, w, h, x, y) =>
 // ── Commands ───────────────────────────────────────────────────────────────
 // Whose compound he goes into from where he stands: two sites may lie side by side. The one where
 // a job of his is done inside, then the nearest, then the lowest id. The view tells the page.
-const SURVEILLANCE = 1, EXTRACTION = 2, STAGE_RETURN = 3;      // from contracts.js, which imports this file
+const SURVEILLANCE = 1, EXTRACTION = 2, STAGE_WORK = 2, STAGE_RETURN = 3;      // from contracts.js, which imports this file
 export function compoundAt(state, agent) {
   const at = agentCell(agent);
   const wanted = state.contractPool
@@ -439,7 +441,8 @@ export function enterArea(state, agent, cfg) {
   const site = compoundAt(state, agent);
   if (!site) return "no_site_here";
   const area = areaFor(state, site.id, cfg);
-  const tiles = areaGridFor(state, site.id, cfg).tiles;
+  const grid = areaGridFor(state, site.id, cfg), { tiles } = grid;
+  if (isAsleep(state, area)) seatGuests(state, area, grid, cfg);
   const door = areaEntryDoors(tiles, cfg.width | 0, cfg.height | 0)[0]
     ?? { x: Math.trunc(cfg.width / 2), y: (cfg.height | 0) - 1 };
   agent.insideAreaId = area.id;
@@ -522,7 +525,7 @@ export function takedown(state, agent, cfg, combatCfg, order = {}) {
   if (rival) {
     downAgent(state, rival, state.rules.detection);
     exitArea(state, rival, cfg);   // dumped at the door for the street to find
-    bumpAlarm(state, area, cfg, agent.firmId);
+    bumpAlarm(state, area, cfg, { firmId: agent.firmId });
     state.events.push({ type: "agentDumped", areaId: area.id,
       agentId: rival.id, firmId: rival.firmId, byFirmId: agent.firmId });
     return null;
@@ -552,14 +555,33 @@ export function hackTerminal(state, agent, cfg) {
   return null;
 }
 
-function bumpAlarm(state, area, cfg, firmId = -1) {
+// Why the stunner does not reach this guest, or null. It reaches nobody else in a compound (D76).
+export function guestRefusal(state, area, agent, guest, cfg, combatCfg) {
+  const map = areaMapOf(state, area, cfg);
+  return lineRefusal(map, { x: agent.areaCol, y: agent.areaRow }, guest, combatCfg.items.disruptor);
+}
+
+// D104: it stops him for a while. Nobody is hurt, and nobody is put down: then he goes on running.
+export function stunGuest(state, agent, slot, guestId, cfg, combatCfg) {
+  const area = state.areas.find((a) => a.id === agent.insideAreaId), guest = area?.guests.find((g) => g.id === guestId);
+  if (!area) return "not_in_area";
+  if (slot !== ITEM_DISRUPTOR) return "agent_inside_area";
+  const refusal = readyRefusal(state, agent, slot, combatCfg) ?? (guest ? guestRefusal(state, area, agent, guest, cfg, combatCfg) : "no_target");
+  if (refusal) return refusal;
+  emptyCharge(state, agent, combatCfg);
+  guest.stunnedUntil = (state.tick + combatCfg.items.disruptor.stunTicks) | 0;
+  state.events.push({ type: "guestStunned", areaId: area.id, guestId, agentId: agent.id, firmIds: firmsIn(occupantsOf(state, area.id)) });
+  return null;
+}
+
+// `whom`: who is told, the Firm whose doing it was, or everybody who is there.
+function bumpAlarm(state, area, cfg, whom) {
   if (area.suppressedUntil > state.tick) return;
   if (area.alarmStage < (cfg.alarmMaxStage | 0)) {
     area.alarmStage += 1;
-    // firmId: whose action tripped it — the wire drops firm-less events, and
-    // an alarm nobody is told about is the invisible difficulty D45 forbids.
+    // The wire drops firm-less events, and an alarm nobody is told about is the invisible difficulty D45 forbids.
     state.events.push({ type: "areaAlarm", areaId: area.id,
-      stage: area.alarmStage, firmId });
+      stage: area.alarmStage, ...whom });
   }
   area.alarmTicks = 0;
 }
@@ -567,19 +589,23 @@ function bumpAlarm(state, area, cfg, firmId = -1) {
 // ── The per-tick step ──────────────────────────────────────────────────────
 // Occupied areas only: an empty compound holds its breath (cheap AND
 // deterministic — occupancy is itself deterministic).
+const isAsleep = (state, area) => !occupantsOf(state, area.id).length && area.alarmStage === 0
+  && area.guards.every((g) => g.alertTicks === 0) && !isUneasy(state, area);
+
 export function stepAreas(state, cfg, detCfg) {
   for (const area of state.areas) {
     const occupants = occupantsOf(state, area.id);
     // An ALERTED compound keeps breathing while empty: bailing out and
     // letting the alarm cool is the recovery the design promises, and a
     // frozen alarm would greet the returning agent exactly as it left them.
-    if (!occupants.length && area.alarmStage === 0
-      && area.guards.every((g) => g.alertTicks === 0)) continue;
+    if (isAsleep(state, area)) { area.guests = []; area.guestsDue = 0; continue; }
     // One grid build per area per tick, shared by movement, perception and the
     // patrol route — three readers that must agree about where the walls are.
     const grid = areaGridFor(state, area.siteId, cfg);
     const map = { width: cfg.width | 0, height: cfg.height | 0, cells: grid.tiles };
     stepOccupants(state, area, map, occupants, cfg, grid);
+    // Before the guards look, so that whoever he stands among is there when they do.
+    for (let out = stepGuests(state, area, grid, occupants, cfg, (a) => isAtWork(state, area, a, grid)); out > 0; out--) bumpAlarm(state, area, cfg, { by: "guest", firmIds: firmsIn(occupants) });
     stepGuards(state, area, map, occupants, cfg, detCfg, grid);
     // Alarm decay while nobody is alert.
     if (area.alarmStage > 0 && area.guards.every((g) => g.alertTicks === 0)) {
@@ -591,10 +617,19 @@ export function stepAreas(state, cfg, detCfg) {
   }
 }
 
+// Hands at work on the objective (D104): he takes the goods this tick, or watches the place for a job.
+function isAtWork(state, area, agent, { objective }) {
+  if (state.events.some((e) => e.type === "areaAssetTaken" && e.agentId === agent.id)) return true;
+  return Math.max(Math.abs(agent.areaCol - objective.x), Math.abs(agent.areaRow - objective.y)) <= 1
+    && state.contractPool.some((c) => c.kind === SURVEILLANCE && agent.contractIds.includes(c.id)
+      && ((job) => job?.stage === STAGE_WORK && job.siteId === area.siteId)(jobOf(c, agent.firmId)));
+}
+
 // What an empty compound does in `ticks`, in one step (S10).
 export function settleAreas(state, cfg, ticks) {
   for (const area of state.areas) {
     for (const g of area.guards) g.alertTicks = 0;
+    area.guests = []; area.guestsDue = 0;
     if (area.alarmStage === 0) continue;
     const calm = area.alarmTicks + ticks;
     area.alarmStage = Math.max(0, area.alarmStage - Math.trunc(calm / cfg.alarmStageTicks));
@@ -606,7 +641,7 @@ const STANCE_STEP = [7, 5, 3];   // sneak, move, hurry: ticks per cell inside
 
 function stepOccupants(state, area, map, occupants, cfg, grid) {
   for (const a of occupants) {
-    if (a.state !== AGENT_ACTIVE) continue;
+    if (a.state !== AGENT_ACTIVE || state.tick < a.standUntil) continue;
     const route = a.route ?? [];
     if (!route.length || a.routeIdx >= route.length) continue;
     a.areaCool = (a.areaCool | 0) + 1;
@@ -705,14 +740,15 @@ function stepGuards(state, area, map, occupants, cfg, detCfg, grid) {
   for (const a of occupants) {
     if (a.state !== AGENT_ACTIVE) continue;
     if (seenIds.has(a.id)) {
-      countSight(a, 1);
+      // Among guests a guard needs longer to be sure of him (D104).
+      if (!a.inSight || state.tick % cfg.guests.companySlows === 0 || !isAmongGuests(state, area, a, cfg)) countSight(a, 1);
       if (a.detection === DET_UNSEEN) {
         a.detection = DET_NOTICED; a.detectTimer = 0;
         state.events.push({ type: "agentNoticed", agentId: a.id, firmId: a.firmId });
       } else if (a.detection === DET_NOTICED && a.detectTimer >= detCfg.burnTicks) {
         const site = state.sites.find((s) => s.id === area.siteId);
         burnAgent(state, a, detCfg, site?.districtId ?? -1);
-        bumpAlarm(state, area, cfg, a.firmId);
+        bumpAlarm(state, area, cfg, { firmId: a.firmId });
       }
     } else {
       decayDetection(state, a, detCfg, 0);

@@ -893,6 +893,7 @@ line has the word on the left, the Norwegian one has the word beside it. A new t
 | compound | anlegg | kompleks | |
 | standoff | konfrontasjon | dødvann | |
 | custody | varetekt | fangenskap | |
+| guest, guests | gjest | kunde, kunder, besøkende | In a shop a *kunde*, in a bank too, in a clinic nobody is one. A *gjest* is anybody who is there because it is open |
 | rival crew, rival crews | rival | rivaliserende lag, rivaliserende gruppe | It is a Firm, not a team |
 
 ## What the page audit found (2026-12-30)
@@ -913,3 +914,16 @@ line has the word on the left, the Norwegian one has the word beside it. A new t
 - **City Info, tab CITY**: name and glyph in the first row. The id of the world, which an operator asks for, is in the row below.
 - Both come from `cityOf` (S15) with `view.worldSeed`, which every page is sent anyway. A name is the same in both languages. The glyph is the one on the large signs; it is decoration for a
   screen reader (`aria-hidden`), the name beside it is text.
+
+## Guests (IN-8, 2027-01-01; D104)
+
+| Seen | From |
+|---|---|
+| *"bank in Government, 40 s east · OPEN"*, or CLOSED, on the board and with his own jobs, in words | `sites[].open` |
+| The stunner's button in a compound while there are guests; a guest in reach is marked STUN | `areas[].guests`, `aim[]` of kind `guest` |
+| Who runs leans and has a ring with a beak that points where he runs (`marks.guestRuns`); who is stunned stands under the arcs that a stunned patrol has | `runs`, `stunned` |
+| The line at the top says *among guests*; in a small window only that | `areas[].amongGuests` |
+| What he saw, that he was stopped, and that the alarm was a guest's: a message, the journal, a sound | `guestAlarmed`, `guestStunned`, `areaAlarm` with `by` |
+
+When a place opens or shuts with somebody inside, the house is furnished anew. With the stunner out the picture eases back in a compound as it does in the street (`isDrawn` in `hand.js`).
+Both gates go through it: `ui` from the board to a stunned guest, `mobile` the layout with one in reach (`guestHouse`, `guestNear` in `tools/stage_door.mjs`).

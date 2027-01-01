@@ -12,7 +12,7 @@
 
 import { AGENT_ACTIVE, AGENT_DOWNED, AGENT_HELD } from "./state.js";
 import { heatBandFor, agentCell } from "./detection.js";
-import { aimedAt, disruptorCharge, lyingOf, reachRefusal, ticksFor, ITEM_SIDEARM } from "./combat.js";
+import { aimedAt, disruptorCharge, lyingOf, reachRefusal, ticksFor, ITEM_DISRUPTOR, ITEM_SIDEARM } from "./combat.js";
 import { actOf, handsOf, handsUpon } from "./hands.js";
 import { leadAgent, whyNotHolding } from "./hq.js";
 import { cameraReachPct } from "./upgrades.js";
@@ -26,7 +26,8 @@ import { cameraFacingAt, isDisabled } from "./cameras.js";
 import { beamLiveAt } from "./sensors.js";
 import { worldToCellFloor } from "../shared/fixedmath.js";
 import { lightPhase, ticksUntilNight } from "./season.js";
-import { occupantsOf, takedownReach, compoundAt, areaGridFor, areaTemplateFor, areaEntryDoors } from "./areas.js";
+import { isAmongGuests, openSites } from "./guests.js";
+import { guestRefusal, occupantsOf, takedownReach, compoundAt, areaGridFor, areaTemplateFor, areaEntryDoors } from "./areas.js";
 import { credentialTier } from "./access.js";
 
 const SIGHT = 10;          // what your own agent can make out, in cells
@@ -50,7 +51,8 @@ export function sightOf(state, firmId) {
 // people and patrols the view already shows; the ENGINE answers, so the aim
 // line and the shot cannot disagree. Empty while holstered.
 function aimOf(state, agent, visible) {
-  if (agent.drawn === 0 || agent.state !== AGENT_ACTIVE || agent.insideAreaId >= 0) return [];
+  if (agent.drawn === 0 || agent.state !== AGENT_ACTIVE) return [];
+  if (agent.insideAreaId >= 0) return aimAtGuests(state, agent);
   const slot = agent.drawn - 1;
   const at = slot === ITEM_SIDEARM
     ? state.agents.filter((a) => a.firmId >= 0 && a.firmId !== agent.firmId
@@ -59,6 +61,14 @@ function aimOf(state, agent, visible) {
   return at.filter((t) => visible(t.x, t.y)).map((t) => ({
     kind: slot === ITEM_SIDEARM ? "agent" : "patrol", id: t.id, cellX: t.x, cellY: t.y,
     blocked: unlessHidden(state, t.id, reachRefusal(state, agent, slot, t, state.rules.combat)),
+  }));
+}
+
+// In a compound the stunner reaches guests and nobody else (D104). Cells of the compound.
+function aimAtGuests(state, agent) {
+  const area = state.areas.find((a) => a.id === agent.insideAreaId);
+  return agent.drawn - 1 !== ITEM_DISRUPTOR ? [] : area.guests.filter((g) => g.stunnedUntil <= state.tick).map((g) => ({
+    kind: "guest", id: g.id, cellX: g.x, cellY: g.y, blocked: guestRefusal(state, area, agent, g, state.rules.areas, state.rules.combat),
   }));
 }
 
@@ -86,6 +96,7 @@ export function buildView(state, firmId, detCfg) {
   const need = (a) => ticksFor(state.rules.combat, actOf(a, state.agents[a.handsOn]));
 
   const phase = lightPhase(state.tick, state.rules?.season?.dayNight);
+  const open = openSites(state);
 
   return {
     tick: state.tick,
@@ -289,6 +300,8 @@ export function buildView(state, firmId, detCfg) {
       id: s.id, type: s.type, districtId: s.districtId,
       cellX: s.cellX, cellY: s.cellY, status: s.status,
       alarmStage: visible(s.cellX, s.cellY) ? alarmStageOf(state, s.id) : 0,
+      // D104: 1 open, 0 shut, -1 a place without hours. By the clock on everybody's wall; who is in there, it does not say.
+      open: open.get(s.id),
     })),
     // S16 8b. A camera is sent only when the Firm can SEE it, and only ever as
     // where it is and where it is looking RIGHT NOW. The sweep definition —
@@ -371,6 +384,12 @@ export function buildView(state, firmId, detCfg) {
           alerted: g.alertTicks > 0 ? 1 : 0,
         })),
         terminals: ar.terminals.map((t) => ({ id: t.id, x: t.x, y: t.y })),
+        // What can be seen of them: never where they are going, nor for how long one stands stunned (D45).
+        guests: ar.guests.map((g) => ({
+          id: g.id, x: g.x, y: g.y, facing: g.facing, runs: g.runs, stunned: g.stunnedUntil > state.tick ? 1 : 0,
+        })),
+        // The rule the guards go by, for the page to say.
+        amongGuests: lead?.insideAreaId === ar.id && lead.state === AGENT_ACTIVE && isAmongGuests(state, ar, lead, state.rules.areas) ? 1 : 0,
         // Whom a takedown would take where he stands, as the order names them (Q134).
         takedown: (() => {
           if (lead?.insideAreaId !== ar.id || lead.state !== AGENT_ACTIVE) return [];

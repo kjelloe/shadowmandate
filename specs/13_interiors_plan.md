@@ -31,7 +31,7 @@ others, "and keep the style". Pictures of today: `reports/interiors/` (private).
 | Floor | Flat things only: carpet, tiles, a lit dance floor, lines, a rug, a drain; and what is under the knee at the edge of the cell |
 | Door | A frame that fits the place: swing doors, shutters, ticket gates |
 
-4. **Nobody is there but guards, until guests can react (IN-8).** Till then the places are closed: chairs on tables, a sign switched off, lights left on for the cleaners. The engine knows no guests, and a painted witness would lie.
+4. **Nobody is there but guards, and guests while it is open** (IN-8, section 11). Where nobody is, the places are closed: chairs on tables, a sign switched off, lights left on for the cleaners. The engine knows no guests, and a painted witness would lie.
 5. **Nothing seems to watch or sweep** (D83). A dance floor may change its colours slowly, still under reduced motion; no beams.
 6. **The style stays**: the same walls, figures, marks and light, art in code, own glyphs, the names of the game's own Firms. A theme brings its own paint, floor, one accent and lamps, inside the
    limits of D97. No gambling and no drugs (D23); a bar has bottles.
@@ -178,3 +178,9 @@ what was measured in S14 and S16. Which place a site is moved from the page to `
 Shop, bank, metro and server hall, each known by its shape alone; the table is in S17, the reading in S14. The same furniture as before, put where the shape wants it (`interior.js`): tills on the small islands before the way out (`few`), the
 tellers' grille along the whole counter (`row`), trains on the track between the platforms (`standing`), racks in every row. The server hall would have gone over the budget of triangles: its cabinets and racks have fewer and larger units now.
 **Left on the four old plans:** warehouse, department store, depot, cold store, archive, laboratory, clinic, studio, control room, power station.
+
+## 11. Guests, and the open house (IN-8, 2027-01-01, era `sm-era-23`; D104)
+
+The rules are in S17, the reading in S14. **What an open house looks like** (`open` in `buildArea`, `p.open` in `furniture.js`): chairs down round a candle, shutters up and daylight under them, every till and every window of the bank
+manned by its lamp, the ticket gates without their crosses, the doors of the trains open, a third more light from the ceiling, and a lit sign under the lamp at the way in. **Closed it is as it was**, to the last corner of its meshes.
+Guests are the passers-by of the street (`crowd.js`), a few calls for all of them. The budget of 116,000 triangles holds for open houses too (`test/interiors.test.js` builds the six both ways).

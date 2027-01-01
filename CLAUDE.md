@@ -4,14 +4,14 @@ Drop-in/drop-out covert-ops game. Sibling of Fireline Command
 (`~/GIT/firepower` — the fork source, never modified from here).
 
 **Status (2026-12-30): M0–M6 and M8 complete, M7 done but for the deploy (7e) and native GPU perf (7f),
-which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1938 green, era
-`sm-era-22`**, plus four browser gates (`smoke`, `ui`, `mobile`, `gallery`). **What is next, in which order,
+which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1979 green, era
+`sm-era-23`**, plus four browser gates (`smoke`, `ui`, `mobile`, `gallery`). **What is next, in which order,
 and what a public server still needs: `specs/10`, section 14 (the plan) and 12.3 (the deploy).** What was built when, and why: `dev-log.md`;
-which ruling is which: `specs/01` (D1–D106).
+which ruling is which: `specs/01` (D1–D107).
 
 **All battery baselines before era 12 are void.** The last battery ran on era 3; `0006-pacing` was withdrawn
 (D90), and the same instrument ran here for eras 12 to 20, several runs of 300 (HS-1, S14). The 36% that never
-reached tier 3 is 0.04% on era 20 (0.6% on 19, 0.5% on 18, 0.75% on 17, 0.8% on 16, 1.9% on 15) and **ruled acceptable** (D90, D106): it holds nothing up. It is 0 on era 21 and 0.4% on era 22 (S14).
+reached tier 3 is 0.04% on era 20 (0.6% on 19, 0.5% on 18, 0.75% on 17, 0.8% on 16, 1.9% on 15) and **ruled acceptable** (D90, D106): it holds nothing up. It is 0 on era 21, 0.4% on era 22 and 0.2% on era 23 (S14).
 Q54 (the band for D19's time unit) is open;
 `unlockCompletions` stays untouched until then, and D42 stands: no reward is cut for being popular.
 
@@ -41,6 +41,7 @@ players, not only to baselines.
 | `sm-era-20` | RL-2: D100 (Q196, Q197), D98 (Q192) | A Firm has four men at most and the one longest in custody makes room, so whoever lands has a man; five jobs on every board; a building ends the count towards a burn; no line through a corner where two houses touch; a restart has new dice; AI Firms look round a market, read heat by the band and keep no beat at nightfall (S03–S07, S10) |
 | `sm-era-21` | IN-6: D101 (Q212) | The office, the club and the restaurant have floor plans of their own, drawn in `data/areas.json`; which place a site is, the engine says (S16, S17) |
 | `sm-era-22` | IN-6b: D105 (Q232, Q233) | The shop, the bank, the metro and the server hall have floor plans of their own too; the guards of the shared office plan walk inside it (S16, S17) |
+| `sm-era-23` | IN-8: D104 (Q227–Q230) | Six kinds of place have hours and, while they are open, guests: they run from a drawn weapon, a man put down and hands at work on the objective, and one who gets out raises the alarm by a stage; the stunner stops them, in a compound too; among two of them a guard needs twice as long (S17, S03, S04, S16) |
 
 ## Where a rule lives (one home each; ask there, restate it nowhere)
 
@@ -54,6 +55,8 @@ players, not only to baselines.
   `data/ai_firms.json`; every temperament wants every upgrade, a new one too, or owning it names a person (D68).
 - Who is played: `leadAgent` in `engine/hq.js` (`firm.leadId`, `view.leadId`): AI, page, beacon and door ask it.
   Where a job wants him: `goalCellOf` in `contracts.js`; the page never works that out.
+- When a place is open, where its guests may be, what they notice, and who is hidden among them: `engine/guests.js`, numbers in `data/areas.json` (`guests`). Guards, AI Firms and the
+  page ask `isAmongGuests`; the page is sent `sites[].open` and works out no hour. AI Firms wait for no opening.
 - Hands that take time: `engine/hands.js`; broken off there and nowhere else. **Every way down is `downAgent`** (`combat.js`), and
   `captureAgent` says why.
 - Which place a site is: `engine/places.js`; the page loads the same file, the only one of the engine the server hands out.
@@ -111,7 +114,7 @@ once, and bought the same man out 26 times into the same patrol.
 
 ## Read first
 
-1. `specs/00_document_index.md` — document map, rulings D1–D106
+1. `specs/00_document_index.md` — document map, rulings D1–D107
 2. `plan-version1.md` — the operational plan (milestones M0–M7, gates)
 3. `plan-implementation-order.md` — slice-by-slice execution order, per-milestone
    STATUS markers (battery lane: `batch/README.md`)
@@ -170,6 +173,7 @@ node debugging/dbg_rooms.mjs                # the room behind the menu of a hous
 node debugging/dbg_panes.mjs                # shops, safehouse and tent with the room behind their windows
 node debugging/dbg_fronts.mjs               # the house fronts that show what a site is
 node debugging/dbg_interior_marks.mjs       # the marks on every floor of theirs, by night, DAY=1, PIXEL=1
+node debugging/dbg_guests.mjs               # the board with OPEN and CLOSED, and a guest who runs, on the page itself
 node debugging/dbg_hand.mjs                 # a drawn weapon, aim lines, a shot, photographed
 node debugging/dbg_controls.mjs             # PL-0b controls and notices, photographed, and what is out of reach
 node debugging/dbg_first_evening.mjs        # splash to a banked sortie, doing only what the page says
@@ -192,7 +196,7 @@ node tools/repin_fixture.mjs "<reason>"     # deliberate fixture re-pin
 | Path | Contents |
 |---|---|
 | `shared/` | prng, canonical byte writer + FNV-1a 64, fixedmath — **verbatim from firepower**, do not edit |
-| `engine/` | pure reducer and subsystems: state, commands, reducer, snapshot, terrain, citygen, worldprobes, pathfind, agents, walk, detection, combat, protection, hq, contracts, jobs, goods, hands, upgrades, buildings, access, areas, civilians, raids, standoff, ai_firms, security, cameras, sensors, season, dormancy, view, mirror |
+| `engine/` | pure reducer and subsystems: state, commands, reducer, snapshot, terrain, citygen, worldprobes, pathfind, agents, walk, detection, combat, protection, hq, contracts, jobs, goods, hands, upgrades, buildings, access, places, areas, guests, civilians, raids, standoff, ai_firms, security, cameras, sensors, season, dormancy, view, mirror |
 | `server/` | all I/O: `ruleset.js` (loads `data/`), `ledger.js`, `identity.js`, `code_key.js`, `save.js` (the world on disk), `files.js`, `seating.js`, `limits.js`, `world.js` (pump, seats, event routing), `admit.js` (what a seat may send), `population.js`, `version.js`, `clock.js`, `ground.js` (what is told before landing), `homeward.js`, `line.js` (dead and slow connections), `lock.js`, `settings.js`, `paths.js`, `copies.js` + `restore.js`, `requests.js`, `preflight.js`, `index.js` (HTTP and socket) |
 | `data/` | every tuned number, 18 files + `buildings/` + the `ruleset.json` manifest with an era version |
 | `client/js/` | the browser client: `main.js`, `scene.js` (diorama), `minimap.js`, `terrain3d.js`, `models.js` (view-model decisions, unit-tested), `hand.js` + `handlayer.js` (weapons), `controls.js` (which button is there), `motion.js` + `smooth.js`, `cutaway.js`, `lighting.js`, `session.js` (the socket). The city: `cityscape.js`, `dressing.js`, `signs.js` + `signage.js` + `loudness.js`, `glow.js`, `citylook.js`, `houses.js` (how a block is laid out) + `housetops.js` (shaped roofs, towers) + `fronts.js` (ground floor and overhang), `bake.js`, `atmosphere.js`, `effects.js`, `grade.js` + `glowpass.js` (curve, glow), `relief.js`, `yards.js`, `landmarks.js`, `roadwork.js`, `roofroom.js`, `grand.js` (built detail and large signs), `interior.js` (which place a compound is, what stands where) + `furniture.js` + `area3d.js`, `rooms.js` + `roombuild.js` (the room behind a menu), `crowd.js`, `traffic.js` + `trafficview.js`, `quality.js`, `pixelpass.js`. People and models: `figure.js`, `portraits.js`, `assets.js` + `asset_factory.js` + `asset_resolver.js`, `gallery.js`. Interface: `zoom.js`, `toasts.js`, `keys.js`, `panes.js`, `keymark.js`, `keyhints.js`, `places.js`, `attract.js`, `i18n.js`. Sound: `sound*.js` (S15) |
@@ -471,7 +475,7 @@ what) · `admit`, `socket`, `session`, `population` (seats, tabs, the band) ·
 `clock`, `one_server`, `hostile` (SV-3) · `copies`, `requests`, `preflight`, `deploy` (OP-1a) · `keyboard` (CF-9, CF-10) · `upgrades`,
 `hands`, `aim_by_name`, `engage`, `debts`, `page_era14` (era 14) · `kept_upgrades` (SV-4) · `hands_who_is_who` (D68 with a man on the ground),
 `rulings_era14` · `nobody_stands_still`, `ai_lets_go`, `refusals_say_no_more` (era 15) · `street_pace` (era 16: pace, rounds, a patrol's back, how it is drawn) · `page_cf11`, `page_cf12`, `page_cf13`, `page_cf15`, `page_nv7`, `crowd` (passers-by as instances), `marks_win` (every mark against every ground), `wet_ground`, `glow_pass`, `neon`, `moments`, `mist` (D97) · `relief`, `roadwork`, `landmarks`, `yards`, `roofs_apart`, `house_types`, `fronts`, `areashape`, `interiors` (houses, streets, compounds), `room_behind_menu`, `page_audit` (faults of the fifth audit), `figures`, `cloth`, `shapes`, `poses` (people; D99), `gates` (the harness of `ui` and `mobile`) · `docs_current` (ruling ranges and eras in the documents)
-· `ai_upgrades` (era 17: AI Firms at the market, what a rival could notice, `carried.ai`; a stunned patrol and a charge), `disruptor_charge`, `sight_count` (S03: in sight and out of it) · `honest_lines` (era 18: lines clear both ways, water, the page's mark against the shot) · `ai_disruptor`, `ai_habits` (era 19) · `four_men`, `five_jobs` (era 20) · `floor_plans` (era 21: plans drawn in the data, one table of places).
+· `ai_upgrades` (era 17: AI Firms at the market, what a rival could notice, `carried.ai`; a stunned patrol and a charge), `disruptor_charge`, `sight_count` (S03: in sight and out of it) · `honest_lines` (era 18: lines clear both ways, water, the page's mark against the shot) · `ai_disruptor`, `ai_habits` (era 19) · `four_men`, `five_jobs` (era 20) · `floor_plans` (era 21: plans drawn in the data, one table of places) · `guests`, `page_guests` (era 23: hours, what a guest notices, the cover; the open house, the board, the stunner indoors).
 
 ## Workflow
 
