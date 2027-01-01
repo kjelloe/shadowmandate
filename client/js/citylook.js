@@ -89,10 +89,11 @@ export function cityTokens(tokens, { sets, houses = {}, rise, warmLamps, glyph }
     if (boards) hues[kind] = boards;
     if (lit) signage[kind] = { ...signage[kind], ...lit };
   }
+  const tone = tokens.tone ?? {}, lamps = tone.lamps?.on ? tone.lamps : null, board = tone.signs?.on ? tone.signs : null;
   return { ...tokens,
-    terrain: { ...terrain, districtStyles, facade: { ...terrain.facade, rise }, ...(relief && { relief: { ...relief, roofs, walls } }), road: { ...terrain.road, warmShare: warmLamps } },
-    dressing: { ...dressing, signage, grand: { ...dressing.grand, hues, city: tokens.city.boards } },
-    look: { ...look, signs: { ...look.signs, glyph } } };
+    terrain: { ...terrain, districtStyles, facade: { ...terrain.facade, rise }, ...(relief && { relief: { ...relief, roofs, walls, line: tone.roofs?.on ? tone.roofs.line : null } }), road: { ...terrain.road, warmShare: warmLamps, ...(lamps && { lampGap: lamps.gap }) } },
+    dressing: { ...dressing, signage, grand: { ...dressing.grand, hues, city: tokens.city.boards, board } },
+    look: { ...look, signs: { ...look.signs, glyph }, tone, ...(lamps && { glow: { ...look.glow, spill: look.glow.spill * lamps.signs }, lamps: { ...look.lamps, reach: lamps.reach, spill: lamps.spill, ...Object.fromEntries(["warm", "cool"].map((k) => [k, { ...look.lamps[k], strength: look.lamps[k].strength * lamps.strength }])) } }) } };
 }
 
 // Less colour and the same light: what a wall loses by day (D83). The shader's cityByDay
@@ -194,6 +195,8 @@ export function createCityLook(look) {
     cityStreet: { value: raw(look.streetGlow.color).multiplyScalar(look.streetGlow.strength) },
     cityStrength: { value: new THREE.Vector4(look.grain, look.courses, look.grime, look.foot) },
     cityEdge: { value: look.edges },
+    cityTone: { value: look.tone?.roofs?.on ? new THREE.Vector4(look.tone.roofs.dark, look.tone.roofs.pale, look.tone.roofs.sheet, look.tone.roofs.edge) : new THREE.Vector4(1, 1, 1, 0) },
+    cityWalls: { value: look.tone?.day?.on ? new THREE.Vector3(look.tone.day.walls, look.tone.day.roof, look.tone.day.gable) : new THREE.Vector3(1, 0, 1) },
     cityWater: { value: new THREE.Vector4(look.wet.darker, look.wet.puddles, look.wet.sheen, look.wet.ripples) },
     cityPool: { value: new THREE.Vector4(look.water.waves, look.water.drift, look.water.sheen, look.water.lamps) }, cityDrops: { value: look.water.rings },
     cityLife: { value: new THREE.Vector2(look.windowLife.share, look.windowLife.seconds) },
@@ -293,6 +296,7 @@ const COMMON = `
   varying vec3 vCityAt, vCityUp;
     uniform sampler2D cityNoise;
   uniform float cityRich, cityTime, cityFlow, cityNight, cityWet, cityRain, cityFine, citySpan, cityPixel, cityEdge, cityKind, cityPale, cityDaylight;
+  uniform vec4 cityTone; uniform vec3 cityWalls;
   uniform vec4 cityFocus, cityHaze, cityStrength, cityWater;
   uniform vec3 citySky, cityStreet; uniform vec4 cityPool; uniform float cityDrops;
   uniform vec2 cityLife;
@@ -349,7 +353,7 @@ const HAZE = `
 const DETAIL = {
   mass: `
   {
-    diffuseColor.rgb = cityByDay(diffuseColor.rgb, cityPale);
+    diffuseColor.rgb = cityByDay(diffuseColor.rgb, vCityUp.y > 0.5 || vDeck > 9.5 ? cityPale * (1.0 - cityWalls.y) : 1.0 - (1.0 - cityPale) * cityWalls.x);
     vec4 cityFineNoise = texture2D(cityNoise, vCityAt.xz * 1.7 + vCityAt.y * vec2(0.9, 1.3));
     if (vCityUp.y > 0.5) {
       // Roofs: felt in sheets, stains, and water in the hollows.
@@ -362,6 +366,7 @@ const DETAIL = {
       diffuseColor.rgb *= tone * (1.0 - 0.28 * seam);
       // What relief.js laid there. A joint is dark, and the edge beside it that looks at the camera is pale.
       float joint = 0.0, lip = 0.0, glint = 0.0;
+      vec2 plate = vec2(0.0);                                // which sheet of it this is
       vec2 toward = sign(cityFocus.zw + 0.0001);
       if ((deck > 1.5 && deck < 2.5) || deck > 6.5) {        // plates: hard ones on works, quieter ones elsewhere, square or long
         vec2 size = vec2(pitch), here = vCityAt.xz;
@@ -369,6 +374,7 @@ const DETAIL = {
         else if (deck > 7.5) { size.x *= 3.0; here.x += size.x * 0.37 * floor(here.y / pitch); }
         vec2 at = here / size, d = (fract(at + 0.5) - 0.5) * size;
         float quiet = step(6.5, deck);
+        plate = deck > 7.5 ? at : floor(at) / 3.0;           // small squares three by three, or it is a chessboard
         joint = max(cityJoint(d.x, 0.008), cityJoint(d.y, 0.008));
         lip = max(cityJoint(d.x * toward.x + 0.017, 0.006), cityJoint(d.y * toward.y + 0.017, 0.006)) * (1.0 - joint);
         // Here and there one plain sheet lies over several of them.
@@ -378,6 +384,7 @@ const DETAIL = {
       } else if (deck > 2.5 && deck < 4.5) {                 // standing seams, along x or along z of what they cross
         bool x = deck < 3.5;
         float d = (fract((x ? vCityAt.z : vCityAt.x) / pitch + 0.5) - 0.5) * pitch, way = x ? toward.y : toward.x;
+        plate = (x ? vCityAt.xz : vCityAt.zx) / vec2(cityTone.z * 1.6, pitch * 4.0);
         joint = 0.75 * cityJoint(d * way + 0.009, 0.006); lip = cityJoint(d, 0.005) * (1.0 - joint); glint = 0.3 * lip;
       } else if (deck > 4.5 && deck < 5.5) { lip = 0.6; glint = 1.0; }   // an upper edge, pale at night too
       else if (deck > 5.5 && deck < 6.5) {                   // glass on the steep side of a tooth
@@ -387,6 +394,11 @@ const DETAIL = {
       }
       diffuseColor.rgb *= (1.0 - 0.68 * joint) * (1.0 + 0.62 * lip);
       totalEmissiveRadiance += diffuseColor.rgb * glint * cityNight * cityEdge;
+      // What covers it was laid in sheets of three tones; upper edges are of one. Bare felt (low quality) stays as it is, or it looks blotched.
+      if ((deck > 1.5 && deck < 4.5) || deck > 6.5) {
+        float which = cityHash(floor(plate) + floor(vCityUp.xz * 3.0 + 0.5) * 7.0 + 21.0);
+        diffuseColor.rgb *= which < 0.34 ? cityTone.x : which > 0.72 ? cityTone.y : 1.0;
+      } else if (deck < 5.5) diffuseColor.rgb *= 1.0 + cityTone.w;
       float pool = smoothstep(0.56, 0.585, n.r) * cityWet;
       diffuseColor.rgb *= (1.0 - 0.18 * cityWet) * (1.0 - 0.35 * pool);
       totalEmissiveRadiance += citySky * cityWater.z * 0.22 * pool * cityWet;
@@ -394,7 +406,9 @@ const DETAIL = {
       float along = abs(vCityUp.x) > 0.5 ? vCityAt.z : vCityAt.x, high = vCityAt.y;
       vec4 n = texture2D(cityNoise, vec2(along * 0.43, high * 0.21) + vCityUp.xz * 0.37);
       float course = 0.0, tone = 0.0;
-      if (cityKind < 0.5) {                                  // concrete panels
+      bool gable = vDeck > 9.5 && cityWalls.y > 0.0;         // the end of a shaped roof: boards on end, of the colour of the roof
+      if (gable) { course = cityLine(along / 0.06, 0.13); tone = (cityHash(vec2(floor(along / 0.06), 3.0)) - 0.5) * 0.16; diffuseColor.rgb *= cityWalls.z; }
+      else if (cityKind < 0.5) {                             // concrete panels
         course = max(cityLine(along / 0.25, 0.035), cityLine(high / 0.22, 0.04));
         tone = (cityHash(floor(vec2(along / 0.25, high / 0.22))) - 0.5) * 0.12;
       } else if (cityKind < 1.5) {                           // brick

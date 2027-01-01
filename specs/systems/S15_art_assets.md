@@ -404,7 +404,7 @@ gardens, masts and tanks were already in (playtest 5); this pass closes the
   and shop windows stay lit.
 - **Smoke never covers the operative**: the cut-away's hole is always open in it,
   whether or not a building hides him.
-- **Lamps by rule**: one each 1.4 cells, on alternating sides, one in ten dead.
+- **Lamps by rule**: one each 1.4 cells (2.6 since LT-1, "Light and tone"), on alternating sides, one in ten dead.
 - **The operative's ring** is a third smaller and stays under his shoulders at
   street zoom. **The cut-away** thins out toward its rim.
 - **Marks added with CF-9**: `keyMark` (the arrow keys' mark and Tab's target), blue, at least 25 degrees of hue
@@ -963,6 +963,25 @@ offices, government and homes are not in the table and have nothing there.
 - **Patches** are other sheets a hair over the roof (`patchShape`, `housetops.js`), part of the relief.
 - Flat roofs of the three kinds that would be bare get something from the same table; what stood there before is placed first.
 - **What nobody sees costs nothing**: an upright pipe has no foot, and one thinner than `SLIM` five sides, everywhere in the city. That paid for all of the above.
+
+## Light and tone (LT-1, 2027-01-01; D105)
+
+Five switches in `tokens.tone`, each `on` or off by itself; with all of them off the city is what it was (`test/tone.test.js`).
+
+- **Roofs** (`roofs`): what covers a roof was laid in sheets of three tones: `dark`, as it was, `pale`. A sheet ends where a joint is (`DETAIL.mass`, `citylook.js`);
+  small square plates go three by three, or it is a chessboard. Upper edges are lighter (`edge`), and where the band of a flat roof meets the roof lies a dark
+  line (`line`, `relief.js`). Bare felt, which is all a flat roof has at low quality, gets no tones.
+- **Lamps** (`lamps`): one each `gap` cells (2.6), and what windows and wall feet throw on the street is less (`spill`), and so is what signs throw there (`signs`: with fewer lamps nothing pales it, and a commercial district came to the limit of 2.5%), so that there is a pool, then dark, then
+  a pool. **Light on the page is no rule of the engine: a patrol sees as far in the dark, and no text or picture may say otherwise.**
+- **Signs** (`signs`): a commercial district has one large board (`heroBoards`, `grand.js`) in place of `small` pieces near it (`beside`), on the wall of two or
+  three cells of one house with the most signs round it, and only where the board can be `highLeast` high: no long low band. Of 18 commercial districts 8 have
+  such a wall; the others keep their small signs, all of them. A board counts for the limits of a view like every sign (`loudness.js`), and goes last.
+- **Day** (`day`): walls keep half of the colour a house keeps by day (`walls`), a roof gets back part of what it lost (`roof`). The ends of shaped roofs are
+  boarded, with the colour of the roof (`DECK.gable`): in the colour of the wall they were bare concrete under a red roof.
+- **Compounds** (`compounds`): **switched off** until the owner has seen it finished. The ceiling gives half its light; walls and things are dark and the floor
+  is not, because people must stand out from it as before; cold strips low on bare walls and on a kerb before what stands in a wall (not in the archive, whose light would
+  be the office's); one warm lamp on a post in the door he can come in by, at its corner to the room, with an arm over the top of the wall. It stands there whatever the job is: it says
+  nothing about an objective. `CALM=1 node --test test/interiors.test.js` holds the rules of a compound for it.
 
 ## Water (CV-4, 2026-12-31; specs/14)
 

@@ -1242,13 +1242,14 @@ people.** Beside that the insides become places (`13`), which waits for nobody. 
 
 **In `dev_night`:** era 20, the seventeen insides, the fronts, the shop windows, `ws` 8.23.4, the rooms behind the menus (IN-5 whole), and **CV-1 and CV-4**
 (colours, heights, lamps, name and glyph by city; water that looks like water), **CV-2** (house types by city), the menu at the
-right on phones held sideways and the ship's panel always in reach; all approved by the owner and pinned. **CV-3** (fronts) and **CV-3b** (roofs) since 2027-01-01. Suite 1925, four gates green.
+right on phones held sideways and the ship's panel always in reach; all approved by the owner and pinned. **CV-3** (fronts) and **CV-3b** (roofs) since 2027-01-01. Suite 1936, four gates green.
 
 | # | What | State | Waits for |
 |---|---|---|---|
 | 1 | **IN-6** floor plans: office, club and restaurant have their own (era `sm-era-21`) | **Done** 2027-01-01 (D105) | |
 | 2 | **CV-3b** roofs of the works and the port dressed again: pipes, vents, tanks, steam on the new house types | **Done** 2027-01-01 | CV-3, the same files |
-| 3 | **LT-1** light: roofs in tones, lamps with dark between, one large sign for several small ones, less hue in the walls by day; darker compounds finished and shown again | **Trial done, four of five points taken (D105)**, building | The pictures, then the pinned look |
+| 3 | **LT-1** light: roofs in tones, lamps with dark between, one large sign for several small ones, less hue in the walls by day | **Done** 2027-01-01 (D105), pinned | |
+| 3c | **LT-1b** compounds: the lamp at the door and the cold strips, furniture as bright as today; behind `tone.compounds.on` until then | Building | The pictures |
 | 3b | **IN-6b** rounds inside the shared office plan; plans for shop, bank, metro and server hall, one era | **Ruled (D105)**, building | A reading (S14) |
 | 4 | **IN-8** guests, then **IN-7** sound | **Ruled (D104)**, after IN-6b | Nobody |
 | 5 | Steps 3 to 8 below | Not begun | The playtest, except step 5 |

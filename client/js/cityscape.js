@@ -72,14 +72,14 @@ export function onFront(w, outs) {
 }
 
 // What lights the ground: the lamps, a little from every lit window near it, and what falls out from under a floor or a canopy (`bases`, fronts.js).
-function lightsOf(lamps, windows, bases, { look, terrain, dressing }) {
-  const { reach, warm, cool, rooms } = look.lamps;
+export function lightsOf(lamps, windows, bases, { look, terrain, dressing }) {
+  const { reach, warm, cool, rooms, spill = 1 } = look.lamps;
   const posts = lamps.filter((l) => l.state !== "off").map((l) => { const { ax, az } = lampReach(l); return { x: l.x + 0.5 + l.dx + ax, z: l.y + 0.5 + l.dz + az, reach, blinks: { blinkA: "A", blinkB: "B" }[l.state], cool: !l.warm, ...(l.warm ? warm : cool) }; });
   const panes = windows.filter((w) => w.y < 2 * terrain.facade.storey).map(({ x, z, wall: [dx, dz], wide, warm: w }) => {
     const hx = dz ? wide * 0.35 : 0, hz = dx ? wide * 0.35 : 0;
-    return { x0: x - hx, x1: x + hx, z0: z - hz, z1: z + hz, reach: rooms.reach, core: w ? rooms.core : cool.core, strength: rooms.strength };
+    return { x0: x - hx, x1: x + hx, z0: z - hz, z1: z + hz, reach: rooms.reach, core: w ? rooms.core : cool.core, strength: rooms.strength * spill };
   });
-  const { depth } = dressing, under = bases.map(({ a, c, tone, strength }) => ({ x0: Math.min(a.x, c.x), x1: Math.max(a.x, c.x), z0: Math.min(a.z, c.z), z1: Math.max(a.z, c.z), reach: depth.reach, core: depth.tones[tone], strength }));
+  const { depth } = dressing, under = bases.map(({ a, c, tone, strength }) => ({ x0: Math.min(a.x, c.x), x1: Math.max(a.x, c.x), z0: Math.min(a.z, c.z), z1: Math.max(a.z, c.z), reach: depth.reach, core: depth.tones[tone], strength: strength * spill }));
   return [posts, [...panes, ...under]];
 }
 // And the same windows as they stand in wet ground.

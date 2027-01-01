@@ -13,7 +13,7 @@ import * as THREE from "three";
 import { hash2, hexRgb, TRAIT_STYLES, SETBACK, LAMP_H, lampReach, fadeTexture, roundOnRoof, gardenBox, GARDEN_H } from "./terrain3d.js";
 import { CHUNK, createPiles, pour } from "./bake.js";
 import { createSignPile, glyphTile, pictureTile, placeTile, LETTER_WIDE, TUBE_WIDE } from "./signs.js";
-import { grandSigns, layBoard } from "./grand.js";
+import { grandSigns, heroBoards, beside, layBoard } from "./grand.js";
 import { signagePlan, hidesStreet, PYLON_FOOT, CROWN_FOOT } from "./signage.js";
 import { balanceSigns } from "./loudness.js";
 import { massIndex } from "./cutaway.js";
@@ -88,7 +88,8 @@ export function dressingPlan({ tiles, size, seed, districts, blocks, roads, site
   // ── The large ones ──
   const worn = new Set(blocks.decor.filter((d) => ["balcony", "pipes"].includes(d.kind)).map((d) => `${d.x},${d.y}`));
   const inHues = Object.fromEntries(TRAIT_STYLES.map((s) => [s, cfg.styles?.[s]?.neon ?? cfg.signage[s]?.hues ?? [cfg.badge]]));
-  const grand = grandSigns({ size, seed, tile, road, base, taken: worn, doors: new Set(blocks.decor.filter((d) => d.kind === "door").map((d) => `${d.x},${d.y}`)), hues: inHues, pictures: DISTRICT_PICTURES }, cfg.grand), under = new Set(grand.flatMap((s) => s.cells));
+  const boardsOf = (boards) => (cfg.grand.board && districts?.owner ? heroBoards(boards, { size, seed, road, base, taken: worn, districtAt: (x, y) => (styleAt(x, y) === "commercial" ? districts.owner[y * size + x] : null), small: new Set(blocks.decor.filter((d) => d.kind === "neon").map((d) => `${d.x},${d.y}`)), hues: inHues, pictures: DISTRICT_PICTURES }, cfg.grand) : boards);
+  const grand = boardsOf(grandSigns({ size, seed, tile, road, base, taken: worn, doors: new Set(blocks.decor.filter((d) => d.kind === "door").map((d) => `${d.x},${d.y}`)), hues: inHues, pictures: DISTRICT_PICTURES }, cfg.grand)), under = new Set(grand.flatMap((s) => s.cells));
   out.signs.push(...grand);
   // What the wall under a board would have had. It hangs there if the board has to go (loudness.js).
   const behind = new Map([...under].map((cell) => [cell, []])), hang = (x, y, s) => (behind.get(`${x},${y}`) ?? out.signs).push(s);
@@ -168,6 +169,7 @@ export function dressingPlan({ tiles, size, seed, districts, blocks, roads, site
   const boards = new Set(out.signs.filter((s) => ["banner", "screen"].includes(s.kind) && Math.abs(s.y - 3 * cfg.storey) < 0.16).map(wallAt)
     .concat(grand.flatMap((s) => s.cells.map((c) => `${c},${s.nx},${s.nz}`))));
   const free = (s) => s.kind !== "tube" || s.roof || !boards.has(wallAt(s));
+  for (const hero of grand.filter((s) => s.hero)) { const gone = beside(hero, out.signs, cfg.grand.board); out.signs = out.signs.filter((s) => !gone.has(s.piece)); }
   // No view louder than it may be, and quiet houses given something (loudness.js).
   out.signs = balanceSigns({ signs: out.signs.filter(free), offers: written.offers, free, road, size, index, keep: cfg.grand.keep }, cfg.loudness);
   const lettered = new Set(out.signs.filter((s) => s.pool || s.kind === "mark").map((s) => Math.floor(s.z) * size + Math.floor(s.x)));
@@ -775,7 +777,7 @@ export function buildDressing(plan, cfg, { storey, uniforms, look, patchThing, p
       if (s.roof) emitters.push({ x: s.x - s.nx * (0.09 + (s.over ?? 0)), y: s.y, z: s.z - s.nz * (0.09 + (s.over ?? 0)), color: s.hex, radius: 0, strength: 0.6, floor: s.foot + (s.over ?? 0) + 0.004, pool: [along[0] ? s.long * 0.6 : 0.16, along[1] ? s.long * 0.6 : 0.16], far: true, ...more });
     } else if (s.kind === "grand") {
       // A dark box, a plate that glows from below, a thin frame, a picture and a name.
-      const { grand } = cfg, laid = layBoard(s, grand), face = (x, y, out) => [s.x + ax * x + s.nx * out, s.y + y, s.z + az * x + s.nz * out, s.nx, s.nz];
+      const grand = s.hero ? { ...cfg.grand, letterMost: cfg.grand.board.letterMost } : cfg.grand, laid = layBoard(s, grand), face = (x, y, out) => [s.x + ax * x + s.nx * out, s.y + y, s.z + az * x + s.nz * out, s.nx, s.nz];
       kit.at(s.x, s.y, s.z, turn);
       kit.box(0, 0, -0.012, s.wide, s.high, 0.024, C.signBox);
       const band = (s.high - 0.02) / grand.fill.length;

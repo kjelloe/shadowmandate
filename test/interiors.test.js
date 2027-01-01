@@ -13,15 +13,17 @@ import { lightFrom } from "../client/js/lighting.js";
 import { azimuthFor } from "../client/js/scene.js";
 import { rawColour, paintColour, shownColour, shownPaint, brightnessOf, colourApart, hexParts } from "../debugging/feel_lib.mjs";
 import { KIT_NAMES, PLAN_OF, TRAITS, areaShot, interiorStage, siteOf } from "../debugging/interior_lib.mjs";
-import { buildAreaGrid } from "../engine/areas.js";
+import { areaEntryDoors, buildAreaGrid } from "../engine/areas.js";
 import { generateCity } from "../engine/citygen.js";
 import { buildView } from "../engine/view.js";
 import { RULES, makeWorld } from "./helpers.js";
 import { json, openScene } from "./feel_scene.js";
 
 const tokens = json("client/assets/metadata/style_tokens.json"), { look, marks, areaPalette: P } = tokens, { width: W, height: H } = RULES.areas;
-setAreaTokens(P);
-const areaOf = (template, siteId) => { const g = buildAreaGrid(4711, siteId, RULES.areas, template); return { id: 0, siteId, template, width: W, height: H, tiles: Array.from(g.tiles), objective: g.objective }; };
+// CALM=1: the same house with its light turned down (tone.compounds), which is switched off as built.
+const calm = () => setAreaTokens(P, { ...tokens.tone.compounds, on: !!process.env.CALM || tokens.tone.compounds.on });
+calm();
+const areaOf = (template, siteId) => { const g = buildAreaGrid(4711, siteId, RULES.areas, template); return { id: 0, siteId, template, width: W, height: H, tiles: Array.from(g.tiles), objective: g.objective, doors: areaEntryDoors(g.tiles, W, H) }; };
 const atOf = ({ tiles }) => (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? WALL : tiles[y * W + x]);
 // The places that share the four plans on each of them, on two sites; those with a plan of their own on that, on four (IN-6).
 const HOUSES = KIT_NAMES.flatMap((kit) => (PLAN_OF[kit] > 3 ? [PLAN_OF[kit]] : [0, 1, 2, 3]).flatMap((template) => (template > 3 ? [3, 8, 1, 2] : [3, 8]).map((siteId) => {
@@ -327,6 +329,7 @@ test("no lamp and no lit thing in a compound has the colour of a mark", () => {
 // ── What it costs ──────────────────────────────────────────────────────────
 
 test("a compound stays in its budget, in the meshes it had, in reach of the cut-away, and is the same whenever he comes", () => {
+  calm();                                // a scene has read the tokens since
   for (const { name, group, floor, walls, things, opened, kit, area } of HOUSES) {
     let triangles = 0; for (const o of meshesOf(group)) { const n = o.geometry.instanceCount; triangles += ((o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3) * (Number.isFinite(n) ? n : 1); }
     assert.ok(triangles <= 116000, `${name}: ${Math.round(triangles)} triangles`);       // and four people in 120,000

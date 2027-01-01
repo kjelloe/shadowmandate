@@ -216,7 +216,7 @@ test("SCENE: the paler wall reaches the buildings and the rims of their roofs, o
       if (o.userData.dressing) for (const v of o.geometry.attributes.pale.array) { assert.ok(v === 0 || v === -1 || Math.abs(v - want) < 1e-6); if (v > 0) rims++; }
     });
     assert.ok(Math.abs(programs.mass.uniforms.cityPale.value - want) < 1e-9, `${name}: the walls`);
-    assert.match(programs.mass.fragmentShader, /diffuseColor\.rgb = cityByDay\(diffuseColor\.rgb, cityPale\)/);
+    assert.match(programs.mass.fragmentShader, /diffuseColor\.rgb = cityByDay\(diffuseColor\.rgb, vCityUp\.y > 0\.5 \|\| vDeck > 9\.5 \? cityPale \* \(1\.0 - cityWalls\.y\) : 1\.0 - \(1\.0 - cityPale\) \* cityWalls\.x\)/);
     assert.match(programs.fitting.vertexShader, /vPale = pale/);
     assert.match(programs.fitting.fragmentShader, /diffuseColor\.rgb = cityByDay\(diffuseColor\.rgb, vPale\)/);
     assert.equal(rims > 0, want > 0, `${name}: ${rims} corners of rims`);

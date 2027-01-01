@@ -60,7 +60,7 @@ export function capShape(cap, cfg, put) {
     const [u, v] = [line[i], line[i + 1]], run = (v[0] - u[0]) * (hi - lo), up = (v[1] - u[1]) * cap.rise, level = Math.abs(up) < 1e-6, steep = Math.abs(up) > run * 1.05, out = X ? [0, run, -up] : [-up, run, 0], [[u0, u1], [v0, v1]] = [ends(u), ends(v)];
     quad(p(u0, ...u), p(u1, ...u), p(v1, ...v), p(v0, ...v), out, level && cap.shape !== "monitor" ? S.edge : up && !run ? S.eaves : steep ? S.glass : level ? S.deck : S.ridge, level && cap.shape !== "monitor" ? DECK.edge : steep ? DECK.glass : rib);
     if (Math.max(u[1], v[1]) < 1e-6 || Math.abs(run) < 1e-6) continue;
-    for (const [k, w] of [[0, -1], [1, 1]]) quad(...endOf([p([a, b][k], u[0], 0), p([a, b][k], v[0], 0), p([v0, v1][k], ...v), p([u0, u1][k], ...u)], u[1]), hip ? (X ? [w * cap.rise, hip, 0] : [0, hip, w * cap.rise]) : X ? [w, 0, 0] : [0, 0, w], hip ? S.ridge : cap.wall, hip ? (X ? DECK.alongZ : DECK.alongX) + cfg.ridge.rib : DECK.plain);
+    for (const [k, w] of [[0, -1], [1, 1]]) quad(...endOf([p([a, b][k], u[0], 0), p([a, b][k], v[0], 0), p([v0, v1][k], ...v), p([u0, u1][k], ...u)], u[1]), hip ? (X ? [w * cap.rise, hip, 0] : [0, hip, w * cap.rise]) : X ? [w, 0, 0] : [0, 0, w], hip ? S.ridge : cap.wall, hip ? (X ? DECK.alongZ : DECK.alongX) + cfg.ridge.rib : DECK.gable);
   }
   // Seams that stand up, one to a cell, or a long roof is a blank field.
   if (cap.seams) for (let l = Math.ceil(a + hip + 0.2); l < b - hip - 0.2; l++) for (let i = 0; i + 1 < line.length; i++) {

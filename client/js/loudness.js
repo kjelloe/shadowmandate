@@ -107,7 +107,7 @@ export function balanceSigns({ signs, offers, free, road, size, index, keep = 1 
       won += over; lost += (share - over) / (0.3 + loud.held[id]);
     }
     // The large ones are few and made to be seen: something else goes first.
-    return (won / lost) * (pieces.get(key)[0].kind === "grand" ? keep : 1);
+    return (won / lost) * (pieces.get(key)[0].hero ? 0.02 : pieces.get(key)[0].kind === "grand" ? keep : 1);
   };
   const worstFirst = () => [...loud.held.keys()].filter((id) => loud.held[id] > cfg.most).sort((a, b) => loud.held[b] - loud.held[a] || a - b);
   // Once more when what came back under a board has made another view too loud.

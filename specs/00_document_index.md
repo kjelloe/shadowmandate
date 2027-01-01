@@ -3,7 +3,7 @@
 **Project codename:** multisyndicate
 **Game title:** Shadow Mandate
 **Status:** In production — design of record established 2026-07-31; M0–M6 and M8 built, M7 built
-but for the deploy, the street plan (`10`) mostly built on the client's side; era `sm-era-21`, 1925 tests (updated 2027-01-01)
+but for the deploy, the street plan (`10`) mostly built on the client's side; era `sm-era-21`, 1936 tests (updated 2027-01-01)
 
 ## Reading order
 

@@ -22,7 +22,7 @@ const LEVEL = 0.03;                      // two roofs nearer in height than this
 
 // How a surface that lies flat or leans is drawn (citylook.js), one number to a corner: a kind, and behind the
 // point the distance from joint to joint. 0 is felt, as roofs without a plan of their own have it.
-export const DECK = { felt: 0, plain: 1, plates: 2, alongX: 3, alongZ: 4, edge: 5, glass: 6, quiet: 7, longX: 8, longZ: 9 };
+export const DECK = { felt: 0, plain: 1, plates: 2, alongX: 3, alongZ: 4, edge: 5, glass: 6, quiet: 7, longX: 8, longZ: 9, gable: 10 };
 
 const choose = (table, v) => {
   let sum = 0;
@@ -131,6 +131,8 @@ export function roofRelief(b, plan, { size, pads }, cfg, put) {
   // ── A flat roof has its own covering; under ridges nobody would see it ──
   if (!deckOver(roof, b, size, pads)) {
     const y = top + 0.0015, m = (s, i, w) => (banded(s) ? w : reach[i]);
+    // A dark line where the band meets the roof.
+    if (cfg.line) { const w = roof.band.at(-1)[0]; for (const side of [0, 1, 2, 3]) if (banded(side)) along(side, [[w, 0.0022], [w + cfg.line.wide, 0.0022]], [cfg.line.shade], [DECK.edge + 0.5]); }
     quad([m(WEST, 1, x0), y, m(SOUTH, 2, z1)], [m(EAST, 0, x1), y, m(SOUTH, 2, z1)], [m(EAST, 0, x1), y, m(NORTH, 3, z0)], [m(WEST, 1, x0), y, m(NORTH, 3, z0)], [0, 1, 0], S.deck, roof.cover);
     return;
   }
@@ -151,10 +153,10 @@ export function roofRelief(b, plan, { size, pads }, cfg, put) {
     const [c0, c1] = [cuts[i], cuts[i + 1]], h0 = height(c0 + 1e-6), h1 = height(c1 - 1e-6), level = Math.abs(h1 - h0) < 1e-6 && h0 > high - 1e-6;
     const steep = kind === "teeth" && Math.abs(h1 - h0) / (c1 - c0) > (high / pitch) * 2;
     quad(p(start, h0, c0), p(end, h0, c0), p(end, h1, c1), p(start, h1, c1), level ? [0, 1, 0] : up(h0 - h1), level ? S.edge : steep ? S.glass : S.ridge, level ? DECK.edge : steep ? DECK.glass : (X ? DECK.alongX : DECK.alongZ) + ridge.rib);
-    open.forEach((on, k) => { if (on) { const l = k ? end : start, w = k ? 1 : -1; quad(p(l, 0, c0), p(l, 0, c1), p(l, h1, c1), p(l, h0, c0), X ? [w, 0, 0] : [0, 0, w], S.gable); } });
+    open.forEach((on, k) => { if (on) { const l = k ? end : start, w = k ? 1 : -1; quad(p(l, 0, c0), p(l, 0, c1), p(l, h1, c1), p(l, h0, c0), X ? [w, 0, 0] : [0, 0, w], S.gable, DECK.gable); } });
   }
   // What a cut through a ridge leaves open toward the band beside it.
-  for (const [c, w] of [[from, -1], [to, 1]]) { const h = height(c - w * 1e-6); if (h > 0.004) quad(p(start, 0, c), p(end, 0, c), p(end, h, c), p(start, h, c), X ? [0, 0, w] : [w, 0, 0], S.gable); }
+  for (const [c, w] of [[from, -1], [to, 1]]) { const h = height(c - w * 1e-6); if (h > 0.004) quad(p(start, 0, c), p(end, 0, c), p(end, h, c), p(start, h, c), X ? [0, 0, w] : [w, 0, 0], S.gable, DECK.gable); }
 }
 
 // ── What hangs on the walls ────────────────────────────────────────────────

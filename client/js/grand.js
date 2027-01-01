@@ -93,6 +93,41 @@ export function grandSigns({ size, seed, tile, road, base, taken, doors, hues, p
   return signs;
 }
 
+// One large board in one street of each commercial district (LT-1). `boards`: what grandSigns gave; `small`: cells whose houses carry signs of their own; `districtAt`: null outside a commercial district.
+// The street is the one with most of them. Returns the boards, of which one a district is `hero`; those it took the place of are gone.
+export function heroBoards(boards, { size, seed, road, base, taken, districtAt, small, hues, pictures }, cfg) {
+  const { board: hero } = cfg, best = new Map(), h = (salt, x, y) => hash2(seed ^ salt, x, y);
+  for (const b of base.values()) for (const dir of FACES) {
+    const [ax, ay] = dir[0] ? [0, 1] : [1, 0], cells = [], owner = districtAt(b.x, b.y);
+    for (let i = 0; i < 3; i++) {
+      const n = base.get((b.y + i * ay) * size + b.x + i * ax);
+      if (b.style !== "commercial" || owner === null || !n || n.lot !== b.lot || taken.has(`${n.x},${n.y}`) || !road(n.x + dir[0], n.y + dir[1]) || districtAt(n.x, n.y) !== owner) break;
+      cells.push(n);
+      const wallOf = (c) => (dir[0] ? (dir[0] > 0 ? c.x1 : c.x0) : (dir[1] > 0 ? c.z1 : c.z0)), from = dir[0] ? b.z0 : b.x0, to = dir[0] ? n.z1 : n.x1;
+      const high = Math.min(hero.highMost, Math.min(...cells.map((c) => c.h)) - cfg.roof - cfg.low), wide = Math.min(hero.wideMost, to - from - 2 * cfg.edge);
+      if (high < hero.highLeast || wide < hero.wideLeast || cells.some((c) => Math.abs(wallOf(c) - wallOf(b)) > 0.002)) continue;
+      // Signs on both sides of the street before it, as far as it reaches.
+      let many = 0;
+      for (let d = -hero.reach; d <= hero.reach; d++) for (const over of [0, 1, 2]) if (small.has(`${b.x + ax * d + dir[0] * over},${b.y + ay * d + dir[1] * over}`)) many++;
+      const worth = wide * high * (1 + 0.25 * many) * (0.9 + 0.2 * h(0x6b01, b.x, b.y));
+      if (worth > (best.get(owner)?.worth ?? 0)) best.set(owner, { worth, cells: [...cells], dir, wall: wallOf(b), wide, high, mid: (from + to) / 2 });
+    }
+  }
+  const made = [...best.values()].map(({ cells, dir: [dx, dy], wall, wide, high, mid }, i) => {
+    const { x, y } = cells[0], v = h(0x6b02, x, y);
+    return { kind: "grand", hero: true, x: dx ? wall + dx * cfg.out : mid, z: dx ? mid : wall + dy * cfg.out, y: cfg.low + high / 2, stands: false, nx: dx, nz: dy, wide, high, style: "commercial", piece: `hero ${x},${y}`,
+      cells: cells.map((c) => `${c.x},${c.y}`), hex: (cfg.hues.commercial ?? hues.commercial)[Math.floor(v * 2)], picture: pictures.commercial[Math.floor(h(0x6b03, x, y) * 2)], name: cfg.names[(Math.floor(h(0x6b04, 0, 0) * 16) + i * 7) % cfg.names.length], v, mode: "steady" };
+  });
+  const under = new Set(made.flatMap((s) => s.cells));
+  return boards.filter((s) => !s.cells.some((c) => under.has(c))).concat(made);
+}
+// The pieces that make room for it: the nearest in its street, on both sides.
+export function beside(hero, signs, { small, reach }) {
+  const along = (s) => Math.abs(hero.nx ? s.z - hero.z : s.x - hero.x), across = (s) => (hero.nx ? (s.x - hero.x) * hero.nx : (s.z - hero.z) * hero.nz), near = new Map();
+  for (const s of signs) if (!s.hero && s.piece && !s.roof && ["blade", "banner", "screen", "grand", "tube"].includes(s.kind) && along(s) <= reach && across(s) > -0.3 && across(s) < 1.7) near.set(s.piece, Math.min(near.get(s.piece) ?? 9, along(s)));
+  return new Set([...near].sort((a, b) => a[1] - b[1]).slice(0, small).map(([piece]) => piece));
+}
+
 // Where everything on a board goes, from its middle: the picture on the left of a wide one and at
 // the top of a high one, the name in the rest. On one that stands the name runs down (`down`) when
 // it can be larger so. { picture: { x, y, size }, lines: [{ text, x, y }], size, down }

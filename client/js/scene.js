@@ -188,7 +188,7 @@ export function createScene(canvas) {
   const { tokens: given, manifest } = art(), stillLegs = lessMotion(), tokens = stillLegs ? withoutFaults(given) : given;
   renderer.setClearColor(new THREE.Color(tokens.lighting.clear));
   setTerrainTokens(tokens.terrain);
-  setAreaTokens(tokens.areaPalette);
+  setAreaTokens(tokens.areaPalette, tokens.tone?.compounds);
 
   const scene = new THREE.Scene();
   // NO FOG. The first version set Fog(colour, 40, 110) — but an orthographic
