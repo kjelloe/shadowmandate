@@ -93,7 +93,7 @@ test("the warm lamp of a compound is at the door and says nothing about what a j
 });
 
 test("as built four of the five are on, and compounds waits for the owner (D105)", () => {
-  assert.deepEqual(Object.fromEntries(SWITCHES.map((k) => [k, tokens.tone[k].on])), { roofs: true, lamps: true, compounds: false, signs: true, day: true });
+  assert.deepEqual(Object.fromEntries(SWITCHES.map((k) => [k, tokens.tone[k].on])), { roofs: true, lamps: true, compounds: true, signs: true, day: true });
 });
 
 test("the end of a shaped roof has the colour of the roof, not of the wall, and a hipped one is roof", () => {
@@ -114,8 +114,6 @@ test("compounds turned down: the warm light has a lamp on a post that stands on 
     const g = buildAreaGrid(4711, 3, RULES.areas, PLAN_OF[kit]), doors = areaEntryDoors(g.tiles, width, height), group = buildArea({ id: 0, siteId: 3, template: PLAN_OF[kit], width, height, tiles: Array.from(g.tiles), objective: g.objective, doors }, 0, 0, { look: tokens.look, kit, measure: true });
     return { doors, ...group.userData };
   };
-  // People stand out from a floor that is as bright as it was: at 0.56 of it a man in the warehouse was 23 steps apart where he had been 37.
-  assert.ok(tokens.tone.compounds.floor >= 1 && tokens.tone.compounds.walls < 0.6 && tokens.tone.compounds.things < 0.6);
   for (const kit of KIT_NAMES) {
     const was = made(kit, false), now = made(kit, true), key = (b) => b.slice(0, 6).map((v) => v.toFixed(4)).join(), old = new Set(was.solids.map(key)), added = now.solids.filter((b) => !old.has(key(b)));
     const post = added.find(([, y0, , , y1]) => y0 === 0 && y1 > 1.1), kerbs = added.filter(([, y0, , , y1]) => y0 === 0 && Math.abs(y1 - 0.055) < 1e-6);
@@ -175,4 +173,35 @@ test("a board keeps to the walls of its own district, takes the place of what ha
   const was = planOf(4711, only()).plan, now = planOf(4711, only("signs")).plan, city = now.signs.find((s) => s.hero), named = beside(city, was.signs, tokens.tone.signs);
   assert.ok(named.size >= 4 && now.signs.every((s) => !named.has(s.piece)));
   assert.ok(planOf(4711, tight).plan.signs.some((s) => s.hero));
+});
+
+test("compounds: what stands in a room has the colour it had, its own glow and no less light; walls are darker, parts and all", () => {
+  const { width, height } = RULES.areas, made = (kit, more) => {
+    setAreaTokens(tokens.areaPalette, { ...tokens.tone.compounds, on: true, ...more });
+    const g = buildAreaGrid(4711, 3, RULES.areas, PLAN_OF[kit]), group = buildArea({ id: 0, siteId: 3, template: PLAN_OF[kit], width, height, tiles: Array.from(g.tiles), objective: g.objective, doors: areaEntryDoors(g.tiles, width, height) }, 0, 0, { look: tokens.look, kit, measure: true });
+    const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader };
+    group.children[0].material.onBeforeCompile(shader);
+    const [floor, walls, things] = group.children, { position, color } = things.geometry.attributes, tints = new Map();
+    // Every corner of every thing, by where it is.
+    for (let i = 0; i < position.count; i++) { const at = [position.getX(i), position.getY(i), position.getZ(i)].map((v) => v.toFixed(4)).join(), list = tints.get(at) ?? []; list.push([color.getX(i), color.getY(i), color.getZ(i)].reduce((a, b) => a + b)); tints.set(at, list); }
+    return { tints, solids: group.userData.solids, map: shader.uniforms.cityLamps.value.image, tones: [floor, walls, things].map((m) => m.material.color.r) };
+  };
+  const inRoom = (x, z) => x > 1.05 && z > 1.05 && x < width - 1.05 && z < height - 1.05;
+  for (const kit of KIT_NAMES) {
+    const was = made(kit, { on: false }), now = made(kit, { walls: 0.7 }), light = made(kit, { walls: 1 });
+    assert.deepEqual(was.tones, [1, 1, 1]); assert.deepEqual(light.tones, [1, 1, 1]); assert.deepEqual(now.tones, [1, 0.7, 1]);
+    let same = 0, darker = 0;
+    for (const s of was.solids.filter((b) => ["island", "low"].includes(b[6]))) {
+      const x = (s[0] + s[3]) / 2, z = (s[2] + s[5]) / 2, k = (Math.floor((z * now.map.width) / width) * now.map.width + Math.floor((x * now.map.width) / width)) * 4;
+      for (const c of [0, 1, 2]) assert.ok(now.map.data[k + c] >= was.map.data[k + c], `${kit}: less light on what stands at ${x.toFixed(1)}, ${z.toFixed(1)}`);
+      for (const at of [[s[0], s[1], s[2]], [s[3], s[4], s[5]]].map((p) => p.map((v) => v.toFixed(4)).join())) if (was.tints.has(at) && inRoom(x, z)) { assert.ok(was.tints.get(at).every((v) => now.tints.get(at).some((o) => Math.abs(o - v) < 0.01)), `${kit}: a darker thing at ${at}`); same++; }
+    }
+    // What stands in a wall, its frame apart, which is as high as the wall: shelves, machines, a bar. A corner may be one of the wall too.
+    let goods = 0;
+    for (const b of was.solids) if (b[6] === "wall" && b[4] < 1.05) for (const at of [[b[0], b[1], b[2]], [b[3], b[4], b[5]]].map((p) => p.map((v) => v.toFixed(4)).join())) if (was.tints.has(at)) { assert.ok(was.tints.get(at).some((v) => now.tints.get(at).some((o) => Math.abs(o - v) < 0.01)), `${kit}: darker goods at ${at}`); goods++; }
+    assert.ok(goods > 20, `${kit}: ${goods} corners of goods`);
+    for (const [at, list] of was.tints) { const then = now.tints.get(at); if (Math.max(...then) < 0.75 * Math.max(...list)) darker++; assert.ok(list.every((v) => light.tints.get(at).some((o) => Math.abs(o - v) < 0.01)), `${kit}: another colour at ${at} with the walls as they were`); }
+    assert.ok(same > 100, `${kit}: ${same} corners compared`); assert.ok(darker > 100, `${kit}: ${darker} corners of the walls' parts`);
+  }
+  setAreaTokens(tokens.areaPalette);
 });

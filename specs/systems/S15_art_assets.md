@@ -978,10 +978,11 @@ Five switches in `tokens.tone`, each `on` or off by itself; with all of them off
   such a wall; the others keep their small signs, all of them. A board counts for the limits of a view like every sign (`loudness.js`), and goes last.
 - **Day** (`day`): walls keep half of the colour a house keeps by day (`walls`), a roof gets back part of what it lost (`roof`). The ends of shaped roofs are
   boarded, with the colour of the roof (`DECK.gable`): in the colour of the wall they were bare concrete under a red roof.
-- **Compounds** (`compounds`): **switched off** until the owner has seen it finished. The ceiling gives half its light; walls and things are dark and the floor
-  is not, because people must stand out from it as before; cold strips low on bare walls and on a kerb before what stands in a wall (not in the archive, whose light would
-  be the office's); one warm lamp on a post in the door he can come in by, at its corner to the room, with an arm over the top of the wall. It stands there whatever the job is: it says
-  nothing about an objective. `CALM=1 node --test test/interiors.test.js` holds the rules of a compound for it.
+- **Compounds** (`compounds`): **switched off** until the owner has seen it. One warm lamp on a post in the door he can come in by, at its corner to the room, with an arm
+  over the top of the wall; it stands there whatever the job is and says nothing about an objective. Cold strips low on bare walls and on a kerb before what stands in a
+  wall (not in the archive, whose light would be the office's). Walls, with their ledges, piers and door frames, have `walls` of their light. **What stands in a room is as bright as it was,
+  and so are its own lamps, the floor and the light from the ceiling**: a first version darkened them, and tables and bars disappeared; the ceiling at 0.7 alone took a fifth of its light from some furniture.
+  `CALM=1 node --test test/interiors.test.js` holds the rules of a compound for it.
 
 ## Water (CV-4, 2026-12-31; specs/14)
 

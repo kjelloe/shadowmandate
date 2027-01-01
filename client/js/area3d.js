@@ -27,8 +27,7 @@ function hexRgb(hex) {
 }
 
 let P = null, calm = null;
-const AS_IT_WAS = { ceiling: 1, floor: 1, walls: 1, things: 1, lamps: 1 };
-// `tone`: tokens.tone.compounds (LT-1), the light of a house turned down.
+// `tone`: tokens.tone.compounds (LT-1b): a lamp at the door and cold strips; the walls may be darker, what stands in a room never is.
 export function setAreaTokens(palette, tone = null) { P = palette; calm = tone?.on ? tone : null; }
 
 export const WALL_H = 1.1;
@@ -109,31 +108,33 @@ const SEEN = [SOUTH | EAST | WEST | TOP, EAST | SOUTH | NORTH | TOP, NORTH | EAS
 // Everything that stands in the compound. `kit`: which place it is (interior.js). `look`: tokens.look; `patch`: opens
 // what stands between the camera and the operative; `measure`: also say in userData.solids where each thing is, for the tests.
 export function buildArea(area, ox, oz, { look = null, patch = null, kit: kitName = "warehouse", measure = false } = {}) {
-  const quiet = calm ?? AS_IT_WAS, cold = calm && !calm.strip.not.includes(kitName), kit = KITS[kitName], own = { ...P.interiors.common, ...P.interiors[kitName] }, { width: w, height: h } = area, S = P.shape;
+  const wallTone = calm?.walls ?? 1, cold = calm && !calm.strip.not.includes(kitName), kit = KITS[kitName], own = { ...P.interiors.common, ...P.interiors[kitName] }, { width: w, height: h } = area, S = P.shape;
   const plan = interiorPlan(area, kit), { at, zones, site } = plan, group = new THREE.Group();
   const floor = createPile(8000), walls = createPile(10000), things = createPile(120000), signs = look ? createSignPile(look.signs) : null, emitters = [], lamps = [], strips = [], solids = [];
   const clock = { glowTick: { value: 0 }, glowNight: { value: 1 }, glowStill: { value: 0 } };
   const paint = (name) => { const hex = own[name] ?? P[name]; if (!hex) throw new Error(`${kitName}: no colour "${name}"`); return hex; };
   const rgbs = new Map(), rgbOf = (name) => { let c = rgbs.get(name); if (!c) rgbs.set(name, c = hexRgb(paint(name))); return c; };
-  let from = "wall";
+  // What belongs to the walls but lies in the pile of things is as dark as they are.
+  let from = "wall", ofWall = true;
+  const dimmed = new Map(), rgbIn = (name) => { if (!ofWall || wallTone === 1) return rgbOf(name); let c = dimmed.get(name); if (!c) dimmed.set(name, c = rgbOf(name).map((v) => v * wallTone)); return c; };
   let front = null;                     // of the thing in a wall that is being drawn: how far its foot comes out of the wall
   const solid = (x0, y0, z0, x1, y1, z1) => { if (measure) solids.push([x0, y0, z0, x1, y1, z1, from]); if (front && y0 < 0.1) front.out = Math.max(front.out, front.of(x0, z0), front.of(x1, z1)); };
   const pavingOf = (zone) => PAVING_KINDS[kit.floor[zone] ?? kit.floor.hall], WIDE = PAVING_KINDS.wide;
   // By its middle on the ground and its foot.
-  const thing = (x, y, z, sx, sy, sz, name, k = 1, faces = ROUND) => things.box(ox + x - sx / 2, y, oz + z - sz / 2, sx, sy, sz, rgbOf(name), k, 0, faces);
+  const thing = (x, y, z, sx, sy, sz, name, k = 1, faces = ROUND) => things.box(ox + x - sx / 2, y, oz + z - sz / 2, sx, sy, sz, rgbIn(name), k, 0, faces);
   // On the floor one sees the top of a thing and nothing else.
   const flat = (x, z, sx, sz, name, k = 1, y = 0.002, kind = WIDE) => floor.box(ox + x - sx / 2, y - 0.001, oz + z - sz / 2, sx, 0.002, sz, rgbOf(name), k, kind, TOP);
-  const pool = (x, z, tone, reach, strength) => { const t = own.lights[tone]; lamps.push({ x: ox + x, z: oz + z, reach, strength: strength * quiet.lamps, core: t.core, edge: t.edge }); };
+  const pool = (x, z, tone, reach, strength) => { const t = own.lights[tone]; lamps.push({ x: ox + x, z: oz + z, reach, strength, core: t.core, edge: t.edge }); };
 
   // The pen of furniture.js: a frame of its own at (x, z), turned by quarters. `faces`: which sides of its boxes are seen.
   const pen = (x, z, turn, faces = ROUND) => {
     const [ex, ez] = EX[turn], [wx, wz] = EW[turn], flip = turn % 2, inX = (u, v) => x + ex * u + wx * v, inZ = (u, v) => z + ez * u + wz * v;
     const facing = (d) => ({ w: [wx, wz], "-w": [-wx, -wz], u: [ex, ez], "-u": [-ex, -ez] })[d];
-    const round = (shape, u, y, v, s, turned, name, k) => things.shape(shape, ox + inX(u, v), y, oz + inZ(u, v), s, turned, rgbOf(name), k, 0);
+    const round = (shape, u, y, v, s, turned, name, k) => things.shape(shape, ox + inX(u, v), y, oz + inZ(u, v), s, turned, rgbIn(name), k, 0);
     const p = {
       box(u, y, v, su, sy, sv, name, k = 1, yaw = 0) {
         const px = inX(u, v), pz = inZ(u, v), sx = flip ? sv : su, sz = flip ? su : sv;
-        if (yaw) things.shape(BOX, ox + px, y + sy / 2, oz + pz, [sx, sy, sz], yawed(yaw), rgbOf(name), k, 0); else thing(px, y, pz, sx, sy, sz, name, k, faces);
+        if (yaw) things.shape(BOX, ox + px, y + sy / 2, oz + pz, [sx, sy, sz], yawed(yaw), rgbIn(name), k, 0); else thing(px, y, pz, sx, sy, sz, name, k, faces);
         solid(px - sx / 2, y, pz - sz / 2, px + sx / 2, y + sy, pz + sz / 2);
       },
       cyl(u, y, v, r, high, name, k = 1) { round(r > LARGE ? STOUT : STANDING, u, y + high / 2, v, [r, high, r], UPRIGHT, name, k); const px = inX(u, v), pz = inZ(u, v); solid(px - r * 0.9, y, pz - r * 0.9, px + r * 0.9, y + high, pz + r * 0.9); },
@@ -142,7 +143,7 @@ export function buildArea(area, ox, oz, { look = null, patch = null, kit: kitNam
       // From one point to another across the front of a thing: a hand of a clock, a rail that climbs, a cord.
       bar(u0, y0, u1, y1, v, thick, deep, name, k = 1) {
         const long = Math.hypot(u1 - u0, y1 - y0), c = (u1 - u0) / long, s = (y1 - y0) / long, px = inX((u0 + u1) / 2, v), pz = inZ((u0 + u1) / 2, v), hu = (Math.abs(u1 - u0) + thick * Math.abs(s)) / 2, hy = (Math.abs(y1 - y0) + thick * Math.abs(c)) / 2, [hx, hz] = flip ? [deep / 2, hu] : [hu, deep / 2];
-        things.shape(BOX, ox + px, (y0 + y1) / 2, oz + pz, [long, thick, deep], [c * ex, -s * ex, wx, s, c, 0, c * ez, -s * ez, wz], rgbOf(name), k, 0); solid(px - hx, (y0 + y1) / 2 - hy, pz - hz, px + hx, (y0 + y1) / 2 + hy, pz + hz);
+        things.shape(BOX, ox + px, (y0 + y1) / 2, oz + pz, [long, thick, deep], [c * ex, -s * ex, wx, s, c, 0, c * ez, -s * ez, wz], rgbIn(name), k, 0); solid(px - hx, (y0 + y1) / 2 - hy, pz - hz, px + hx, (y0 + y1) / 2 + hy, pz + hz);
       },
       disc(u, y, v, r, name, k = 1, thick = 0.004) {
         // In a wall one sees its face, and its rim if it is thick.
@@ -201,7 +202,8 @@ export function buildArea(area, ox, oz, { look = null, patch = null, kit: kitNam
   const coldStrip = (p, u, v, y, halo = true) => { const { tone, wide, reach, strength } = calm.strip; p.lit(u, y, v, "w", wide, 0.022, tone); if (halo) p.halo(u, y, v + 0.007, tone, 0.07, wide / 2, 0.3); p.pool(u, v + 0.1, tone, reach, strength * (halo ? 1 : calm.strip.share)); };
   for (const n of plan.niches) {
     const mid = n.long / 2, [x, z] = n.side % 2 ? [n.x + (EW[n.side][0] > 0 ? 1 : 0), n.y + mid] : [n.x + mid, n.y + (EW[n.side][1] > 0 ? 1 : 0)], p = pen(x, z, n.side, SEEN[n.side]);
-    for (const s of [-1, 1]) { p.box(s * (mid - 0.03), 0, -n.deep / 2, 0.06, WALL_H, n.deep, "wall", 1.12); p.box(s * (mid - 0.03), 0, 0.012, 0.07, WALL_H, 0.03, "pier"); p.box(s * (mid - 0.03), WALL_H, -n.deep / 2, 0.06, 0.012, n.deep, "cap"); }
+    ofWall = true; for (const s of [-1, 1]) { p.box(s * (mid - 0.03), 0, -n.deep / 2, 0.06, WALL_H, n.deep, "wall", 1.12); p.box(s * (mid - 0.03), 0, 0.012, 0.07, WALL_H, 0.03, "pier"); p.box(s * (mid - 0.03), WALL_H, -n.deep / 2, 0.06, 0.012, n.deep, "cap"); }
+    ofWall = false;
     if (cold) { const [nx, nz] = EW[n.side]; front = { out: 0, of: (px, pz) => (px - x) * nx + (pz - z) * nz }; }
     NICHES[n.kind](p, n);
     // A cold strip along its foot, where nothing stands before it.
@@ -216,7 +218,7 @@ export function buildArea(area, ox, oz, { look = null, patch = null, kit: kitNam
   const c = kit.plain;
   for (const f of plan.plain) {
     const [dx, dy] = EW[f.side], p = pen(f.x + 0.5 + dx * 0.5, f.y + 0.5 + dy * 0.5, f.side, SEEN[f.side]), has = (k) => f.hangs.includes(k);
-    p.panel(0, 0.16, 0.004, 1, 0.24, c.band, 1); p.box(0, 0.28, 0.006, 1, 0.012, 0.012, "trim");
+    ofWall = true; p.panel(0, 0.16, 0.004, 1, 0.24, c.band, 1); p.box(0, 0.28, 0.006, 1, 0.012, 0.012, "trim"); ofWall = false;
     if (has("strip")) { p.lit(0, 0.315, 0.013, "w", 0.5, 0.016, c.strip); p.halo(0, 0.315, 0.02, c.strip, 0.07, 0.3, 0.22); p.pool(0, 0.12, c.strip, 0.5, 0.9); }
     if (cold && f.i % calm.strip.every === 0) coldStrip(p, 0, 0.013, calm.strip.y);
     if (has("sconce")) { p.box(0, 0.36, 0.02, 0.05, 0.05, 0.035, "lampShade", 1.2); p.lit(0, 0.356, 0.0385, "w", 0.042, 0.012, c.sconce); p.halo(0, 0.38, 0.03, c.sconce, 0.13); p.pool(0, 0.18, c.sconce, 0.55, 2.4); }
@@ -230,13 +232,14 @@ export function buildArea(area, ox, oz, { look = null, patch = null, kit: kitNam
   for (const s of plan.stands) ISLANDS[s.kind](pen(s.x, s.z, s.turn), s);
 
   // ── Doors ──
-  from = "door";
+  from = "door"; ofWall = true;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (at(x, y) === DOOR) {
     const alongX = at(x - 1, y) === WALL || at(x + 1, y) === WALL, p = pen(x + 0.5, y + 0.5, alongX ? 0 : 1);
     for (const s of [-1, 1]) { const [px, pz] = alongX ? [x + s, y] : [x, y - s]; if (at(px, pz) === WALL) DOORS[kit.door](p, s); }
   }
   // The one warm lamp: on a post in the door he can come in by, which everybody knows, at its corner to the room. Never at what a job is about.
   // It stands on the side of the door that the first view sees; from behind, the arm that holds on to the top of the wall says it is no floating light.
+  ofWall = false;
   const jambs = !calm ? [] : (area.doors ?? []).flatMap((d) => EW.map(([dx, dy], side) => ({ d, dx, dy, side }))).filter(({ d, dx, dy }) => at(d.x - dx, d.y - dy) === WALL).sort((p, q) => q.dx + q.dy - p.dx - p.dy);
   if (jambs.length) {
     const { d, dx, dy, side } = jambs[0], { reach, strength, high } = calm.warm, v = 0.062, [ex, ez] = EX[side], room = (ex ? d.x + ex >= 0 && d.x + ex < w : d.y + ez >= 0 && d.y + ez < h) ? 1 : -1, u = 0.4 * room;
@@ -251,8 +254,8 @@ export function buildArea(area, ox, oz, { look = null, patch = null, kit: kitNam
   // Light from the ceiling, which is off with the roof.
   const up = kit.ceiling;
   for (let y = 1; y < h; y++) for (let x = 1; x < w; x++) if (zones[y * w + x] && x % up.every === 1 && y % up.every === (zones[y * w + x] === "hall" ? 1 : 0)) {
-    if (up.panel) strips.push({ x0: ox + x + 0.5 - up.panel[0], x1: ox + x + 0.5 + up.panel[0], z0: oz + y + 0.5 - up.panel[1], z1: oz + y + 0.5 + up.panel[1], reach: up.reach, strength: up.strength * quiet.ceiling, core: own.lights[up.tone].core });
-    else pool(x + 0.5, y + 0.5, up.tone, up.reach, up.strength * quiet.ceiling);
+    if (up.panel) strips.push({ x0: ox + x + 0.5 - up.panel[0], x1: ox + x + 0.5 + up.panel[0], z0: oz + y + 0.5 - up.panel[1], z1: oz + y + 0.5 + up.panel[1], reach: up.reach, strength: up.strength, core: own.lights[up.tone].core });
+    else pool(x + 0.5, y + 0.5, up.tone, up.reach, up.strength);
   }
 
   // The house itself (houseShape): plates and small things on its walls, piers, the ledge, frames, lines.
@@ -301,7 +304,7 @@ export function buildArea(area, ox, oz, { look = null, patch = null, kit: kitNam
   Object.assign(group.userData, { free: () => surface?.free(), solids, plan, kit: kitName, grade: own.grade });
   for (const [pile, kind] of [[floor, "ground"], [walls, "mass"], [things, "thing"]]) {
     const material = new THREE.MeshLambertMaterial({ vertexColors: true });
-    if (calm) material.color.setScalar({ ground: calm.floor, mass: calm.walls, thing: calm.things }[kind]);
+    if (kind === "mass") material.color.setScalar(wallTone);
     if (kind !== "ground") patch?.(material);
     surface?.patch(material, kind, { kind: WALL_KINDS[kit.wall] });
     group.add(new THREE.Mesh(pile.geometry(kind === "mass" ? "deck" : "paving"), material));
