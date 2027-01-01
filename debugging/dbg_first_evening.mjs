@@ -9,21 +9,22 @@
 // of each new piece of advice. Exit 0: it is in the bank. Shipped page, server and rules, at 10Hz.
 
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { mkdirSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { launchBrowser } from "../tools/browser.mjs";
 import { claimPort } from "../tools/port.mjs";
 import { QUIET } from "../tools/stage.mjs";
+import { endsWithUs, tempFolder } from "../tools/scratch.mjs";
 
 const PORT = Number(process.env.PROBE_PORT ?? 8996), W = Number(process.env.WIDTH ?? 1024), H = Number(process.env.HEIGHT ?? 600), LOCALE = process.env.LOCALE ?? "en-GB";
 const ROOT = new URL("../", import.meta.url).pathname, OUT = process.env.OUT ?? join(homedir(), ".cache/shadowmandate/first"), MINUTES = Number(process.env.MINUTES ?? 12);
 const { chromium } = await import("playwright");
 mkdirSync(OUT, { recursive: true });
 await claimPort(PORT, "PROBE_PORT");
-const server = spawn(process.execPath, ["server/index.js"], { cwd: ROOT, stdio: ["ignore", "ignore", "inherit"],
-  env: { ...process.env, PORT: String(PORT), TICK_MS: process.env.TICK_MS ?? "100", SEED: process.env.SEED ?? "4711", ...(process.env.RIVALS ? {} : { SEAT_SECRET: QUIET }), LEDGER_PATH: join(mkdtempSync(join(tmpdir(), "sm-first-")), "ledger.json") } });
+const server = endsWithUs(spawn(process.execPath, ["server/index.js"], { cwd: ROOT, stdio: ["ignore", "ignore", "inherit"],
+  env: { ...process.env, PORT: String(PORT), TICK_MS: process.env.TICK_MS ?? "100", SEED: process.env.SEED ?? "4711", ...(process.env.RIVALS ? {} : { SEAT_SECRET: QUIET }), LEDGER_PATH: join(tempFolder("first"), "ledger.json") } }));
 let browser, code = 1;
 try {
   for (let i = 0; i < 60; i++) { try { if ((await fetch(`http://127.0.0.1:${PORT}/health`)).ok) break; } catch { /* not up yet */ } await sleep(200); }

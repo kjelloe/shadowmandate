@@ -8,10 +8,10 @@
 //   WORKERS=1 npm run ui      one after the other (at most 4; without it, by cores and load)
 
 import { spawn } from "node:child_process";
-import { mkdtempSync } from "node:fs";
-import { availableParallelism, loadavg, tmpdir } from "node:os";
+import { availableParallelism, loadavg } from "node:os";
 import { join } from "node:path";
 import { ownWord, untilOurs } from "./port.mjs";
+import { endsWithUs, tempFolder } from "./scratch.mjs";
 
 const MOST = 4, LEAST = 2, CORES_EACH = 2, LIMIT_MS = 15 * 60000;
 
@@ -87,23 +87,17 @@ export const reportOf = (done) => ({
   checks: done.reduce((n, d) => n + d.checks.length, 0),
 });
 
-// However the gate ends, no server is left behind.
-const running = new Set();
-process.on("exit", () => { for (const proc of running) proc.kill("SIGTERM"); });
-for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => process.exit(1));
-
 // The shipped server on a ledger that is thrown away, with an ear for tools/stage.mjs and stage_door.mjs.
 // `proc` is another one after `restart`, which starts it with what `env` holds then. `fail` hears of it when it ends by itself.
 export async function serve({ port, env = {}, fail = () => {} }) {
-  const dir = mkdtempSync(join(tmpdir(), "sm-gate-")), log = [];
+  const dir = tempFolder("gate"), log = [];
   const word = ownWord(), asked = new WeakSet(), server = { proc: null, dir, env, url: `http://127.0.0.1:${port}`, stop, restart };
   async function start() {
-    const proc = server.proc = spawn(process.execPath, ["--import", "./tools/stage_door.mjs", "server/index.js"], {
+    const proc = server.proc = endsWithUs(spawn(process.execPath, ["--import", "./tools/stage_door.mjs", "server/index.js"], {
       env: { ...process.env, PORT: String(port), SEED: "4711", SIZE: "64", ...server.env, COMMIT: word, LEDGER_PATH: join(dir, "ledger.json") },
       stdio: ["ignore", "pipe", "pipe", "ipc"],
-    });
-    running.add(proc);
-    proc.once("exit", (code) => { running.delete(proc); if (!asked.has(proc)) fail(`its own server stopped by itself (${code})`); });
+    }));
+    proc.once("exit", (code) => { if (!asked.has(proc)) fail(`its own server stopped by itself (${code})`); });
     for (const out of [proc.stdout, proc.stderr]) out.on("data", (d) => log.push(String(d)));
     if (await untilOurs(proc, server.url, word)) return;
     throw new Error(`the server never answered: ${log.join("").slice(-300).replaceAll("\n", " ")}`);

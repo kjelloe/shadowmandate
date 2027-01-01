@@ -3,8 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { World } from "../server/world.js";
 import { LedgerStore } from "../server/ledger.js";
@@ -17,7 +16,7 @@ import { MAX_FIRMS } from "../engine/state.js";
 import { stepStandoffs } from "../engine/standoff.js";
 import { stepAiFirms } from "../engine/ai_firms.js";
 import { cellToWorld } from "../shared/fixedmath.js";
-import { RULES, makeWorld, SEATS } from "./helpers.js";
+import { RULES, makeWorld, SEATS, tempFolder } from "./helpers.js";
 
 const NAMES = RULES.firms.firms.map((f) => f.id);
 const SEEDS = [4711, 90210, 7];
@@ -26,7 +25,7 @@ const draw = (secret, more = {}) => drawSeating({ secret, worldId: "w", season: 
 const secrets = (n) => [...Array(n)].map((_, i) => `secret number ${i} of a test`);
 
 function host(t, more = {}) {
-  const dir = mkdtempSync(join(tmpdir(), "sm-who-"));
+  const dir = tempFolder("who");
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const open = (extra = {}) => {
     const ledger = new LedgerStore(join(dir, "ledger.json"), { startingBank: 200 });

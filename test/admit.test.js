@@ -6,8 +6,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { World } from "../server/world.js";
 import { LedgerStore } from "../server/ledger.js";
@@ -17,10 +16,10 @@ import {
   CMD_USE_ITEM, CMD_DRAW, CMD_HOLSTER,
 } from "../engine/commands.js";
 import { hasLineOfSight } from "../engine/detection.js";
-import { RULES, SEATS, placeAgent, quietCell } from "./helpers.js";
+import { RULES, SEATS, placeAgent, quietCell, tempFolder } from "./helpers.js";
 
 function hosted() {
-  const dir = mkdtempSync(join(tmpdir(), "sm-admit-"));
+  const dir = tempFolder("admit");
   const store = new LedgerStore(join(dir, "ledger.json"), { startingBank: 200 });
   const world = new World({ id: "admit", seed: 4711, size: 64, rules: RULES, ledger: store, ...SEATS(2) });
   const seat = world.state.firms.find((f) => !f.isAi).id;

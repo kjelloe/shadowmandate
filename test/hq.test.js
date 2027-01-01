@@ -6,8 +6,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { rmSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { apply } from "../engine/reducer.js";
 import { hashState } from "../engine/snapshot.js";
@@ -20,7 +19,7 @@ import { findDropZones } from "../engine/citygen.js";
 import { captureAgent } from "../engine/combat.js";
 import { hqLandingFor } from "../engine/hq.js";
 import { LedgerStore } from "../server/ledger.js";
-import { makeWorld, placeAgent, quietCell, centralDropZone, cellAwayFrom, tickCollecting, RULES } from "./helpers.js";
+import { makeWorld, placeAgent, quietCell, centralDropZone, cellAwayFrom, tickCollecting, RULES, tempFolder } from "./helpers.js";
 import { cellToWorld } from "../shared/fixedmath.js";
 
 function deployed(seed = 4711) {
@@ -36,7 +35,7 @@ test("CI-4: the career ledger accumulates across sorties, and old files survive"
   // The only City Info panel that needed new PERSISTED state. `bank` is a
   // BALANCE: a Firm that banked 4000 and spent 3900 reads identically to one
   // that never worked, so a career needs its own numbers.
-  const dir = mkdtempSync(join(tmpdir(), "sm-career-"));
+  const dir = tempFolder("career");
   const path = join(dir, "ledger.json");
   try {
     const store = new LedgerStore(path, { startingBank: 200 });
@@ -450,7 +449,7 @@ test("SCENARIO: a clean extraction banks the cache; an emergency evac does not",
 });
 
 test("the ledger persists across a re-drop and survives a reload", () => {
-  const dir = mkdtempSync(join(tmpdir(), "sm-ledger-"));
+  const dir = tempFolder("ledger");
   const path = join(dir, "ledger.json");
   try {
     const store = new LedgerStore(path);
@@ -489,7 +488,7 @@ test("the ledger persists across a re-drop and survives a reload", () => {
 // In a drop-in/drop-out game that penalises the core loop, and no battery could
 // see it: a world-day runs continuously and never extracts.
 test("D69: progress toward the next tier survives extraction and a re-drop", () => {
-  const dir = mkdtempSync(join(tmpdir(), "sm-tierprog-"));
+  const dir = tempFolder("tierprog");
   const path = join(dir, "ledger.json");
   try {
     const store = new LedgerStore(path);
@@ -528,7 +527,7 @@ test("D69: progress toward the next tier survives extraction and a re-drop", () 
 });
 
 test("D33: season rotation resets the world numbers but keeps lifetime honor", () => {
-  const dir = mkdtempSync(join(tmpdir(), "sm-season-"));
+  const dir = tempFolder("season");
   const path = join(dir, "ledger.json");
   try {
     const store = new LedgerStore(path);
@@ -566,7 +565,7 @@ test("the session loop stays deterministic under replay", () => {
 });
 
 test("a fresh identity starts with the ruled bank, and a rotated season restores it (playtest 5)", () => {
-  const dir = mkdtempSync(join(tmpdir(), "sm-startbank-"));
+  const dir = tempFolder("startbank");
   const path = join(dir, "ledger.json");
   try {
     // A fresh player with bank 0 could afford NO action at all — the cheapest
@@ -625,7 +624,7 @@ test("the landing prefers a patrol-clear safehouse door (playtest 5: burned duri
 });
 
 test("legacy ledgers are floored to the starting bank ONCE, and spending below it sticks", () => {
-  const dir = mkdtempSync(join(tmpdir(), "sm-ledgerfloor-"));
+  const dir = tempFolder("ledgerfloor");
   const path = join(dir, "ledger.json");
   try {
     // A pre-floor file: a firm entry persisted at bank 0, no version stamp.

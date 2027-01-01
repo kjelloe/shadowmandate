@@ -7,6 +7,7 @@ import { spawn } from "node:child_process";
 import { connect as dial } from "node:net";
 import { join } from "node:path";
 import { connect, freePort, hostedServer, tempDir, until } from "./live_server.js";
+import { endsWithUs } from "./helpers.js";
 
 // Written on the line as it is: a client of ours would tidy the path up first.
 const ask = (port, path) => new Promise((resolve) => {
@@ -33,9 +34,9 @@ test("nothing outside the client's folder and the packages is served", async (t)
 
 test("more connections than the machine gives it: it goes on, and answers when they have gone", async (t) => {
   const port = await freePort(), dir = tempDir(t);
-  const server = spawn("bash", ["-c", "ulimit -n 64; exec \"$0\" server/index.js", process.execPath], {
+  const server = endsWithUs(spawn("bash", ["-c", "ulimit -n 64; exec \"$0\" server/index.js", process.execPath], {
     cwd: new URL("..", import.meta.url).pathname, stdio: "ignore",
-    env: { ...process.env, PORT: String(port), LEDGER_PATH: join(dir, "ledger.json"), TICK_MS: "20" } });
+    env: { ...process.env, PORT: String(port), LEDGER_PATH: join(dir, "ledger.json"), TICK_MS: "20" } }));
   t.after(() => server.kill("SIGKILL"));
   const get = () => fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(2000) }).then((r) => r.json(), () => null);
   await until("the server", get);

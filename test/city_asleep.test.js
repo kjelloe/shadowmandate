@@ -3,8 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { World } from "../server/world.js";
 import { LedgerStore } from "../server/ledger.js";
@@ -20,7 +19,7 @@ import { scheduleRaid } from "../engine/raids.js";
 import { areaFor, CARRY_AREA_ASSET } from "../engine/areas.js";
 import { refillPool, rebuildOffers, STAGE_OFFERED, STAGE_RETURN } from "../engine/contracts.js";
 import { TICKS_PER_DAY } from "../engine/season.js";
-import { RULES, makeWorld } from "./helpers.js";
+import { RULES, makeWorld, tempFolder } from "./helpers.js";
 
 const DAY = 86400_000, { pauseMinTicks: MIN, pauseMaxTicks: MAX } = RULES.ai_firms.deployment;
 const ABSENT = 0, ACTIVE = 1, DOWNED = 2, HELD = 3;
@@ -152,7 +151,7 @@ test("D16: the city that wakes has calmed down as one that was awake would have,
 // ── The server ─────────────────────────────────────────────────────────────
 
 function disk(t, more = {}) {
-  const dir = mkdtempSync(join(tmpdir(), "sm-asleep-"));
+  const dir = tempFolder("asleep");
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const clock = { now: 1_800_000_000_000 };
   const open = (extra = {}) => {

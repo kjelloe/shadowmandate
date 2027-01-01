@@ -3,8 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { World } from "../server/world.js";
 import { LedgerStore } from "../server/ledger.js";
@@ -17,7 +16,7 @@ import {
   CMD_ACTIVATE_EVAC, CMD_BUY_ITEM, CMD_DIALOGUE_CHOICE, CMD_DROP_IN, CMD_EXTRACT, CMD_PAY_BAIL, CMD_REDROP,
 } from "../engine/commands.js";
 import { connect, hostedServer, tempDir, until } from "./live_server.js";
-import { RULES, SEATS } from "./helpers.js";
+import { RULES, SEATS, tempFolder } from "./helpers.js";
 
 const VENDOR = RULES.payloads.shops.find((s) => s.id === "vendor").catalog;
 const INFORMANT = RULES.payloads.dialogues.find((d) => d.id === "informant").options;
@@ -37,7 +36,7 @@ function goInside(state, firmId, kind) {
 }
 
 function inTheCity(t) {
-  const dir = mkdtempSync(join(tmpdir(), "sm-money-"));
+  const dir = tempFolder("money");
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const ledger = new LedgerStore(join(dir, "ledger.json"), { startingBank: BANK });
   const world = new World({ id: "w", seed: 4711, size: 64, rules: RULES, ledger, now: () => 1_000_000, ...SEATS(3) });

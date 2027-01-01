@@ -4,8 +4,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { World, seedOfSeason, nextSeasonSeed } from "../server/world.js";
 import { LedgerStore } from "../server/ledger.js";
@@ -21,14 +20,14 @@ import { TICKS_PER_DAY } from "../engine/season.js";
 import {
   CMD_ACTIVATE_EVAC, CMD_ADVANCE_TICK, CMD_DIALOGUE_CHOICE, CMD_DROP_IN, CMD_ENTER_BUILDING, CMD_EXIT_BUILDING, CMD_MOVE, CMD_RECONNECT, CMD_RESUME, CMD_SEAT_FIRMS,
 } from "../engine/commands.js";
-import { RULES } from "./helpers.js";
+import { RULES, tempFolder } from "./helpers.js";
 
 const MINUTE = 60_000;
 const GRACE = RULES.season.reconnectGraceTicks;
 
 // One server's disk. `open` is a start of the server on it.
 function disk(t, more = {}) {
-  const dir = mkdtempSync(join(tmpdir(), "sm-save-"));
+  const dir = tempFolder("save");
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const clock = { now: 1_800_000_000_000 }, said = [];
   const path = join(dir, "world.json");

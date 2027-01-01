@@ -13,8 +13,7 @@
 // own middle value, which is a gap in the line.
 
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, writeFileSync } from "node:fs";
 import { join, normalize } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { launchBrowser, rendererName } from "../tools/browser.mjs";
@@ -34,6 +33,7 @@ import * as THREE from "three";
 import { loadArt } from "/js/assets.js";
 import { massBefore } from "/js/cutaway.js";
 import { azimuthFor } from "/js/scene.js";
+import { endsWithUs, tempFolder } from "../tools/scratch.mjs";
 let clock = 1000;
 performance.now = () => clock;
 const getContext = HTMLCanvasElement.prototype.getContext;
@@ -115,8 +115,8 @@ window.ready = true;
 </script></body></html>`;
 
 const { chromium } = await import("playwright");
-const server = spawn(process.execPath, ["server/index.js"], { cwd: ROOT, stdio: "ignore",
-  env: { ...env, PORT: String(PORT), TICK_MS: "1000", LEDGER_PATH: join(mkdtempSync(join(tmpdir(), "sm-tubes-")), "ledger.json") } });
+const server = endsWithUs(spawn(process.execPath, ["server/index.js"], { cwd: ROOT, stdio: "ignore",
+  env: { ...env, PORT: String(PORT), TICK_MS: "1000", LEDGER_PATH: join(tempFolder("tubes"), "ledger.json") } }));
 let browser = null;
 try {
   for (let i = 0; i < 60; i++) { try { if ((await fetch(`http://127.0.0.1:${PORT}/health`)).ok) break; } catch { /* not up yet */ } await sleep(200); }

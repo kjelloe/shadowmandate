@@ -13,12 +13,12 @@ import { LedgerStore } from "../server/ledger.js";
 import { SaveFile } from "../server/save.js";
 import { World } from "../server/world.js";
 import { connect, freePort, hostedServer, tempDir } from "./live_server.js";
-import { RULES, SEATS } from "./helpers.js";
+import { RULES, SEATS, endsWithUs } from "./helpers.js";
 
 // A start that is expected to fail: how it ended, and what it said.
 async function start(t, dir, env = {}) {
-  const server = spawn(process.execPath, ["server/index.js"], { cwd: new URL("..", import.meta.url).pathname,
-    env: { ...process.env, PORT: String(await freePort()), LEDGER_PATH: join(dir, "ledger.json"), ...env }, stdio: ["ignore", "ignore", "pipe"] });
+  const server = endsWithUs(spawn(process.execPath, ["server/index.js"], { cwd: new URL("..", import.meta.url).pathname,
+    env: { ...process.env, PORT: String(await freePort()), LEDGER_PATH: join(dir, "ledger.json"), ...env }, stdio: ["ignore", "ignore", "pipe"] }));
   t.after(() => server.kill("SIGKILL"));
   let said = "";
   server.stderr.on("data", (d) => { said += d; });

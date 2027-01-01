@@ -9,18 +9,17 @@
 // right frame for playing and the wrong one for asking "can I find the nearest
 // shop from here" — that question is asked at street-planning distance.
 import { chromium } from "playwright";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join as joinPath } from "node:path";
 import { spawn } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
+import { endsWithUs, tempFolder } from "../tools/scratch.mjs";
 
 const PORT = Number(process.env.PROBE_PORT ?? 8994);
-const server = spawn("node", ["server/index.js"], {
+const server = endsWithUs(spawn("node", ["server/index.js"], {
   env: { ...process.env, PORT: String(PORT), SEED: "4711", SIZE: "64", TICK_MS: "250",
-    LEDGER_PATH: joinPath(mkdtempSync(joinPath(tmpdir(), "sm-poi-")), "ledger.json") },
+    LEDGER_PATH: joinPath(tempFolder("poi"), "ledger.json") },
   stdio: "ignore",
-});
+}));
 try {
   for (let i = 0; i < 40; i++) {
     try { const r = await fetch(`http://127.0.0.1:${PORT}/health`); if (r.ok) break; } catch {}

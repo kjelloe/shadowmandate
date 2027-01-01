@@ -1,8 +1,7 @@
 // debugging/six_lib.mjs — the page and the places of dbg_six_views.mjs, dbg_marks.mjs and dbg_glow_times.mjs (specs/11).
 
 import { spawn, execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync } from "node:fs";
 import { join, normalize } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { launchBrowser, rendererName } from "../tools/browser.mjs";
@@ -11,6 +10,7 @@ import { buildView } from "../engine/view.js";
 import { TRAIT_STYLES, parkPlacements, setTerrainTokens } from "../client/js/terrain3d.js";
 import { buildAreaGrid, areaEntryDoors } from "../engine/areas.js";
 import { CLASSES, TILE_CLASS, pickSpots, seededRandom } from "./feel_lib.mjs";
+import { endsWithUs, tempFolder } from "../tools/scratch.mjs";
 
 export const ROOT = new URL("../", import.meta.url).pathname, SIZE = 64;
 export const NIGHT = { dark: 1, dusk: 0 }, DAY = { dark: 0, dusk: 0 };
@@ -21,8 +21,8 @@ export const fromFolder = (page, dir) => dir && page.route(/\/(js|assets)\//, (r
 });
 
 export async function serve(port, { args = [], env = {}, stdio = "ignore" } = {}) {
-  const proc = spawn(process.execPath, [...args, "server/index.js"], { cwd: ROOT, stdio,
-    env: { ...process.env, PORT: String(port), TICK_MS: "1000", LEDGER_PATH: join(mkdtempSync(join(tmpdir(), "sm-six-")), "ledger.json"), ...env } });
+  const proc = endsWithUs(spawn(process.execPath, [...args, "server/index.js"], { cwd: ROOT, stdio,
+    env: { ...process.env, PORT: String(port), TICK_MS: "1000", LEDGER_PATH: join(tempFolder("six"), "ledger.json"), ...env } }));
   for (let i = 0; i < 100; i++) { try { if ((await fetch(`http://127.0.0.1:${port}/health`)).ok) return proc; } catch { /* not up yet */ } await sleep(200); }
   proc.kill();
   throw new Error("the server did not start");

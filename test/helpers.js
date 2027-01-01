@@ -6,6 +6,9 @@ import { generateCity } from "../engine/citygen.js";
 import { findPath } from "../engine/pathfind.js";
 import { cellToWorld } from "../shared/fixedmath.js";
 
+// The only way to a folder that is thrown away, and to a server that writes into one.
+export { endsWithUs, tempFolder } from "../tools/scratch.mjs";
+
 const DATA = new URL("../data/", import.meta.url).pathname;
 const read = (f) => JSON.parse(readFileSync(DATA + f, "utf8"));
 

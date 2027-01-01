@@ -12,20 +12,20 @@
 import { spawn } from "node:child_process";
 import { launchBrowser } from "./browser.mjs";
 import { claimPort, ownWord, untilOurs } from "./port.mjs";
-import { mkdirSync, mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { endsWithUs, tempFolder } from "./scratch.mjs";
 
 const OUT = process.argv[2] ?? "reports/gallery.png";
 const PORT = Number(process.env.GALLERY_PORT ?? 9030);
 const WORD = ownWord();
 
 function startServer() {
-  const proc = spawn(process.execPath, ["server/index.js"], {
+  const proc = endsWithUs(spawn(process.execPath, ["server/index.js"], {
     env: { ...process.env, PORT: String(PORT), TICK_MS: "500", COMMIT: WORD,
-      LEDGER_PATH: join(mkdtempSync(join(tmpdir(), "sm-gallery-")), "ledger.json") },
+      LEDGER_PATH: join(tempFolder("gallery"), "ledger.json") },
     stdio: ["ignore", "pipe", "pipe"],
-  });
+  }));
   const log = [];
   proc.stdout.on("data", (d) => log.push(String(d)));
   proc.stderr.on("data", (d) => log.push(String(d)));

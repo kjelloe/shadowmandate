@@ -9,8 +9,7 @@
 // Drawn on the CPU unless SM_GPU=1, so that every machine draws the same set.
 
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { launchBrowser, rendererName } from "../tools/browser.mjs";
@@ -18,6 +17,7 @@ import { makeWorld, placeAgent } from "../test/helpers.js";
 import { buildView } from "../engine/view.js";
 import { TRAIT_STYLES } from "../client/js/terrain3d.js";
 import { CLASSES, TILE_CLASS, pickSpots, seededRandom } from "./feel_lib.mjs";
+import { endsWithUs, tempFolder } from "../tools/scratch.mjs";
 
 const PORT = Number(process.env.PROBE_PORT ?? 8996), PIN = process.env.PIN === "1", LIMIT = 1.5, SIZE = 64;
 const ROOT = new URL("../", import.meta.url).pathname, SET = join(ROOT, "debugging/look");
@@ -36,10 +36,10 @@ function viewAt(state, { x, y }, night) {
 
 const { chromium } = await import("playwright");
 mkdirSync(SET, { recursive: true });
-const server = spawn(process.execPath, ["server/index.js"], {
+const server = endsWithUs(spawn(process.execPath, ["server/index.js"], {
   cwd: ROOT, stdio: "ignore",
-  env: { ...process.env, PORT: String(PORT), TICK_MS: "1000", LEDGER_PATH: join(mkdtempSync(join(tmpdir(), "sm-look-")), "ledger.json") },
-});
+  env: { ...process.env, PORT: String(PORT), TICK_MS: "1000", LEDGER_PATH: join(tempFolder("look"), "ledger.json") },
+}));
 let browser = null, changed = 0;
 try {
   for (let i = 0; i < 60; i++) {

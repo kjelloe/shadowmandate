@@ -5,18 +5,17 @@
 // This walks all five tabs on the splash AND in the field and prints the row
 // counts before shooting, so the photographs are read against numbers.
 import { chromium } from "playwright";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
+import { endsWithUs, tempFolder } from "../tools/scratch.mjs";
 
 const PORT = Number(process.env.PROBE_PORT ?? 8997);
-const server = spawn("node", ["server/index.js"], {
+const server = endsWithUs(spawn("node", ["server/index.js"], {
   env: { ...process.env, PORT: String(PORT), SEED: "4711", SIZE: "64", TICK_MS: "8",
-    LEDGER_PATH: join(mkdtempSync(join(tmpdir(), "sm-city-")), "ledger.json") },
+    LEDGER_PATH: join(tempFolder("city"), "ledger.json") },
   stdio: "ignore",
-});
+}));
 const tabs = async (page, where) => {
   const names = await page.$$eval("#city-tabs button", (bs) => bs.map((b) => b.textContent.trim()));
   for (let i = 0; i < names.length; i++) {

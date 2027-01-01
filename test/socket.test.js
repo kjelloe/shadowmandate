@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { WebSocket } from "ws";
 import { CMD_ACTIVATE_EVAC, CMD_DROP_IN, CMD_SET_STANCE } from "../engine/commands.js";
 import { connect, hostedServer, tempDir, until } from "./live_server.js";
-import { RULES } from "./helpers.js";
+import { RULES, endsWithUs } from "./helpers.js";
 
 const closing = (tab) => until("the server's close", () => tab.socket.readyState === WebSocket.CLOSED);
 
@@ -145,10 +145,10 @@ test("a frame that cannot be read ends its own connection at most", async (t) =>
 
 test("a server that cannot have its port says so and stops", async (t) => {
   const { port } = await hostedServer(t);
-  const second = spawn(process.execPath, ["server/index.js"], {
+  const second = endsWithUs(spawn(process.execPath, ["server/index.js"], {
     cwd: new URL("..", import.meta.url).pathname, stdio: "ignore",
     env: { ...process.env, PORT: String(port), LEDGER_PATH: join(tempDir(t), "ledger.json") },
-  });
+  }));
   t.after(() => second.kill());
   assert.equal(await new Promise((resolve) => second.on("exit", resolve)), 1);
 });

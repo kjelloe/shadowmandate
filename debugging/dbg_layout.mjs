@@ -9,14 +9,15 @@
 // The shipped server, page and socket (tools/layout.mjs). On the CPU.
 
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { launchBrowser } from "../tools/browser.mjs";
 import { claimPort } from "../tools/port.mjs";
 import { readLayout, walkThrough, wireOf, withoutPictures, paintNow, paintNoMore, setNotch, SCREENS, FAULTS } from "../tools/layout.mjs";
 import { QUIET } from "../tools/stage.mjs";
+import { endsWithUs, tempFolder } from "../tools/scratch.mjs";
 
 const PORT = Number(process.env.PROBE_PORT ?? 8996), LABEL = process.env.LABEL ?? "layout";
 const OUT = process.env.OUT ?? join(homedir(), ".cache/shadowmandate/layout"), ROOT = new URL("../", import.meta.url).pathname;
@@ -26,11 +27,11 @@ const screens = own ? [own] : SCREENS.filter((s) => !process.env.SCREEN || s.nam
 const { chromium } = await import("playwright");
 mkdirSync(OUT, { recursive: true });
 await claimPort(PORT, "PROBE_PORT");
-const server = spawn(process.execPath, ["--import", "./tools/stage_door.mjs", "server/index.js"], {
+const server = endsWithUs(spawn(process.execPath, ["--import", "./tools/stage_door.mjs", "server/index.js"], {
   cwd: ROOT, stdio: ["ignore", "ignore", "inherit", "ipc"],
   env: { ...process.env, PORT: String(PORT), SEED: "4711", TICK_MS: "250", SEAT_SECRET: QUIET, IDENTITIES_PER_ADDRESS: "0",
-    LEDGER_PATH: join(mkdtempSync(join(tmpdir(), "sm-layout-")), "ledger.json") },
-});
+    LEDGER_PATH: join(tempFolder("layout"), "ledger.json") },
+}));
 let browser = null;
 const table = {};
 try {

@@ -3,8 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { World } from "../server/world.js";
 import { LedgerStore } from "../server/ledger.js";
@@ -21,7 +20,7 @@ import { AGENT_ACTIVE, AGENT_INSIDE, DET_BURNED, DET_NOTICED, STANCE_MOVE, STANC
 import { CMD_ADVANCE_TICK, CMD_BUY_ITEM, CMD_DROP_IN, CMD_USE_ITEM } from "../engine/commands.js";
 import { cellToWorld } from "../shared/fixedmath.js";
 import { sfc32Next } from "../shared/prng.js";
-import { RULES, SEATS } from "./helpers.js";
+import { RULES, SEATS, tempFolder } from "./helpers.js";
 
 const MARKET = 1, AI = 4, WATCHER = 12, NEVER = 1_000_000_000;
 const VENDOR = RULES.payloads.shops.find((s) => s.id === "vendor");
@@ -34,7 +33,7 @@ const enough = (temperament, slot = TEMPERAMENTS[temperament].wants[0]) => price
 const of = (events, type) => events.filter((e) => e.type === type);
 
 function disk(t) {
-  const dir = mkdtempSync(join(tmpdir(), "sm-aiup-"));
+  const dir = tempFolder("aiup");
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   let clock = 1_800_000_000_000;
   const d = {

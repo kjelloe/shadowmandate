@@ -3,8 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { World } from "../server/world.js";
 import { LedgerStore } from "../server/ledger.js";
@@ -19,7 +18,7 @@ import { ITEM_DISRUPTOR, ITEM_SIDEARM } from "../engine/combat.js";
 import { findDropZones } from "../engine/citygen.js";
 import { AGENT_ACTIVE, AGENT_HELD } from "../engine/state.js";
 import { CMD_DRAW, CMD_DROP_IN, CMD_HOLSTER, CMD_USE_ITEM } from "../engine/commands.js";
-import { centralDropZone, makeWorld, placeAgent, runTicks, RULES, SEATS } from "./helpers.js";
+import { centralDropZone, makeWorld, placeAgent, runTicks, RULES, SEATS, tempFolder } from "./helpers.js";
 
 const SPEC = RULES.combat.items.disruptor;
 const { charges: FULL, ticks: BUSY } = SPEC, BACK = SPEC.refillTicks / FULL;
@@ -152,7 +151,7 @@ test("Q181: whoever lands or is dropped in again starts with all of them", () =>
 });
 
 test("Q181: a restart of the server keeps what is left and the time to the next", (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "sm-charge-"));
+  const dir = tempFolder("charge");
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const start = () => {
     const world = new World({ id: "w", seed: 4711, size: 64, rules: RULES, now: () => 1_800_000_000_000,

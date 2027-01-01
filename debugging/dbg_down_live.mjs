@@ -5,20 +5,19 @@
 //   node debugging/dbg_down_live.mjs          # about 6 minutes, 20 ticks a second; exit 1 = something was not said
 
 import { spawn } from "node:child_process";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import WebSocket from "ws";
 import { launchBrowser } from "../tools/browser.mjs";
 import { claimPort } from "../tools/port.mjs";
 import { askFor, QUIET } from "../tools/stage.mjs";
+import { endsWithUs, tempFolder } from "../tools/scratch.mjs";
 
 const PORT = Number(process.env.PROBE_PORT ?? 8996), ROOT = new URL("../", import.meta.url).pathname;
 const { chromium } = await import("playwright");
 await claimPort(PORT, "PROBE_PORT");
-const server = spawn(process.execPath, ["--import", "./tools/stage.mjs", "server/index.js"], { cwd: ROOT, stdio: ["ignore", "ignore", "inherit", "ipc"],
-  env: { ...process.env, PORT: String(PORT), TICK_MS: "50", SEED: "4711", SEAT_SECRET: QUIET, LEDGER_PATH: join(mkdtempSync(join(tmpdir(), "sm-down-")), "ledger.json") } });
+const server = endsWithUs(spawn(process.execPath, ["--import", "./tools/stage.mjs", "server/index.js"], { cwd: ROOT, stdio: ["ignore", "ignore", "inherit", "ipc"],
+  env: { ...process.env, PORT: String(PORT), TICK_MS: "50", SEED: "4711", SEAT_SECRET: QUIET, LEDGER_PATH: join(tempFolder("down"), "ledger.json") } }));
 let browser, wrong = 0;
 const check = (what, ok, got) => { if (!ok) wrong++; console.log(`${ok ? "ok  " : "FAIL"} ${what}: ${got}`); };
 try {

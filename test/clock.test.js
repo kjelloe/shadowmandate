@@ -3,8 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { Calendar } from "../server/clock.js";
 import { World } from "../server/world.js";
@@ -14,7 +13,7 @@ import { Allowance } from "../server/limits.js";
 import { TICKS_PER_DAY } from "../engine/season.js";
 import { CMD_ACTIVATE_EVAC, CMD_DROP_IN } from "../engine/commands.js";
 import { connect, hostedServer, tempDir, until } from "./live_server.js";
-import { RULES, SEATS } from "./helpers.js";
+import { RULES, SEATS, tempFolder } from "./helpers.js";
 
 const HOUR = 3_600_000, DAY = 24 * HOUR, START = 1_800_000_000_000;
 const CONFIRM = 60_000;
@@ -104,7 +103,7 @@ test("at a start the calendar is no earlier than when the server was last there,
 // ── A world by that calendar ───────────────────────────────────────────────
 
 function host(t, seen = null) {
-  const dir = mkdtempSync(join(tmpdir(), "sm-clock-"));
+  const dir = tempFolder("clock");
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const path = join(dir, "world.json"), m = machine({ seen });
   const ledger = new LedgerStore(join(dir, "ledger.json"), { startingBank: 200 });

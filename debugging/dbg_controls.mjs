@@ -7,13 +7,13 @@
 // It also names every control that ends outside the screen or lies under another one.
 
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { launchBrowser } from "../tools/browser.mjs";
 import { claimPort } from "../tools/port.mjs";
 import { askFor, QUIET } from "../tools/stage.mjs";
+import { endsWithUs, tempFolder } from "../tools/scratch.mjs";
 
 const PORT = Number(process.env.PROBE_PORT ?? 8996);
 const WIDTH = Number(process.env.WIDTH ?? 960), HEIGHT = Number(process.env.HEIGHT ?? 540);
@@ -23,10 +23,10 @@ const OUT = join(ROOT, "reports/feel");
 const { chromium } = await import("playwright");
 mkdirSync(OUT, { recursive: true });
 await claimPort(PORT, "PROBE_PORT");
-const server = spawn(process.execPath, ["--import", "./tools/stage.mjs", "server/index.js"], {
+const server = endsWithUs(spawn(process.execPath, ["--import", "./tools/stage.mjs", "server/index.js"], {
   cwd: ROOT, stdio: ["ignore", "ignore", "inherit", "ipc"],
-  env: { ...process.env, PORT: String(PORT), TICK_MS: "250", SEAT_SECRET: QUIET, LEDGER_PATH: join(mkdtempSync(join(tmpdir(), "sm-controls-")), "ledger.json") },
-});
+  env: { ...process.env, PORT: String(PORT), TICK_MS: "250", SEAT_SECRET: QUIET, LEDGER_PATH: join(tempFolder("controls"), "ledger.json") },
+}));
 let browser = null;
 try {
   for (let i = 0; i < 60; i++) {

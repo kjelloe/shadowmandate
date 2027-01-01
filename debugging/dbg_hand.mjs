@@ -12,8 +12,7 @@
 // the real server: `npm run ui`.
 
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { launchBrowser, rendererName } from "../tools/browser.mjs";
@@ -22,6 +21,7 @@ import { apply } from "../engine/reducer.js";
 import { buildView } from "../engine/view.js";
 import { itemCatalog, reachRefusal } from "../engine/combat.js";
 import { CMD_ADVANCE_TICK } from "../engine/commands.js";
+import { endsWithUs, tempFolder } from "../tools/scratch.mjs";
 
 const PORT = Number(process.env.PROBE_PORT ?? 8995), SEED = Number(process.env.SEED ?? 4711);
 const WIDTH = Number(process.env.WIDTH ?? 960), HEIGHT = Number(process.env.HEIGHT ?? 540);
@@ -92,10 +92,10 @@ function answerer(ws) {
 
 const { chromium } = await import("playwright");
 mkdirSync(OUT, { recursive: true });
-const server = spawn(process.execPath, ["server/index.js"], {
+const server = endsWithUs(spawn(process.execPath, ["server/index.js"], {
   cwd: ROOT, stdio: "ignore",
-  env: { ...process.env, PORT: String(PORT), TICK_MS: "1000", LEDGER_PATH: join(mkdtempSync(join(tmpdir(), "sm-hand-")), "ledger.json") },
-});
+  env: { ...process.env, PORT: String(PORT), TICK_MS: "1000", LEDGER_PATH: join(tempFolder("hand"), "ledger.json") },
+}));
 let browser = null;
 try {
   for (let i = 0; i < 60; i++) {

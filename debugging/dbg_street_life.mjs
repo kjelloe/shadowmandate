@@ -1,3 +1,4 @@
+import { endsWithUs, tempFolder } from "../tools/scratch.mjs";
 // debugging/dbg_street_life.mjs — S17 ambient life: look at the CROWD live.
 // A real server + browser: drop in, walk toward a district core, screenshot. (Cars drive in every
 // street since LS-1, so nothing waits for one any more.) The fog is honest, so expect
@@ -6,15 +7,13 @@
 process.chdir(new URL("..", import.meta.url).pathname);
 const { spawn } = await import("node:child_process");
 const { setTimeout: sleep } = await import("node:timers/promises");
-const { mkdtempSync } = await import("node:fs");
-const { tmpdir } = await import("node:os");
 const { join } = await import("node:path");
 const PORT = Number(process.env.PROBE_PORT ?? 8993);
-const proc = spawn(process.execPath, ["server/index.js"], {
+const proc = endsWithUs(spawn(process.execPath, ["server/index.js"], {
   env: { ...process.env, PORT: String(PORT), SEED: "4711", SIZE: "64",
-    LEDGER_PATH: join(mkdtempSync(join(tmpdir(), "sm-life-")), "ledger.json"), TICK_MS: "40" },
+    LEDGER_PATH: join(tempFolder("life"), "ledger.json"), TICK_MS: "40" },
   stdio: "ignore",
-});
+}));
 try {
   for (let i = 0; i < 40; i++) { try { if ((await fetch(`http://127.0.0.1:${PORT}/health`)).ok) break; } catch {} await sleep(250); }
   const { chromium } = await import("playwright");

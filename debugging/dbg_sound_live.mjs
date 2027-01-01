@@ -7,18 +7,17 @@
 // the share of the main thread spent in client/js/sound*.js is read from the profiler too.
 
 import { spawn } from "node:child_process";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { launchBrowser } from "../tools/browser.mjs";
 import { claimPort } from "../tools/port.mjs";
+import { endsWithUs, tempFolder } from "../tools/scratch.mjs";
 
 const { chromium } = await import("playwright");
 const PORT = Number(process.env.PROBE_PORT ?? 9172), ROOT = new URL("../", import.meta.url).pathname;
 await claimPort(PORT, "PROBE_PORT");
-const server = spawn(process.execPath, ["server/index.js"], { cwd: ROOT, stdio: "ignore",
-  env: { ...process.env, PORT: String(PORT), SEED: "4711", LEDGER_PATH: join(mkdtempSync(join(tmpdir(), "sm-sound-")), "ledger.json") } });
+const server = endsWithUs(spawn(process.execPath, ["server/index.js"], { cwd: ROOT, stdio: "ignore",
+  env: { ...process.env, PORT: String(PORT), SEED: "4711", LEDGER_PATH: join(tempFolder("sound"), "ledger.json") } }));
 const faults = [];
 const must = (ok, what) => { console.log(`${ok ? "ok  " : "FAIL"} ${what}`); if (!ok) faults.push(what); };
 let browser;

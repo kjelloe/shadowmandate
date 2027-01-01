@@ -7,13 +7,13 @@
 // It says what each picture cost, how wide the room is in it, and whether all of it is clear of what stands on the page.
 
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync } from "node:fs";
 import { join, normalize } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { launchBrowser } from "../tools/browser.mjs";
 import { claimPort } from "../tools/port.mjs";
 import { askFor, QUIET } from "../tools/stage.mjs";
+import { endsWithUs, tempFolder } from "../tools/scratch.mjs";
 
 const env = process.env, ROOT = new URL("../", import.meta.url).pathname, OUT = env.OUT ?? join(ROOT, "reports/rooms"), PORT = Number(env.PROBE_PORT ?? 8996);
 const SIZES = { window: [1280, 720], large: [1920, 1080], tall: [390, 844], small: [360, 640], sideways: [844, 390], flat: [640, 360], low: [740, 360] }, NAMES = ["informant", "market", "coverShop", "cubby"];
@@ -23,8 +23,8 @@ mkdirSync(OUT, { recursive: true });
 
 async function menus(browser) {
   await claimPort(PORT, "PROBE_PORT");
-  const server = spawn(process.execPath, ["--import", "./tools/stage_door.mjs", "server/index.js"], { cwd: ROOT, stdio: ["ignore", "ignore", "inherit", "ipc"],
-    env: { ...env, PORT: String(PORT), TICK_MS: "250", SEAT_SECRET: QUIET, LEDGER_PATH: join(mkdtempSync(join(tmpdir(), "sm-rooms-")), "ledger.json") } });
+  const server = endsWithUs(spawn(process.execPath, ["--import", "./tools/stage_door.mjs", "server/index.js"], { cwd: ROOT, stdio: ["ignore", "ignore", "inherit", "ipc"],
+    env: { ...env, PORT: String(PORT), TICK_MS: "250", SEAT_SECRET: QUIET, LEDGER_PATH: join(tempFolder("rooms"), "ledger.json") } }));
   try {
     for (let i = 0; i < 60; i++) { try { if ((await fetch(`http://127.0.0.1:${PORT}/health`)).ok) break; } catch { /* not up yet */ } await sleep(200); }
     for (const screen of SCREENS) {

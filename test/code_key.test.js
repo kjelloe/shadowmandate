@@ -4,14 +4,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { LedgerStore } from "../server/ledger.js";
 import { claimWithCode, hashCode, issueIdentity } from "../server/identity.js";
+import { tempFolder } from "./helpers.js";
 
 function place(t) {
-  const dir = mkdtempSync(join(tmpdir(), "sm-key-"));
+  const dir = tempFolder("key");
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const path = join(dir, "ledger.json");
   return { dir, path, open: (more) => new LedgerStore(path, { startingBank: 200, ...more }) };

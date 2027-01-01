@@ -25,8 +25,7 @@
 // createScene().draw(). Output: a table, and reports/feel/<label>.json.
 
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join, normalize } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { launchBrowser, rendererName } from "../tools/browser.mjs";
@@ -41,6 +40,7 @@ import {
   CLASSES, TILE_CLASS, seededRandom, roadCells, roadAxis, pickSpots, pickWalks,
   spotsInside, percentile, chromaOf, colourApart, pictureShares, hiddenStats, wallToWall, jumpStats, walkWithTurns, arrivalTimes,
 } from "./feel_lib.mjs";
+import { endsWithUs, tempFolder } from "../tools/scratch.mjs";
 
 const env = (name, fallback) => Number(process.env[name] ?? fallback);
 const SEEDS = (process.env.SEEDS ?? "4711,90210").split(",").map(Number);
@@ -57,11 +57,11 @@ const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 const f = (v, d = 1) => (v === null || v === undefined ? "-" : v.toFixed(d));
 
 async function startServer() {
-  const proc = spawn(process.execPath, ["server/index.js"], {
+  const proc = endsWithUs(spawn(process.execPath, ["server/index.js"], {
     cwd: ROOT, stdio: "ignore",
     env: { ...process.env, PORT: String(PORT), SEED: "4711", SIZE: "64", TICK_MS: "1000",
-      LEDGER_PATH: join(mkdtempSync(join(tmpdir(), "sm-feel-")), "ledger.json") },
-  });
+      LEDGER_PATH: join(tempFolder("feel"), "ledger.json") },
+  }));
   for (let i = 0; i < 60; i++) {
     try { if ((await fetch(`http://127.0.0.1:${PORT}/health`)).ok) return proc; } catch { /* not up yet */ }
     await sleep(200);

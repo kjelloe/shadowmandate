@@ -3,19 +3,18 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { World } from "../server/world.js";
 import { LedgerStore } from "../server/ledger.js";
 import { admitCommand } from "../server/admit.js";
 import { claimWithCode } from "../server/identity.js";
 import { CMD_DROP_IN } from "../engine/commands.js";
-import { RULES, SEATS } from "./helpers.js";
+import { RULES, SEATS, tempFolder } from "./helpers.js";
 
 const START = 200;
 function place(t) {
-  const dir = mkdtempSync(join(tmpdir(), "sm-career-"));
+  const dir = tempFolder("career");
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const path = join(dir, "ledger.json");
   return { path, open: () => new LedgerStore(path, { startingBank: START }) };

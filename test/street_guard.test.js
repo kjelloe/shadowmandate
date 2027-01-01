@@ -3,8 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { apply, copyState } from "../engine/reducer.js";
 import { hashState } from "../engine/snapshot.js";
@@ -30,7 +29,7 @@ import { World } from "../server/world.js";
 import { LedgerStore } from "../server/ledger.js";
 import { streetAttacksSetting } from "../server/ruleset.js";
 import { admitCommand } from "../server/admit.js";
-import { DECIDES_NOW, makeWorld, placeAgent, centralDropZone, runTicks, tickCollecting, RULES, SEATS } from "./helpers.js";
+import { DECIDES_NOW, makeWorld, placeAgent, centralDropZone, runTicks, tickCollecting, RULES, SEATS, tempFolder } from "./helpers.js";
 
 const PROTECT = RULES.hq.landingProtectionTicks;
 const SIDEARM = RULES.combat.items.sidearm;
@@ -501,7 +500,7 @@ test("the AI keeps to the setting and to the protection, without a single refusa
 // ── Two seats, admission, and the pump ─────────────────────────────────────
 
 function twoSeats(streetAttacks) {
-  const dir = mkdtempSync(join(tmpdir(), "sm-street-"));
+  const dir = tempFolder("street");
   const ledger = new LedgerStore(join(dir, "ledger.json"), { startingBank: 200 });
   const world = new World({ id: "street", seed: 4711, size: 64, rules: RULES, ledger,
     ...SEATS(0), now: () => 1_000_000, streetAttacks });

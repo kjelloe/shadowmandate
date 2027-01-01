@@ -7,8 +7,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { rmSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { World } from "../server/world.js";
 
@@ -23,10 +22,10 @@ import { CMD_BUY_ITEM, CMD_DISCONNECT, CMD_DROP_IN, CMD_EXTRACT } from "../engin
 import { AGENT_ACTIVE, AGENT_HELD } from "../engine/state.js";
 import { findDropZones } from "../engine/citygen.js";
 import { hqLandingFor } from "../engine/hq.js";
-import { RULES, SEATS, centralDropZone } from "./helpers.js";
+import { RULES, SEATS, centralDropZone, tempFolder } from "./helpers.js";
 
 function tempStore() {
-  const dir = mkdtempSync(join(tmpdir(), "sm-id-"));
+  const dir = tempFolder("id");
   return { store: new LedgerStore(join(dir, "ledger.json")), dir };
 }
 
@@ -445,7 +444,7 @@ test("extraction delivers a debrief to the extracting seat", () => {
   // The payoff beat. It is delivered directly rather than through the normal
   // broadcast because by the time it exists the Firm has no agent and no HQ,
   // so nothing else would carry it.
-  const dir = mkdtempSync(join(tmpdir(), "sm-debrief-"));
+  const dir = tempFolder("debrief");
   try {
     const { world } = hostedWorld();
     world.ledger = new LedgerStore(join(dir, "ledger.json"));
@@ -592,7 +591,7 @@ test("D51: folding with the only operative in custody COMPLETES, and the debt su
 });
 
 test("purchases and bail actually debit the ledger, and the view shows the bank (playtest 5)", () => {
-  const dir = mkdtempSync(join(tmpdir(), "sm-bankdebit-"));
+  const dir = tempFolder("bankdebit");
   try {
     const store = new LedgerStore(join(dir, "ledger.json"),
       { startingBank: RULES.hq.startingBank });

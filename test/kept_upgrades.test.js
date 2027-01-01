@@ -3,8 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { World } from "../server/world.js";
 import { LedgerStore } from "../server/ledger.js";
@@ -22,7 +21,7 @@ import {
 } from "../engine/commands.js";
 import { overlayRows } from "../client/js/models.js";
 import { connect, hostedServer, tempDir, until } from "./live_server.js";
-import { RULES, SEATS } from "./helpers.js";
+import { RULES, SEATS, tempFolder } from "./helpers.js";
 
 const VENDOR = RULES.payloads.shops.find((s) => s.id === "vendor");
 const itemOf = (slot) => VENDOR.catalog.findIndex((i) => i.effect.slot === slot);
@@ -40,7 +39,7 @@ function goInside(state, firmId, kind = 1) {
 
 // One server's disk, and whoever plays on it.
 function host(t, { bank = BANK, more = {} } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), "sm-kept-"));
+  const dir = tempFolder("kept");
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   let clock = 1_800_000_000_000;
   const paths = serverPaths({ LEDGER_PATH: join(dir, "ledger.json"), WORLD: "w" });
@@ -58,7 +57,7 @@ function host(t, { bank = BANK, more = {} } = {}) {
     },
     // The disk as it is now, for a server that dies at this moment.
     diskNow() {
-      const copy = mkdtempSync(join(tmpdir(), "sm-kept-dead-"));
+      const copy = tempFolder("kept-dead");
       t.after(() => rmSync(copy, { recursive: true, force: true }));
       cpSync(dir, copy, { recursive: true });
       return serverPaths({ LEDGER_PATH: join(copy, "ledger.json"), WORLD: "w" });

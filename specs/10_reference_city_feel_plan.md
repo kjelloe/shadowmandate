@@ -1241,16 +1241,17 @@ people.** Beside that the insides become places (`13`), which waits for nobody. 
 
 **In `dev_night`:** era 20, the seventeen insides, the fronts, the shop windows, `ws` 8.23.4, the rooms behind the menus (IN-5 whole), and **CV-1 and CV-4**
 (colours, heights, lamps, name and glyph by city; water that looks like water), **CV-2** (house types by city), the menu at the
-right on phones held sideways and the ship's panel always in reach; all approved by the owner and pinned. Suite 1886, four gates green.
+right on phones held sideways and the ship's panel always in reach; all approved by the owner and pinned. Suite 1891, four gates green.
 
 | # | What | State | Waits for |
 |---|---|---|---|
 | 1 | **CV-3** fronts: upper floors out by up to 0.1, arches, columns, lit bases | **Built, last checks** | The owner sees it before it is pushed |
-| 2 | Tests and gates that remove their own folders in `/tmp` | **Running** | Nobody |
+| 2 | Tests and gates that remove their own folders in `/tmp` | **Done 2026-12-31** | Nobody |
 | 3 | **IN-6** floor plans: office, club, restaurant first, with darker walls and a light of its own for each | **Running** | An era, with a reading (S14); pictures shown first |
 | 4 | **CV-3b** roofs of the works and the port dressed again: pipes, vents, tanks, steam on the new house types | Next | CV-3, the same files |
-| 5 | **IN-8** guests, then **IN-7** sound | Questions Q227 to Q230 written | The owner's answers |
-| 6 | Steps 3 to 8 below | Not begun | The playtest, except step 5 |
+| 5 | **LT-1** light with gaps, from the engine ally's look at our pictures (2026-12-31): pools of lamp light with dark between them; compounds at about half the even light, dark walls, short cold strips, one warm lamp at the place that matters; one large sign for five small in one street of each district; by day the hue in the roof and less of it in the walls | After 3 and 4, a trial first | Pictures, then the owner's yes: it changes the pinned look |
+| 6 | **IN-8** guests, then **IN-7** sound | Questions Q227 to Q230 written | The owner's answers |
+| 7 | Steps 3 to 8 below | Not begun | The playtest, except step 5 |
 
 **Beside the queue, with the owner:** the playtest (14.3), which nothing holds up; the deploy (step 5), whose script and unit
 are ready and tested without the server. **To be settled:** the deploy can be done now, but in this order it comes after the
@@ -1345,9 +1346,12 @@ figure (150 triangles, about 700 now) only if a phone asks for it.
 | The first evening of a player who meets four patrols on one round at a site to sabotage: AI Firms give up after 15 minutes, a person is told nothing | Q174 |
 | A page load is 73 requests; the suite allows 75 (burst 1200, two loads in each of eight tabs). It was 55 a week ago | The slice that needs a third new file raises the burst or joins two |
 | Since CV-2 the roofs of the works are large, brown and bare, where the painting has pipes, vents and steam | CV-3b: roofs dressed again on the new house types |
-| The compound is grey and evenly lit beside the painting: no dark walls, few cold strips | With IN-6, light of each place |
+| The compound is grey and evenly lit beside the painting: no dark walls, few cold strips | LT-1 |
 | Light and reflections, at most 5% on average (D97): no test, last counted before CV-1 | Counted with CV-3 |
-| Frame times of the new figures were never taken on a quiet machine; nothing was ever timed on a card | Asked of the Skred ally; then a probe |
+| Frame times of the new figures were never taken on a quiet machine; nothing was ever timed on a card | A probe by the ally's method: read one pixel back after each frame; 32 frames, the first 7 dropped, the lower quarter; the part off and on seven times, the whole twice, on a quiet machine |
+| Walkers who do not walk through one another: each claims his next cell in the order of ids, else the free cell at his right, else he waits; the player's cell and the one ahead first. Untried by anybody | CE-2 |
+| Sound beds: one long loop for a hum; drips and clicks as events at uneven times, not in the loop | IN-7 |
+| `dbg_told.mjs` hung once (2027-01-01) at "a raid that got what it came for": announced, and no end in 280 s; the seven runs after it passed in 31 to 42 s, old code and new | Looked for by repeating it: a raid that never ends, or a probe that misses the line? |
 | Graffiti (NV-4) never built | Dropped unless he misses it |
 | The assault on a Firm's HQ (D63, "the long goal") stands in no milestone | M9, after WH-3 |
 | No large signs in residential streets: every wall that could carry one has balconies | Asked in passing, not wished for so far |

@@ -3,8 +3,6 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { World, relevantTo } from "../server/world.js";
 import { LedgerStore } from "../server/ledger.js";
@@ -22,7 +20,7 @@ import { downAgent } from "../engine/combat.js";
 import { areaFor, CARRY_AREA_ASSET } from "../engine/areas.js";
 import { KIND_DEFEND, KIND_EXTRACTION, KIND_SABOTAGE, KIND_SURVEILLANCE, STAGE_TRAVEL, STAGE_WORK } from "../engine/contracts.js";
 import { cellToWorld } from "../shared/fixedmath.js";
-import { makeWorld, placeAgent, RULES, SEATS } from "./helpers.js";
+import { makeWorld, placeAgent, RULES, SEATS, tempFolder } from "./helpers.js";
 
 const TWO_MINUTES = 1200, THREE_MINUTES = 1800;
 
@@ -37,7 +35,7 @@ const { x: X, y: Y } = row(makeWorld());
 
 // A quiet city with people on Firms 5 and 9. Nobody works and nobody watches.
 function city({ ai = 0 } = {}) {
-  const ledger = new LedgerStore(join(mkdtempSync(join(tmpdir(), "sm-fx1-")), "ledger.json"), { startingBank: 200 });
+  const ledger = new LedgerStore(join(tempFolder("fx1"), "ledger.json"), { startingBank: 200 });
   const world = new World({ id: "w", seed: 4711, size: 64, rules: RULES, ledger, ...SEATS(ai), now: () => 1_000_000 });
   world.start = () => {};
   Object.assign(world.state, { patrols: [], cameras: [], beams: [], civilians: [], contractPool: [], offers: [] });

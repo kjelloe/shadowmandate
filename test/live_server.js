@@ -2,10 +2,10 @@
 
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { WebSocket } from "ws";
+import { endsWithUs, tempFolder } from "./helpers.js";
 
 // Long, because it is only ever waited out by a test that fails, and a machine may be busy.
 export async function until(what, ready, seconds = 40) {
@@ -47,7 +47,7 @@ const QUIET = "a gate or a test, 2105";
 // A server saves its world before it goes, so its folder has to stay until then.
 const stops = new Map();
 export function tempDir(t) {
-  const dir = mkdtempSync(join(tmpdir(), "sm-socket-"));
+  const dir = tempFolder("socket");
   stops.set(dir, []);
   t.after(async () => {
     await Promise.all(stops.get(dir).map((stop) => stop()));
@@ -61,10 +61,10 @@ export const endsBefore = (dir, stop) => stops.get(dir).push(stop);
 
 export async function hostedServer(t, more = {}, dir = tempDir(t), root = new URL("..", import.meta.url).pathname) {
   const port = await freePort();
-  const server = spawn(process.execPath, ["server/index.js"], {
+  const server = endsWithUs(spawn(process.execPath, ["server/index.js"], {
     cwd: root, stdio: ["ignore", "pipe", "pipe"],
     env: { ...process.env, PORT: String(port), LEDGER_PATH: join(dir, "ledger.json"), TICK_MS: "20", SEAT_SECRET: QUIET, ...more },
-  });
+  }));
   let said = "", printed = "";
   server.stderr.on("data", (d) => { said += d; });
   server.stdout.on("data", (d) => { printed += d; });

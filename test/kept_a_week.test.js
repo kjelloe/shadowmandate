@@ -3,8 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { World } from "../server/world.js";
 import { LedgerStore } from "../server/ledger.js";
@@ -12,13 +11,13 @@ import { hqOf, leadAgent } from "../engine/hq.js";
 import { AGENT_DOWNED, AGENT_HELD, AGENT_INSIDE } from "../engine/state.js";
 import { CMD_ACTIVATE_EVAC, CMD_DROP_IN, CMD_ENTER_AREA, CMD_ENTER_BUILDING } from "../engine/commands.js";
 import { cellToWorld } from "../shared/fixedmath.js";
-import { RULES, SEATS } from "./helpers.js";
+import { RULES, SEATS, tempFolder } from "./helpers.js";
 
 const HUMANS = 13, DAY = 86_400_000, KEPT = RULES.server.firmKeptDays * DAY;
 const PERIOD = RULES.season.population.updateSeconds * 1000;
 
 function host(t) {
-  const dir = mkdtempSync(join(tmpdir(), "sm-week-"));
+  const dir = tempFolder("week");
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   let clock = 1_800_000_000_000;
   const open = () => {

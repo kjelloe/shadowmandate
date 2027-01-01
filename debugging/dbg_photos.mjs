@@ -16,8 +16,7 @@
 // The operative stands where dbg_look_set.mjs puts him, in a city that has the district.
 
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { launchBrowser, rendererName } from "../tools/browser.mjs";
@@ -26,6 +25,7 @@ import { buildView } from "../engine/view.js";
 import { TRAIT_STYLES } from "../client/js/terrain3d.js";
 import { buildAreaGrid, areaEntryDoors } from "../engine/areas.js";
 import { CLASSES, TILE_CLASS, pickSpots, seededRandom } from "./feel_lib.mjs";
+import { endsWithUs, tempFolder } from "../tools/scratch.mjs";
 
 const env = process.env, PORT = Number(env.PROBE_PORT ?? 9321), SIZE = 64, ROOT = new URL("../", import.meta.url).pathname;
 const OUT = env.OUT ?? "reports/feel/photo", W = Number(env.W ?? 960), H = Number(env.H ?? 540);
@@ -53,8 +53,8 @@ function cast(tiles, a, cx, cy) {
 
 const { chromium } = await import("playwright");
 mkdirSync(dirname(join(ROOT, OUT)), { recursive: true });
-const server = spawn(process.execPath, ["server/index.js"], { cwd: ROOT, stdio: "ignore",
-  env: { ...env, PORT: String(PORT), TICK_MS: "1000", LEDGER_PATH: join(mkdtempSync(join(tmpdir(), "sm-photo-")), "ledger.json") } });
+const server = endsWithUs(spawn(process.execPath, ["server/index.js"], { cwd: ROOT, stdio: "ignore",
+  env: { ...env, PORT: String(PORT), TICK_MS: "1000", LEDGER_PATH: join(tempFolder("photo"), "ledger.json") } }));
 let browser = null;
 try {
   for (let i = 0; i < 60; i++) { try { if ((await fetch(`http://127.0.0.1:${PORT}/health`)).ok) break; } catch { /* not up yet */ } await sleep(200); }

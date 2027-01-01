@@ -8,9 +8,9 @@
 // this only says which and puts them in order. ImageMagick makes the sheets.
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readdirSync, renameSync, rmSync, readFileSync } from "node:fs";
 import { isAbsolute, join, relative } from "node:path";
+import { tempFolder } from "../tools/scratch.mjs";
 
 const ROOT = new URL("../", import.meta.url).pathname, TO = process.argv[2];
 if (!TO) { console.error("say where to: node debugging/dbg_reference.mjs reports/reference-<era>"); process.exit(1); }
@@ -27,7 +27,7 @@ const named = (state) => state.replace(/^city-(\d+)$/, (_, n) => `city-${n.padSt
 
 // `pick`: which states go into which folder.
 function screens(env, folders) {
-  const dir = mkdtempSync(join(tmpdir(), "sm-ref-"));
+  const dir = tempFolder("ref");
   probe("dbg_layout.mjs", { ...env, OUT: dir, LABEL: "ref" });
   for (const file of readdirSync(dir).filter((f) => f.endsWith(".png"))) {
     const state = named(file.replace(/^ref-(window-\d+x\d+|phone-\d+x\d+|sideways-\d+x\d+)-/, "").replace(/\.png$/, ""));

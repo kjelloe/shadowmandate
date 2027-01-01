@@ -10,20 +10,19 @@
 
 import { spawn } from "node:child_process";
 import { setTimeout as sleep } from "node:timers/promises";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join as joinPath } from "node:path";
+import { endsWithUs, tempFolder } from "../tools/scratch.mjs";
 
 const HEADED = process.env.HEADED === "1";
 const PORT = Number(process.env.PROBE_PORT ?? 8991);
 
 function startServer() {
-  const proc = spawn(process.execPath, ["server/index.js"], {
+  const proc = endsWithUs(spawn(process.execPath, ["server/index.js"], {
     env: { ...process.env, PORT: String(PORT), SEED: "4711", SIZE: "64",
-      LEDGER_PATH: joinPath(mkdtempSync(joinPath(tmpdir(), "sm-area-")), "ledger.json"),
+      LEDGER_PATH: joinPath(tempFolder("area"), "ledger.json"),
       TICK_MS: "60" },   // fast ticks so the walk to the site takes seconds
     stdio: ["ignore", "pipe", "pipe"],
-  });
+  }));
   const log = [];
   proc.stdout.on("data", (d) => log.push(String(d)));
   proc.stderr.on("data", (d) => log.push(String(d)));

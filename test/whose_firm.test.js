@@ -3,19 +3,18 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { World } from "../server/world.js";
 import { LedgerStore } from "../server/ledger.js";
 import { issueIdentity, claimWithCode } from "../server/identity.js";
 import { CMD_DROP_IN } from "../engine/commands.js";
-import { RULES, SEATS } from "./helpers.js";
+import { RULES, SEATS, tempFolder } from "./helpers.js";
 
 const HUMANS = 13;                        // 16 Firms less 3 AI
 
 function host(t) {
-  const dir = mkdtempSync(join(tmpdir(), "sm-whose-"));
+  const dir = tempFolder("whose");
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   let clock = 1_000_000;
   const open = () => {

@@ -1,3 +1,4 @@
+import { endsWithUs, tempFolder } from "../tools/scratch.mjs";
 // debugging/dbg_district_look.mjs — drop into a named district (zone picker, by
 // label) and photograph its identity. Uses the __smFreeze probe seam —
 // SwiftShader cannot screenshot a live diorama since the decor pass grew.
@@ -16,19 +17,17 @@
 process.chdir(new URL("..", import.meta.url).pathname);
 const { spawn } = await import("node:child_process");
 const { setTimeout: sleep } = await import("node:timers/promises");
-const { mkdtempSync } = await import("node:fs");
-const { tmpdir } = await import("node:os");
 const { join } = await import("node:path");
 const WANT = process.argv[2] ?? "Commercial";
 const AIM = (process.argv[3] ?? "").split(",").map(Number);
 const ZOOMS = Number(process.argv[4] ?? 3);
 const SHOT = `debugging/district-${WANT.toLowerCase()}.png`;
 const PORT = Number(process.env.PROBE_PORT ?? 8996);
-const proc = spawn(process.execPath, ["server/index.js"], {
+const proc = endsWithUs(spawn(process.execPath, ["server/index.js"], {
   env: { ...process.env, PORT: String(PORT), SEED: "4711", SIZE: "64",
-    LEDGER_PATH: join(mkdtempSync(join(tmpdir(), "sm-dc2-")), "ledger.json"), TICK_MS: "120" },
+    LEDGER_PATH: join(tempFolder("dc2"), "ledger.json"), TICK_MS: "120" },
   stdio: "ignore",
-});
+}));
 try {
   for (let i = 0; i < 40; i++) { try { if ((await fetch(`http://127.0.0.1:${PORT}/health`)).ok) break; } catch {} await sleep(250); }
   const { chromium } = await import("playwright");

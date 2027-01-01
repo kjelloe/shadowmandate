@@ -5,18 +5,18 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { execFile, execFileSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, existsSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readdirSync, readFileSync, existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { commitName } from "../server/version.js";
 import { portTaken } from "../tools/port.mjs";
+import { tempFolder } from "./helpers.js";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 const listen = (server) => new Promise((done) => server.listen(0, () => done(server.address().port)));
 const stop = (server) => new Promise((done) => { server.close(done); server.closeAllConnections(); });
 
 test("the commit is what the deploy says, else what git says, else unknown", () => {
-  const dir = mkdtempSync(join(tmpdir(), "sm-version-"));
+  const dir = tempFolder("version");
   const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: dir, encoding: "utf8" }).trim();
   assert.equal(commitName({}, dir), null, "deployed without git and without being told");
   git("init", "-q");
@@ -31,7 +31,7 @@ test("the commit is what the deploy says, else what git says, else unknown", () 
 });
 
 test("a checkout inside somebody else's repository does not take his commit", () => {
-  const outer = mkdtempSync(join(tmpdir(), "sm-outer-")), inner = join(outer, "game");
+  const outer = tempFolder("outer"), inner = join(outer, "game");
   execFileSync("git", ["init", "-q", outer]);
   execFileSync("mkdir", [inner]);
   execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "his"], { cwd: outer });

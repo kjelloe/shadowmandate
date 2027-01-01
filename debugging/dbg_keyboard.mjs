@@ -10,14 +10,15 @@
 // The shipped server, page and socket, played with keys. On the CPU.
 
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { mkdirSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { launchBrowser } from "../tools/browser.mjs";
 import { claimPort } from "../tools/port.mjs";
 import { wireOf } from "../tools/layout.mjs";
 import { askFor, QUIET } from "../tools/stage.mjs";
+import { endsWithUs, tempFolder } from "../tools/scratch.mjs";
 
 const PORT = Number(process.env.PROBE_PORT ?? 8996), LABEL = process.env.LABEL ?? "key", ROOT = process.env.ROOT ?? new URL("../", import.meta.url).pathname, ONLY = process.env.ONLY;
 const OUT = process.env.OUT ?? join(homedir(), ".cache/shadowmandate/keyboard");
@@ -26,11 +27,11 @@ const viewport = { width: Number(process.env.WIDTH ?? 640), height: Number(proce
 const { chromium } = await import("playwright");
 mkdirSync(OUT, { recursive: true });
 await claimPort(PORT, "PROBE_PORT");
-const server = spawn(process.execPath, ["--import", "./tools/stage.mjs", "server/index.js"], {
+const server = endsWithUs(spawn(process.execPath, ["--import", "./tools/stage.mjs", "server/index.js"], {
   cwd: ROOT, stdio: ["ignore", "ignore", "inherit", "ipc"],
   env: { ...process.env, PORT: String(PORT), SEED: "4711", TICK_MS: "250", SEAT_SECRET: QUIET, IDENTITIES_PER_ADDRESS: "0",
-    LEDGER_PATH: join(mkdtempSync(join(tmpdir(), "sm-keyboard-")), "ledger.json") },
-});
+    LEDGER_PATH: join(tempFolder("keyboard"), "ledger.json") },
+}));
 let browser = null;
 try {
   for (let i = 0; i < 60; i++) {

@@ -30,10 +30,10 @@
 // hostname and no user, and every captured error is scrubbed of absolute paths
 // before it is written.
 
-import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync, rmSync } from "node:fs";
+import { readFileSync, writeFileSync, readdirSync, mkdirSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { spawnSync } from "node:child_process";
-import { cpus, tmpdir } from "node:os";
+import { cpus } from "node:os";
 
 const ROOT = new URL("..", import.meta.url).pathname.replace(/\/$/, "");
 const TASKS = join(ROOT, "batch", "tasks");
@@ -199,8 +199,6 @@ function runTask(task, dry) {
     return;
   }
 
-  const tmp = join(tmpdir(), `sm-batch-${task.id}`);
-  ensure(tmp);
   const parts = [];
   let failure = null;
   for (let i = 0; i < shards; i++) {
@@ -215,7 +213,6 @@ function runTask(task, dry) {
     }
     parts.push(r.stdout);
   }
-  rmSync(tmp, { recursive: true, force: true });
 
   if (failure) {
     writeResponse(task.id, { ...base, status: "failed", error: failure });

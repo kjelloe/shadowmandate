@@ -10,8 +10,7 @@
 //   ONLY=times …                                         # the times alone, in a fifth of the time; PROBE_PORT=9402 for a port
 
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
 import { launchBrowser, rendererName } from "../tools/browser.mjs";
 import { ownWord, untilOurs } from "../tools/port.mjs";
@@ -22,6 +21,7 @@ import { CMD_ADVANCE_TICK } from "../engine/commands.js";
 import { buildView } from "../engine/view.js";
 import { TRAIT_STYLES } from "../client/js/terrain3d.js";
 import { CLASSES, TILE_CLASS, pickSpots, seededRandom } from "./feel_lib.mjs";
+import { endsWithUs, tempFolder } from "../tools/scratch.mjs";
 
 const { env } = process, PORT = Number(env.PROBE_PORT ?? 8996), ROOT = new URL("../", import.meta.url).pathname, SIZE = 64, LIMIT = 120;
 const PEOPLE = Number(env.PEOPLE ?? 40), FRAMES = Number(env.FRAMES ?? 60), MINUTES = Number(env.MINUTES ?? 0);
@@ -41,8 +41,8 @@ const casts = {
 };
 
 const { chromium } = await import("playwright"), word = ownWord();
-const server = spawn(process.execPath, ["server/index.js"], { cwd: ROOT, stdio: "ignore",
-  env: { ...env, PORT: String(PORT), COMMIT: word, TICK_MS: "1000", LEDGER_PATH: join(mkdtempSync(join(tmpdir(), "sm-crowd-")), "ledger.json") } });
+const server = endsWithUs(spawn(process.execPath, ["server/index.js"], { cwd: ROOT, stdio: "ignore",
+  env: { ...env, PORT: String(PORT), COMMIT: word, TICK_MS: "1000", LEDGER_PATH: join(tempFolder("crowd"), "ledger.json") } }));
 let browser = null, over = 0;
 try {
   if (!await untilOurs(server, `http://127.0.0.1:${PORT}`, word)) throw new Error(`the server never answered on port ${PORT}`);

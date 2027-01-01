@@ -18,9 +18,8 @@ import { watchErrors } from "./caught.mjs";
 import { pageLoad, saidLoad } from "./page_load.mjs";
 import { claimPort, ownWord, untilOurs } from "./port.mjs";
 import { setTimeout as sleep } from "node:timers/promises";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join as joinPath } from "node:path";
+import { endsWithUs, tempFolder } from "./scratch.mjs";
 
 const HEADED = process.env.HEADED === "1";
 const PORT = Number(process.env.SMOKE_PORT ?? 8977), WORD = ownWord();
@@ -29,7 +28,7 @@ const PORT = Number(process.env.SMOKE_PORT ?? 8977), WORD = ownWord();
 // importing it — that is also what the deploy does, so the gate exercises the
 // real entry point.
 function startServer() {
-  const proc = spawn(process.execPath, ["server/index.js"], {
+  const proc = endsWithUs(spawn(process.execPath, ["server/index.js"], {
     // TICK_MS: headless SwiftShader cannot render a 10Hz diorama and service
     // automation at the same time, so every interaction queues behind a frame
     // and the gate takes minutes. Slowing wall-clock pacing changes no
@@ -37,13 +36,13 @@ function startServer() {
     // still reproduces the defects this gate exists for — a list that rebuilds
     // per view update rebuilds at any rate.
     env: { ...process.env, PORT: String(PORT), SEED: "4711", COMMIT: WORD,
-      LEDGER_PATH: joinPath(mkdtempSync(joinPath(tmpdir(), "sm-smoke-")), "ledger.json"),
+      LEDGER_PATH: joinPath(tempFolder("smoke"), "ledger.json"),
       // D26: the render path must handle 128 as well as the 64 default.
       //   SIZE=128 node tools/client_smoke.mjs
       SIZE: process.env.SIZE ?? "64",
       TICK_MS: process.env.TICK_MS ?? "250" },
     stdio: ["ignore", "pipe", "pipe"],
-  });
+  }));
   const log = [];
   proc.stdout.on("data", (d) => log.push(String(d)));
   proc.stderr.on("data", (d) => log.push(String(d)));

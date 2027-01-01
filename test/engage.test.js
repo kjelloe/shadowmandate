@@ -3,8 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { apply } from "../engine/reducer.js";
 import { hashState } from "../engine/snapshot.js";
@@ -18,7 +17,7 @@ import { ITEM_SIDEARM, ITEM_SUPPRESSOR } from "../engine/combat.js";
 import { CHOICE_ENGAGE, CHOICE_NEGOTIATE, CHOICE_WITHDRAW } from "../engine/standoff.js";
 import { World } from "../server/world.js";
 import { LedgerStore } from "../server/ledger.js";
-import { makeWorld, placeAgent, runTicks, RULES, SEATS } from "./helpers.js";
+import { makeWorld, placeAgent, runTicks, RULES, SEATS, tempFolder } from "./helpers.js";
 
 const FULL = RULES.agents.conditionMax, { damage } = RULES.combat.items.sidearm;
 const { pactBreakReputation: PRICE } = RULES.standoff;
@@ -227,7 +226,7 @@ test("Q107: an AI that fights answers its partner's shot, and not his drawn weap
 });
 
 test("Q107: both sides are told and nobody else, and a person's standing is written down", (t) => {
-  const dir = mkdtempSync(join(tmpdir(), "sm-pact-"));
+  const dir = tempFolder("pact");
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const ledger = new LedgerStore(join(dir, "ledger.json"), { startingBank: 200 });
   const world = new World({ id: "w", seed: 4711, size: 64, rules: RULES, ledger, ...SEATS(0), now: () => 1_000_000 });

@@ -5,10 +5,9 @@
 //   node debugging/dbg_told.mjs          # about 2 minutes; exit 1 = something was not said
 
 import { spawn } from "node:child_process";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { endsWithUs, tempFolder } from "../tools/scratch.mjs";
 
 const SELF = new URL(import.meta.url).pathname, ROOT = new URL("../", import.meta.url).pathname;
 if (process.env.TOLD_STAGE) await stage(); else await tell();
@@ -73,8 +72,8 @@ async function tell() {
   const { claimPort } = await import("../tools/port.mjs"), { withoutPictures } = await import("../tools/layout.mjs");
   const PORT = Number(process.env.PROBE_PORT ?? 8996), url = `http://127.0.0.1:${PORT}/`;
   await claimPort(PORT, "PROBE_PORT");
-  const server = spawn(process.execPath, ["--import", SELF, "server/index.js"], { cwd: ROOT, stdio: ["ignore", "ignore", "inherit", "ipc"],
-    env: { ...process.env, TOLD_STAGE: "1", PORT: String(PORT), TICK_MS: "50", SEED: "4711", LEDGER_PATH: join(mkdtempSync(join(tmpdir(), "sm-told-")), "ledger.json") } });
+  const server = endsWithUs(spawn(process.execPath, ["--import", SELF, "server/index.js"], { cwd: ROOT, stdio: ["ignore", "ignore", "inherit", "ipc"],
+    env: { ...process.env, TOLD_STAGE: "1", PORT: String(PORT), TICK_MS: "50", SEED: "4711", LEDGER_PATH: join(tempFolder("told"), "ledger.json") } }));
   let browser, wrong = 0;
   try {
     for (let i = 0; i < 100; i++) { try { if ((await fetch(`${url}health`)).ok) break; } catch { /* not up yet */ } await sleep(200); }

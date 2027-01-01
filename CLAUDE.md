@@ -4,7 +4,7 @@ Drop-in/drop-out covert-ops game. Sibling of Fireline Command
 (`~/GIT/firepower` — the fork source, never modified from here).
 
 **Status (2026-12-30): M0–M6 and M8 complete, M7 done but for the deploy (7e) and native GPU perf (7f),
-which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1886 green, era
+which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1891 green, era
 `sm-era-20`**, plus four browser gates (`smoke`, `ui`, `mobile`, `gallery`). **What is next, in which order,
 and what a public server still needs: `specs/10`, section 14 (the plan) and 12.3 (the deploy).** What was built when, and why: `dev-log.md`;
 which ruling is which: `specs/01` (D1–D103).
@@ -436,6 +436,7 @@ is undeclared. A missed mirror field silently invalidates every future battery.
 - **A test on a token proves the token.** The first roof test passed with the shade
   taken out of the mesh code. Read the mesh, or the scene (`test/feel_scene.js`
   runs the real one in node on a stand-in WebGL context).
+- **A temporary folder comes from `tempFolder` and a server goes through `endsWithUs` (`tools/scratch.mjs`)**, or `/tmp` fills up (guarded by `scratch.test.js`).
 - **A tool that starts a server gives it a `LEDGER_PATH` of its own.** `reports/ledger.json` is the owner's saved city, REAL
   progression. Guarded. A test that starts one indirectly ends it with `endsBefore`; a tool that cuts the connection uses `wireOf`.
 - **An event lasts one tick, and only what runs LATER in that tick can read it.** The raid
