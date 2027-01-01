@@ -4,10 +4,10 @@ Drop-in/drop-out covert-ops game. Sibling of Fireline Command
 (`~/GIT/firepower` — the fork source, never modified from here).
 
 **Status (2026-12-30): M0–M6 and M8 complete, M7 done but for the deploy (7e) and native GPU perf (7f),
-which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1909 green, era
-`sm-era-20`**, plus four browser gates (`smoke`, `ui`, `mobile`, `gallery`). **What is next, in which order,
+which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1922 green, era
+`sm-era-21`**, plus four browser gates (`smoke`, `ui`, `mobile`, `gallery`). **What is next, in which order,
 and what a public server still needs: `specs/10`, section 14 (the plan) and 12.3 (the deploy).** What was built when, and why: `dev-log.md`;
-which ruling is which: `specs/01` (D1–D104).
+which ruling is which: `specs/01` (D1–D105).
 
 **All battery baselines before era 12 are void.** The last battery ran on era 3; `0006-pacing` was withdrawn
 (D90), and the same instrument ran here for eras 12 to 20, several runs of 300 (HS-1, S14). The 36% that never
@@ -39,6 +39,7 @@ players, not only to baselines.
 | `sm-era-18` | SL-1: D75 (Q75, Q78) | Honest lines: a line between two cells is clear both ways or not at all, and sight and shots cross water (S03, S04). With it, without needing an era: whoever is looted is not sent by whom (D96, Q180, S11) |
 | `sm-era-19` | AI-3: D95 (Q182), D68, D98 (Q191) | AI Firms put a patrol out now and then, with a person's charges and reach; they act at no beat, by dice the server puts into the city (`seatFirms.dice`; `aiOffset` is gone); a board of passes they cannot pay for sends them home; burned at the door of a site to watch they walk away to cool; the alarm at a tent does not say who is there (S05, S07, S11) |
 | `sm-era-20` | RL-2: D100 (Q196, Q197), D98 (Q192) | A Firm has four men at most and the one longest in custody makes room, so whoever lands has a man; five jobs on every board; a building ends the count towards a burn; no line through a corner where two houses touch; a restart has new dice; AI Firms look round a market, read heat by the band and keep no beat at nightfall (S03–S07, S10) |
+| `sm-era-21` | IN-6: D101 (Q212) | The office, the club and the restaurant have floor plans of their own, drawn in `data/areas.json`; which place a site is, the engine says (S16, S17) |
 
 ## Where a rule lives (one home each; ask there, restate it nowhere)
 
@@ -54,6 +55,7 @@ players, not only to baselines.
   Where a job wants him: `goalCellOf` in `contracts.js`; the page never works that out.
 - Hands that take time: `engine/hands.js`; broken off there and nowhere else. **Every way down is `downAgent`** (`combat.js`), and
   `captureAgent` says why.
+- Which place a site is: `engine/places.js`; the page loads the same file, the only one of the engine the server hands out.
 - Whose compound a door leads into: `compoundAt` in `areas.js`. Why a beacon waits: `whyNotHolding` in `hq.js`. What an AI keeps away from: `jobs.js`.
 - **An attack names its target** (`targetAgentId`, `patrolId`, `guardId`). Nothing picks a victim from a list, and a
   named target he cannot see gets `no_target`, whatever the truth is.
@@ -108,7 +110,7 @@ once, and bought the same man out 26 times into the same patrol.
 
 ## Read first
 
-1. `specs/00_document_index.md` — document map, rulings D1–D104
+1. `specs/00_document_index.md` — document map, rulings D1–D105
 2. `plan-version1.md` — the operational plan (milestones M0–M7, gates)
 3. `plan-implementation-order.md` — slice-by-slice execution order, per-milestone
    STATUS markers (battery lane: `batch/README.md`)
@@ -147,6 +149,7 @@ node debugging/dbg_splash.mjs                 # the splash, photographed
 node debugging/dbg_district_look.mjs        # DC-2: commercial neon, via zone picker
 node debugging/dbg_ai_credentials.mjs 1000 36000  # AI-1: live purchase census
 node debugging/dbg_area_ring.mjs            # S17: guard-ring legality (4 zero columns)
+node debugging/dbg_area_gaps.mjs            # S17: three guards at once: is there an unseen way in, to it and out, in every plan?
 node debugging/dbg_ai_areas.mjs 4711 8000   # the counts behind the M5 gate's binary
 node debugging/dbg_poi_look.mjs             # playtest 13: shops + patrol markers
 node debugging/dbg_cityinfo.mjs             # CI-1: every City Info tab, splash + field
@@ -467,7 +470,7 @@ what) · `admit`, `socket`, `session`, `population` (seats, tabs, the band) ·
 `clock`, `one_server`, `hostile` (SV-3) · `copies`, `requests`, `preflight`, `deploy` (OP-1a) · `keyboard` (CF-9, CF-10) · `upgrades`,
 `hands`, `aim_by_name`, `engage`, `debts`, `page_era14` (era 14) · `kept_upgrades` (SV-4) · `hands_who_is_who` (D68 with a man on the ground),
 `rulings_era14` · `nobody_stands_still`, `ai_lets_go`, `refusals_say_no_more` (era 15) · `street_pace` (era 16: pace, rounds, a patrol's back, how it is drawn) · `page_cf11`, `page_cf12`, `page_cf13`, `page_cf15`, `page_nv7`, `crowd` (passers-by as instances), `marks_win` (every mark against every ground), `wet_ground`, `glow_pass`, `neon`, `moments`, `mist` (D97) · `relief`, `roadwork`, `landmarks`, `yards`, `roofs_apart`, `house_types`, `fronts`, `areashape`, `interiors` (houses, streets, compounds), `room_behind_menu`, `page_audit` (faults of the fifth audit), `figures`, `cloth`, `shapes`, `poses` (people; D99), `gates` (the harness of `ui` and `mobile`) · `docs_current` (ruling ranges and eras in the documents)
-· `ai_upgrades` (era 17: AI Firms at the market, what a rival could notice, `carried.ai`; a stunned patrol and a charge), `disruptor_charge`, `sight_count` (S03: in sight and out of it) · `honest_lines` (era 18: lines clear both ways, water, the page's mark against the shot) · `ai_disruptor`, `ai_habits` (era 19) · `four_men`, `five_jobs` (era 20).
+· `ai_upgrades` (era 17: AI Firms at the market, what a rival could notice, `carried.ai`; a stunned patrol and a charge), `disruptor_charge`, `sight_count` (S03: in sight and out of it) · `honest_lines` (era 18: lines clear both ways, water, the page's mark against the shot) · `ai_disruptor`, `ai_habits` (era 19) · `four_men`, `five_jobs` (era 20) · `floor_plans` (era 21: plans drawn in the data, one table of places).
 
 ## Workflow
 

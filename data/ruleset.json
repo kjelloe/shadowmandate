@@ -1,6 +1,6 @@
 {
- "version": "sm-era-20",
- "note": "Era 20 (2026-12-30, slice RL-2; D100 Q196 Q197, D98 Q192): a Firm has four men in the city at most, and the one longest in custody makes room for a fifth. What is owed for them takes no place in the pool, and everybody has five jobs on his board. A building ends the count towards a burn. Between two houses that touch at a corner there is no line. AI Firms: one landing in four begins with a look round a market; heat by the band a person sees; nightfall and guards at no beat. State: agent.heldSince, hq.looks.",
+ "version": "sm-era-21",
+ "note": "Era 21 (2026-12-31, slice IN-6; D101 Q212): the office, the club and the restaurant have floor plans of their own, in areas.json; which place a site is comes from engine/places.js. Before it: Era 20 (2026-12-30, slice RL-2; D100 Q196 Q197, D98 Q192): a Firm has four men in the city at most, and the one longest in custody makes room for a fifth. What is owed for them takes no place in the pool, and everybody has five jobs on his board. A building ends the count towards a burn. Between two houses that touch at a corner there is no line. AI Firms: one landing in four begins with a look round a market; heat by the band a person sees; nightfall and guards at no beat. State: agent.heldSince, hq.looks.",
  "files": [
   "terrain.json",
   "agents.json",

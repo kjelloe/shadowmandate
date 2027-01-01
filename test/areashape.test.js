@@ -10,7 +10,7 @@ import { json } from "./feel_scene.js";
 
 const tokens = json("client/assets/metadata/style_tokens.json"), { width, height } = RULES.areas, SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 setAreaTokens(tokens.areaPalette);
-const PLANS = [0, 1, 2, 3].flatMap((template) => [3, 7, 11].map((siteId) => {
+const PLANS = [0, 1, 2, 3, 4, 5, 6].flatMap((template) => [3, 7, 11].map((siteId) => {
   const tiles = Array.from(buildAreaGrid(4711, siteId, RULES.areas, template).tiles), at = (x, y) => (x < 0 || y < 0 || x >= width || y >= height ? WALL : tiles[y * width + x]), area = { tiles, width, height, template, siteId };
   return { area, at, shape: houseShape(area) };
 }));

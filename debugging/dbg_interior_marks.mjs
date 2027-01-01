@@ -15,9 +15,9 @@ try {
     const template = PLAN_OF[kit], site = siteOf(kit), g = buildAreaGrid(4711, 3, cfg, template), tiles = Array.from(g.tiles), at = (x, y) => tiles[y * W + x], areaId = id++;
     const plan = interiorPlan({ tiles, width: W, height: H, siteId: site.id, objective: g.objective }, KITS[kit]), lies = (x, y) => plan.opens.some((o) => x >= o.x0 && x < o.x1 && y >= o.y0 && y < o.y1);
     const hall = [...Array(W * H).keys()].map((i) => [i % W, Math.floor(i / W)]).filter(([x, y]) => plan.zones[y * W + x] === "hall" && at(x, y) !== COVER && !lies(x, y) && x > 1 && x < W - 3 && y > 1 && y < H - 3);
-    const every = KITS[kit].ceiling.every, under = ([x, y]) => x % every === 1 && y % every === 1, wall = plan.niches.find((n) => n.zone === "hall" && n.side === 0 && n.y === 0), [open, next] = plan.opens;
+    const every = KITS[kit].ceiling.every, under = ([x, y]) => x % every === 1 && y % every === 1, wall = plan.niches.find((n) => n.zone === "hall" && n.side === 0), [open, next] = plan.opens;
     const spots = { floor: hall.find((p) => !under(p) && p[0] % every === 3 % every) ?? hall[5], "under a lamp": hall.find(under) ?? hall[0], "on cover": plan.blocks.map((b) => [Math.floor(b.x), Math.floor(b.z)]).find(([x, y]) => at(x, y) === COVER), "objective's room": [g.objective.x + 1, g.objective.y],
-      "what lies on the floor": [open.x0 + 1, open.y0 + 1], "its other half": [open.x1 - 1, open.y1 - 1], ...(next && { "the next": [next.x0 + 1, next.y0 + 1] }), "before a thing in the wall": [wall.x + 1, 1] };
+      "what lies on the floor": [open.x0 + 1, open.y0 + 1], "its other half": [open.x1 - 1, open.y1 - 1], ...(next && { "the next": [next.x0 + 1, next.y0 + 1] }), "before a thing in the wall": [wall.x + 1, wall.y + 1] };
     const base = (at, more = {}, cast = {}) => { const v = areaShot(state, { kit, id: areaId, at, stance: 1, cast, ...more }); return v; };
     const near = ([x, y]) => SIDES.map(([a, b]) => [x + a, y + b]).find(([a, b]) => at(a, b) !== WALL) ?? [x, y];
     for (const [spot, p] of Object.entries(spots)) {

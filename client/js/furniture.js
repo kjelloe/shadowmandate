@@ -61,6 +61,30 @@ export const ISLANDS = {
     p.box(0, 0, 0, long, 0.1, 0.12, "wood"); p.box(0, 0.1, 0, long + 0.02, 0.008, 0.14, "top"); each(across(Math.round(long / 0.08), -long / 2, long / 2), (u, i) => { p.box(u, 0.012, 0.062, 0.07, 0.08, 0.004, "wood", 1.35); if ((v * 10 + i) % 3 > 1) p.cyl(u, 0.108, 0, 0.02, 0.03, "paper"); else p.box(u, 0.108, 0.01, 0.05, 0.012, 0.07, "steel", 1.5); });
     p.box(0, 0.108, -0.05, long, 0.09, 0.008, "wood", 0.8); planter(p, 0, -0.11, long, 0.05, v);
   },
+  // Its kitchen: a range of steel with its plates and pans, a table to work at, and what is in the store.
+  range: (p, { size, v }) => {
+    const long = size === "one" ? 0.27 : 0.57;
+    for (const z of size === "four" ? [-0.15, 0.15] : [0]) {
+      p.box(0, 0.014, z, long, 0.082, 0.22, "steel", 1.2); p.box(0, 0, z, long - 0.04, 0.014, 0.18, "dark"); p.box(0, 0.096, z, long + 0.012, 0.007, 0.24, "steel", 1.9);
+      for (const s of [-1, 1]) { p.box(0, 0.085, z + s * 0.122, long, 0.006, 0.008, "steel", 2.1); each(across(size === "one" ? 1 : 3, -long / 2, long / 2), (u) => { p.box(u, 0.026, z + s * 0.1115, 0.14, 0.05, 0.003, "dark"); p.box(u, 0.069, z + s * 0.114, 0.11, 0.005, 0.005, "steel", 2.0); }); }
+      each(across(size === "one" ? 2 : 4, -long / 2, long / 2), (u, i) => { for (const s of [-1, 1]) { const h = twig(v + 0.3, i * 2 + s + 1); p.box(u, 0.103, z + s * 0.055, 0.1, 0.003, 0.085, "dark"); if (h > 0.45) { p.cyl(u, 0.106, z + s * 0.055, 0.034, 0.03 + 0.03 * h, h > 0.75 ? "copper" : "steel", h > 0.75 ? 1 : 1.7); p.cyl(u, 0.136 + 0.03 * h, z + s * 0.055, 0.03, 0.003, "dark"); p.box(u + 0.05, 0.128 + 0.02 * h, z + s * 0.055, 0.05, 0.007, 0.009, "steel", 1.4); } } });
+      p.box(0, 0.103, z, long - 0.02, 0.05, 0.008, "steel", 1.3);
+    }
+    p.pool(0, 0.12, "cool", 0.45, 1.3);
+  },
+  prep: (p, { size, v }) => {
+    const long = size === "one" ? 0.27 : 0.57;
+    for (const z of size === "four" ? [-0.15, 0.15] : [0]) {
+      for (const a of [-1, 1]) for (const b of [-1, 1]) p.box(a * (long / 2 - 0.015), 0, z + b * 0.09, 0.012, 0.082, 0.012, "steel", 1.4); p.box(0, 0.022, z, long - 0.02, 0.007, 0.19, "steel"); p.box(0, 0.082, z, long, 0.009, 0.22, "steel", 1.95);
+      each(across(size === "one" ? 1 : 3, -long / 2, long / 2), (u, i) => { const h = twig(v, i); if (h < 0.4) { p.box(u, 0.091, z, 0.12, 0.008, 0.08, "wood", 1.9); p.box(u + 0.01, 0.099, z + 0.01, 0.06, 0.003, 0.012, "steel", 2.2); } else if (h < 0.75) for (let k = 0; k < 3; k++) p.cyl(u, 0.091 + k * 0.008, z - 0.03, 0.04, 0.006, "paper", 1.1 - 0.12 * (k % 2)); else { p.cyl(u, 0.091, z, 0.045, 0.03, "steel", 1.6); p.cyl(u, 0.119, z, 0.037, 0.003, "leaf", 1.2); } p.box(u, 0.029, z, 0.1, 0.035, 0.12, i % 2 ? "carton" : "tile", 0.9); });
+    }
+  },
+  provisions: (p, { size, v }) => each(size === "one" ? [[0, 0]] : size === "four" ? [[-0.15, -0.15], [0.15, -0.15], [-0.15, 0.15], [0.15, 0.15]] : [[-0.15, 0], [0.15, 0]], ([u, w], i) => {
+    const h = twig(v, i); p.box(u, 0, w, 0.26, 0.014, 0.23, "wood", 1.2);
+    if (h < 0.35) each([[-0.06, -0.05], [0.06, -0.05], [0, 0.05]], ([a, b], k) => { p.cyl(u + a, 0.014, w + b, 0.052, 0.085 + 0.02 * k, "linen", 0.95 - 0.1 * k); p.cyl(u + a, 0.099 + 0.02 * k, w + b, 0.024, 0.02, "linen", 1.15); });
+    else if (h < 0.7) for (let k = 0; k < 2 + (h > 0.5 ? 1 : 0); k++) { const y = 0.014 + k * 0.066; p.box(u, y, w, 0.24, 0.058, 0.2, "crate", 1.1 - 0.1 * k); p.box(u, y + 0.058, w, 0.22, 0.004, 0.18, FRUIT[(i + k) % FRUIT.length], 1.05); }
+    else { for (const [a, k] of [[-0.062, 0], [0.062, 1]]) { p.box(u + a, 0.014, w, 0.115, 0.13 + 0.05 * k, 0.2, "carton", 1 - 0.15 * k); p.box(u + a, 0.144 + 0.05 * k, w, 0.115, 0.003, 0.03, "paper"); } }
+  }),
   // Club
   round: (p, { size, v }) => each(size === "one" ? [0] : [-0.15, 0.15], (u, i) => {
     p.arc(u, 0, 0, 0.085, 0.13, 0.045, "cloth"); p.arc(u, 0, 0, 0.122, 0.14, 0.12, "cloth", 0.75); p.arc(u, 0.12, 0, 0.118, 0.143, 0.006, "trim");
@@ -400,6 +424,7 @@ export const LOW = {
   confetti: (p, { v }) => { for (let i = 0; i < 26; i++) { const a = (v * 7 + i * 0.618) % 1, b = (v * 13 + i * 0.755) % 1; p.flat((a - 0.5) * 0.56, (b - 0.5) * 0.56, 0.014 + 0.012 * a, 0.012 + 0.01 * b, ["lampA", "lampB", "pale", "trim"][i % 4], 0.8, 0.004); } },
   cables: (p, { v }) => { cable(p, 0.05); cable(p, 0.16); p.box(-0.2, 0, 0.1, 0.12, 0.05, 0.16, "dark", 1.5); for (const s of [-1, 1]) p.box(-0.2, 0.05, 0.1 + s * 0.07, 0.12, 0.004, 0.008, "steel", 1.6); p.box(0.2, 0, -0.06 + v * 0.02, 0.1, 0.03, 0.06, "steel"); },
   rug: (p, { v }) => { p.flat(0, 0, 0.54, 0.38, "rug", 1.1); for (const s of [-1, 1]) { p.flat(0, s * 0.165, 0.5, 0.016, "rugEdge", 1, 0.004); p.flat(s * 0.245, 0, 0.016, 0.34, "rugEdge", 1, 0.004); } p.flat(0, 0, 0.2, 0.12, "rugEdge", 0.8, 0.004); p.flat(0, 0, 0.13, 0.06, "rug", 1.3, 0.006); if (v < 0.35) p.box(0.05, 0.004, 0.02, 0.09, 0.045, 0.07, "carton"); },
+  duckmat: (p, { v }) => { p.flat(0, 0, 0.5, 0.36, "dark", 1.5); for (let i = 0; i < 9; i++) p.flat(-0.22 + i * 0.055, 0, 0.02, 0.33, "tileFloor", 0.8 + 0.1 * twig(v, i), 0.0035); },
   bucket: (p) => { p.flat(-0.02, 0.02, 0.36, 0.26, "wetPatch", 1, 0.0035); p.cyl(0.12, 0, -0.1, 0.032, 0.05, "steel", 1.5); p.box(0.12, 0.05, -0.1, 0.045, 0.003, 0.045, "water", 0.8); p.box(-0.1, 0, 0.1, 0.07, 0.05, 0.012, "sign_wet"); p.box(-0.1, 0, 0.125, 0.07, 0.05, 0.012, "sign_wet", 0.8); p.box(0.0, 0.006, -0.02, 0.3, 0.008, 0.012, "wood", 1.6); },
   herbs: (p, { v }) => { for (const [u, w] of [[-0.12, 0], [0.12, 0]]) { p.box(u, 0, w, 0.17, 0.034, 0.17, "pot"); p.box(u, 0.034, w, 0.15, 0.003, 0.15, "dark"); for (let i = 0; i < 6; i++) p.box(u - 0.05 + (i % 3) * 0.05, 0.034, w - 0.03 + Math.floor(i / 3) * 0.06, 0.03, 0.018, 0.03, "leaf", 0.8 + 0.5 * ((v * 9 + i * 0.4) % 1), i); } },
   poufs: (p, { v }) => { p.flat(0, 0, 0.52, 0.52, "rug", 1.15); p.flat(0, 0, 0.4, 0.4, "rug", 0.9, 0.004); each([[-0.13, -0.11], [0.13, -0.08], [-0.02, 0.14]], ([u, w], i) => { p.cyl(u, 0.004, w, 0.055, 0.042, i === Math.floor(v * 3) ? "accent" : "cloth", 1.1); p.cyl(u, 0.046, w, 0.05, 0.004, i === Math.floor(v * 3) ? "accent" : "cloth", 1.35); }); p.box(0.01, 0.004, 0.0, 0.08, 0.028, 0.08, "top"); },
@@ -621,6 +646,27 @@ export const NICHES = {
     p.panel(0, 0.5, -deep + 0.012, L, 1, "backdrop"); p.box(0, 0, -deep / 2 + 0.06, L, 0.05, deep, "stage"); p.lit(0, 0.028, 0.062, "w", L - 0.02, 0.012, "accentA");
     each(across(n, -L / 2, L / 2), (u, i) => { for (let r = 0; r < 3; r++) { const h = r === 1 ? 0.24 : 0.2, y = [0.05, 0.255, 0.5][r]; p.box(u, y, -0.38, L / n - 0.02, h, 0.3, "dark", 1.4); p.disc(u, y + h * 0.46, -0.227, r === 1 ? 0.092 : 0.075, "steel", 0.9); p.disc(u, y + h * 0.46, -0.224, r === 1 ? 0.052 : 0.04, "dark"); p.box(u, y + h - 0.012, -0.226, L / n - 0.05, 0.006, 0.006, "trim"); } });
     p.lit(0, 0.74, -deep + 0.02, "w", L * 0.9, 0.02, "accentA"); for (const u of across(long, -L / 2, L / 2)) p.halo(u, 0.74, -deep + 0.05, "accentA", 0.12, 0.3, 0.4); for (const u of across(long, -L / 2, L / 2)) p.pool(u, 0.1, "accentA", 0.7, 1.8);
+  },
+  // Restaurant, the kitchen: ovens under their hoods, sinks under a rack of plates; and the door of the cold room in the store.
+  ovens: (p, { long, deep, v }) => {
+    const L = long - 0.14, D = Math.min(deep, 0.5), n = long * 2, W = L / n;
+    p.panel(0, 0.42, -D + 0.012, L, 0.84, "tile"); for (const y of [0.12, 0.24, 0.36, 0.48, 0.6, 0.72]) p.panel(0, y, -D + 0.0135, L, 0.005, "tileJoint");
+    p.box(0, 0.5, -D + 0.13, L, 0.03, 0.26, "steel", 2.0); p.box(0, 0.53, -D + 0.1, L * 0.94, 0.09, 0.18, "steel", 1.5); each(across(long, -L / 2, L / 2), (u) => p.box(u, 0.62, -D + 0.07, 0.16, 0.44, 0.11, "steel", 1.2)); p.lit(0, 0.495, -D + 0.262, "w", L * 0.9, 0.008, "cool", 0.9);
+    each(across(n, -L / 2, L / 2), (u, i) => { const tall = (i + Math.floor(v * 3)) % 3 === 0, high = tall ? 0.38 : 0.1; p.box(u, 0.012, -D + 0.14, W - 0.02, high, 0.22, "steel", tall ? 1.35 : 1.15); for (const y of tall ? [0.06, 0.18, 0.3] : [0.05]) { p.box(u, y - 0.032, -D + 0.2515, W - 0.08, 0.075, 0.004, "dark"); p.box(u, y + 0.05, -D + 0.258, W - 0.08, 0.007, 0.012, "steel", 2.1); } if (!tall) for (const a of [-0.09, 0.09]) { p.cyl(u + a, 0.112, -D + 0.14, 0.055, 0.005, "dark"); if (twig(v, i + a) > 0.4) p.cyl(u + a, 0.117, -D + 0.14, 0.048, 0.075, twig(v, i) > 0.6 ? "copper" : "steel", 1.6); } });
+    for (const u of across(long, -L / 2, L / 2)) p.pool(u, 0.1, "cool", 0.65, 1.8);
+  },
+  sinks: (p, { long, deep, v }) => {
+    const L = long - 0.14, D = Math.min(deep, 0.4);
+    p.panel(0, 0.42, -D + 0.012, L, 0.84, "tile"); for (const y of [0.12, 0.24, 0.36, 0.48, 0.6, 0.72]) p.panel(0, y, -D + 0.0135, L, 0.005, "tileJoint");
+    p.box(0, 0, -D + 0.13, L, 0.086, 0.2, "steel", 1.1); p.box(0, 0.086, -D + 0.13, L + 0.01, 0.007, 0.22, "steel", 1.9); each(across(long * 2, -L / 2, L / 2), (u, i) => { p.box(u, 0.0935, -D + 0.14, 0.24, 0.002, 0.13, "dark"); p.box(u, 0.095, -D + 0.14, 0.2, 0.002, 0.1, "water", 0.8); p.cyl(u, 0.093, -D + 0.05, 0.009, 0.1, "steel", 2.0); p.box(u, 0.185, -D + 0.08, 0.012, 0.009, 0.07, "steel", 2.0);
+      p.box(u, 0.33, -D + 0.07, 0.36, 0.007, 0.1, "steel", 1.8); each(across(8, u - 0.16, u + 0.16), (a, k) => { if (twig(v, i * 8 + k) > 0.25) p.box(a, 0.337, -D + 0.07, 0.008, 0.07, 0.075, "paper", 1.15); }); });
+    p.lit(0, 0.6, -D + 0.02, "w", L * 0.8, 0.016, "cool", 0.9); for (const u of across(long, -L / 2, L / 2)) p.pool(u, 0.1, "cool", 0.6, 1.6);
+  },
+  coldroom: (p, { long, deep }) => {
+    const L = long - 0.14, D = Math.min(deep, 0.3);
+    p.box(0, 0, -D + 0.06, L, 0.86, 0.08, "white", 0.85); each(across(long * 4 + 1, -L / 2, L / 2), (u) => p.box(u, 0, -D + 0.102, 0.008, 0.86, 0.004, "steel", 0.9));
+    p.box(0, 0.01, -D + 0.12, 0.62, 0.6, 0.05, "white", 1.15); for (const s of [-1, 1]) p.box(s * 0.33, 0, -D + 0.12, 0.03, 0.64, 0.06, "steel", 1.6); p.box(0, 0.61, -D + 0.12, 0.69, 0.03, 0.06, "steel", 1.6); p.box(0.2, 0.3, -D + 0.155, 0.16, 0.025, 0.025, "steel", 2.1); for (const y of [0.14, 0.5]) p.box(-0.27, y, -D + 0.15, 0.1, 0.03, 0.012, "steel", 1.9);
+    p.box(0.52, 0.42, -D + 0.11, 0.14, 0.11, 0.02, "dark"); p.lit(0.52, 0.48, -D + 0.1215, "w", 0.1, 0.05, "cool", 0.7); p.lit(0, 0.72, -D + 0.104, "w", 0.6, 0.02, "cool", 0.9); p.pool(0, 0.12, "cool", 0.9, 2.0);
   },
   // Restaurant: bottles lying in their racks, a ladder.
   winewall: (p, { long, deep, v }) => {

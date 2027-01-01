@@ -24,6 +24,7 @@ import { jobOf } from "./jobs.js";
 import { CARRY_AREA_ASSET, handsFull, putDown } from "./goods.js";
 import { sightPctAt } from "./season.js";
 import { hasCredential } from "./access.js";
+import { placesOf } from "./places.js";
 import {
   AGENT_ACTIVE, AGENT_DOWNED, DET_UNSEEN, DET_NOTICED, DET_BURNED,
 } from "./state.js";
@@ -67,6 +68,15 @@ function roll(rng, lo, hi) {
 // open yard around a plant block, transit is parallel loading bays.
 export const AREA_WAREHOUSE = 0, AREA_OFFICE = 1, AREA_INDUSTRIAL = 2, AREA_TRANSIT = 3;
 
+// Three places have a plan of their own (IN-6, specs/13), drawn as pictures in data/areas.json: `rows`, and `rounds`, the way its guards walk.
+//   # wall   . floor   , floor of rooms and corridors   + door   o cover   * the objective
+//   1-9 one of the cells with that number is a door, the others are wall   a-n all cells with that letter are cover, or none
+// The dice of the site choose those, and whether the house is laid the other way round.
+export const AREA_OPEN_OFFICE = 4, AREA_CLUB = 5, AREA_RESTAURANT = 6;
+export const TEMPLATE_COUNT = 7;
+const DRAWN = { [AREA_OPEN_OFFICE]: "office", [AREA_CLUB]: "club", [AREA_RESTAURANT]: "restaurant" };
+const TEMPLATE_BY_PLACE = { office: AREA_OPEN_OFFICE, club: AREA_CLUB, restaurant: AREA_RESTAURANT };
+
 // Site types (engine/citygen.js order): 0 cache, 1 vault, 2 lab, 3 relay,
 // 4 transit, 5 warehouse. A cache is a depot and a lab is a building full of
 // rooms, so both fold onto the plan that fits them.
@@ -84,7 +94,8 @@ const TEMPLATE_BY_SITE_TYPE = [
 // throwing — a missing template must not be able to make a contract unplayable.
 export function areaTemplateFor(state, siteId) {
   const site = state.sites?.find((s) => s.id === siteId);
-  return TEMPLATE_BY_SITE_TYPE[site?.type | 0] ?? AREA_WAREHOUSE;
+  const place = site && placesOf(state.sites, state.districts?.map((d) => d.trait)).get(siteId);
+  return TEMPLATE_BY_PLACE[place] ?? TEMPLATE_BY_SITE_TYPE[site?.type | 0] ?? AREA_WAREHOUSE;
 }
 
 // ── The compound (derived) ─────────────────────────────────────────────────
@@ -100,7 +111,7 @@ export function buildAreaGrid(worldSeed, siteId, cfg, template) {
   // client would draw an office while the reducer paths through a warehouse,
   // and both would look entirely correct on their own. A default parameter here
   // would make that failure silent and plausible, so there is none.
-  if (!(template >= 0 && template <= AREA_TRANSIT)) {
+  if (!(template >= 0 && template < TEMPLATE_COUNT)) {
     throw new Error(`buildAreaGrid: no template (got ${template}) — use areaGridFor(state, ...)`);
   }
   const w = cfg.width | 0, h = cfg.height | 0;
@@ -140,8 +151,10 @@ export function buildAreaGrid(worldSeed, siteId, cfg, template) {
     return { x: Math.trunc((x0 + x1) / 2), y: Math.trunc((y0 + y1) / 2) };
   };
 
-  let objective;
-  if (template === AREA_OFFICE) {
+  let objective, rounds = null;
+  if (DRAWN[template]) {
+    ({ objective, rounds } = layDrawn(cfg.plans[DRAWN[template]], rng, w, set));
+  } else if (template === AREA_OFFICE) {
     // OFFICE / LAB: a corridor spine across the building with cellular rooms
     // opening off it. Sight lines are short and the danger is turning a corner
     // into someone, which is what a building full of rooms should feel like.
@@ -249,7 +262,26 @@ export function buildAreaGrid(worldSeed, siteId, cfg, template) {
       queue.push(j);
     }
   }
-  return { tiles: t, objective, open };
+  return { tiles: t, objective, open, rounds };
+}
+
+// A plan from its picture. The outer walls and the way in from the street are laid already.
+function layDrawn({ rows, rounds }, rng, w, set) {
+  const flip = roll(rng, 0, 1) === 1, sideOf = (x) => (flip ? w - 1 - x : x);
+  const cells = rows.flatMap((row, i) => [...row].map((mark, x) => ({ mark, x: sideOf(x), y: i + 1 }))).filter((c) => c.x > 0 && c.x < w - 1);
+  const chosen = new Map();
+  for (const mark of [...new Set(cells.map((c) => c.mark))].sort()) {
+    const same = cells.filter((c) => c.mark === mark);
+    if (mark >= "1" && mark <= "9") chosen.set(mark, same[roll(rng, 0, same.length - 1)]);
+    else if (mark >= "a" && mark <= "n") chosen.set(mark, roll(rng, 0, 1) === 1);
+  }
+  const TILE = { "#": AT_WALL, ".": AT_COURT, ",": AT_CORRIDOR, "*": AT_CORRIDOR, "+": AT_DOOR, o: AT_COVER };
+  for (const c of cells) {
+    const pick = chosen.get(c.mark);
+    set(c.x, c.y, TILE[c.mark] ?? (typeof pick === "boolean" ? (pick ? AT_COVER : AT_COURT) : pick === c ? AT_DOOR : AT_WALL));
+  }
+  const goal = cells.find((c) => c.mark === "*");
+  return { objective: { x: goal.x, y: goal.y }, rounds: rounds.map(([x, y]) => ({ x: sideOf(x), y })) };
 }
 
 export function areaTiles(worldSeed, siteId, cfg, template) {
@@ -337,10 +369,10 @@ export function guardRoute(worldSeed, siteId, cfg, guardIdx, grid = null) {
   // defect, indoors, which is exactly how the first ring (rows 7 and h-3)
   // burned every entrant within thirty ticks of the door. Gaps are temporal
   // now: a crossing is safe when no guard is horizontally near your column.
-  const pts = [
+  const pts = (grid?.rounds ?? [
     { x: inset, y: 8 }, { x: w - 1 - inset, y: 8 },
     { x: w - 1 - inset, y: h - 6 }, { x: inset, y: h - 6 },
-  ].map(snap);
+  ]).map(snap);
   // Rotate the loop so guards start on different legs.
   const off = guardIdx % pts.length;
   return pts.slice(off).concat(pts.slice(0, off));
@@ -362,8 +394,11 @@ export function areaFor(state, siteId, cfg) {
         cool: 0, alertTicks: 0, downedUntil: 0, targetX: -1, targetY: -1 };
     }),
     terminals: [(() => {
-      const rng = rngFor(state.worldSeed, siteId, 0x7e12);
-      return { id: 0, x: 3 + roll(rng, 0, (cfg.width | 0) - 7), y: (cfg.height | 0) - 4 };
+      const rng = rngFor(state.worldSeed, siteId, 0x7e12), w = cfg.width | 0, y = (cfg.height | 0) - 4;
+      if (!grid.rounds) return { id: 0, x: 3 + roll(rng, 0, w - 7), y };
+      // In a drawn plan it stands on free floor, never in a wall, a door or the furniture.
+      const free = Array.from({ length: w - 6 }, (_, i) => 3 + i).filter((x) => [AT_COURT, AT_CORRIDOR].includes(grid.tiles[y * w + x]));
+      return { id: 0, x: free[roll(rng, 0, free.length - 1)], y };
     })()],
   };
   state.areas.push(area);

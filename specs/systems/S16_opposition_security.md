@@ -936,3 +936,9 @@ because the quantity it reduced was not on the causal path. **A census ranks
 events by magnitude, not by causation** — and the largest ratio in a census is
 the most tempting thing in the world to call a cause. The A/B was the only thing
 that caught it, and it cost one probe run.
+
+## A gap for every round (IN-6, 2026-12-31, era `sm-era-21`)
+
+`dbg_area_ring.mjs` asks whether a waypoint is legal. That says nothing of three guards who walk at once: together they can shut a house that each of them leaves open. `debugging/dbg_area_gaps.mjs` walks the guards as the engine does and asks, for
+all seven plans: from twelve moments, is there a way in, to the objective and out again that nobody sees; is there a place to watch the objective from that no round sees; how often is somebody burned who runs straight in without looking; how long
+does a guard stand still. It ends with 1 when a plan is shut. Straight in and blind is the lazy way and may cost: 63 to 80% are burned in six of the plans. **The shared office is the odd one, 12%**: its rounds go round the outside, and nobody guards its inside.

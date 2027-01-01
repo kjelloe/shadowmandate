@@ -23,8 +23,8 @@ const tokens = json("client/assets/metadata/style_tokens.json"), { look, marks, 
 setAreaTokens(P);
 const areaOf = (template, siteId) => { const g = buildAreaGrid(4711, siteId, RULES.areas, template); return { id: 0, siteId, template, width: W, height: H, tiles: Array.from(g.tiles), objective: g.objective }; };
 const atOf = ({ tiles }) => (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? WALL : tiles[y * W + x]);
-// Every place on every plan, on two sites each.
-const HOUSES = KIT_NAMES.flatMap((kit) => [0, 1, 2, 3].flatMap((template) => [3, 8].map((siteId) => {
+// The places that share the four plans on each of them, on two sites; those with a plan of their own on that, on four (IN-6).
+const HOUSES = KIT_NAMES.flatMap((kit) => (PLAN_OF[kit] > 3 ? [PLAN_OF[kit]] : [0, 1, 2, 3]).flatMap((template) => (template > 3 ? [3, 8, 1, 2] : [3, 8]).map((siteId) => {
   const area = areaOf(template, siteId), opened = [], group = buildArea(area, 0, 0, { look, kit, measure: true, patch: (m) => opened.push(m) }), [floor, walls, things] = group.children;
   return { name: `${kit} on plan ${template}, site ${siteId}`, kit, template, area, at: atOf(area), group, floor, walls, things, opened, ...group.userData };
 })));

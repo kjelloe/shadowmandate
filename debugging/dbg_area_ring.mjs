@@ -11,15 +11,16 @@
 // 8a camera-on-the-site defect indoors: surveillance needs an unseen hold
 // there, so the contract became impossible at every office site in the world.
 //
-// Four columns, and all four must read zero.
-import { buildAreaGrid, guardRoute, AT_WALL, AREA_WAREHOUSE, AREA_OFFICE, AREA_INDUSTRIAL, AREA_TRANSIT } from "../engine/areas.js";
+// Four columns, and all four must read zero. A number adds that many seeds.
+import { buildAreaGrid, guardRoute, AT_WALL, TEMPLATE_COUNT } from "../engine/areas.js";
 import { findPath } from "../engine/pathfind.js";
 import { RULES } from "../test/helpers.js";
 const CFG = RULES.areas, W = CFG.width | 0, H = CFG.height | 0;
-const names = ["warehouse", "office", "industrial", "transit"];
-for (const t of [AREA_WAREHOUSE, AREA_OFFICE, AREA_INDUSTRIAL, AREA_TRANSIT]) {
+const names = ["warehouse", "office", "industrial", "transit", "open office", "club", "restaurant"];
+const SEEDS = [1000, 1411, 4711, 90210, 2026, ...Array.from({ length: Number(process.argv[2] ?? 0) }, (_, i) => 3000 + 17 * i)];
+for (let t = 0; t < TEMPLATE_COUNT; t++) {
   let inWall = 0, unreachable = 0, total = 0, coversObj = 0, minD = 99;
-  for (const seed of [1000, 1411, 4711, 90210, 2026]) {
+  for (const seed of SEEDS) {
     for (let site = 0; site < 14; site++) {
       const grid = buildAreaGrid(seed, site, CFG, t);
       const { tiles, objective } = grid;

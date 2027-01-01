@@ -15,7 +15,7 @@ import {
 import {
   areaTiles, areaObjective, areaDoors, areaEntryDoors, guardRoute,
   areaGridFor, areaTemplateFor, buildAreaGrid,
-  AREA_WAREHOUSE, AREA_OFFICE, AREA_INDUSTRIAL, AREA_TRANSIT,
+  AREA_WAREHOUSE, TEMPLATE_COUNT,
   AT_WALL, AT_DOOR, AT_COVER, CARRY_AREA_ASSET,
 } from "../engine/areas.js";
 import { findPath } from "../engine/pathfind.js";
@@ -42,7 +42,7 @@ function insideWorld({ seed = 4711, siteIdx = 0 } = {}) {
   return { s, agent, site };
 }
 
-const TEMPLATES = [AREA_WAREHOUSE, AREA_OFFICE, AREA_INDUSTRIAL, AREA_TRANSIT];
+const TEMPLATES = Array.from({ length: TEMPLATE_COUNT }, (_, t) => t);
 
 test("every template is playable: doors exist, objective reachable, all in bounds", () => {
   // The area RNG NaN defect produced a template with NO doors and no
@@ -74,7 +74,7 @@ test("every template is playable: doors exist, objective reachable, all in bound
   }
 });
 
-test("PLAYTEST 13: the four plans are actually DIFFERENT buildings", () => {
+test("PLAYTEST 13: the plans are actually DIFFERENT buildings", () => {
   // A template set that quietly collapses to one plan passes every playability
   // check above and delivers nothing — "a feature can silently do nothing" is
   // this project's signature failure, and four names over one floor plan is

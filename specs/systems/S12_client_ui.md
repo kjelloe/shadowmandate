@@ -741,7 +741,7 @@ as he walks; the rows stay. Not on the splash: he is nowhere yet.
 ## A site is called by its place (IN-4, 2026-12-31; D101/Q211)
 
 "Nightclub in Commercial, 45 s walk south" and not "Commercial, 45 s walk south". The seventeen names are `site.*`, the districts after them `in.*`, because Norwegian has another word there
-("i handelsstrøket"). **Which place it is, only `kitsOf` (`interior.js`) says**: what is written, what stands on the street and what stands inside are the same, always, also when a place is
+("i handelsstrøket"). **Which place it is, only `placesOf` (`engine/places.js`; `kitsOf` in the page) says**: what is written, what stands on the street and what stands inside are the same, always, also when a place is
 built that borrowed another one's furniture until then. The page has every site and every trait from the welcome, so the name tells nobody anything new.
 
 | Where | What |

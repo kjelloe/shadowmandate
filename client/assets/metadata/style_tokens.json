@@ -809,7 +809,7 @@
    "restaurant": {"wall": "#443440", "pier": "#66505A", "band": "#3E2E30", "cap": "#9A8494", "floor_hall": "#54443C", "floor_goal": "#54424A", "floor_room": "#565460", "island": "#6E5648", "trim": "#94785A",
     "cloth": "#7A4450", "wood": "#4E382E", "top": "#A08468", "stage": "#4A3830", "backdrop": "#2E2430", "tile": "#8C98A8", "tileJoint": "#5C6878", "tileFloor": "#6A7280", "barLight": "#D8A48C",
     "underLight": "#F0C878", "street": "#7C9CD0", "rug": "#5E3440", "rugEdge": "#94785A", "grade": {"shadow": [0.98, 0.92, 1.1], "light": [1.02, 1.0, 0.98]}, "inlay": "#6A5648", "border": "#3E302A",
-    "chair": "#7A4A3C", "linen": "#A89C8C", "chairLeg": "#B89870", "wetPatch": "#5E5A5C", "sign_wet": "#A89A58"},
+    "chair": "#7A4A3C", "linen": "#A89C8C", "chairLeg": "#B89870", "floor_back": "#6E7684", "copper": "#9A6448", "wetPatch": "#5E5A5C", "sign_wet": "#A89A58"},
    "club": {"wall": "#2C2742", "pier": "#4A3F68", "band": "#241E38", "cap": "#8074A8", "floor_hall": "#3C384C", "floor_goal": "#4E4450", "floor_room": "#463C52", "island": "#54406A", "trim": "#8A6A92",
     "cloth": "#6A2C58", "wood": "#3A2C44", "top": "#5A5070", "stage": "#322C48", "backdrop": "#241C34", "barLight": "#D85898", "underLight": "#FF3FA4", "accentA": "#FF3FA4", "accentB": "#6060FF",
     "grade": {"shadow": [0.95, 0.88, 1.24], "light": [1.01, 0.98, 1.04]}, "inlay": "#575072", "border": "#2C2838", "rug": "#5C3458", "rugEdge": "#8A6A92", "danceA": "#E070B8", "danceB": "#7C84F0"},

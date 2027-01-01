@@ -6,54 +6,39 @@
 //  - on FLOOR lies paint; what is under the knee lies where four cells meet; and in the strip beside a wall, where nobody goes, stands what belongs to the wall;
 //  - a WALL is a cell thick, ten metres. A NICHE is cut out of it, a back left standing: there is the room for whatever is large.
 
-import { hash2, TRAIT_STYLES } from "./terrain3d.js";
+import { hash2 } from "./terrain3d.js";
 
 export const WALL = 4, DOOR = 5, COVER = 8;
 export const OFF = 0.2, HIGHEST = 0.3, STRIP = 0.28, NICHE = 0.74, KNEE = 0.055;
 
 // ── Which place it is ──────────────────────────────────────────────────────
-// By the type of the site (the engine's order) and its district: specs/13, section 3.
-export const PLACES = [
-  { commercial: ["shop", "restaurant"], residential: ["shop", "restaurant"], industrial: ["depot"], port: ["coldstore"], government: ["archive"], research: ["laboratory"] },            // cache
-  { commercial: ["club", "bank"], residential: ["restaurant", "bank"], industrial: ["office"], port: ["office"], government: ["bank", "archive"], research: ["serverhall"] },           // vault
-  { commercial: ["clinic"], residential: ["clinic"], industrial: ["laboratory"], port: ["coldstore"], government: ["clinic"], research: ["laboratory"] },                               // lab
-  { commercial: ["studio", "club"], residential: ["studio"], industrial: ["power"], port: ["control"], government: ["control"], research: ["serverhall"] },                            // relay
-  { commercial: ["metro"], residential: ["metro"], industrial: ["depot"], port: ["depot"], government: ["metro"], research: ["metro"] },                                               // transit
-  { commercial: ["store"], residential: ["store"], industrial: ["warehouse"], port: ["warehouse", "coldstore"], government: ["archive"], research: ["warehouse"] },                    // warehouse
-];
-export const NEAR = 16;                    // cells, along the streets: two sites nearer than that are neighbours
-const kitsAt = ({ type }, trait) => PLACES[type]?.[TRAIT_STYLES[trait]] ?? ["warehouse"];
-
-// Map of site id -> kit, from the sites and district traits every seat is sent. The site's own number says which of two places it is;
-// then, in the order of the ids, whoever is like a neighbour takes his other one if that is like fewer.
-export function kitsOf(sites, traits) {
-  const list = [...sites].sort((a, b) => a.id - b.id).map((s) => { const kits = kitsAt(s, traits?.[s.districtId]); return { s, kits, kit: kits[Math.floor(hash2(0xf0a1, s.id, s.type) * kits.length)] }; });
-  const alike = (me, kit) => list.filter((o) => o !== me && o.kit === kit && Math.abs(o.s.cellX - me.s.cellX) + Math.abs(o.s.cellY - me.s.cellY) < NEAR).length;
-  // Each change leaves fewer pairs that are alike, so it ends.
-  for (let moved = true; moved;) { moved = false; for (const me of list) for (const kit of me.kits) if (alike(me, kit) < alike(me, me.kit)) { me.kit = kit; moved = true; } }
-  return new Map(list.map(({ s, kit }) => [s.id, kit]));
-}
+// The engine says it, because the floor plan follows from it (IN-6): one file for both, which the server hands to the page.
+import { PLACES, NEAR, placesOf } from "../../engine/places.js";
+export { PLACES, NEAR, placesOf as kitsOf };
 
 // ── The kits ───────────────────────────────────────────────────────────────
 // `large`: what tells the place, in walls, the longest that fits, on sides that look different ways. `islands`: what stands on cover, one set to an island
 // (in a row, in a corner, once to an island). `walls`: what else is cut into them, by kind of room. `low`: under the knee, on open floor.
 // `lies`: paint on the largest pieces of open floor, one after the other. `goal`: why the objective is where it is.
+// For the places with a plan of their own (IN-6): `back`, the largest room that is neither hall nor goal; `islandsIn`, `kindsIn`: islands and low things by kind of
+// room; `row`: what a straight island of five cells and more is, and `before`: what the wall opposite it has; `through`: the room behind the wall that the first large
+// thing opens.
 export const KITS = {
   club: {
     wall: "panels", floor: { hall: "wide", goal: "carpet", room: "carpet" }, wet: 0.5, lines: "trim", inlay: { hall: "chequer", border: true },
-    large: { kind: "stage", long: [5, 4, 3], n: 2 },
+    large: { kind: "stage", long: [5, 4, 3], n: 2 }, before: { kind: "bar", long: 5 }, row: ["counter", "counter"], islandsIn: { room: [["cases", "cases"], ["cases", "poles"]] },
     islands: [["round", "poles"], ["counter", "round"], ["round", "round"], ["cases", "poles"]],
-    walls: { hall: [{ kind: "bar", long: 4, most: 3 }, { kind: "lounge", long: 3 }, { kind: "cloak", long: 2, most: 2 }, { kind: "speakers", long: 2 }], room: [{ kind: "lounge", long: 2 }, { kind: "speakers", long: 1 }], goal: [{ kind: "shelves", long: 2, deep: 0.4, load: ["cloth", "carton", "glassC", "steel"] }, { kind: "cloak", long: 2 }] },
-    low: { share: 0.3, kinds: ["cubes", "cubes", "cables", "confetti"] },
-    goal: { kind: "till", long: 3 }, goalRug: "carpet", lies: [{ kind: "dance", most: [8, 5] }, { kind: "carpet", most: [7, 3] }, { kind: "dance", most: [5, 4] }, { kind: "carpet", most: [6, 3] }],
+    walls: { hall: [{ kind: "bar", long: 4, most: 3 }, { kind: "lounge", long: 3 }, { kind: "cloak", long: 2, most: 2 }, { kind: "speakers", long: 2 }], room: [{ kind: "cloak", long: 3 }, { kind: "shelves", long: 2, deep: 0.4, load: ["glassA", "carton", "glassC", "steel"] }, { kind: "speakers", long: 1 }], goal: [{ kind: "shelves", long: 2, deep: 0.4, load: ["cloth", "carton", "glassC", "steel"] }, { kind: "cloak", long: 2 }] },
+    low: { share: 0.3, kinds: ["cubes", "cubes", "cables", "confetti"], kindsIn: { room: ["cables", "cables", "confetti"] } },
+    goal: { kind: "till", long: 3 }, goalRug: "carpet", lies: [{ kind: "dance", most: [8, 6] }, { kind: "carpet", most: [8, 2] }, { kind: "carpet", most: [7, 2] }],
     door: "padded", plain: { band: "band", strip: "accentB", every: 2, sign: "accentA", stands: "cases" }, ceiling: { tone: "accentB", every: 5, reach: 1.0, strength: 0.7 },
   },
   restaurant: {
-    wall: "brick", floor: { hall: "boards", goal: "carpet", room: "grid" }, wet: 0.3, lines: "trim", inlay: { hall: "parquet", room: "chequer", border: true },
-    large: { kind: "pass", long: [5, 4, 3], n: 2 },
+    wall: "brick", floor: { hall: "boards", goal: "carpet", room: "concrete", back: "grid" }, wet: 0.3, lines: "trim", inlay: { hall: "parquet", back: "chequer", border: true },
+    large: { kind: "pass", long: [5, 4, 3], n: 2 }, through: "back", islandsIn: { back: [["range", "prep"], ["prep", "prep"]], room: [["provisions", "provisions"]] },
     islands: [["tables"], ["booths", "station"], ["tables"], ["booths", "tables"]],
-    walls: { hall: [{ kind: "bar", long: 4, most: 2 }, { kind: "boothwall", long: 3 }, { kind: "shutters", long: 2, deep: 0.3, outer: true }, { kind: "winewall", long: 2 }], room: [{ kind: "boothwall", long: 2 }, { kind: "winewall", long: 1 }], goal: [{ kind: "shelves", long: 2, deep: 0.4, load: ["glassA", "glassB", "glassA", "carton"] }, { kind: "winewall", long: 1 }] },
-    low: { share: 0.3, kinds: ["rug", "chairsdown", "bucket", "rug"] },
+    walls: { hall: [{ kind: "bar", long: 4, most: 2 }, { kind: "boothwall", long: 3 }, { kind: "shutters", long: 2, deep: 0.3, outer: true }, { kind: "winewall", long: 2 }], back: [{ kind: "ovens", long: 3, deep: 0.5 }, { kind: "sinks", long: 2, deep: 0.4 }, { kind: "ovens", long: 1, deep: 0.5 }], room: [{ kind: "coldroom", long: 3, most: 1 }, { kind: "shelves", long: 2, deep: 0.4, load: ["carton", "drum", "glassA", "crate"] }, { kind: "shelves", long: 1, deep: 0.4, load: ["carton", "glassB", "crate"] }], goal: [{ kind: "shelves", long: 2, deep: 0.4, load: ["glassA", "glassB", "glassA", "carton"] }, { kind: "winewall", long: 1 }] },
+    low: { share: 0.3, kinds: ["rug", "chairsdown", "bucket", "rug"], kindsIn: { back: ["duckmat", "duckmat", "bucket"], room: ["duckmat", "bucket"] } },
     goal: { kind: "till", long: 3 }, goalRug: "carpet", lies: [{ kind: "carpet", most: [9, 2] }, { kind: "carpet", most: [7, 2] }],
     door: "swing", plain: { band: "wood", sconce: "warm", every: 2, picture: true, stands: "station" }, ceiling: { tone: "warm", every: 4, reach: 1.3, strength: 0.6 }, over: { tone: "warm", reach: 0.75, strength: 1.15 },
   },
@@ -211,7 +196,8 @@ export function interiorPlan({ tiles, width: w, height: h, siteId, id = 0, objec
     rooms.push(cells);
   }
   const gate = Array.from({ length: w }, (_, x) => x).find((x) => at(x, h - 1) === DOOR) ?? 1, hall = room[(h - 2) * w + gate], goal = objective ? room[objective.y * w + objective.x] : -1;
-  const nameOf = (r) => (r < 0 ? null : r === hall ? "hall" : r === goal ? "goal" : "room"), zones = room.map(nameOf);
+  const back = kit.floor.back ? rooms.reduce((best, cells, r) => (r !== hall && r !== goal && cells.length > (rooms[best]?.length ?? 0) ? r : best), -1) : -1;
+  const nameOf = (r) => (r < 0 ? null : r === hall ? "hall" : r === goal ? "goal" : r === back ? "back" : "room"), zones = room.map(nameOf);
   // ── Islands ──
   const group = new Array(w * h).fill(-1); let groups = 0;
   for (let i = 0; i < w * h; i++) if (tiles[i] === COVER && group[i] < 0) {
@@ -232,8 +218,10 @@ export function interiorPlan({ tiles, width: w, height: h, siteId, id = 0, objec
   // One set to each island, so that it is one thing from afar; of some things there is one to an island. An island of one cell has corners only: both kinds by turns.
   const shift = Math.floor(v(0xf501, 0, 0) * kit.islands.length), met = new Set(), cells = new Array(groups).fill(0);
   group.forEach((g) => { if (g >= 0) cells[g]++; });
+  // Straight islands of five cells and more: a counter, if the place has one.
+  const rowOf = Array.from({ length: kit.row ? groups : 0 }, (_, g) => { const on = [...group.keys()].filter((i) => group[i] === g), xs = on.map((i) => i % w), ys = on.map((i) => Math.floor(i / w)), wide = Math.max(...xs) - Math.min(...xs) + 1, high = Math.max(...ys) - Math.min(...ys) + 1; return on.length >= 5 && Math.min(wide, high) === 1 && { x: Math.min(...xs), y: Math.min(...ys), long: on.length, alongX: high === 1 }; });
   for (const b of blocks) {
-    const set = kit.islands[(b.group + shift) % kit.islands.length], alone = set[2] && b.size === "row" && !met.has(b.group);
+    const sets = kit.islandsIn?.[b.zone] ?? kit.islands, set = rowOf[b.group] ? kit.row : sets[(b.group + shift) % sets.length], alone = set[2] && b.size === "row" && !met.has(b.group);
     if (alone) met.add(b.group);
     b.kind = alone ? set[2] : b.size === "one" && !(cells[b.group] === 1 && (b.x % 1 < 0.5) === (b.z % 1 < 0.5)) ? set[1] ?? set[0] : set[0];
   }
@@ -264,8 +252,18 @@ export function interiorPlan({ tiles, width: w, height: h, siteId, id = 0, objec
     const far = (r) => Math.abs((r.alongX ? objective.y : objective.x) - r.b), list = runs.filter((r) => r.room === goal && r.long >= kit.goal.long).sort((p, r) => (p.side > 1) - (r.side > 1) || far(p) - far(r));
     list.find((r) => { const mid = r.alongX ? objective.x : objective.y, a = Math.max(r.from, Math.min(r.from + r.long - kit.goal.long, Math.round(mid - (kit.goal.long - 1) / 2))); return give(r, a, kit.goal); });
   }
+  // Behind a counter its wall: the nearest one along it.
+  if (kit.before) for (const c of rowOf.filter(Boolean)) {
+    const across = (r) => Math.abs(r.b - (c.alongX ? c.y : c.x));
+    runs.filter((r) => r.alongX === c.alongX && across(r) <= 3).sort((p, r) => across(p) - across(r)).find((r) => give(r, (c.alongX ? c.x : c.y) + Math.floor((c.long - kit.before.long) / 2), kit.before));
+  }
+  // A large thing that opens on the room behind its wall.
+  if (kit.through) kit.large.long.some((long) => runs.filter((r) => r.zone === "hall" && r.side < 2).some((r) => Array.from({ length: Math.max(0, r.long - long + 1) }, (_, i) => r.from + i).some((a) => {
+    const [dx, dy] = SIDES[r.side], cells = Array.from({ length: long }, (_, i) => (r.alongX ? [a + i, r.b] : [r.b, a + i]));
+    return cells.every(([x, y]) => zones[(y - dy) * w + x - dx] === kit.through) && give(r, a, { ...kit.large, long });
+  })));
   // The large thing, before all else: in the middle of the longest wall, the next on a side that has none.
-  for (let k = 0; k < kit.large.n; k++) {
+  for (let k = niches.filter((n) => n.kind === kit.large.kind).length; k < kit.large.n; k++) {
     const had = niches.filter((n) => n.kind === kit.large.kind).map((n) => n.side), list = runs.filter((r) => r.zone === "hall").sort((p, r) => had.includes(p.side) - had.includes(r.side) || r.long - p.long || p.side - r.side);
     kit.large.long.some((long) => list.some((r) => [0, 1, -1, 2, -2, 3, -3].some((off) => give(r, r.from + Math.floor((r.long - long) / 2) + off, { ...kit.large, long }))));
   }
@@ -311,7 +309,8 @@ export function interiorPlan({ tiles, width: w, height: h, siteId, id = 0, objec
   // ── Open floor: where four cells of it meet there are 0.6 by 0.6 nobody walks over. What lies there is under the knee (KNEE), so it is no cover ──
   const low = [], meet = [], within = (o, x, y) => x > o.x0 && x < o.x1 && y > o.y0 && y < o.y1;
   for (let y = 2; y < h - 1; y++) for (let x = 2; x < w - 1; x++) if (QUADS.every(([dx, dy]) => zones[(y + dy) * w + x + dx] && at(x + dx, y + dy) !== COVER) && !opens.some((o) => o.kind === "dance" && within(o, x, y)) && !(objective && Math.abs(objective.x + 0.5 - x) < 1 && Math.abs(objective.y + 0.5 - y) < 1)) meet.push({ x, y, v: v(0xf701, x, y) });
-  const lay = ({ x, y }) => { if (!low.some((o) => Math.abs(o.x - x) + Math.abs(o.z - y) < 2)) low.push({ x, z: y, turn: Math.floor(v(0xf702, x, y) * 4), v: v(0xf703, x, y), kind: kit.low.kinds[Math.floor(v(0xf704, x, y) * kit.low.kinds.length)] }); };
+  const kindOf = (x, y) => { const kinds = kit.low.kindsIn?.[zones[y * w + x]] ?? kit.low.kinds; return kinds[Math.floor(v(0xf704, x, y) * kinds.length)]; };
+  const lay = ({ x, y }) => { if (!low.some((o) => Math.abs(o.x - x) + Math.abs(o.z - y) < 2)) low.push({ x, z: y, turn: Math.floor(v(0xf702, x, y) * 4), v: v(0xf703, x, y), kind: kindOf(x, y) }); };
   meet.filter((o) => o.v < kit.low.share).forEach(lay);
   // Something of the place in every view: where fewer than two things stand near, one lies.
   const near = ({ x, y }) => [...blocks, ...low].filter((o) => Math.hypot(o.x - x, o.z - y) < 2.1).length > 1;

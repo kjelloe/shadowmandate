@@ -29,6 +29,8 @@ import { hashState } from "../engine/snapshot.js";
 const ROOT = new URL("..", import.meta.url).pathname;
 const CLIENT = join(ROOT, "client");
 const VENDOR = join(ROOT, "node_modules");
+// The one file of the engine that the page loads too: which place a site is (S17). By its name, never the folder.
+const SHARED_WITH_PAGE = "/engine/places.js";
 
 const MIME = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
@@ -159,10 +161,10 @@ const http = createServer(httpOptions(LIMITS), (req, res) => {
   // /vendor serves the pinned three.js out of node_modules — the sibling
   // project's pattern. No committed vendor tree, no CDN.
   const underVendor = rel.startsWith("/vendor/") || rel.startsWith("vendor/");
-  const base = underVendor ? VENDOR : CLIENT;
+  const base = underVendor ? VENDOR : rel === SHARED_WITH_PAGE ? ROOT : CLIENT;
   const file = underVendor
     ? join(VENDOR, rel.replace(/^\/?vendor\//, ""))
-    : join(CLIENT, rel);
+    : join(base, rel);
   if (!file.startsWith(base) || !existsSync(file) || !statSync(file).isFile()) {
     res.writeHead(404); res.end("not found"); return;
   }

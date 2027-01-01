@@ -12,5 +12,65 @@
   "alarmStageTicks": 200,
   "alarmMaxStage": 2,
   "alarmSightBonusPct": 130,
-  "note_tiles": "Area tile ids reuse the street vocabulary where it fits: 0 open court, 1 corridor, 4 wall (impassable), 5 door (entry/exit), 8 cover crates. Walls block movement AND sight."
+  "note_tiles": "Area tile ids reuse the street vocabulary where it fits: 0 open court, 1 corridor, 4 wall (impassable), 5 door (entry/exit), 8 cover crates. Walls block movement AND sight.",
+  "plans": {
+    "note": "S17, IN-6: floor plans of places, read by layDrawn in engine/areas.js, where the marks are explained.",
+    "office": {
+      "rounds": [[3, 8], [20, 8], [20, 11], [3, 11]],
+      "rows": [
+        "#,,,,,#,,,,,#,,,,#,,,,,#",
+        "#,,,,,#,oo,,#,oo,#,oo,,#",
+        "#,,*,,1,,,,,#,,,,#,,,,,#",
+        "#,,,,,1,oo,,#,oo,#,oo,,#",
+        "##22####333###44###555##",
+        "#,,,,,,,,,,,,,,,,,,,,,,#",
+        "#,,###.####..####.###,,#",
+        "#......................#",
+        "#.oo.oo.oo.##.oo.oo.oo.#",
+        "#.oo.oo.oo.##.oo.oo.oo.#",
+        "#......................#",
+        "#.oo.aa.oo.bb.oo.cc.oo.#",
+        "#......................#",
+        "#......................#"
+      ]
+    },
+    "club": {
+      "rounds": [[8, 8], [20, 8], [20, 11], [8, 11]],
+      "rows": [
+        "#,,,,,#................#",
+        "#,,,,,#..........ooooo.#",
+        "#,,*,,1................#",
+        "#,,,,,1...#........#...#",
+        "##22###..............oo#",
+        "#,,,,,#.o............###",
+        "#,oo,,3..............oo#",
+        "#,,,,,3..............oo#",
+        "#######.o............###",
+        "#,,,,,#..............oo#",
+        "#,oo,,4...#........#.oo#",
+        "#,,,,,4..............###",
+        "##55###..aa..oo..bb..oo#",
+        "#......................#"
+      ]
+    },
+    "restaurant": {
+      "rounds": [[3, 9], [20, 9], [20, 11], [3, 11]],
+      "rows": [
+        "#,,,,,#,,,,,,,,#,,,,,,,#",
+        "#,,,,,1,oooo,,,#,oo,oo,#",
+        "#,,*,,1,,,,,,,,3,,,,,,,#",
+        "#,,,,,#,oooo,,,3,oo,oo,#",
+        "##22###,,,,,,,,#,,,,,,,#",
+        "#.....#######55#####666#",
+        "#......................#",
+        "#.oo.oo.oo.oo.oo.oo.oo.#",
+        "#......................#",
+        "#oo..oo..aa..oo..oo..oo#",
+        "#......................#",
+        "#.oo.bb.oo.oo.oo.cc.oo.#",
+        "#......................#",
+        "#......................#"
+      ]
+    }
+  }
 }

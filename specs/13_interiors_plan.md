@@ -102,7 +102,7 @@ park or watch the objective, cover on both ways in, the AI gets home. Six new pl
 | **IN-3** | The other nine | Bank, archive, department store, clinic, studio, server hall, control room, depot, cold store | no | L | The same |
 | **IN-4** | Outside and words | Fronts, signs, names on the board and the banner | no | M | `ui`, `mobile`, Norwegian |
 | **IN-5** | Rooms behind panes | Safehouse, market, cover shop, cubby, tent; the houses themselves get relief (fifth audit) | no | M | The pane stays readable, one draw of a small scene |
-| **IN-6** | Plans of their own | Section 4 | bump | L | S14; never tier 3 no worse beyond chance |
+| **IN-6** | Plans of their own | Section 4; **office, club, restaurant built**, section 9; shop, bank, metro, server hall open | bump | L | S14; never tier 3 no worse beyond chance |
 | **IN-8** | Guests who react (D101, D104) | People of the engine in places that would be open: they notice an intruder, flee or raise the alarm. Ruled in D104: how many, by which hours, whether they hide anybody, how the AI treats them | bump | L | S14; no guest who does nothing |
 | **IN-7** | Sound | A bed for each kit: hum, dripping, a fridge, a bass through a wall | no | S | Nothing unseen is heard |
 
@@ -163,3 +163,12 @@ Mist only in the cold store. Board, banner and alarms call the site by its place
 
 **Open:** nobody who has not seen the places has named them yet; the floors are plain, most in studio, server hall and control room, and wait for IN-6; **IN-5 is built** as windows seen from the street and as a room behind the menu (S15); a tent has no menu and so no room; live play inside the nine;
 no real phone, no graphics card.
+
+## 9. Plans of their own, the first three (IN-6, 2026-12-31, era `sm-era-21`)
+
+The office (four offices along a corridor, a broken wall of cupboards, desks in the open floor), the club (one large floor, bar, booths, two back rooms and the manager's) and the restaurant (tables, kitchen with a hatch to them, store, the till). Rules in S17,
+what was measured in S14 and S16. Which place a site is moved from the page to `engine/places.js`, one table for both.
+
+**The floors:** the kitchen and the store are furnished to the walls; the office's hall has desks in two rows where it stood empty. The club is still plain beside its dance floor, and has to be: cover there would close the floor that makes it a club.
+
+**Open:** shop, bank, metro and server hall, the other four of section 4. Each needs a picture of 14 rows in `data/areas.json`, its name in `DRAWN` and `TEMPLATE_BY_PLACE` (`engine/areas.js`), an era and a reading.

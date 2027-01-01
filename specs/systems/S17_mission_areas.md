@@ -127,7 +127,7 @@ never watchers. Needs its own slice and a Q ruling on density/perf.
 
 The compound is no longer one floor plan and is no longer framed whole.
 
-- **Four templates**, derived from the site's own type (`areaTemplateFor`), so
+- **Four templates** (seven since era 21, see the end), derived from the site's own type (`areaTemplateFor`), so
   the inside matches the marker you walked to. `SITE_TYPE_COUNT` has been 6
   since M1 and the street marker rendered all six faithfully since playtest 5,
   while the interior of every one was the same walled yard with wings.
@@ -171,3 +171,22 @@ It is there only when the engine lists somebody it would take (`areas[].takedown
 **Side by side (era `sm-era-15`, FX-1).** Where two sites are a cell apart, GO IN leads into the compound of his own job (`compoundAt`, S06; `view.compoundHere`), and
 inside one he is not at the other. A takedown lays its man at the door like anybody who went down in the street (S04): what he carried falls,
 and his two minutes begin there.
+
+## Floor plans of their own (IN-6, 2026-12-31, era `sm-era-21`; D101/Q212)
+
+The office, the club and the restaurant have a plan of their own, wherever they lie; the other fourteen places share the four above.
+
+| Plan | How one knows the place | The objective | The guards' round |
+|---|---|---|---|
+| `AREA_OPEN_OFFICE` 4 | four offices along a corridor, a broken wall of cupboards, desks in the open floor before it | the corner office: a door to the corridor, one to the office beside it | round the open floor |
+| `AREA_CLUB` 5 | one large floor with a free middle, four pillars, a bar on the long wall, booths on the short one, two back rooms | the manager's room behind the back rooms: a door to the floor, one to the back | round the dance floor |
+| `AREA_RESTAURANT` 6 | tables in rows; behind them a kitchen, a store, the till's room | the till's room: a door to the dining room, one to the kitchen | through the dining room |
+
+- **A plan is a picture**, `plans` in `data/areas.json`: 14 rows of marks and the guards' `rounds`. `layDrawn` in `areas.js` says what the marks are. A digit is a door that may be in one of several cells, a letter a group of
+  cover that is there or not; the dice of the site choose, and lay the whole house one way round or the other. So no two offices are quite alike, and every one is checked (`test/floor_plans.test.js`).
+- **Which place a site is, the engine says now**: `engine/places.js` (`placesOf`), the table that was the page's. The page loads the same file, the only one of the engine that the server hands out. It says nothing new to
+  a seat: it reads the type, the cell and the district of the sites, which every seat is sent. The plan itself is sent to whoever stands in it, and the rounds to nobody (D45).
+- **The terminal** of a drawn plan stands on free floor. In the older plans it may still stand in a wall of the shared office or in cover (3% and 15% of sites); it can be used there, and that is left as it was.
+- Only surveillance and extraction are played inside. A courier, a sabotage, an acquisition and a post to defend are at the site's cell in the street, and no plan touches them.
+- **What is checked of every plan** (`test/floor_plans.test.js`, `debugging/dbg_area_ring.mjs`, `debugging/dbg_area_gaps.mjs`): the two doors of the objective's room look different ways; no floor is shut off and no door leads nowhere;
+  the strip inside the way in is free; a waypoint is legal and not in sneak sight of the way in; from any moment there is a way in, to the objective and out again unseen, and a place to watch it from that no round sees.

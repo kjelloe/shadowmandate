@@ -728,6 +728,33 @@ name Firms by number say so with `SEATS` from `test/helpers.js`; the rest draw.
 **The 36% holds nothing any more (D90):** 2.8% on era 13 was ruled acceptable. The current era has the local reading
 above and no battery.
 
+**Era 21, the same instrument** (IN-6, 2026-12-31: the office, the club and the restaurant have floor plans of their own, S17): 300 cities, 60000 ticks, the same eight sets of dice as the last reading of era 20, two of which were run again and
+agree in all 142 columns. **Never tier 3: 0 of 2400 against 1 of 2400**, no difference.
+
+| Mean of a world | Era 20 | Era 21 | Difference |
+|---|---|---|---|
+| Tier 2 / tier 3 after, minutes | 16.5 / 44.0 | 16.9 / 44.6 | +0.4 ± 0.1 / +0.6 ± 0.3 |
+| Jobs done | 27.4 | 27.0 | −0.40 ± 0.13 |
+| … surveillance | 8.90 | 8.72 | −0.18 ± 0.06 |
+| … extraction | 5.98 | 5.89 | −0.09 ± 0.09 |
+| … defend | 5.01 | 4.94 | −0.07 ± 0.07 |
+| Burns | 38.6 | 39.6 | +1.1 ± 0.3 |
+| Captures | 12.3 | 12.4 | +0.1 ± 0.2 |
+| Banked | 5700 | 5599 | −102 ± 35 |
+
+**Where it comes from** (jobs inside that were done, of those taken; era 20 from two runs, era 21 from eight; the instrument had columns by place for it):
+
+| Place | Surveillance | Extraction | Burned, per time somebody went in |
+|---|---|---|---|
+| Office | 80% → **65%** | 84% → 79% | 0.18 → 0.70 |
+| Club | 75% → 63% | 85% → 78% | 0.47 → 0.65 |
+| Restaurant | 73% → 65% | 83% → 80% | 0.59 → 0.66 |
+| The other fourteen | 67% → 66% | 79% → 80% | 0.53 → 0.54 |
+
+**To watch an office got clearly harder**, and the club and the restaurant with it, because many of them lay on the shared office plan, whose inside nobody guards (S16). All three are now where the other fourteen were all along. Not tuned.
+64 cities of 100 minutes one by one: nobody stood for 20 minutes, nobody was bailed more than twice on one job, one Firm went into one compound at most 7 times in 20 minutes. 16 cities of 28 hours (12 with three AI Firms, 4 with eight):
+places and jobs in the city as on era 20, nothing in a wrong state. AI Firms: no rejected command on seeds 4711, 1000, 1685 and 90210, over 12000 and 60000 ticks.
+
 **Who has not moved for twenty minutes?** (2026-12-29) Asked of 64 single cities, 1000 to 1063, 60000 ticks each: in 9 on era 14
 and 11 on era 13 somebody had stood on one spot for the last 20 minutes and more (in 2 of the 11 only a second man
 nobody plays). The causes are in S07. The averages above do not show it, so ask it of every era.
