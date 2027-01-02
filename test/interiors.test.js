@@ -292,12 +292,12 @@ test("no two places have the same floor, wall, large thing or islands", () => {
   }
 });
 
-// Each place beside the one it could be taken for. The light is what the lamps throw on the floor of the hall, mean over the four plans.
+// Each place beside the one it could be taken for, with its own lamps on: with them out (P.shut) its floor and its things tell it. The light is what the lamps throw on the floor of the hall, mean over the four plans.
 const ALIKE = [["bank", "office"], ["archive", "office"], ["store", "shop"], ["clinic", "laboratory"], ["serverhall", "laboratory"], ["control", "power"], ["depot", "warehouse"], ["coldstore", "warehouse"], ["studio", "club"], ["depot", "metro"], ["serverhall", "control"]];
 const uniformsOf = (mesh) => { const s = { ...THREE.ShaderLib.lambert, uniforms: {} }; mesh.material.onBeforeCompile(s); return s.uniforms; };
 function lightOf(kit) {
   const sum = [0, 0, 0];
-  for (const { floor, plan } of HOUSES.filter((h) => h.kit === kit)) {
+  for (const { floor, plan } of HOUSES.filter((h) => h.kit === kit && (h.open || !P.shut[kit]))) {
     const { data, width, height } = uniformsOf(floor).cityLamps.value.image, step = width / W;
     for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) if (plan.zones[Math.floor(y / step) * W + Math.floor(x / step)] === "hall") for (let c = 0; c < 3; c++) sum[c] += (data[(y * width + x) * 4 + c] / 255) ** 2;
   }

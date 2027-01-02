@@ -1,4 +1,4 @@
-// test/shut_houses.test.js — a club and a clinic that are shut look shut (IN-9, D108; specs/13 §11, S15): what is out, what is left, and that it is the same house.
+// test/shut_houses.test.js — a club, a clinic and a bank that are shut look shut (IN-9, IN-9b, D108; specs/13 §11, S15): what is out, what is left, and that it is the same house.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -10,7 +10,7 @@ import { PLACES, TRAITS, placesOf } from "../engine/places.js";
 import { RULES } from "./helpers.js";
 import { json, openScene, operative, streetView } from "./feel_scene.js";
 
-const tokens = json("client/assets/metadata/style_tokens.json"), { areaPalette: P, look } = tokens, { width: W, height: H } = RULES.areas, SHUT = ["club", "clinic"], HOURS = Object.keys(RULES.areas.guests.hours);
+const tokens = json("client/assets/metadata/style_tokens.json"), { areaPalette: P, look } = tokens, { width: W, height: H } = RULES.areas, SHUT = ["club", "clinic", "bank"], HOURS = Object.keys(RULES.areas.guests.hours);
 // The clinic has no plan of its own: on all four.
 const plansOf = (kit) => (PLAN_OF[kit] > 3 ? [PLAN_OF[kit]] : [0, 1, 2, 3]);
 const areaOf = (kit, template = PLAN_OF[kit], siteId = 3) => { const g = buildAreaGrid(4711, siteId, RULES.areas, template); return { id: 0, siteId, width: W, height: H, tiles: Array.from(g.tiles), objective: g.objective, doors: areaEntryDoors(g.tiles, W, H), guards: [], terminals: [], occupants: [], cameras: [], beams: [], guests: [], alarmStage: 0, suppressed: 0 }; };
@@ -69,6 +69,37 @@ test("in a shut clinic the light boxes are off and every second lamp is out", ()
   for (const [what, [gone, kept]] of Object.entries(counts)) assert.ok(gone + kept >= 6 && gone > (gone + kept) * 0.3 && kept > (gone + kept) * 0.3, `${what}: ${gone} out, ${kept} on`);
 });
 
+test("a shut bank has its windows boarded and their lamps out, a night light at the vault, and the lamp at the way in as before", () => {
+  const [open, shut] = [drawn("bank", true), drawn("bank", false)], near = (p) => shut.plates.find((q) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) < 1e-4), step = open.across / W;
+  const light = (h, x, y) => { const i = (Math.floor(y * step) * h.across + Math.floor(x * step)) * 4; return [0, 1, 2].map((c) => h.lamps[i + c] ** 2); }, sum = (rgb) => rgb[0] + rgb[1] + rgb[2];
+  const of = (kind) => open.plan.niches.filter((n) => n.kind === kind), before = (n, out = 0.1) => { const [dx, dy] = SIDES[n.side], long = n.side % 2; return [n.x + (long ? (dx > 0 ? 1 + out : -out) : n.long / 2), n.y + (long ? n.long / 2 : (dy > 0 ? 1 + out : -out))]; };
+  // The windows: two to a cell, each with a lamp of its own while it is manned, and none of them left.
+  const windows = of("grille"), inside = (p, n) => p.x > n.x && p.z > n.y && p.x < n.x + (n.side % 2 ? 1 : n.long) && p.z < n.y + (n.side % 2 ? n.long : 1), lampsAt = (h) => h.plates.filter((p) => Math.abs(p.high - 0.01) < 1e-4 && windows.some((n) => inside(p, n))).length;
+  assert.ok(windows.length >= 1); assert.deepEqual([lampsAt(open), lampsAt(shut)], [windows.reduce((k, n) => k + 2 * n.long, 0), 0]);
+  // The counters in the hall, and the ceiling over it: what is left is weaker, and not warm.
+  const tellers = open.plan.blocks.filter((b) => b.kind === "teller"); assert.ok(tellers.length >= 8);
+  for (const { x, z } of tellers) assert.ok(light(shut, x, z)[0] < light(open, x, z)[0] * 0.5 && light(shut, x, z)[0] < light(shut, x, z)[2], `at the counter at ${x}, ${z}: ${light(shut, x, z)} of ${light(open, x, z)}`);
+  // And on no island it is dark: a coat would be lost there first. Nor anywhere else in the hall.
+  for (const { x, z } of open.plan.blocks) assert.ok(sum(light(shut, x, z)) > 1500, `dark on the island at ${x}, ${z}: ${light(shut, x, z)}`);
+  for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) if (open.plan.zones[y * W + x] === "hall") { let most = 0; for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) most = Math.max(most, sum(light(shut, x + 0.5 + a, y + 0.5 + b))); assert.ok(most > 1500, `dark about ${x}, ${y}: ${most}`); }
+  const warmth = (h) => { let red = 0, blue = 0; for (let y = 0; y < H; y += 0.5) for (let x = 0; x < W; x += 0.5) if (h.plan.zones[Math.floor(y) * W + Math.floor(x)] === "hall") { const c = light(h, x, y); red += c[0]; blue += c[2]; } return red / blue; };
+  assert.ok(warmth(open) > 2 && warmth(shut) < 1.2, `${warmth(open)} open, ${warmth(shut)} shut`);
+  const { every } = KITS.bank.ceiling; let lamps = 0;
+  for (let y = 1; y < H; y += every) for (let x = 1; x < W; x += every) if (open.plan.zones[y * W + x] === "hall" && !tellers.some((b) => Math.hypot(b.x - x - 0.5, b.z - y - 0.5) < 1.5)) { lamps++; const c = light(shut, x + 0.5, y + 0.5); assert.ok(c[0] < c[2] && sum(c) > 4000 && sum(c) < sum(light(open, x + 0.5, y + 0.5)), `under the lamp at ${x}, ${y}: ${c} of ${light(open, x + 0.5, y + 0.5)}`); }
+  assert.ok(lamps >= 6, `${lamps} lamps`);
+  const [vault] = of("vault"), at = before(vault); assert.ok(sum(light(shut, ...at)) > 2000 && sum(light(shut, ...at)) < sum(light(open, ...at)), `${light(shut, ...at)} of ${light(open, ...at)}`);
+  // The lamps in the posts of every door are out.
+  const posts = open.plates.filter((p) => Math.abs(p.high - 0.1) < 1e-4 && Math.abs(p.y - 0.37) < 1e-4); assert.ok(posts.length >= 8 && posts.every((p) => near(p).light < p.light * 0.1));
+  // Four sides of the lamp at the way in.
+  const { high } = tokens.tone.compounds.warm, way = open.plates.filter((p) => Math.abs(p.y - (high - 0.055)) < 1e-4); assert.ok(way.length >= 4);
+  for (const p of way) assert.equal(near(p).light, p.light);
+});
+
+test("in a shut bank nothing is heard but the lock of a box of steel, which needs no lamp", () => {
+  const { places } = tokens.sound.bed.rooms;
+  assert.deepEqual(places.bank.small.filter((s) => s.when !== "open").map((s) => [s.sound, s.at]), [["in.tumbler", ["vault", "deposit"]]]);
+});
+
 test("with a lamp goes its glow in the air, and the light that is set into a table", () => {
   const glowOf = ({ meshes }) => meshes.flatMap((m) => Array.from(m.geometry.attributes.glowShine?.array ?? [])).reduce((a, b) => a + b, 0), lights = ({ meshes }) => { const { position: p, color: c } = meshes[2].geometry.attributes, out = []; for (let i = 0; i < p.count; i++) out.push(c.array[i * 4] + c.array[i * 4 + 1] + c.array[i * 4 + 2]); return out; };
   const [open, shut] = [drawn("club", true), drawn("club", false)], [a, b] = [lights(open), lights(shut)];
@@ -79,14 +110,15 @@ test("with a lamp goes its glow in the air, and the light that is set into a tab
 
 test("shut it is the same house: nothing moves, nothing more is drawn, and no lamp is taken away", () => {
   for (const kit of SHUT) for (const template of plansOf(kit)) {
-    const [open, shut] = [drawn(kit, true, { template }), drawn(kit, false, { template })], inside = (h) => h.solids.filter((s) => s[6] !== "door");
+    // The boards in the windows of a bank hang over the counter.
+    const [open, shut] = [drawn(kit, true, { template }), drawn(kit, false, { template })], inside = (h) => h.solids.filter((s) => s[6] !== "door" && !(kit === "bank" && s[1] > 0.12));
     assert.deepEqual(inside(shut), inside(open), `${kit}: what he can walk into`);
     assert.equal(shut.meshes.length, open.meshes.length);
     shut.meshes.forEach((m, i) => assert.ok(m.geometry.attributes.position.count <= open.meshes[i].geometry.attributes.position.count && m.type === open.meshes[i].type));
   }
 });
 
-test("what is out comes from the tokens alone: without them each of the six is as it was, and open, or one of the other four, it is so with them", () => {
+test("what is out comes from the tokens alone: without them each of the six is as it was, and open, or one of the other three, it is so with them", () => {
   const before = { ...P, shut: {} };
   for (const kit of HOURS) {
     assert.deepEqual(attributes(drawn(kit, true)), attributes(drawn(kit, true, { palette: before })), `${kit}, open`);
@@ -101,7 +133,7 @@ test("what is out comes from the tokens alone: without them each of the six is a
 
 test("SCENE: the lights go out when the last guest has gone, not before, and with the programs the card has", async () => {
   for (const kit of SHUT) {
-    const traits = [TRAITS.indexOf("commercial")], site = { type: PLACES.findIndex((by) => by.commercial[0] === kit), districtId: 0, cellX: 15, cellY: 15, alarmStage: 0 };
+    const traits = [TRAITS.indexOf("commercial")], site = { type: PLACES.findIndex((by) => by.commercial.includes(kit)), districtId: 0, cellX: 15, cellY: 15, alarmStage: 0 };
     site.id = Array.from({ length: 20 }, (_, id) => id).find((id) => placesOf([{ ...site, id }], traits).get(id) === kit);
     const stage = await openScene({ tiles: new Uint8Array(32 * 32).fill(1), size: 32, districts: { owner: new Uint8Array(32 * 32), traits } }), guest = { id: 0, x: 12, y: 11, facing: 1, runs: 0, stunned: 0 };
     const view = (open, guests) => streetView(32, { worldSeed: 1, agents: [operative(15, 15, { insideAreaId: 0, areaCol: 12, areaRow: 12, carryKind: 0 })], areas: [{ ...areaOf(kit), siteId: site.id, guests }], sites: [{ ...site, open }] });

@@ -115,7 +115,9 @@ export function buildArea(area, ox, oz, { look = null, patch = null, kit: kitNam
   // A lamp that is out is still there, as dark glass: the same meshes, and the same programs of the card.
   const dim = open ? null : P.shut[kitName];
   let nth = 0;
-  const share = (name) => (!dim ? 1 : dim.share[name] ?? ((nth % 2 && dim.second?.[name]) || (dim.share["*"] ?? 1)));
+  // `wayOut`: the lamp at the door he can come in by, which burns always.
+  let wayOut = false;
+  const share = (name) => (!dim || wayOut ? 1 : dim.share[name] ?? ((nth % 2 && dim.second?.[name]) || (dim.share["*"] ?? 1)));
   const clock = { glowTick: { value: 0 }, glowNight: { value: 1 }, glowStill: { value: 0 } };
   const paint = (name) => { const hex = dim?.paint?.[name] ?? own[name] ?? P[name]; if (!hex) throw new Error(`${kitName}: no colour "${name}"`); return hex; };
   const rgbs = new Map(), rgbOf = (name) => { let c = rgbs.get(name); if (!c) rgbs.set(name, c = hexRgb(paint(name))); return c; };
@@ -254,14 +256,17 @@ export function buildArea(area, ox, oz, { look = null, patch = null, kit: kitNam
   if (jambs.length) {
     const { d, dx, dy, side } = jambs[0], { reach, strength, high } = calm.warm, v = 0.062, [ex, ez] = EX[side], room = (ex ? d.x + ex >= 0 && d.x + ex < w : d.y + ez >= 0 && d.y + ez < h) ? 1 : -1, u = 0.4 * room;
     const p = pen(d.x + 0.5 - dx * 0.5, d.y + 0.5 - dy * 0.5, side);
+    wayOut = true;
     p.box(u, 0, 0.02, 0.05, 0.03, 0.04, "dark"); p.box(u, 0, 0.02, 0.022, high, 0.022, "dark", 1.4); p.box(u, high - 0.02, (v - 0.12) / 2, 0.026, 0.022, v + 0.12, "dark", 1.4); p.box(u, WALL_H, -0.1, 0.05, high - 0.02 - WALL_H, 0.04, "dark", 1.4); p.box(u, high - 0.03, v, 0.13, 0.03, 0.13, "lampShade", 1.2);
     for (const [way, a, b] of [["w", 0, 0.061], ["-w", 0, -0.061], ["u", 0.061, 0], ["-u", -0.061, 0]]) p.lit(u + a, high - 0.055, v + b, way, 0.12, 0.05, "warm");
     p.pool(u + 0.3 * room, 0.35, "warm", reach, strength);
     // The sign of an open house, lit on both sides, under the lamp. Off it is not there.
     if (open) { p.box(u, high - 0.3, v, 0.24, 0.15, 0.02, "dark"); for (const [way, k] of [["w", 1], ["-w", -1]]) p.lit(u, high - 0.225, v + k * 0.0115, way, 0.22, 0.13, "pale", 0.9); p.glyph(u, high - 0.225, v + 0.013, 0.12, 0.37, "dark", 1); p.pool(u + 0.2 * room, 0.5, "cool", 0.9, 1.8); }
     emitters.push({ x: ox + d.x + 0.5 - dx * (0.5 - v) + ex * u, y: high - 0.055, z: oz + d.y + 0.5 - dy * (0.5 - v) + ez * u, color: own.lights.warm.glow, radius: 0.13, strength: 0.6, floor: 0.012 });
+    wayOut = false;
   }
-  from = "island"; for (const b of plan.blocks) { ISLANDS[b.kind](pen(b.x, b.z, b.turn), b); if (kit.over) pool(b.x, b.z, kit.over.tone, kit.over.reach, kit.over.strength * (0.6 + 0.5 * b.v)); }
+  const over = kit.over && { ...kit.over, ...dim?.over };
+  from = "island"; for (const b of plan.blocks) { ISLANDS[b.kind](pen(b.x, b.z, b.turn), b); if (over) pool(b.x, b.z, over.tone, over.reach, over.strength * (0.6 + 0.5 * b.v)); }
   from = "low"; for (const o of plan.low) LOW[o.kind](pen(o.x, o.z, o.turn), o);
   // Light from the ceiling, which is off with the roof.
   const up = { ...kit.ceiling, ...dim?.ceiling }, lively = open ? 1.35 : 1;

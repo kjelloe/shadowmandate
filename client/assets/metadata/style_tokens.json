@@ -804,9 +804,10 @@
   "pipe": "#3A3230",
   "backdrop": "#0B0E14",
   "shut": {
-   "note": "What is out where the doors are shut and the last guest has gone (IN-9, D108). share: what is left of a light, by its name, and of every other one (*). second: the same for every second lamp of that name. paint: the glass of a dance floor without its light, never so dark that a coat is lost on it. ceiling: in place of the lamps the place is open by.",
+   "note": "What is out where the doors are shut and the last guest has gone (IN-9, D108). share: what is left of a light, by its name, and of every other one (*). second: the same for every second lamp of that name. paint: the glass of a dance floor without its light, never so dark that a coat is lost on it. ceiling, over: in place of the lamps the place is open by, in the hall and over its islands.",
    "club": { "share": { "*": 0.05, "danceA": 1, "danceB": 1, "warm": 1, "cool": 1, "screen": 1 }, "paint": { "danceA": "#A296B8", "danceB": "#8E8EBA" }, "ceiling": { "tone": "cool", "strength": 0.6 } },
-   "clinic": { "share": { "film": 0.06 }, "second": { "soft": 0.06 } }
+   "clinic": { "share": { "film": 0.06 }, "second": { "soft": 0.06 } },
+   "bank": { "share": { "warm": 0.04, "white": 0.5 }, "ceiling": { "tone": "moon", "reach": 3.2, "strength": 0.4 }, "over": { "tone": "cool", "reach": 1, "strength": 0.6 } }
   },
   "interiors": {
    "note": "The places a compound can be (specs/13, S15). common: what they share; then each kit's own colours, over the common ones. lights: what a lamp throws, core and edge of its pool, and its glow. No accent has the hue of a mark (test/interiors.test.js). grade: in place of look.grade's compound.",

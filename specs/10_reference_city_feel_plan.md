@@ -1258,7 +1258,7 @@ right on phones held sideways and the ship's panel always in reach; all approved
 | 4d | **PI-1** what it found on the page: an arrow inside, opening and closing said, the shot drawn, words that contradict each other | **Done** 2027-01-02 | |
 | 4e | **GI-2** a compound is off the street in every rule, company needs a clear line (era `sm-era-26`, D108) | **Done** 2027-01-02 | |
 | 4f | **IN-9** a closed club and a closed clinic look closed (D108; S15; no era) | **Done** 2027-01-02 | |
-| 4f2 | **IN-9b** a closed bank looks closed (D108) | In work | He sees the pictures |
+| 4f2 | **IN-9b** a closed bank looks closed (D108; S15; no era) | **Done** 2027-01-02 | — |
 | 4g | A way back in the deploy script (game-ops) | **Done** 2027-01-02, tried offline | |
 | 5 | **The deploy**, after 4e | Rehearsed on era 24 (2027-01-02) | The owner |
 | 6 | Steps 3 to 8 below | Not begun | The playtest |
