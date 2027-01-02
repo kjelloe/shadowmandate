@@ -245,12 +245,20 @@ test("each thing has its moment", () => {
     shop: plain({ inside: { kind: 1 } }, { state: 4, insideBuildingId: 3 }), evac: plain({ hq: { cellX: 10, cellY: 10, cacheResources: 9, evacActive: 1 } }),
     tent: plain({ rivalHqs: [{ cellX: 12, cellY: 10 }] }), patrol: plain({ patrols: [{ id: 1, x: 13, y: 10 }] }), walk: plain(),
     job: plain({ active: [{ id: 1, stage: 1 }] }), home: plain({ hq: { cellX: 10, cellY: 10, cacheResources: 9, evacActive: 0 } }), board: plain(),
+    guests: plain({ areas: [{ id: 2, guests: [{ id: 0 }] }] }, { insideAreaId: 2 }),
   };
   assert.deepEqual(Object.keys(moment).sort(), STEPS.map((s) => s.id).sort());
   for (const step of STEPS) assert.ok(step.when(moment[step.id]), step.id);
   const tent = STEPS.find((s) => s.id === "tent"), bought = plain({ rivalHqs: [{ cellX: 40, cellY: 40 }] });
   assert.ok(!tent.when(bought), "an address he has bought is not a tent he stands before");
   assert.equal(captureSituation(moment.custody) !== null, true);
+  const guests = STEPS.find((s) => s.id === "guests");
+  assert.ok(!guests.when(plain({ areas: [{ id: 2, guests: [] }] }, { insideAreaId: 2 })), "nobody is there");
+  assert.ok(!guests.when(plain({ areas: [{ id: 2, guests: [{ id: 0 }] }] })), "he stands in the street");
+  const first = createSteps(memory());
+  assert.equal(first.pick(moment.guests, 0, everywhere).id, "compound", "what to do in there comes first");
+  first.close(0);
+  assert.equal(first.pick(moment.guests, 5000, everywhere).id, "guests");
 });
 
 test("the advice is short, says what to do, and is as short in Norwegian", () => {

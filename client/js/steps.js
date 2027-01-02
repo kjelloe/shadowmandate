@@ -5,7 +5,7 @@
 // had time to read it and its moment has passed: a patrol comes and goes at the edge of what is
 // near, and the words may not flicker with it. What the page had no room for is not used up.
 
-import { captureSituation, districtUnder, ownAgent } from "./models.js";
+import { areaView, captureSituation, districtUnder, ownAgent } from "./models.js";
 
 const READ_MS = 6000, PAUSE_MS = 1500;
 const ACTIVE = 1, DOWNED = 2, BEACON_UP = 1, NOTICED = 1, BURNED = 2, LOCKDOWN = 2;
@@ -27,6 +27,7 @@ export const STEPS = [
   { id: "lockdown", when: (v) => { const a = outside(v); return !!a && districtUnder(v, cell(a.x), cell(a.y))?.heatBand === LOCKDOWN; } },
   { id: "noticed", urgent: true, when: (v) => outside(v)?.detection === NOTICED },
   { id: "compound", when: (v) => ownAgent(v)?.state === ACTIVE && ownAgent(v).insideAreaId >= 0 },
+  { id: "guests", when: (v) => ownAgent(v)?.state === ACTIVE && !!areaView(v)?.area.guests?.length },
   { id: "shop", pane: "building", when: (v) => !!v.inside },
   { id: "evac", when: (v) => !!outside(v) && v.hq?.evacActive === BEACON_UP },
   { id: "tent", when: (v) => (v.rivalHqs ?? []).some((h) => near(v, h.cellX, h.cellY, NEAR_TENT)) },
@@ -38,7 +39,7 @@ export const STEPS = [
 ];
 
 // In City Info they stand in the order in which he will meet them.
-export const STEP_ORDER = ["walk", "board", "job", "patrol", "noticed", "burned", "lockdown", "compound", "home", "evac", "shop", "standoff", "weapon", "down", "custody", "tent"];
+export const STEP_ORDER = ["walk", "board", "job", "patrol", "noticed", "burned", "lockdown", "compound", "guests", "home", "evac", "shop", "standoff", "weapon", "down", "custody", "tent"];
 
 const KEY = "sm_steps", OFF = "off";
 export function createSteps(storage) {

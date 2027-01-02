@@ -718,6 +718,8 @@
   "step.compound": "Go to the ring and stay there until the work is done. Keep out of the guards' sight. Then leave by a door.",
   "step.standoff.name": "A standoff",
   "step.standoff": "Choose before the bar runs out. WITHDRAW: you walk away. NEGOTIATE: a pact, if they want one. ENGAGE: a fight.",
+  "step.guests.name": "Guests",
+  "step.guests": "Guests who see a weapon, a man down or you at work run out and raise the alarm. Among them guards notice you later.",
   "step.weapon.name": "A weapon in the hand",
   "step.weapon": "Tap whoever is marked to fire. A broken line cannot hit. Press the weapon again to put it away.",
   "step.down.name": "He is down",

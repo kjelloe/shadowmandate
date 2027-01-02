@@ -718,6 +718,8 @@
   "step.compound": "Gå til ringen og bli der til arbeidet er gjort. Hold deg ute av syne for vaktene. Gå så ut en dør.",
   "step.standoff.name": "En konfrontasjon",
   "step.standoff": "Velg før streken er tom. TREKK DEG: du går din vei. FORHANDLE: en pakt, hvis de vil. ANGRIP: en kamp.",
+  "step.guests.name": "Gjester",
+  "step.guests": "Ser gjester et våpen, noen slått ut eller deg i arbeid, løper de ut og slår alarm. Blant dem ser vaktene deg senere.",
   "step.weapon.name": "Våpen i hånden",
   "step.weapon": "Trykk på den som er merket, for å skyte. En brutt linje treffer ikke. Trykk på våpenet igjen for å legge det vekk.",
   "step.down.name": "Han ligger nede",

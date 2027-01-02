@@ -94,12 +94,14 @@ export const paintNoMore = (page) => page.evaluate(() => { window.__smFreeze?.(f
 // stays as it is. Bars that run down do so all the time and do not count. The page places its messages, its advice and its arrow anew every 0.3 s.
 export const standsStill = (page, { forMs = 380, limitMs = 2500 } = {}) => page.evaluate(async ([forMs, limitMs]) => {
   const round = (r) => [r.left, r.top, r.right, r.bottom].map(Math.round).join();
+  // The room behind a menu is no element. It hears of a change a quarter of a second and a view later, and then glides.
+  const room = () => window.__smRoom?.(), least = room() ? Math.max(forMs, 700) : forMs;
   const now = () => [...document.querySelectorAll("#app *:not(#over-view *, #standoff-timer *, .busy, .prog *)")].filter((el) => el.checkVisibility()).map((el) => round(el.getBoundingClientRect())).join(";")
-    + round(window.__smFigure?.() ?? { left: 0, top: 0, right: 0, bottom: 0 });
+    + round(window.__smFigure?.() ?? { left: 0, top: 0, right: 0, bottom: 0 }) + [room()?.x, room()?.y].map(Math.round) + room()?.scale.toFixed(1);
   const fading = () => document.getAnimations().some((a) => a.playState === "running" && Number.isFinite(a.effect?.getComputedTiming().endTime));
   const from = performance.now();
   let was = now(), since = from;
-  while (performance.now() - since < forMs && performance.now() - from < limitMs) {
+  while (performance.now() - since < least && performance.now() - from < limitMs) {
     await new Promise((done) => setTimeout(done, 60));
     const is = now();
     if (is !== was || fading()) { was = is; since = performance.now(); }
@@ -479,6 +481,7 @@ export async function walkThrough(page, proc, url, look, { tap = false, wire = n
   await quiet();
   await settled();
   await visit("guests");
+  await advised("guests");
   await askFor(proc, "guestsLeft", firm);
   await gone("#exit-area-btn");
   await quiet();

@@ -758,8 +758,8 @@ built that borrowed another one's furniture until then. The page has every site 
 
 ## Advice (CF-11)
 
-`steps.js` has 16 pieces, each of at most 125 characters in both languages, each with the moment it is for: landing, board, first job,
-a patrol near, noticed, burned, lockdown, inside a compound, pay in the cache, waiting for the ship, a rival's HQ, behind a door,
+`steps.js` has 17 pieces, each of at most 125 characters in both languages, each with the moment it is for: landing, board, first job,
+a patrol near, noticed, burned, lockdown, inside a compound, guests about him, pay in the cache, waiting for the ship, a rival's HQ, behind a door,
 standoff, weapon in the hand, down, custody.
 
 - **One at a time, each once in a browser** (`sm_steps`). Closed with OK, `Q` or Enter; or it goes by itself when its moment has

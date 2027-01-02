@@ -1830,8 +1830,10 @@ window.__smHush = () => { toasts.clear(); showToasts(); };      // for the gate:
 function showToasts() {
   const { shown, next } = toasts.at(toastRoom(), Date.now());
   for (const [id, el] of toastEls) if (!shown.some((x) => x.id === id)) { el.remove(); toastEls.delete(id); }
+  let added = false;
   for (const { id, text, alarm } of shown) {
     if (toastEls.has(id)) continue;
+    added = true;
     const el = document.createElement("div");
     el.className = `toast${alarm ? " alarm" : ""}`;
     el.textContent = text;
@@ -1839,6 +1841,7 @@ function showToasts() {
     pageReadAt = 0;
   }
   placeToasts();
+  if (stepShown && added) placeStep();         // at once, and not with the next look round
   clearTimeout(toastTimer);
   if (next !== null) toastTimer = setTimeout(showToasts, next);
 }
