@@ -190,6 +190,7 @@ Seven places have a plan of their own, wherever they lie (office, club and resta
   cover that is there or not; the dice of the site choose, and lay the whole house one way round or the other. So no two offices are quite alike, and every one is checked (`test/floor_plans.test.js`).
 - **Which place a site is, the engine says now**: `engine/places.js` (`placesOf`), the table that was the page's. The page loads the same file, the only one of the engine that the server hands out. It says nothing new to
   a seat: it reads the type, the cell and the district of the sites, which every seat is sent. The plan itself is sent to whoever stands in it, and the rounds to nobody (D45).
+- **A site keeps its place** (era 24, D107/Q240): it looks at older sites only. The contracts add sites near a new HQ while the season runs, and before era 24 one of those could make a bank of a club, plan, front and hours with it.
 - **The shared office's round goes inside** (era 22, D105/Q232): `officeRounds` in `data/areas.json`, through the hall and into one of its rooms. Before it went round the outside. Archive, clinic, laboratory and cold store lie on that plan.
 - **The terminal** of a drawn plan stands on free floor. In the older plans it may still stand in a wall of the shared office or in cover (3% and 15% of sites); it can be used there, and that is left as it was.
 - Only surveillance and extraction are played inside. A courier, a sabotage, an acquisition and a post to defend are at the site's cell in the street, and no plan touches them.
@@ -215,4 +216,3 @@ Seven places have a plan of their own, wherever they lie (office, club and resta
 - **Among guests** (`isAmongGuests`, S03): two or more within 2 cells who neither run nor stand stunned, no weapon drawn, not in a HURRY.
 - **AI Firms** have the same cover, and where they wait for the guards to turn away they go by the same function. They wait for no opening and keep to no hour: a place that is shut is as good to them as one that is open. They draw nothing in a compound, as before.
 - **What a seat is told**: everybody in the compound sees the guests, whether one runs and whether one stands stunned, never where he is going or for how long (D45). `guestAlarmed` and `guestStunned` go to the Firms inside.
-- A site's place can change when another site comes up beside it (`placesOf`); a guest whose floor is then a wall is gone.

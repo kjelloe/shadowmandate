@@ -13,8 +13,10 @@ import { lightFrom } from "../client/js/lighting.js";
 import { azimuthFor } from "../client/js/scene.js";
 import { rawColour, paintColour, shownColour, shownPaint, brightnessOf, colourApart, hexParts } from "../debugging/feel_lib.mjs";
 import { KIT_NAMES, PLAN_OF, TRAITS, areaShot, interiorStage, siteOf } from "../debugging/interior_lib.mjs";
-import { areaEntryDoors, buildAreaGrid } from "../engine/areas.js";
-import { generateCity } from "../engine/citygen.js";
+import { areaEntryDoors, areaTemplateFor, buildAreaGrid } from "../engine/areas.js";
+import { CMD_DROP_IN } from "../engine/commands.js";
+import { apply } from "../engine/reducer.js";
+import { findDropZones, generateCity } from "../engine/citygen.js";
 import { buildView } from "../engine/view.js";
 import { RULES, makeWorld } from "./helpers.js";
 import { json, openScene } from "./feel_scene.js";
@@ -57,13 +59,13 @@ test("every place the table names is built, and no other", () => {
 const CITIES = Array.from({ length: 40 }, (_, i) => { const { sites, districts } = generateCity(1000 + 7 * i, 64, RULES.citygen); return { sites, traits: districts.map((d) => d.trait) }; });
 const placesFor = (site, traits) => [...new Set(PLACES[site.type][TRAIT_STYLES[traits[site.districtId]]])];
 const near = (a, b) => a.id !== b.id && Math.abs(a.cellX - b.cellX) + Math.abs(a.cellY - b.cellY) < NEAR;
-test("every built place occurs in 40 cities, each site has one the table names, and nobody is like a neighbour who could be another", () => {
+test("every built place occurs in 40 cities, each site has one the table names, and nobody is like an older neighbour who could be another", () => {
   const met = new Set();
   let both = 0, pairs = 0;
   for (const { sites, traits } of CITIES) {
     const kits = kitsOf(sites, traits);
     for (const s of sites) {
-      const kit = kits.get(s.id), beside = sites.filter((o) => near(o, s)), alike = (k) => beside.filter((o) => kits.get(o.id) === k).length;
+      const kit = kits.get(s.id), beside = sites.filter((o) => o.id < s.id && near(o, s)), alike = (k) => beside.filter((o) => kits.get(o.id) === k).length;
       met.add(kit); pairs += alike(kit);
       assert.ok(placesFor(s, traits).includes(kit));
       for (const other of placesFor(s, traits)) { if (other !== kit) both++; assert.ok(alike(other) >= alike(kit), `site ${s.id} is a ${kit} beside ${alike(kit)} and could be a ${other}`); }
@@ -79,6 +81,38 @@ test("two neighbours who are both one of two places are not the same one, whiche
     assert.equal(new Set(kitsOf(sites, traits).values()).size, 2);
     assert.equal(kitsOf(far, traits).get(id), kitsOf([sites[0]], traits).get(id), "he minds one who is far away");
   }
+});
+
+const landIn = (s, firmId) => {
+  const zones = findDropZones(s, RULES.citygen), { cellX, cellY } = zones[(firmId * 5) % zones.length];
+  return apply(s, { type: CMD_DROP_IN, firmId, cellX, cellY });
+};
+// D107 (Q240): the contracts add sites while the season runs, and a club does not become a bank for that.
+test("a site keeps its place whatever comes up beside it later", () => {
+  let other = 0;
+  for (const { sites, traits } of CITIES) {
+    const all = kitsOf(sites, traits);
+    for (let n = 1; n <= sites.length; n++) for (const [id, kit] of kitsOf(sites.slice(0, n), traits)) assert.equal(kit, all.get(id), `site ${id} was a ${kit} among ${n}`);
+    for (const s of sites) if (kitsOf([s], traits).get(s.id) !== all.get(s.id)) other++;
+  }
+  assert.ok(other > 5, `${other} mind their neighbours`);
+});
+
+test("in a city people land in, no compound changes its place or its plan", () => {
+  let added = 0, beside = 0;
+  for (let seed = 1000; seed < 1024; seed++) {
+    let state = makeWorld({ seed });
+    const traits = state.districts.map((d) => d.trait), before = kitsOf(state.sites, traits), plans = state.sites.map(({ id }) => areaTemplateFor(state, id));
+    for (let firmId = 0; firmId < 4; firmId++) state = landIn(state, firmId);
+    const late = state.sites.slice(before.size), after = kitsOf(state.sites, traits);
+    added += late.length;
+    for (const [id, kit] of before) {
+      assert.equal(after.get(id), kit, `city ${seed}, site ${id}`);
+      assert.equal(areaTemplateFor(state, id), plans[id]);
+      beside += late.some((o) => near(o, state.sites[id]));
+    }
+  }
+  assert.ok(added > 20 && beside > 20, `${added} came up, ${beside} had one beside them`);
 });
 
 test("every seat gets the same places from what it is sent, in whatever order, and later too", () => {

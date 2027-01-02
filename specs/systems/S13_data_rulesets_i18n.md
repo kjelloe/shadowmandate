@@ -54,9 +54,13 @@ M0: layout exists with firepower-derived seed values where reused; ruleset
 manifest hash test; i18n parity test; D8 grep test. Every later slice adds
 its keys here first.
 
-## Era 23 (2027-01-01) — the current ruleset
+## Era 24 (2027-01-02) — the current ruleset
 
-`data/ruleset.json` is **`sm-era-23`** (slice IN-8: D104). Rules in S17, S03 and S04, the reading in S14.
+`data/ruleset.json` is **`sm-era-24`** (slice IN-6c: D107/Q240): which place a site is depends on older sites only (S17). No number changed.
+
+## Era 23 (2027-01-01)
+
+`sm-era-23` (slice IN-8: D104). Rules in S17, S03 and S04, the reading in S14.
 
 | File | Key | Change |
 |---|---|---|

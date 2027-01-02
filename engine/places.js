@@ -25,11 +25,16 @@ function pickOf(id, type, n) {
 }
 
 // Map of site id -> place, from sites and district traits. The site's own number says which of two places it is;
-// then, in the order of the ids, whoever is like a neighbour takes his other one if that is like fewer.
+// if an OLDER neighbour is that already, he takes his other one where that is like fewer. Nobody minds a younger one: the
+// contracts add sites while the season runs, and a house somebody has been in must not become another (D107).
 export function placesOf(sites, traits) {
-  const list = [...sites].sort((a, b) => a.id - b.id).map((s) => { const kits = placesAt(s.type, traits?.[s.districtId]); return { s, kits, kit: kits[pickOf(s.id, s.type, kits.length)] }; });
-  const alike = (me, kit) => list.filter((o) => o !== me && o.kit === kit && Math.abs(o.s.cellX - me.s.cellX) + Math.abs(o.s.cellY - me.s.cellY) < NEAR).length;
-  // Each change leaves fewer pairs that are alike, so it ends.
-  for (let moved = true; moved;) { moved = false; for (const me of list) for (const kit of me.kits) if (alike(me, kit) < alike(me, me.kit)) { me.kit = kit; moved = true; } }
-  return new Map(list.map(({ s, kit }) => [s.id, kit]));
+  const places = new Map(), older = [];
+  for (const site of [...sites].sort((a, b) => a.id - b.id)) {
+    const own = placesAt(site.type, traits?.[site.districtId]), first = own[pickOf(site.id, site.type, own.length)];
+    const beside = older.filter((o) => Math.abs(o.cellX - site.cellX) + Math.abs(o.cellY - site.cellY) < NEAR);
+    const alike = (place) => beside.filter((o) => places.get(o.id) === place).length;
+    places.set(site.id, own.reduce((best, place) => (alike(place) < alike(best) ? place : best), first));
+    older.push(site);
+  }
+  return places;
 }

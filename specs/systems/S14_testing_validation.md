@@ -858,3 +858,7 @@ are compiled depends on the level: `smoke` and one walk of `mobile` go through a
 server with this file preloaded and ask it to put people in place: somebody down beside
 him, a standoff, a raid. Sockets, commands and rules stay the real ones. The server never
 loads it by itself.
+
+**Era 24, the same instrument** (IN-6c, 2027-01-02: a site keeps its place, S17): 300 cities, 60000 ticks, the same eight sets of dice, paired with era 23. **Never tier 3: the same 4 of 2400.** Tier 3 after 45.15 → 45.06 minutes (−0.09 ± 0.15),
+jobs done 26.86 → 26.90 (+0.04 ± 0.07), burns 40.46 → 40.30 (−0.16 ± 0.15), captures 12.46 → 12.45, banked 5587 → 5604 (+17 ± 21). A few of some fifty rows leave their band by a hair, more than chance alone would make; all are small, the
+largest 3% (bail 1.06 → 1.03). Sites that are alike beside each other, 300 cities at the start: 479 pairs, 452 by the rule before, 573 without any.

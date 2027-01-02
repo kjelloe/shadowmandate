@@ -1,7 +1,7 @@
 # 10 — Plan: a street worth walking down
 
 *Change plan, 2026-12-25, **ruled and partly built**. The rulings are D75–D107; where one of them and this
-text differ, the ruling holds. **Built:** CF-0 to CF-16, CE-1, SL-1, AI-2, AI-3, AI-4, RL-2, IN-1 to IN-6, IN-8, CV-1 to CV-4, WH-0, WH-1, the street guard WH-1b to WH-1f and WH-3a, and the look of `11` and `12`.
+text differ, the ruling holds. **Built:** CF-0 to CF-16, CE-1, SL-1, AI-2, AI-3, AI-4, RL-2, IN-1 to IN-6c, IN-8, CV-1 to CV-4, WH-0, WH-1, the street guard WH-1b to WH-1f and WH-3a, and the look of `11` and `12`.
 **Not built:** CE-2, CE-3, CV-5, IN-7, WH-2, WH-3, WH-4. **The current plan is section 14.**  Sections 1 to 7 are the plan as written, with the
 numbers of the day before the first slice; **section 8.4 says what was built instead, and section 12 has the
 rest: what was built since, the order of what is left, and the list before a public deploy.** Follows
@@ -1252,8 +1252,8 @@ right on phones held sideways and the ship's panel always in reach; all approved
 | 3c | **LT-1b** compounds: the lamp at the door, the cold strips, walls at 70%; furniture as bright as before | **Done** 2027-01-01 | |
 | 3b | **IN-6b** rounds inside the shared office plan; plans for shop, bank, metro and server hall (era `sm-era-22`) | **Done** 2027-01-01 (D105, D106) | |
 | 4 | **IN-8** guests who react (era `sm-era-23`) | **Done** 2027-01-01 (D104, D107) | |
-| 4a | **IN-6c** a site keeps its place when others come up beside it, an era of its own | Next (D107) | Nobody |
-| 4b | **IN-7** sound | After IN-6c | Nobody |
+| 4a | **IN-6c** a site keeps its place when others come up beside it (era `sm-era-24`) | **Done** 2027-01-02 (D107) | |
+| 4b | **IN-7** sound | Next | Nobody |
 | 5 | Steps 3 to 8 below | Not begun | The playtest, except step 5 |
 
 **Beside the queue, with the owner:** the playtest (14.3), which nothing holds up; the deploy (step 5), whose script and unit

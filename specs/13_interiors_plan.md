@@ -74,7 +74,7 @@ By the type of the site and its district; where two are named, one or the other 
 | **Transit** | Metro | Metro | Depot | Depot | Metro | Metro |
 | **Warehouse** | Department store | Department store | Warehouse | Warehouse, cold store | Archive | Warehouse |
 
-A crossing table and a test hold: every kit occurs in 40 cities, no two neighbouring sites of a city are the same where another is possible.
+A crossing table and a test hold: every kit occurs in 40 cities, no site is like an older neighbour where another is possible, and none changes when a later one comes up (D107).
 
 ### The outside says the same
 

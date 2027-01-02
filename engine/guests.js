@@ -100,8 +100,6 @@ export function stepGuests(state, area, grid, occupants, cfg, isAtWork) {
   else if (!guestsAt(place, state.tick - 1, state.rules)) area.guestsDue = roll(state, band);     // it opens with somebody inside
   if (!area.guests.length && !area.guestsDue) return 0;
   const { map, doors, spots } = guestFloor(grid, place, cfg), plan = { width: cfg.width, height: cfg.height, cells: grid.tiles };
-  // A site that comes up in the neighbourhood can make another place of this one (places.js), walls and all.
-  area.guests = area.guests.filter((g) => map.cells[g.y * map.width + g.x] !== WALL);
   if (area.guestsDue > 0 && state.tick % numbers.arriveTicks === 0) { area.guestsDue -= 1; comeIn(state, area, doors[0], cfg); area.guests.at(-1).restUntil = 0; }
   let gotOut = 0, staying = 0;
   const gone = new Set();

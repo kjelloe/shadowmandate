@@ -4,8 +4,8 @@ Drop-in/drop-out covert-ops game. Sibling of Fireline Command
 (`~/GIT/firepower` — the fork source, never modified from here).
 
 **Status (2026-12-30): M0–M6 and M8 complete, M7 done but for the deploy (7e) and native GPU perf (7f),
-which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1979 green, era
-`sm-era-23`**, plus four browser gates (`smoke`, `ui`, `mobile`, `gallery`). **What is next, in which order,
+which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1980 green, era
+`sm-era-24`**, plus four browser gates (`smoke`, `ui`, `mobile`, `gallery`). **What is next, in which order,
 and what a public server still needs: `specs/10`, section 14 (the plan) and 12.3 (the deploy).** What was built when, and why: `dev-log.md`;
 which ruling is which: `specs/01` (D1–D107).
 
@@ -42,6 +42,7 @@ players, not only to baselines.
 | `sm-era-21` | IN-6: D101 (Q212) | The office, the club and the restaurant have floor plans of their own, drawn in `data/areas.json`; which place a site is, the engine says (S16, S17) |
 | `sm-era-22` | IN-6b: D105 (Q232, Q233) | The shop, the bank, the metro and the server hall have floor plans of their own too; the guards of the shared office plan walk inside it (S16, S17) |
 | `sm-era-23` | IN-8: D104 (Q227–Q230) | Six kinds of place have hours and, while they are open, guests: they run from a drawn weapon, a man put down and hands at work on the objective, and one who gets out raises the alarm by a stage; the stunner stops them, in a compound too; among two of them a guard needs twice as long (S17, S03, S04, S16) |
+| `sm-era-24` | IN-6c: D107 (Q240) | A site keeps its place: it looks at older sites only, so one that comes up later makes no bank of a club (S17) |
 
 ## Where a rule lives (one home each; ask there, restate it nowhere)
 
@@ -59,7 +60,7 @@ players, not only to baselines.
   page ask `isAmongGuests`; the page is sent `sites[].open` and works out no hour. AI Firms wait for no opening.
 - Hands that take time: `engine/hands.js`; broken off there and nowhere else. **Every way down is `downAgent`** (`combat.js`), and
   `captureAgent` says why.
-- Which place a site is: `engine/places.js`; the page loads the same file, the only one of the engine the server hands out.
+- Which place a site is: `engine/places.js`; the page loads the same file, the only one of the engine the server hands out. A site looks at OLDER sites only.
 - Whose compound a door leads into: `compoundAt` in `areas.js`. Why a beacon waits: `whyNotHolding` in `hq.js`. What an AI keeps away from: `jobs.js`.
 - **An attack names its target** (`targetAgentId`, `patrolId`, `guardId`). Nothing picks a victim from a list, and a
   named target he cannot see gets `no_target`, whatever the truth is.

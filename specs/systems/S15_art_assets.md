@@ -788,8 +788,8 @@ Page only, `figure.js` and `drawPerson`. Nothing here is told to the page that i
 
 Page only. The engine knows wall, door, floor and cover, as before.
 
-**Which place it is** (`placesOf` in `engine/places.js`, which the page calls `kitsOf`; the engine chooses the floor plan by it, S17): by the type of the site and the trait of its district, the table of specs/13. Where the table names two, the site's own number says which; then whoever is like a
-neighbour (nearer than 16 cells along the streets) takes his other one if that is like fewer. Every seat is sent all sites and all traits, so everybody sees the same place, and the same one again
+**Which place it is** (`placesOf` in `engine/places.js`, which the page calls `kitsOf`; the engine chooses the floor plan by it, S17): by the type of the site and the trait of its district, the table of specs/13. Where the table names two, the site's own number says which; whoever is like an older
+neighbour (nearer than 16 cells along the streets) takes his other one if that is like fewer. A site that comes up later changes nobody (D107). Every seat is sent all sites and all traits, so everybody sees the same place, and the same one again
 at a later visit. All seventeen that the table names are built (`KITS`): office, restaurant, club, warehouse, shop, laboratory, metro station, power station, bank, archive, department store, clinic, studio, server hall, control room, depot, cold store.
 
 **What keeps seventeen apart.** The danger is sameness, so a new place is held against the one it could be taken for:

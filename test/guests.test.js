@@ -450,14 +450,6 @@ test("an empty and quiet compound has no guests, whoever goes in again finds oth
   assert.equal(t.areas[0].guests.length, 0);
 });
 
-test("whose floor is a wall all at once, for a new site has made another place of this one, is not left standing in it", () => {
-  const { s, area } = scene("shop"), { tiles } = gridOf(s), i = tiles.findIndex((t, n) => t === AT_WALL && n > 3 * W && n % W > 2);
-  Object.assign(area.guests[0], { x: i % W, y: Math.trunc(i / W) });
-  const t = tick(s);
-  assert.equal(areaOf(t).guests.length, 0);
-  assert.equal(areaOf(t).alarmStage, 0);
-});
-
 test("a state and its copy, its mirror image too, share no guest", () => {
   const { s } = scene("shop");
   for (const twin of [copyState(s), mirrorState(s)]) {
