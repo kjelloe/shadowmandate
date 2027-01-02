@@ -278,13 +278,14 @@ test("the advice is short, says what to do, and is as short in Norwegian", () =>
 
 // ── Inside ─────────────────────────────────────────────────────────────────
 
-test("SCENE: with the goods in his hands the ring at the objective is gone, whatever is in the room by then", async () => {
+test("SCENE: with the goods he came for in his hands the ring at the objective is gone, whatever is in the room by then; who is there to watch keeps it", async () => {
   const { s } = street(), area = areaFor(s, s.sites[0].id, RULES.areas), stage = await openScene({ tiles: s.map.cells, size: s.size });
   Object.assign(s.agents[0], { insideAreaId: area.id, areaCol: 11, areaRow: 14 });
   const { objective } = json("client/assets/metadata/style_tokens.json").marks;
   const rings = () => { let n = 0; stage.scene.traverseVisible((o) => { if (o.isMesh && o.material.color?.getHexString().toUpperCase() === objective.slice(1).toUpperCase()) n++; }); return n; };
-  const draw = (carryKind) => { s.agents[0].carryKind = carryKind; for (let i = 0; i < 3; i++) stage.draw(viewOf(s)); return rings(); };
+  const draw = (carryKind, kind = 2) => { s.agents[0].carryKind = carryKind; for (let i = 0; i < 3; i++) stage.draw({ ...viewOf(s), active: [{ id: 1, kind, stage: 2, siteId: area.siteId }] }); return rings(); };
   assert.ok(draw(0) > 0, "nothing shows him where to go");
   assert.equal(area.assetTaken, 0);
   assert.equal(draw(CARRY_AREA_ASSET), 0, "it still sends him to the empty place");
+  assert.ok(draw(CARRY_AREA_ASSET, 1) > 0, "the goods took the ring from a job that is done in it");
 });

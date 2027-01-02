@@ -96,19 +96,34 @@ const SCENES = {
   guestHouse(state, firmId) {
     toPhase(state, 0);
     for (const id of leadOf(state, firmId).contractIds.slice(1)) abandonContract(state, leadOf(state, firmId), id);
-    const me = leadOf(state, firmId), open = openSites(state), at = [1, 0].map((now) => state.sites.find((s) => open.get(s.id) === now)), x = at[0].cellX * 256 + 128, y = at[0].cellY * 256 + 128;
+    const me = leadOf(state, firmId), by = (night) => { const then = { ...state }; toPhase(then, night); return openSites(then); }, [day, dark] = [by(0), by(1)];
+    // One that closes for the night (the metro never does), and one that is closed now.
+    const at = [state.sites.find((s) => day.get(s.id) === 1 && dark.get(s.id) === 0), state.sites.find((s) => day.get(s.id) === 0)], x = at[0].cellX * 256 + 128, y = at[0].cellY * 256 + 128;
     const offered = state.offers.find((o) => o.firmId === firmId).contractIds.map((id) => state.contractPool.find((c) => c.id === id)).filter((c) => c.acceptedBy < 0 && !me.contractIds.includes(c.id));
     at.forEach((site, i) => Object.assign(offered[i], { kind: 1, siteId: site.id, siteIdB: -1 }));
     Object.assign(leave(state, me), { x, y, targetX: x, targetY: y, insideBuildingId: -1 });
     state.patrols = []; state.standoffs = [];
   },
-  // He is in there: nobody on guard, and two cells from him a guest who stays where he is.
+  // He is in there: nobody on guard, and two cells from him a guest who stays where he is, frightened or not: who gets out is one more message, at any moment.
   guestNear(state, firmId) {
-    const me = leadOf(state, firmId), area = state.areas[me.insideAreaId], cfg = state.rules.areas, grid = areaGridFor(state, area.siteId, cfg), plan = { width: cfg.width, height: cfg.height, cells: grid.tiles };
-    const near = Array.from(grid.tiles, (tile, i) => ({ tile, x: i % cfg.width, y: Math.trunc(i / cfg.width) })).filter((p) => p.tile < 2 && Math.max(Math.abs(p.x - me.areaCol), Math.abs(p.y - me.areaRow)) === 2)
+    const me = leadOf(state, firmId), area = state.areas.find((a) => a.id === me.insideAreaId), cfg = state.rules.areas, grid = areaGridFor(state, area.siteId, cfg), plan = { width: cfg.width, height: cfg.height, cells: grid.tiles };
+    const near = Array.from(grid.tiles, (tile, i) => ({ tile, x: i % cfg.width, y: Math.trunc(i / cfg.width) })).filter((p) => p.tile < 2 && Math.abs(p.x - me.areaCol) + Math.abs(p.y - me.areaRow) === 2)
       .find((p) => hasLineOfSight(plan, me.areaCol, me.areaRow, p.x, p.y));
     area.guards = [];
-    area.guests = [{ id: area.nextGuestId++, x: near.x, y: near.y, facing: 4, cool: 0, toX: near.x, toY: near.y, restUntil: state.tick + 1e6, runs: 0, stunnedUntil: 0 }];
+    area.guests = [{ id: 1, x: near.x, y: near.y, facing: 4, cool: -1e6, toX: near.x, toY: near.y, restUntil: state.tick + 1e6, runs: 0, stunnedUntil: 0 }];
+  },
+  // He stands as far from the ring as he can and nobody is on guard; one guest runs, over there, and gets nowhere. The alarm is as loud as it gets.
+  guestRuns(state, firmId) {
+    const me = leadOf(state, firmId), area = state.areas.find((a) => a.id === me.insideAreaId), cfg = state.rules.areas, { tiles, objective: { x, y } } = areaGridFor(state, area.siteId, cfg);
+    const away = (i) => Math.abs((i % cfg.width) - x) + Math.abs(Math.trunc(i / cfg.width) - y), [far] = [...tiles.keys()].filter((i) => tiles[i] === 0).sort((a, b) => away(b) - away(a) || a - b);
+    Object.assign(me, { areaCol: far % cfg.width, areaRow: Math.trunc(far / cfg.width), route: [], routeIdx: 0, detection: 0, drawn: 0 });
+    Object.assign(area, { guards: [], alarmStage: 2, alarmTicks: -1e6, guests: [{ id: 1, x, y, facing: 4, cool: -1e6, toX: x, toY: y, restUntil: state.tick + 1e6, runs: 1, stunnedUntil: 0 }] });
+  },
+  // Closing time: the last of them has gone.
+  closesNow(state, firmId) {
+    const me = leadOf(state, firmId), area = state.areas.find((a) => a.id === me.insideAreaId);
+    toPhase(state, 1);
+    Object.assign(area, { guests: [], guards: [], alarmStage: 0, alarmTicks: 0 });
   },
   guestsLeft(state, firmId) { leave(state, leadOf(state, firmId)); },
   hotAtHome(state, firmId) { homeOf(state, firmId).heat = state.rules.detection.heat.max; },

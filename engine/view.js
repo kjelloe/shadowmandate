@@ -27,7 +27,7 @@ import { beamLiveAt } from "./sensors.js";
 import { worldToCellFloor } from "../shared/fixedmath.js";
 import { lightPhase, ticksUntilNight } from "./season.js";
 import { isAmongGuests, openSites } from "./guests.js";
-import { guestRefusal, occupantsOf, takedownReach, compoundAt, areaGridFor, areaTemplateFor, areaEntryDoors } from "./areas.js";
+import { areaMapOf, guestRefusal, occupantsOf, takedownReach, compoundAt, areaGridFor, areaTemplateFor, areaEntryDoors } from "./areas.js";
 import { credentialTier } from "./access.js";
 
 const SIGHT = 10;          // what your own agent can make out, in cells
@@ -351,6 +351,7 @@ export function buildView(state, firmId, detCfg) {
     // yes/no, never a timestamp a client could count down from.
     areas: (state.areas ?? [])
       .filter((ar) => own.some((a) => a.insideAreaId === ar.id))
+      .sort((a, b) => a.id - b.id)        // not in the order they were opened in
       .map((ar) => ({
         id: ar.id, siteId: ar.siteId,
         // The grid rides along: static and derivable, but residency is
@@ -389,7 +390,7 @@ export function buildView(state, firmId, detCfg) {
           id: g.id, x: g.x, y: g.y, facing: g.facing, runs: g.runs, stunned: g.stunnedUntil > state.tick ? 1 : 0,
         })),
         // The rule the guards go by, for the page to say.
-        amongGuests: lead?.insideAreaId === ar.id && lead.state === AGENT_ACTIVE && isAmongGuests(state, ar, lead, state.rules.areas) ? 1 : 0,
+        amongGuests: lead?.insideAreaId === ar.id && lead.state === AGENT_ACTIVE && isAmongGuests(state, ar, lead, state.rules.areas, areaMapOf(state, ar, state.rules.areas)) ? 1 : 0,
         // Whom a takedown would take where he stands, as the order names them (Q134).
         takedown: (() => {
           if (lead?.insideAreaId !== ar.id || lead.state !== AGENT_ACTIVE) return [];

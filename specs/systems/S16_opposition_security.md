@@ -946,4 +946,4 @@ does a guard stand still. It ends with 1 when a plan is shut. Straight in and bl
 ## Guests and the alarm (IN-8, 2027-01-01, era `sm-era-23`; D104)
 
 A guest who gets out raises the compound's alarm by ONE stage, as a burn does, and the terminal silences it the same way. His gap: he notices three things and only within 4 cells, he can be caught up with in a HURRY, and the stunner stops him. No spot where a guest stops has the
-objective's room before it, so a place that is open can be watched and robbed like one that is shut; what remains is who walks by. The rest is in S17.
+objective's room before it, but guests walk from spot to spot: in a whole watch of 3600 ticks (sixty each, no guards) one of them came past and saw it in 54 shops, 52 clinics, 33 metros, 26 clubs, 18 restaurants and in no bank, whose vault lies behind the counter. So a place that is open is the harder one to watch for a whole job; the goods are taken in a moment. The rest is in S17.

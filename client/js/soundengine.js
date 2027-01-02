@@ -7,7 +7,7 @@
 import { buildSound } from "./soundsynth.js";
 import { busGains } from "./soundsettings.js";
 
-const EASE = 0.03, STEP_BACK = 0.2, STOLEN = 0.012, SAME_STEP = 0.03, FOREVER = 1e6, BUSES = ["ambience", "effects", "interface"];
+const EASE = 0.03, STEP_BACK = 0.2, CLEAR = 18000, STOLEN = 0.012, SAME_STEP = 0.03, FOREVER = 1e6, BUSES = ["ambience", "effects", "interface"];
 
 // Straight up to `knee`, then bending: whatever comes in, no more than `top` goes out.
 export function limitCurve(knee = 0.7, top = 0.96, n = 1025) {
@@ -26,23 +26,33 @@ export function buildMixer(ctx, cfg, settings, behind = false) {
   const buses = {}, gains = busGains(settings, cfg, behind);
   // The city goes through one gain more, which only ever fades it in.
   const city = ctx.createGain();
+  // What is outside comes through the walls of the house he is in; in the street there are none.
+  const dull = ctx.createBiquadFilter(), walls = ctx.createGain();
+  dull.type = "lowpass"; dull.Q.value = 0.5; dull.frequency.value = CLEAR;
   city.connect(master);
   for (const name of BUSES) { buses[name] = ctx.createGain(); buses[name].gain.value = gains[name]; buses[name].connect(name === "ambience" ? city : master); }
+  dull.connect(walls); walls.connect(buses.ambience);
   master.gain.value = gains.master;
   master.connect(press); press.connect(trim); trim.connect(shape); shape.connect(ctx.destination);
-  return { buses, master, city, nodes: 8 };
+  // Where a recipe goes in: whatever is not of the house he is in, and not a warning, behind the walls.
+  const inlet = (recipe) => (recipe.bus === "ambience" && !recipe.indoors ? dull : buses[recipe.bus]);
+  const wallsAt = (inside, t, ease) => {
+    dull.frequency.setTargetAtTime(inside ? cfg.walls.hz : CLEAR, t, ease);
+    walls.gain.setTargetAtTime(inside ? cfg.walls.gain : 1, t, ease);
+  };
+  return { buses, master, city, inlet, wallsAt, nodes: 10 };
 }
 
 export function createSoundEngine({ cfg, settings, Context }) {
-  let ctx = null, mixer = null, turn = 0, hidden = false, behind = false, now = settings;
+  let ctx = null, mixer = null, turn = 0, hidden = false, behind = false, inside = false, now = settings;
   let voices = [];                       // { name, gain, priority, ends, sound, level, side }
   const loops = new Map(), lastAt = new Map(), count = { played: 0, dropped: 0, stolen: 0, most: 0 };
   const ready = () => !!ctx && ctx.state === "running" && now.on;
 
-  function strip(bus, gain, pan) {
+  function strip(recipe, gain, pan) {
     const level = ctx.createGain(), side = ctx.createStereoPanner();
     level.gain.value = gain; side.pan.value = pan;
-    level.connect(side); side.connect(mixer.buses[bus]);
+    level.connect(side); side.connect(mixer.inlet(recipe));
     return { level, side };
   }
   const drop = (v) => { v.sound.free(); v.level.disconnect(); v.side.disconnect(); };
@@ -84,7 +94,7 @@ export function createSoundEngine({ cfg, settings, Context }) {
       fade(w, STOLEN); count.stolen++;
     }
     lastAt.set(name, t);
-    const s = strip(recipe.bus, mine.gain, pan), sound = buildSound(ctx, recipe, s.level, { when: t, rate, turn: turn++ });
+    const s = strip(recipe, mine.gain, pan), sound = buildSound(ctx, recipe, s.level, { when: t, rate, turn: turn++ });
     voices.push({ name, ...mine, ...s, sound, ends: sound.ends });
     count.played++; count.most = Math.max(count.most, voices.filter((v) => !v.leaving).length);
     return true;
@@ -106,7 +116,7 @@ export function createSoundEngine({ cfg, settings, Context }) {
       // Wanted again before it was gone: a later stop takes the place of the earlier one.
       if (l?.leaving) { l.leaving = false; l.ends = Infinity; l.sound.stop(t + FOREVER); }
       if (!l) {
-        const s = strip(w.recipe.bus, 0, w.pan ?? 0);
+        const s = strip(w.recipe, 0, w.pan ?? 0);
         l = { name: w.sound, ...s, ease, ends: Infinity, sound: buildSound(ctx, w.recipe, s.level, { when: t, rate: w.rate ?? 1, turn: turn++ }) };
         loops.set(w.slot, l);
       } else if (w.rate !== undefined) l.sound.setRate(w.rate, t, ease);
@@ -126,7 +136,7 @@ export function createSoundEngine({ cfg, settings, Context }) {
     // From a click or a key of the player's, and from nowhere else.
     wake() {
       if (!now.on || !Context) return;
-      if (!ctx) { ctx = new Context({ latencyHint: "interactive" }); mixer = buildMixer(ctx, cfg, now, behind); }
+      if (!ctx) { ctx = new Context({ latencyHint: "interactive" }); mixer = buildMixer(ctx, cfg, now, behind); if (inside) mixer.wallsAt(true, 0, EASE); }
       return settle();
     },
     set(next) {
@@ -142,6 +152,12 @@ export function createSoundEngine({ cfg, settings, Context }) {
       if (pane === behind) return;
       behind = pane;
       if (ctx) mixer.buses.ambience.gain.setTargetAtTime(busGains(now, cfg, behind).ambience, ctx.currentTime, STEP_BACK);
+    },
+    // He has gone into a house, or come out of it: the city stays what it is, and goes dull.
+    within(house) {
+      if (house === inside) return;
+      inside = house;
+      if (ctx) mixer.wallsAt(inside, ctx.currentTime, cfg.walls.ease);
     },
     hide(h) { hidden = h; return settle(); },
     awake: ready,

@@ -8,7 +8,7 @@ import {
   CMD_ABANDON_CONTRACT, CMD_ACCEPT_CONTRACT, CMD_ADVANCE_TICK, CMD_ENTER_AREA, CMD_MOVE, CMD_PAY_BAIL, CMD_RESCUE, CMD_SITE_ACTION,
 } from "../engine/commands.js";
 import {
-  KIND_ACQUISITION, KIND_COURIER, KIND_EXTRACTION, STAGE_OFFERED, STAGE_RETURN, STAGE_TRAVEL, STAGE_WORK, refillPool, rebuildOffers,
+  KIND_ACQUISITION, KIND_COURIER, KIND_EXTRACTION, KIND_SURVEILLANCE, STAGE_OFFERED, STAGE_RETURN, STAGE_TRAVEL, STAGE_WORK, refillPool, rebuildOffers,
 } from "../engine/contracts.js";
 import { CARRY_AREA_ASSET, areaFor, areaGridFor } from "../engine/areas.js";
 import { captureAgent, downAgent } from "../engine/combat.js";
@@ -200,6 +200,37 @@ test("Q133: in a compound neither, and the goods stay where they are", () => {
     assert.equal(after.agents[0].carryKind, loaded ? 1 : CARRY_AREA_ASSET);
     assert.equal(after.areas.find((a) => a.siteId === siteId).assetTaken, loaded ? 0 : 1);
   }
+});
+
+test("whoever only watches the place leaves the goods there, and his pass goes on; with an extraction job too, or with no job at all, he takes them", () => {
+  const steps = (jobs) => {
+    const s = city(), site = s.sites[2], ids = jobs.map((kind) => on(s, kind, { siteId: site.id, stage: STAGE_WORK, siteIdB: -1 }));
+    put(s, site);
+    const inside = done(s, { type: CMD_ENTER_AREA, agentId: 0 }), { objective } = areaGridFor(inside, site.id, RULES.areas);
+    inside.areas[0].guards = [];
+    Object.assign(inside.agents[0], { areaCol: objective.x, areaRow: objective.y + 1 });
+    const after = ticks(done(inside, { type: CMD_MOVE, agentId: 0, cellX: objective.x, cellY: objective.y }), 60);
+    assert.deepEqual([after.s.agents[0].areaCol, after.s.agents[0].areaRow], [objective.x, objective.y]);
+    return { hand: hand(after.s), taken: after.s.areas[0].assetTaken, told: after.of("areaAssetTaken").length, clock: jobIn(after.s, ids[0])?.stageTicks };
+  };
+  const has = [CARRY_AREA_ASSET, city().sites[2].id];
+  const watches = steps([KIND_SURVEILLANCE]);
+  assert.deepEqual([watches.hand, watches.taken, watches.told], [[0, -1], 0, 0]);
+  assert.ok(watches.clock >= 55, `his pass is at ${watches.clock}`);
+  for (const jobs of [[KIND_SURVEILLANCE, KIND_EXTRACTION], [KIND_EXTRACTION], []]) {
+    const { hand: his, taken, told } = steps(jobs);
+    assert.deepEqual([his, taken, told], [has, 1, 1], JSON.stringify(jobs));
+  }
+});
+
+test("a job to watch another place keeps nobody from the goods of this one", () => {
+  const s = city(), site = s.sites[2];
+  on(s, KIND_SURVEILLANCE, { siteId: s.sites[0].id });
+  put(s, site);
+  const inside = done(s, { type: CMD_ENTER_AREA, agentId: 0 }), { objective } = areaGridFor(inside, site.id, RULES.areas);
+  inside.areas[0].guards = [];
+  Object.assign(inside.agents[0], { areaCol: objective.x, areaRow: objective.y + 1 });
+  assert.deepEqual(hand(ticks(done(inside, { type: CMD_MOVE, agentId: 0, cellX: objective.x, cellY: objective.y }), 10).s), [CARRY_AREA_ASSET, site.id]);
 });
 
 test("Q133: a load that no job of his asks for is put down for one that does", () => {

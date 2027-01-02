@@ -133,6 +133,7 @@ export function captureAgent(state, target, byFirmId, detCfg, cfg, why = byFirmI
   target.heldSince = state.tick;
   target.x = cellToWorld(site.cellX);
   target.y = cellToWorld(site.cellY);
+  target.insideAreaId = -1;               // or his Firm saw the compound from his cell, and bail put him back into it
   target.detection = DET_UNSEEN;
   target.condition = Math.trunc(cfg.conditionMax / 4);
   if (!site.heldAgentIds.includes(target.id)) site.heldAgentIds.push(target.id);
@@ -445,7 +446,7 @@ export function stepArrests(state, detCfg, combatCfg, agentsCfg) {
   if (!detCfg.arrest) return;
   for (const agent of state.agents) {
     if (agent.state !== AGENT_ACTIVE && agent.state !== AGENT_DOWNED) continue;
-    if (agent.insideBuildingId >= 0) continue;
+    if (agent.insideBuildingId >= 0 || agent.insideAreaId >= 0) continue;       // off the street, both (S17)
     if (agent.state === AGENT_DOWNED && !heldBySomebody(state, agent)) agent.downTicks += 1;
     const cell = agentCell(agent);
     const districtId = districtAt(state, cell.x, cell.y);

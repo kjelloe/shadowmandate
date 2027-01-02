@@ -104,7 +104,7 @@ park or watch the objective, cover on both ways in, the AI gets home. Six new pl
 | **IN-5** | Rooms behind panes | Safehouse, market, cover shop, cubby, tent; the houses themselves get relief (fifth audit) | no | M | The pane stays readable, one draw of a small scene |
 | **IN-6** | Plans of their own | Section 4; **built**: office, club, restaurant (section 9), shop, bank, metro, server hall (section 10) | bump | L | S14; never tier 3 no worse beyond chance |
 | **IN-8** | Guests who react (D101, D104) | People of the engine in places that would be open: they notice an intruder, flee or raise the alarm. Ruled in D104: how many, by which hours, whether they hide anybody, how the AI treats them | bump | L | S14; no guest who does nothing |
-| **IN-7** | Sound | A bed for each kit: hum, dripping, a fridge, a bass through a wall | no | S | Nothing unseen is heard |
+| **IN-7** ✅ | Sound (section 12) | A bed for each kit: hum, dripping, a fridge, a bass through a wall | no | S | Nothing unseen is heard |
 
 **Order:** IN-0, then IN-1 and IN-2 as one picture, IN-3, IN-4, IN-5; IN-6 with another era of the engine, then IN-8; IN-7 at the end. None of it holds up the playtest or the deploy.
 
@@ -183,4 +183,29 @@ tellers' grille along the whole counter (`row`), trains on the track between the
 
 The rules are in S17, the reading in S14. **What an open house looks like** (`open` in `buildArea`, `p.open` in `furniture.js`): chairs down round a candle, shutters up and daylight under them, every till and every window of the bank
 manned by its lamp, the ticket gates without their crosses, the doors of the trains open, a third more light from the ceiling, and a lit sign under the lamp at the way in. **Closed it is as it was**, to the last corner of its meshes.
+It is open until the last guest has gone (PI-1), and no mop and bucket stand in it.
 Guests are the passers-by of the street (`crowd.js`), a few calls for all of them. The budget of 116,000 triangles holds for open houses too (`test/interiors.test.js` builds the six both ways).
+
+## 12. What they sound like (IN-7, 2027-01-02, no era)
+
+Rules in S15 ("Compounds"). **Nobody has listened to them yet**; `node debugging/dbg_listen.mjs <folder>` makes a page for that.
+
+| Place | The hum | Now and then |
+|---|---|---|
+| Shop | Fridges; open: air and strip lights over them | A fridge shudders; shut: a drop; open: a till prints |
+| Restaurant | A cold room; open: the extractor, a soft chord | Shut: a tap drips; open: something sizzles, ice falls |
+| Depot | A draughty hall, an engine note | Metal ticks, oil drips, an air line |
+| Cold store | Fans over ice | Ice cracks, a drop |
+| Archive | Dry still air | A shelf creaks, paper settles |
+| Laboratory | Fume hoods, two thin notes | Bubbles, a relay |
+| Nightclub | Amplifiers left on; open: dull music with a beat | Shut: ice behind the bar, a speaker; open: the fog machine |
+| Bank | A hushed hall; open: wider awake | Shut: the works of the vault; open: notes are counted |
+| Office | Air conditioning, strip lights | Copier, water cooler, radiator |
+| Server hall | A wall of fans with a whine | Disks, a relay |
+| Clinic | Soft air; open: a machine that hums up and down | A tube flickers; shut: a drop; open: the scanner |
+| Studio | A dead room, faint hiss | A hot lamp, a tape machine |
+| Power station | The turbine | Steam, breakers, a drop |
+| Control room | Consoles, a thin high note | Squelch, relays |
+| Metro | Draught from the tunnel; open: standing trains | A drop; open: a train lets its air go |
+| Department store | Broad warm air | A screen crackles, the goods lift |
+| Warehouse | Wind in a high hall | The racks ping, a dock door |

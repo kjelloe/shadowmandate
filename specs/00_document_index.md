@@ -3,7 +3,7 @@
 **Project codename:** multisyndicate
 **Game title:** Shadow Mandate
 **Status:** In production — design of record established 2026-07-31; M0–M6 and M8 built, M7 built
-but for the deploy, the street plan (`10`) mostly built on the client's side; era `sm-era-24`, 1980 tests (updated 2027-01-02)
+but for the deploy, the street plan (`10`) mostly built on the client's side; era `sm-era-25`, 2037 tests (updated 2027-01-02)
 
 ## Reading order
 
@@ -237,6 +237,7 @@ but for the deploy, the street plan (`10`) mostly built on the client's side; er
 | D105 | Floor plans and light (Q231–Q233, LT-1) | Watching the office, club and restaurant stays at the level of the other places; next era: guards inside the shared office plan, own plans for shop, bank, metro and server hall; light: four of five points taken, compounds shown again |
 | D106 | The second floor plans (Q234, Q235) | 0.4% of worlds that never reach tier 3 is accepted for era 22; the shared office plan stays the easiest |
 | D107 | The guests as built (Q236–Q239); a site keeps its place (Q240) | Stunner indoors on guests only; cover halves a guard's count; OPEN or CLOSED without times; later sites never change older ones (IN-6c) |
+| D108 | Repairs of era 25, page and sound inside (Q241–Q243); guests behind a wall, street rules and compounds (Q244, Q245); closed club and clinic (Q246) | A compound is off the street in every rule; company needs a clear line (GI-2); a shut place looks shut |
 
 **Open owner questions:** Q173 (the pace) and Q174 (four patrols on one round), both for the playtest; Q54 (a band for time to tier 3) after the playtest. **No battery has been run since era 3**; the one
 for era 12 was withdrawn (D90), and local runs of the same instrument stand in for it (`systems/S14`).

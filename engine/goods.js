@@ -9,7 +9,7 @@ import { jobOf } from "./jobs.js";
 
 export const CARRY_AREA_ASSET = 7;
 // From contracts.js, which imports this file: courier, extraction, acquisition.
-const EXTRACTION = 2, WITH_GOODS = [0, EXTRACTION, 4], STAGE_RETURN = 3;
+const SURVEILLANCE = 1, EXTRACTION = 2, WITH_GOODS = [0, EXTRACTION, 4], STAGE_RETURN = 3;
 
 const isRecovery = (contract) => (contract.recoverAgentId ?? -1) >= 0;
 const jobsOf = (state, agent) => state.contractPool.filter((c) => agent.contractIds.includes(c.id));
@@ -24,6 +24,13 @@ export function carriesFor(state, agent, contract) {
 
 export function handsFull(state, agent) {
   return jobsOf(state, agent).some((c) => carriesFor(state, agent, c));
+}
+
+// He is here to watch this place and has no job that wants what is in it, so he leaves it where it is: with the goods in
+// his hands he was told to go. Whoever has no job here may take them, to spoil somebody else's (S17).
+export function onlyWatches(state, agent, siteId) {
+  const isFor = (kind) => jobsOf(state, agent).some((c) => c.kind === kind && !isRecovery(c) && jobOf(c, agent.firmId)?.siteId === siteId);
+  return isFor(SURVEILLANCE) && !isFor(EXTRACTION);
 }
 
 // His next step on this job is to pick something up, and he has something else.

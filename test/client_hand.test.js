@@ -445,7 +445,7 @@ test("SCENE: your own shot flashes at the tap, shows its hit with the answer, an
   for (let i = 0; i < 90; i++) stage.draw(view);
   const quiet = seen();
   assert.equal(quiet.light, 0);
-  stage.client.fired(0, stage.client.overlay().aims[0]);
+  stage.client.fired("agent:0", stage.client.overlay().aims[0]);
   stage.draw(view, 0.02);
   assert.ok(seen().light > 0, "no flash at the tap");
   assert.equal(seen().over, quiet.over + 1, "more than a flash before anybody knows");

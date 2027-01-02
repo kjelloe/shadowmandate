@@ -54,9 +54,10 @@ M0: layout exists with firepower-derived seed values where reused; ruleset
 manifest hash test; i18n parity test; D8 grep test. Every later slice adds
 its keys here first.
 
-## Era 24 (2027-01-02) — the current ruleset
+## Era 25 (2027-01-02) — the current ruleset
 
-`data/ruleset.json` is **`sm-era-24`** (slice IN-6c: D107/Q240): which place a site is depends on older sites only (S17). No number changed.
+`data/ruleset.json` is **`sm-era-25`** (slice GI-1): what an audit of the guests found (S17, S04). New numbers in `data/areas.json`, `guests`: `stayTicks` 600, `refillTicks` 600 to 1800, `companyNeedsLine` 0 (off).
+Before it `sm-era-24` (IN-6c: D107/Q240): which place a site is depends on older sites only (S17).
 
 ## Era 23 (2027-01-01)
 

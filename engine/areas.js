@@ -21,11 +21,11 @@ import { findPath } from "./pathfind.js";
 import { agentCell, hasLineOfSight, burnAgent, countSight, decayDetection } from "./detection.js";
 import { downAgent, emptyCharge, lineRefusal, readyRefusal, ITEM_DISRUPTOR } from "./combat.js";
 import { jobOf } from "./jobs.js";
-import { CARRY_AREA_ASSET, handsFull, putDown } from "./goods.js";
+import { CARRY_AREA_ASSET, handsFull, onlyWatches, putDown } from "./goods.js";
 import { sightPctAt } from "./season.js";
 import { hasCredential } from "./access.js";
 import { placesOf } from "./places.js";
-import { firmsIn, isAmongGuests, isUneasy, seatGuests, stepGuests } from "./guests.js";
+import { alarmedByFall, firmsIn, forgetGuests, isAmongGuests, isUneasy, seatGuests, stepGuests } from "./guests.js";
 import {
   AGENT_ACTIVE, AGENT_DOWNED, DET_UNSEEN, DET_NOTICED, DET_BURNED,
 } from "./state.js";
@@ -390,7 +390,7 @@ export function areaFor(state, siteId, cfg) {
   // The plan, so guard starts land on legal ground for THIS floor plan.
   const grid = areaGridFor(state, siteId, cfg);
   area = {
-    id: state.areas.length, siteId,
+    id: siteId, siteId,                 // never a count: it would say how many were opened before this one
     alarmStage: 0, alarmTicks: 0, suppressedUntil: 0,
     assetTaken: 0,
     guards: Array.from({ length: cfg.guardsPerArea | 0 }, (_, i) => {
@@ -405,7 +405,7 @@ export function areaFor(state, siteId, cfg) {
       const free = Array.from({ length: w - 6 }, (_, i) => 3 + i).filter((x) => [AT_COURT, AT_CORRIDOR].includes(grid.tiles[y * w + x]));
       return { id: 0, x: free[roll(rng, 0, free.length - 1)], y };
     })()],
-    guests: [], guestsDue: 0, nextGuestId: 0,       // who is there while it is open (guests.js)
+    guests: [], guestsDue: 0, guestsUntil: 0, nextGuestAt: 0,       // who is there while it is open (guests.js)
   };
   state.areas.push(area);
   return area;
@@ -442,7 +442,7 @@ export function enterArea(state, agent, cfg) {
   if (!site) return "no_site_here";
   const area = areaFor(state, site.id, cfg);
   const grid = areaGridFor(state, site.id, cfg), { tiles } = grid;
-  if (isAsleep(state, area)) seatGuests(state, area, grid, cfg);
+  if (isAsleep(state, area) && state.tick >= area.guestsUntil) seatGuests(state, area, grid, cfg);
   const door = areaEntryDoors(tiles, cfg.width | 0, cfg.height | 0)[0]
     ?? { x: Math.trunc(cfg.width / 2), y: (cfg.height | 0) - 1 };
   agent.insideAreaId = area.id;
@@ -523,8 +523,10 @@ export function takedown(state, agent, cfg, combatCfg, order = {}) {
     return null;
   }
   if (rival) {
+    const fell = { x: rival.areaCol, y: rival.areaRow };
     downAgent(state, rival, state.rules.detection);
     exitArea(state, rival, cfg);   // dumped at the door for the street to find
+    alarmedByFall(state, area, areaMapOf(state, area, cfg), fell, occupantsOf(state, area.id), cfg);
     bumpAlarm(state, area, cfg, { firmId: agent.firmId });
     state.events.push({ type: "agentDumped", areaId: area.id,
       agentId: rival.id, firmId: rival.firmId, byFirmId: agent.firmId });
@@ -598,7 +600,10 @@ export function stepAreas(state, cfg, detCfg) {
     // An ALERTED compound keeps breathing while empty: bailing out and
     // letting the alarm cool is the recovery the design promises, and a
     // frozen alarm would greet the returning agent exactly as it left them.
-    if (isAsleep(state, area)) { area.guests = []; area.guestsDue = 0; continue; }
+    if (isAsleep(state, area)) {
+      if (state.tick >= area.guestsUntil) forgetGuests(area);
+      continue;
+    }
     // One grid build per area per tick, shared by movement, perception and the
     // patrol route — three readers that must agree about where the walls are.
     const grid = areaGridFor(state, area.siteId, cfg);
@@ -629,7 +634,7 @@ function isAtWork(state, area, agent, { objective }) {
 export function settleAreas(state, cfg, ticks) {
   for (const area of state.areas) {
     for (const g of area.guards) g.alertTicks = 0;
-    area.guests = []; area.guestsDue = 0;
+    forgetGuests(area);
     if (area.alarmStage === 0) continue;
     const calm = area.alarmTicks + ticks;
     area.alarmStage = Math.max(0, area.alarmStage - Math.trunc(calm / cfg.alarmStageTicks));
@@ -663,7 +668,7 @@ function stepOccupants(state, area, map, occupants, cfg, grid) {
     const need = site?.securityTier | 0;
     const obj = grid.objective;
     if (!area.assetTaken && a.areaCol === obj.x && a.areaRow === obj.y
-      && (need <= 0 || hasCredential(state, a.id, need)) && !handsFull(state, a)) {
+      && (need <= 0 || hasCredential(state, a.id, need)) && !handsFull(state, a) && !onlyWatches(state, a, area.siteId)) {
       putDown(state, a);
       area.assetTaken = 1;
       a.carryKind = CARRY_AREA_ASSET;
@@ -741,7 +746,7 @@ function stepGuards(state, area, map, occupants, cfg, detCfg, grid) {
     if (a.state !== AGENT_ACTIVE) continue;
     if (seenIds.has(a.id)) {
       // Among guests a guard needs longer to be sure of him (D104).
-      if (!a.inSight || state.tick % cfg.guests.companySlows === 0 || !isAmongGuests(state, area, a, cfg)) countSight(a, 1);
+      if (!a.inSight || state.tick % cfg.guests.companySlows === 0 || !isAmongGuests(state, area, a, cfg, map)) countSight(a, 1);
       if (a.detection === DET_UNSEEN) {
         a.detection = DET_NOTICED; a.detectTimer = 0;
         state.events.push({ type: "agentNoticed", agentId: a.id, firmId: a.firmId });

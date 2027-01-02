@@ -9,7 +9,8 @@ import { readSoundSettings, writeSoundSettings } from "./soundsettings.js";
 import { buildSoundPanel } from "./soundpanel.js";
 import { earOf, hear } from "./soundspace.js";
 import { walkersIn, footfalls, cuesFor } from "./soundcues.js";
-import { bedFor, farCues, districtAt, surfaceUnder } from "./soundbed.js";
+import { bedFor, farCues, roomCues, districtAt, surfaceUnder, roomOf, openOf } from "./soundbed.js";
+import { areaView } from "./models.js";
 import { hourAt } from "./atmosphere.js";
 
 // Browsers count these as "the player has done something". A finger going down is none.
@@ -24,7 +25,7 @@ export function createSound({ tokens, t, panel = null, page = globalThis.documen
   let settings = readSoundSettings(storage, cfg.defaults), broken = false, relabel = () => {};
   const engine = createSoundEngine({ cfg, settings, Context });
 
-  let screen = "splash", prev = null, bedAt = -1e9, farTick = null, eye = null, scene = null, hovering = false, shotAt = -1e9;
+  let screen = "splash", prev = null, bedAt = -1e9, farTick = null, eye = null, scene = null, hovering = false, shotAt = -1e9, room = null;
   const steps = new Map(), held = new Map();
 
   // Sound is the least of the game: when it breaks it says so once and is gone.
@@ -53,6 +54,17 @@ export function createSound({ tokens, t, panel = null, page = globalThis.documen
     }
   }
 
+  // What lies on the floor before what it is made of.
+  const floorUnder = (x, z) => { const { lies, floor } = room.floorAt(x, z); return cfg.steps.floors[lies] ?? cfg.steps.floors[floor]; };
+
+  // The house he is in: the same one for as long as he is in it.
+  function enter(view, session, look) {
+    const area = areaView(view)?.area ?? null;
+    if (!area) { room = null; return null; }
+    if (room?.id !== area.id) room = { id: area.id, ...roomOf(area, view, session.districtMap, look.areaAt) };
+    return area;
+  }
+
   function walk(view, session, weather) {
     const at = now();
     for (const w of walkersIn(view, cfg.steps)) {
@@ -64,8 +76,8 @@ export function createSound({ tokens, t, panel = null, page = globalThis.documen
       if (gait.going < 0.3 || feet < last.feet) last.feet = feet;
       if (feet === last.feet || at - last.at < STEP_GAP) continue;
       last.feet = feet; last.at = at;
-      const from = hear(eye, gait.x, gait.z, w.own ? cfg.reach.cue : cfg.reach.steps), indoors = /^a(self|guard|occ):/.test(w.key);
-      const under = indoors ? "plate" : surfaceUnder(session.tiles, view.size, gait.x, gait.z);
+      const from = hear(eye, gait.x, gait.z, w.own ? cfg.reach.cue : cfg.reach.steps), indoors = !!room;
+      const under = indoors ? floorUnder(gait.x, gait.z) : surfaceUnder(session.tiles, view.size, gait.x, gait.z);
       const gain = w.gain * from.gain;
       engine.play(`${w.own ? "step" : "step.other"}.${under}`, { gain, pan: from.pan });
       if (w.own && !indoors && weather.wet > 0.2) engine.play("step.wet", { gain: gain * weather.wet, pan: from.pan });
@@ -79,26 +91,28 @@ export function createSound({ tokens, t, panel = null, page = globalThis.documen
     scene = renderer;
     const look = renderer.inspect(), at = now(), { weather, city } = look;
     eye = earOf(look);
+    const area = enter(view, session, look);
     walk(view, session, weather);
     if (flight?.phase === "hover" && !hovering) engine.play("ship.door", { pan: 0 });
     hovering = flight?.phase === "hover";
     if (at - bedAt < BED_EVERY) return;
     bedAt = at;
-    const { dark } = hourAt(view, tokens.look.dusk), indoors = view.agents?.some((a) => a.state === 1 && a.insideAreaId >= 0);
-    engine.hold(bedFor({ view, ear: eye, dark, weather, rainShown: renderer.rainShown(), tick: view.tick, size: view.size, districts: session.districtMap, city, flight }, cfg.bed, held));
+    const { dark } = hourAt(view, tokens.look.dusk), site = area && view.sites?.find((s) => s.id === area.siteId), seed = view.worldSeed ?? 1;
+    engine.within(!!area);
+    engine.hold(bedFor({ view, ear: eye, dark, weather, rainShown: renderer.rainShown(), tick: view.tick, size: view.size, districts: session.districtMap, city, flight, room }, cfg.bed, held));
     const from = farTick !== null && view.tick >= farTick && view.tick - farTick < 50 ? farTick : view.tick;
     farTick = view.tick;
-    for (const cue of farCues({ from, to: view.tick, seed: view.worldSeed ?? 1, dark, music: settings.music, style: indoors ? null : districtAt(session.districtMap, view.size, eye.x, eye.z) }, cfg.bed)) {
-      engine.play(cue.sound, cue);
-    }
+    const style = area && !site ? null : districtAt(session.districtMap, view.size, site ? site.cellX : eye.x, site ? site.cellY : eye.z);
+    const small = area ? roomCues({ from, to: view.tick, seed: seed ^ area.siteId, room, open: openOf(area, view), ear: eye }, cfg.bed) : [];
+    for (const cue of [...farCues({ from, to: view.tick, seed, dark, music: settings.music, style }, cfg.bed), ...small]) engine.play(cue.sound, cue);
   }
 
   function show(id) {
     if (id === screen) return;
     screen = id;
     if (id === "world") return;
-    engine.hold([]);
-    steps.clear(); held.clear(); farTick = null; prev = null; hovering = false;
+    engine.hold([]); engine.within(false);
+    room = null; steps.clear(); held.clear(); farTick = null; prev = null; hovering = false;
   }
 
   function change(next) {

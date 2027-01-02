@@ -4,14 +4,14 @@ Drop-in/drop-out covert-ops game. Sibling of Fireline Command
 (`~/GIT/firepower` — the fork source, never modified from here).
 
 **Status (2026-12-30): M0–M6 and M8 complete, M7 done but for the deploy (7e) and native GPU perf (7f),
-which need the owner's hardware; PLAYABLE in a browser. `npm test` = 1980 green, era
-`sm-era-24`**, plus four browser gates (`smoke`, `ui`, `mobile`, `gallery`). **What is next, in which order,
+which need the owner's hardware; PLAYABLE in a browser. `npm test` = 2037 green, era
+`sm-era-25`**, plus four browser gates (`smoke`, `ui`, `mobile`, `gallery`). **What is next, in which order,
 and what a public server still needs: `specs/10`, section 14 (the plan) and 12.3 (the deploy).** What was built when, and why: `dev-log.md`;
-which ruling is which: `specs/01` (D1–D107).
+which ruling is which: `specs/01` (D1–D108).
 
 **All battery baselines before era 12 are void.** The last battery ran on era 3; `0006-pacing` was withdrawn
 (D90), and the same instrument ran here for eras 12 to 20, several runs of 300 (HS-1, S14). The 36% that never
-reached tier 3 is 0.04% on era 20 (0.6% on 19, 0.5% on 18, 0.75% on 17, 0.8% on 16, 1.9% on 15) and **ruled acceptable** (D90, D106): it holds nothing up. It is 0 on era 21, 0.4% on era 22 and 0.2% on era 23 (S14).
+reached tier 3 is 0.04% on era 20 (0.6% on 19, 0.5% on 18, 0.75% on 17, 0.8% on 16, 1.9% on 15) and **ruled acceptable** (D90, D106): it holds nothing up. It is 0 on era 21, 0.4% on era 22, 0.2% on eras 23 and 24 and 0 on era 25 (S14).
 Q54 (the band for D19's time unit) is open;
 `unlockCompletions` stays untouched until then, and D42 stands: no reward is cut for being popular.
 
@@ -43,6 +43,7 @@ players, not only to baselines.
 | `sm-era-22` | IN-6b: D105 (Q232, Q233) | The shop, the bank, the metro and the server hall have floor plans of their own too; the guards of the shared office plan walk inside it (S16, S17) |
 | `sm-era-23` | IN-8: D104 (Q227–Q230) | Six kinds of place have hours and, while they are open, guests: they run from a drawn weapon, a man put down and hands at work on the objective, and one who gets out raises the alarm by a stage; the stunner stops them, in a compound too; among two of them a guard needs twice as long (S17, S03, S04, S16) |
 | `sm-era-24` | IN-6c: D107 (Q240) | A site keeps its place: it looks at older sites only, so one that comes up later makes no bank of a club (S17) |
+| `sm-era-25` | GI-1: mends after an audit (D104, D107) | A street patrol takes nobody out of a compound, and no capture leaves him in one; guests stay a minute after the last man has left, and new ones come by the door up to the fewest; a takedown of an operative is noticed; the numbers of guests and compounds say nothing of earlier visitors; whoever only watches a place leaves its goods (S04, S17) |
 
 ## Where a rule lives (one home each; ask there, restate it nowhere)
 
@@ -58,6 +59,7 @@ players, not only to baselines.
   Where a job wants him: `goalCellOf` in `contracts.js`; the page never works that out.
 - When a place is open, where its guests may be, what they notice, and who is hidden among them: `engine/guests.js`, numbers in `data/areas.json` (`guests`). Guards, AI Firms and the
   page ask `isAmongGuests`; the page is sent `sites[].open` and works out no hour. AI Firms wait for no opening.
+- **A compound is found by its number (`areas.find`), which is its site's, never by its place in the list.** Whoever is in one is off the street as in a house: a new rule that asks `insideBuildingId` asks `insideAreaId` too (`test/off_the_street.test.js`).
 - Hands that take time: `engine/hands.js`; broken off there and nowhere else. **Every way down is `downAgent`** (`combat.js`), and
   `captureAgent` says why.
 - Which place a site is: `engine/places.js`; the page loads the same file, the only one of the engine the server hands out. A site looks at OLDER sites only.
@@ -90,11 +92,13 @@ players, not only to baselines.
   11px, no state by colour alone, places never as cell numbers. A rebuilt list gives the focus back (`heldFocus`).
 - **Distances are walking times at the present stance** (D89). A speed changed in `data/agents.json` also changes
   `tokens.walk.steps` and `laden`; a test holds them together.
+- **Inside a compound the line at the top, the ring and the arrow ask `goalInside`** (`models.js`), and by which key one of his is drawn `figureKey` says: never `agent:` and his number (PI-1, S12).
 - Whatever stands over the picture goes in `overPicture()` in `main.js`, so the objective arrow keeps clear of it.
 - **A new pane or control must be known to `tools/layout.mjs`**, or the `mobile` gate (four screens, `SCREEN=<part of a name>`
   for some) cannot see it. A new or renamed state there needs a new number in `LOOKS` in `tools/mobile_check.mjs`. Measure in Norwegian too. The stylesheet cannot override a `--type-*` token: `main.js` writes those.
 - **Nothing unseen is heard.** A new cue goes through `soundcues.js` and must pass `test/sound_fog.test.js` (hidden
-  rival = no rival; person = AI). Sound is on for a first visit (Q136). Playwright's `evaluate()` counts as a user
+  rival = no rival; person = AI). **The bed of a compound is of the house alone** (`soundbed.js`, `indoors` and `roomCues`): never of a guard or a guest. A new place needs its hum (`room.<place>`)
+  and its noises (`bed.rooms.places`) in the tokens, each at a thing that stands there. Sound is on for a first visit (Q136). Playwright's `evaluate()` counts as a user
   gesture, so a probe cannot prove the gesture rule.
 - **A new thing on a wall goes into `hungOn` (`relief.js`), on a roof into `SPANS` (`dressing.js`), in a yard into `YARD_SPANS` (`yards.js`)**, or
   piers, plates and tanks go through it. What must stay seen on a wall is planned BEFORE the fronts (`dressing.js`). Tall things stand in yards only (D99): cover is what the engine gives.
@@ -115,7 +119,7 @@ once, and bought the same man out 26 times into the same patrol.
 
 ## Read first
 
-1. `specs/00_document_index.md` — document map, rulings D1–D107
+1. `specs/00_document_index.md` — document map, rulings D1–D108
 2. `plan-version1.md` — the operational plan (milestones M0–M7, gates)
 3. `plan-implementation-order.md` — slice-by-slice execution order, per-milestone
    STATUS markers (battery lane: `batch/README.md`)
@@ -130,7 +134,9 @@ npm test                                    # the whole suite (node --test)
 npm run smoke                               # real browser: loads, drops in, ticks; one page load is what RUNNING.md says
 npm run ui                                  # real browser: the controls DO things
 npm run mobile                              # real browser: four phone screens, layout measured
-node debugging/dbg_sound_live.mjs           # the page with sound on: gestures, voices, warnings
+node debugging/dbg_sound_live.mjs           # the page with sound on: gestures, voices, warnings, in the street and in a compound
+node debugging/dbg_sound.mjs                # every sound measured: silence, harshness, a seam or a beat in a hum, hums against steps and warnings; ONLY=room.
+node debugging/dbg_listen.mjs <folder>      # a page with every compound to listen to, straight from disk (needs ffmpeg)
 npm run check                               # all of these and the two below: suite, gates, pinned look, marks; CHECK_PORT=12300
 npm run gallery                             # every visual + portrait -> reports/gallery.png
 SIZE=128 npm run smoke                      # D26: render path at 128
@@ -466,7 +472,7 @@ is undeclared. A missed mirror field silently invalidates every future battery.
 - **"Like X" in a document is a list of places in the code.** S17 said that a man in a compound is off the street like one in a building; the arrests asked for the building alone, and nobody saw it for twenty eras. Search for every reader of X.
 - **An id is a counter in the state, never the length of a list something leaves** (S05).
 
-What the newer test files guard: `client_interface` (zoom, toasts, keys, panes, the radar's frame) · `sound`, `sound_fog` · `city_character`, `water`, `panes`, `site_fronts`, `site_words` (cities, water, shop windows, fronts and names of sites) ·
+What the newer test files guard: `client_interface` (zoom, toasts, keys, panes, the radar's frame) · `sound`, `sound_fog`, `sound_rooms` (what a compound sounds like) · `city_character`, `water`, `panes`, `site_fronts`, `site_words` (cities, water, shop windows, fronts and names of sites) ·
 `dressing` (signs, loudness, furniture), `traffic`, `smooth` · `rulings_guarded`, `rulings_page` · `controls`, `claim`, `i18n_used`, `version_ports` · `world_save`, `restart` (a restart) · `city_asleep` (sleep, the calendar) · `give_up` (letting go, races) · `restock` (a compound's goods) · `goods` (one load, one job) · `rescue_loop` (what an AI does about a man in custody and about a burn) · `debrief` (what a sortie completed) · `ai_rhythm` · `slots` (ids, agent
 slots) · `code_key` · `who_is_who`, `whose_firm`, `career` · `weapons`, `hand`, `standoff` (S04, S08) ·
 `street_guard` (setting, protection, grace, fights) · `event_routing` (who is told
@@ -477,7 +483,7 @@ what) · `admit`, `socket`, `session`, `population` (seats, tabs, the band) ·
 `clock`, `one_server`, `hostile` (SV-3) · `copies`, `requests`, `preflight`, `deploy` (OP-1a) · `keyboard` (CF-9, CF-10) · `upgrades`,
 `hands`, `aim_by_name`, `engage`, `debts`, `page_era14` (era 14) · `kept_upgrades` (SV-4) · `hands_who_is_who` (D68 with a man on the ground),
 `rulings_era14` · `nobody_stands_still`, `ai_lets_go`, `refusals_say_no_more` (era 15) · `street_pace` (era 16: pace, rounds, a patrol's back, how it is drawn) · `page_cf11`, `page_cf12`, `page_cf13`, `page_cf15`, `page_nv7`, `crowd` (passers-by as instances), `marks_win` (every mark against every ground), `wet_ground`, `glow_pass`, `neon`, `moments`, `mist` (D97) · `relief`, `roadwork`, `landmarks`, `yards`, `roofs_apart`, `house_types`, `fronts`, `areashape`, `interiors` (houses, streets, compounds), `room_behind_menu`, `page_audit` (faults of the fifth audit), `figures`, `cloth`, `shapes`, `poses` (people; D99), `gates` (the harness of `ui` and `mobile`) · `docs_current` (ruling ranges and eras in the documents)
-· `ai_upgrades` (era 17: AI Firms at the market, what a rival could notice, `carried.ai`; a stunned patrol and a charge), `disruptor_charge`, `sight_count` (S03: in sight and out of it) · `honest_lines` (era 18: lines clear both ways, water, the page's mark against the shot) · `ai_disruptor`, `ai_habits` (era 19) · `four_men`, `five_jobs` (era 20) · `floor_plans` (era 21: plans drawn in the data, one table of places) · `guests`, `page_guests` (era 23: hours, what a guest notices, the cover; the open house, the board, the stunner indoors).
+· `ai_upgrades` (era 17: AI Firms at the market, what a rival could notice, `carried.ai`; a stunned patrol and a charge), `disruptor_charge`, `sight_count` (S03: in sight and out of it) · `honest_lines` (era 18: lines clear both ways, water, the page's mark against the shot) · `ai_disruptor`, `ai_habits` (era 19) · `four_men`, `five_jobs` (era 20) · `floor_plans` (era 21: plans drawn in the data, one table of places) · `off_the_street` (era 25: arrests and a compound) · `page_inside` (what the page tells somebody in a compound: goal, hours, runner, shot) · `guests`, `page_guests` (era 23: hours, what a guest notices, the cover; the open house, the board, the stunner indoors).
 
 ## Workflow
 

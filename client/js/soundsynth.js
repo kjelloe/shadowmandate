@@ -10,11 +10,11 @@ const NOISE_SECONDS = 3, SILENT = 0.0001;
 
 // Noise is kept per context: white, or tilted down by 6 dB (brown) or about half of that (pink).
 const kept = new WeakMap();
-function noiseBuffer(ctx, kind) {
+function noiseBuffer(ctx, kind, seconds) {
   if (!kept.has(ctx)) kept.set(ctx, new Map());
-  const mine = kept.get(ctx);
-  if (mine.has(kind)) return mine.get(kind);
-  const n = Math.floor(ctx.sampleRate * NOISE_SECONDS), fade = Math.floor(n / 20), raw = new Float32Array(n + fade);
+  const mine = kept.get(ctx), key = `${kind} ${seconds}`;
+  if (mine.has(key)) return mine.get(key);
+  const n = Math.floor(ctx.sampleRate * seconds), fade = Math.floor(ctx.sampleRate * 0.15), raw = new Float32Array(n + fade);
   let low = 0, a = 0, b = 0, c = 0, state = 0x2545f491;
   for (let i = 0; i < raw.length; i++) {
     state ^= state << 13; state ^= state >>> 17; state ^= state << 5;
@@ -28,7 +28,7 @@ function noiseBuffer(ctx, kind) {
   // The end runs into the beginning, so a loop has no seam.
   for (let i = 0; i < n; i++) { const t = i / fade; data[i] = i < fade ? raw[i] * Math.sqrt(t) + raw[n + i] * Math.sqrt(1 - t) : raw[i]; sum += data[i]; }
   for (let i = 0; i < n; i++) data[i] -= sum / n;
-  mine.set(kind, buffer);
+  mine.set(key, buffer);
   return buffer;
 }
 
@@ -38,7 +38,7 @@ export const soundSeconds = (recipe) => Math.max(...recipe.parts.map(partSeconds
 // The parts of one sound, playing into `out` from `when` on. Returns how to turn it
 // (`rate`), how to end it, and how many nodes it holds. `turn` makes two of a kind differ.
 export function buildSound(ctx, recipe, out, { when = ctx.currentTime, rate = 1, turn = 0 } = {}) {
-  const sources = [], nodes = [], tuned = [], loop = !!recipe.loop;
+  const sources = [], nodes = [], tuned = [], loop = !!recipe.loop, seconds = recipe.long ?? NOISE_SECONDS;
   const keep = (n) => { nodes.push(n); return n; };
   recipe.parts.forEach((p, i) => {
     const from = when + (p.at ?? 0), long = (p.attack ?? 0.002) + (p.hold ?? 0) + (p.decay ?? 0.1);
@@ -46,8 +46,8 @@ export function buildSound(ctx, recipe, out, { when = ctx.currentTime, rate = 1,
     let source, pitch, base;
     if (p.noise) {
       source = keep(ctx.createBufferSource());
-      source.buffer = noiseBuffer(ctx, p.noise); source.loop = true;
-      pitch = source.playbackRate; base = vary;
+      source.buffer = noiseBuffer(ctx, p.noise, seconds); source.loop = true;
+      pitch = source.playbackRate; base = vary * (p.rate ?? 1);
     } else {
       source = keep(ctx.createOscillator());
       source.type = p.wave;
@@ -84,7 +84,7 @@ export function buildSound(ctx, recipe, out, { when = ctx.currentTime, rate = 1,
       if (!loop) lfo.stop(from + long + 0.02);
     }
     sources.push(source);
-    if (p.noise) source.start(from, hash2(0x51, turn, i) * (NOISE_SECONDS - 0.1)); else source.start(from);
+    if (p.noise) source.start(from, hash2(0x51, turn, i) * (seconds - 0.1)); else source.start(from);
     if (!loop) source.stop(from + long + 0.02);
   });
   return {

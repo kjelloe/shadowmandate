@@ -342,7 +342,9 @@ test("SCENE: the arrow to the objective points where it is on the screen, whiche
     stage.client.rotateBy(1);
   }
   assert.equal(new Set(angles).size, 4, `the same way in several views: ${angles.join(" ")}`);
-  assert.match(MAIN, /angle: angle \?\? angleTo\(renderer\.groundOnScreen\(own\.x \/ 256, own\.y \/ 256\), renderer\.groundOnScreen\(arrowTo\.cellX \+ 0\.5, arrowTo\.cellY \+ 0\.5\)\)/);
+  // In the street and in a compound alike, each by its own cells.
+  assert.match(MAIN, /const place = \(x, y\) => \(arrowTo\.inside \? renderer\.inAreaOnScreen\(x, y\) : renderer\.groundOnScreen\(x, y\)\), goal = arrowTo && place\(arrowTo\.cellX \+ 0\.5, arrowTo\.cellY \+ 0\.5\)/);
+  assert.match(MAIN, /angle: angle \?\? angleTo\(arrowTo\.inside \? place\(own\.areaCol \+ 0\.5, own\.areaRow \+ 0\.5\) : place\(own\.x \/ 256, own\.y \/ 256\), goal\)/);
 });
 
 test("the arrow to the objective lies on nobody he could shoot at", () => {

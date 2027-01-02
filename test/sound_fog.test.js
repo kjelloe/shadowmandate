@@ -12,6 +12,9 @@ import { fakeAudio, fakePage, fakeStorage } from "./sound_context.js";
 import { buildView } from "../engine/view.js";
 import { relevantTo } from "../server/world.js";
 import { createSound } from "../client/js/sound.js";
+import { apply } from "../engine/reducer.js";
+import { CMD_ENTER_AREA } from "../engine/commands.js";
+import { placesOf } from "../engine/places.js";
 import { cuesFor, walkersIn, TOLD_EVENTS } from "../client/js/soundcues.js";
 
 const tokens = json("client/assets/metadata/style_tokens.json");
@@ -149,4 +152,89 @@ test("in a compound only the compound is heard, and everybody's steps but his ow
   const out = walkersIn({ ...view, agents: [{ id: 0, state: 1, insideAreaId: -1, stance: 2 }] }, tokens.sound.steps);
   assert.deepEqual(out.map((w) => w.key), ["agent:0", "rival:5", "patrol:1", "civ:2"]);
   assert.equal(out[1].gain, out[3].gain, "a rival sounds like anybody");
+});
+
+// ── In a compound (IN-7) ───────────────────────────────────────────────────
+// Four seconds in a place, as the engine lets a seat see it and the scene draws it. `who` puts guards, guests and a rival where it likes.
+const HOURS = RULES.areas.guests.hours, { dayTicks } = RULES.season.dayNight;
+const cityOf = new Map();
+function cityWith(place) {
+  for (let seed = 1000; !cityOf.has(place); seed++) {
+    const s = makeWorld({ seed }), at = placesOf(s.sites, s.districts.map((d) => d.trait)), site = s.sites.find((x) => at.get(x.id) === place);
+    if (site) cityOf.set(place, { seed, siteId: site.id });
+  }
+  return cityOf.get(place);
+}
+async function listenInside(place, who = () => {}, { at = null, rival = false } = {}) {
+  const { seed, siteId } = cityWith(place);
+  let state = makeWorld({ seed });
+  const site = state.sites.find((s) => s.id === siteId), audio = fakeAudio(), page = fakePage();
+  state.tick = at ?? (HOURS[place]?.from >= 1000 ? dayTicks + 500 : Math.trunc(dayTicks * 0.75)); state.patrols = []; state.civilians = [];
+  placeAgent(state, { agentId: ME, firmId: 0, cellX: site.cellX, cellY: site.cellY });
+  if (rival) placeAgent(state, { agentId: HIM, firmId: 1, cellX: site.cellX, cellY: site.cellY });
+  for (const agentId of rival ? [ME, HIM] : [ME]) state = apply(state, { type: CMD_ENTER_AREA, agentId });
+  const area = state.areas.find((a) => a.id === state.agents[ME].insideAreaId), from = state.tick;
+  let clock = 0;
+  const sound = createSound({ tokens, t: (k) => k, page, storage: fakeStorage(), Context: audio.Context, now: () => clock, onError: (err) => { throw err; } });
+  page.fire("click"); sound.screen("world");
+  const session = { tiles: state.map.cells, districtMap: { owner: state.districtOwner, traits: state.districts.map((d) => d.trait) } };
+  const stage = await openScene({ tiles: state.map.cells, size: state.size, districts: session.districtMap });
+  for (let i = 0; i < 40; i++) {
+    state.tick = from + i;
+    who({ state, area, i, me: state.agents[ME], him: state.agents[HIM] });
+    const view = JSON.parse(JSON.stringify(buildView(state, 0, RULES.detection)));
+    sound.heard(view, [], 0);
+    for (let f = 0; f < 3; f++) {
+      clock += 1000 / 30; audio.made[0].currentTime = clock / 1000;
+      stage.draw(view, 1 / 30);
+      sound.frame(view, stage.client, session);
+    }
+  }
+  return { log: audio.log.map((line) => line.map((v) => (typeof v === "number" ? Math.round(v * 1e7) / 1e7 : v))), stats: sound.stats() };
+}
+const guest = (id, x, y, more = {}) => ({ id, x, y, facing: 1, cool: 0, toX: x, toY: y, restUntil: 1e9, runs: 0, stunnedUntil: 0, ...more });
+
+test("in an open house nothing tells how many guests there are, where, or what they do", async () => {
+  for (const place of Object.keys(HOURS)) {
+    const without = await listenInside(place, ({ area }) => { area.guards = []; area.guests = []; });
+    assert.ok(without.log.length > 60 && without.stats.loops.includes(`room.${place}.open`), `${place} was silent: nothing is proved`);
+    const full = await listenInside(place, ({ area, i }) => { area.guards = []; area.guests = Array.from({ length: 8 }, (_, id) => guest(id, 2 + ((id * 3 + i) % 18), 3 + id, { runs: i > 20 ? 1 : 0, stunnedUntil: id === 2 ? 1e9 : 0 })); });
+    assert.deepEqual(full.log, without.log, place);
+  }
+});
+
+test("a guard out of earshot makes no difference to the bed, walking, hunting or down", async () => {
+  for (const place of ["warehouse", "power", "bank"]) {
+    const none = await listenInside(place, ({ area }) => { area.guards = []; area.guests = []; });
+    const far = await listenInside(place, ({ area, i, me }) => {
+      const y = me.areaRow > 7 ? 2 : 13;
+      area.guests = [];
+      area.guards = [0, 1, 2].map((id) => ({ ...area.guards[id], id, x: 2 + ((id * 5 + (i >> 2)) % 18), y, facing: i % 4, alertTicks: i % 20 < 10 ? 5 : 0, downedUntil: 0 }));
+    });
+    assert.deepEqual(far.log, none.log, place);
+  }
+});
+
+test("another Firm's man in the same house: a person and an AI are one sound (D68)", async () => {
+  const walks = (ai) => ({ state, area, i, me, him }) => {
+    area.guards = []; area.guests = [];
+    him.areaCol = me.areaCol + 1 - (i >> 3) % 2; him.areaRow = me.areaRow - 1;
+    if (ai) Object.assign(state.firms[1], { isAi: 1, aiProfile: 2, reputation: 55, nameId: 9, tierUnlocked: 4 });
+  };
+  const person = await listenInside("office", walks(false), { rival: true }), machine = await listenInside("office", walks(true), { rival: true });
+  assert.ok(person.log.length > 60);
+  assert.deepEqual(machine.log, person.log);
+});
+
+test("what goes on in the street unseen is not heard through the wall", async () => {
+  const still = await listenInside("archive", ({ area }) => { area.guards = []; });
+  const busyStreet = await listenInside("archive", ({ state, area, i, me }) => {
+    area.guards = [];
+    const site = state.sites.find((s) => s.id === area.siteId);
+    placeAgent(state, { agentId: HIM, firmId: 1, cellX: site.cellX, cellY: site.cellY });
+    state.agents[HIM].x += i * 20;
+    state.alarms = state.sites.filter((s) => s.id !== site.id).map((s) => ({ siteId: s.id, stage: 3, ticks: 0 }));
+    assert.ok(me.insideAreaId >= 0);
+  });
+  assert.deepEqual(busyStreet.log, still.log);
 });

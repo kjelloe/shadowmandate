@@ -862,3 +862,8 @@ loads it by itself.
 **Era 24, the same instrument** (IN-6c, 2027-01-02: a site keeps its place, S17): 300 cities, 60000 ticks, the same eight sets of dice, paired with era 23. **Never tier 3: the same 4 of 2400.** Tier 3 after 45.15 → 45.06 minutes (−0.09 ± 0.15),
 jobs done 26.86 → 26.90 (+0.04 ± 0.07), burns 40.46 → 40.30 (−0.16 ± 0.15), captures 12.46 → 12.45, banked 5587 → 5604 (+17 ± 21). A few of some fifty rows leave their band by a hair, more than chance alone would make; all are small, the
 largest 3% (bail 1.06 → 1.03). Sites that are alike beside each other, 300 cities at the start: 479 pairs, 452 by the rule before, 573 without any.
+
+**Era 25, the same instrument** (GI-1, 2027-01-02: what the audit of the guests found, S17, S04): 300 cities, 60000 ticks, the same eight sets of dice, paired with era 24. **Never tier 3: 4 → 0 of 2400** (p 0.125: chance explains it). Tier 3 after 45.06 → 44.83 minutes (−0.23 ± 0.41),
+jobs done 26.90 → 26.93 (+0.02 ± 0.18), burns 40.30 → 40.39 (+0.09 ± 0.37), captures 12.45 → 12.31 (−0.14 ± 0.22), banked 5604 → 5603 (−1 ± 49). Two rows that could not be seen before: nobody is arrested in a compound any more, and AI Firms step onto the goods of a place they only watch
+8.7 times a world, where they leave them now. Goods taken for an extraction 5.0 a world (4.9 on era 24), by a man who only watches 0 (7.0), without any job here 3.1 (1.6; two sets of dice for era 24): nearly always the man whose watch has just ended, on his way out.
+The row for a man who stands without work is up 6% (4750 → 5050 ticks a world, ± 252). Followed in single worlds it is a second man at the tent while the man who is played works; the instrument looks at the first man of a Firm.

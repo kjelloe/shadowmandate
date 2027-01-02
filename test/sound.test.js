@@ -146,12 +146,12 @@ test("every recipe can be built, ends, and is on a bus that exists; every name a
     if (r.loop) assert.equal(s.ends, Infinity, name); else assert.ok(Math.max(...r.parts.map(partSeconds)) < 12, name);
   }
   const code = ["sound.js", "soundcues.js", "soundbed.js"].map((f) => readFileSync(new URL(`../client/js/${f}`, import.meta.url), "utf8").replace(/^\s*\/\/.*$/gm, "")).join("\n");
-  const families = { "step.": 0, "step.other.": 0, "bed.": 0, "siren.": 0, "sign.": 0, "far.": 0 };
+  const families = { "step.": 0, "step.other.": 0, "bed.": 0, "siren.": 0, "sign.": 0, "far.": 0, "room.": 0, "in.": 0 };     // the last two: sound_rooms.test.js
   for (const name of Object.keys(cfg.sounds)) {
     const family = Object.keys(families).filter((f) => name.startsWith(f)).at(-1);
     if (family) families[family]++; else assert.ok(code.includes(`"${name}"`), `nobody plays "${name}"`);
   }
-  for (const under of ["road", "stone", "soft", "plate"]) for (const who of ["step", "step.other"]) assert.ok(cfg.sounds[`${who}.${under}`]);
+  for (const under of ["road", "stone", "soft", "plate", "wood"]) for (const who of ["step", "step.other"]) assert.ok(cfg.sounds[`${who}.${under}`]);
   for (const style of TRAIT_STYLES) {
     assert.ok(cfg.sounds[`bed.${style}`]?.loop, style);
     for (const f of cfg.bed.districts[style].far) assert.ok(cfg.sounds[f.sound], f.sound);
@@ -344,12 +344,10 @@ test("two signs at most, the nearest; steam while the vent breathes; a crowd by 
   assert.equal(crowd(0), 0); assert.ok(crowd(2) > crowd(1)); assert.equal(crowd(12), 1);
 });
 
-test("a siren belongs to a site the view says is alarmed; indoors only the compound sounds", () => {
+test("a siren belongs to a site the view says is alarmed; of an alarm indoors see sound_rooms.test.js", () => {
   const site = (alarmStage) => ({ view: { sites: [{ id: 4, cellX: 11, cellY: 10, alarmStage }] } });
   assert.ok(!bed(site(0)).has("siren:4:0"));
   assert.equal(bed(site(2)).get("siren:4:2").sound, "siren.2");
-  const inside = { view: { agents: [{ id: 0, state: 1, insideAreaId: 3 }], areas: [{ id: 3, alarmStage: 1 }], sites: site(3).view.sites, civilians: [{ id: 1, x: 10, y: 10 }] }, weather: { rain: 1, wet: 1 } };
-  assert.deepEqual([...bed(inside).keys()], ["indoors", "siren:in:1"]);
 });
 
 test("the far noises come from the world's clock: the same for everybody, and none is an alarm", () => {

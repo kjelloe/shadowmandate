@@ -747,7 +747,7 @@ built that borrowed another one's furniture until then. The page has every site 
 | Where | What |
 |---|---|
 | Board, running jobs | Place and district, walk, direction; the second place of a courier by its name too |
-| Line at the top | Place, district and walk. In a small window (480 high or 600 wide at most) without the walk, which stands at the arrow. Inside a compound: the place |
+| Line at the top | Place, district and walk. In a small window (480 high or 600 wide at most) without the walk, which stands at the arrow. Inside a compound: see *Inside a compound* (PI-1) |
 | When the arrow has no room | Time and direction, as before (CF-12) |
 | Alarm at a site he can see | "Alarm near you: nightclub in Commercial" |
 | HQ, a man in custody | The district: no site, no name |
@@ -778,7 +778,7 @@ standoff, weapon in the hand, down, custody.
   what his standing there does.
 - **A raid**: that it is over, on the HQ or on a post, or that they got what they came for. **Looting**: to whoever emptied a tent, how much; it sounds like a gain.
   **Police** drawn to his post.
-- **Inside a compound** the line at the top says the next thing to do ("go to the ring", "stay in the ring, unseen", "leave by a door"). The
+- **Inside a compound** the line at the top says the next thing to do ("go to the ring", "stay in the ring, unseen", "leave by a door"); which of them, *Inside a compound* below says. The
   message that he has the goods was gone in four seconds and "work the site" stood there for good. With the goods in his hands the
   ring at the objective is gone, also when the room has been filled again for another job.
 - **The shop** says BUY. It said ACCEPT, and in Norwegian "TA OPPDRAG", take the job.
@@ -894,6 +894,8 @@ line has the word on the left, the Norwegian one has the word beside it. A new t
 | standoff | konfrontasjon | dødvann | |
 | custody | varetekt | fangenskap | |
 | guest, guests | gjest | kunde, kunder, besøkende | In a shop a *kunde*, in a bank too, in a clinic nobody is one. A *gjest* is anybody who is there because it is open |
+| closed | stengt | lukket | Of a place with hours, and of nothing else: it is shut and there are no guests. The board and the line at the top say it |
+| lockdown | portforbud, full alarm | nedstengt, nedstengning | In a district *portforbud*. At a site and in a compound stage 2 of the alarm is *full alarm*: the place may be open all the same, and *stengt* is the word for one that is not |
 | rival crew, rival crews | rival | rivaliserende lag, rivaliserende gruppe | It is a Firm, not a team |
 
 ## What the page audit found (2026-12-30)
@@ -925,5 +927,21 @@ line has the word on the left, the Norwegian one has the word beside it. A new t
 | The line at the top says *among guests*; in a small window only that | `areas[].amongGuests` |
 | What he saw, that he was stopped, and that the alarm was a guest's: a message, the journal, a sound | `guestAlarmed`, `guestStunned`, `areaAlarm` with `by` |
 
-When a place opens or shuts with somebody inside, the house is furnished anew. With the stunner out the picture eases back in a compound as it does in the street (`isDrawn` in `hand.js`).
+When a place opens, or the last guest has gone after it shut, the house is furnished anew. With the stunner out the picture eases back in a compound as it does in the street (`isDrawn` in `hand.js`).
 Both gates go through it: `ui` from the board to a stunned guest, `mobile` the layout with one in reach (`guestHouse`, `guestNear` in `tools/stage_door.mjs`).
+
+## Inside a compound (PI-1, 2027-01-02; the sixth audit)
+
+- **One goal** (`goalInside` in `models.js`): the line at the top, the ring and the arrow all ask it, and a test holds them together. Who is there **to watch** is wanted at the ring until the pass is done, whatever
+  he has in his hands: goods that come to him there are no message, no line in the log and no sound (`newsFor`), and in his kit they are "goods that lay here". Who is there **to fetch** is wanted at the ring until he has
+  the goods, then at the nearest door. With no job of his there the line says "No job here · leave by a door".
+- **The arrow is the street's**, with its rules (`overPicture`). Inside it goes by what can be seen: it is there when the ring, or the door, is out of the picture or under something of the page. Its words name what it points at,
+  "ring: 15 s", "door: 10 s", by the speeds he has in there (`walk.inside` in the tokens, held to the engine's by a test).
+- **Hours**: the line at the top says OPEN or CLOSED of the place he is in, and *among guests* after that. In a small window it is "restaurant · OPEN", or only *among guests*. It is written in full where there is room and never
+  cut off: else the shorter text (`writePlace`). When the place opens or shuts round him there is a message and a line in the log (`createHoursWatch`). **The tables are cleared when the last guest has gone**, and the lights with them.
+- **The nearest guest who runs and is not in the picture** has a mark at its edge, in the amber of his ring, with the words "guest runs" (`#guest-arrow`, `edgePlaces` in `panes.js`). One of them only; whoever can be aimed at has STUN at the edge
+  already. The arrow to the objective makes way for it: on the smallest upright phone, if both lie up under the buttons, it is away until the guest is out. It is made of `areas[].guests` and tells nothing that the view does not.
+- **The disruptor's shot is drawn** there as shots are in the street, by `guestStunned`. Everybody in a compound is drawn under a key of its own; `figureKey` says which one his is, and `__smFigure` and `__smRing` ask it, so messages, advice and arrows keep clear of him.
+- **The words at a mark** are never cut off at the edge of the picture and lie under no button (`labelPlace` in `hand.js`).
+- **Legend**: a guest who stands, and the sparks over one who is stunned (`LEGEND_GUESTS`); a passer-by in the street is never a target, a guest is one for the disruptor.
+- `mobile` visits `guest-runs` and `closed` (`guestRuns`, `closesNow` in `tools/stage_door.mjs`); `ui` reads the line at 1024, 900 and 700 wide.

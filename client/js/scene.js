@@ -33,7 +33,7 @@ import { createSprites } from "./glow.js";
 import { createEffects } from "./effects.js";
 import { buildArea, setAreaTokens } from "./area3d.js";
 import { kitsOf } from "./interior.js";
-import { siteRoles, objectiveCell, buildingRole, siteVisual, burnedGuidance, coverShops, pinnedCells, hqInBuilding, moveTarget, walkOffset, pavementOffset, doorFront, ARRIVE_CLAMP, areaView, evacDisplay } from "./models.js";
+import { siteRoles, objectiveCell, buildingRole, siteVisual, burnedGuidance, coverShops, pinnedCells, hqInBuilding, moveTarget, walkOffset, pavementOffset, doorFront, ARRIVE_CLAMP, areaView, goalInside, figureKey, evacDisplay } from "./models.js";
 import { buildProcedural, applyTint, buildOutline, setHeld, setCase, FIGURE_HIP, FIGURE_HEIGHT } from "./asset_factory.js";
 import { slewAlpha, smoothTo, easeAngle, startGait, advanceGait, gaitPose, onPavement, lessMotion } from "./motion.js";
 import { createPlayback, createFollow, springTo, startTrack, noteTrack, playTrack, startStrider, stride } from "./smooth.js";
@@ -415,7 +415,7 @@ export function createScene(canvas) {
   scene.add(fx.mesh, dust.mesh);
   const effects = createEffects(tokens.effects, { still: stillLegs });
   const hand = createHandLayer(scene, tokens, { still: stillLegs, light: fx, effects });
-  const crowd = createCrowd(markers, { tokens, manifest });
+  const crowd = createCrowd(markers, { tokens, manifest, standsOut });
   // `look`: a passer-by, one of the crowd; everybody else is a figure of his own.
   function drawPerson(key, role, x, z, { mark = null, posture = null, facing = null, looks = true,
     heading = 0, ground = () => 0, down = false, drawn = 0, cells = false, look = null, seed = 0, work = false, carries = false } = {}) {
@@ -795,6 +795,7 @@ export function createScene(canvas) {
     shown = { tiles, size, seed, owner: districts?.owner, traits: districts?.traits };
     if (city) { city.free(); city = null; }
     if (areaGroup) { free(areaGroup); areaGroup = null; areaGroupId = -1; }
+    if (oldHouse) { free(oldHouse); oldHouse = null; }
     tracks.clear(); gaits.clear(); follow.restart(); lying.clear(); goingIn.clear(); doorsOpen.clear(); ownPlaces.length = 0;
     mapSize = size;
     terrainTiles = tiles;
@@ -1051,8 +1052,11 @@ export function createScene(canvas) {
       effects.draw(now, fx, dust);
       fx.send(); dust.send();
       show();
+      // The house as it was goes after the new one has been drawn: whatever the two have in common stays on the card, shaders above all.
+      if (oldHouse) { free(oldHouse); oldHouse = null; }
       return;
     }
+    runners = [];
     if (indoors) { indoors = false; follow.restart(); }
     if (areaGroup) areaGroup.visible = false;
     if (city) city.group.visible = true;
@@ -1075,6 +1079,7 @@ export function createScene(canvas) {
     // streets ahead should not become looking at a fixed patch of city.
     place(lookingAt(eye));
     crowd.begin(camera);
+    crowd.inRings(false);
 
     // Procedural visuals stand ON the ground; their own geometry carries the
     // height, so the renderer no longer guesses a lift per marker type.
@@ -1362,11 +1367,13 @@ export function createScene(canvas) {
   // Built off-map so the street never shows behind it: past the map edge the
   // backdrop is the night void, which is what "elsewhere" should look like.
   const AREA_ORIGIN = { x: -60, z: -60 };
-  let areaGroup = null, areaGroupId = -1, areaOpen = false;
+  let areaGroup = null, areaGroupId = -1, areaOpen = false, oldHouse = null;
+  let runners = [];                // the guests who run, the nearest first, by their keys
 
   const inArea = (gx, gy) => [AREA_ORIGIN.x + gx + 0.5, AREA_ORIGIN.z + gy + 0.5];
   function drawAreaMode(av, tick, view, now) {
-    const { area, self } = av, sites = view.sites ?? [], open = sites.find((s) => s.id === area.siteId)?.open === 1;
+    // It is cleared when the last guest has gone: nobody puts a chair on the table that somebody sits at.
+    const { area, self } = av, sites = view.sites ?? [], open = sites.find((s) => s.id === area.siteId)?.open === 1 || area.guests?.length > 0;
     // THE COMPOUND IS PLAYED AT STREET SCALE (playtest 13, finding 6: "size of
     // the map has to be scaled up at least 8 times... figures were only a few
     // pixels"). That factor is not a guess — it is exactly what the old framing
@@ -1388,7 +1395,7 @@ export function createScene(canvas) {
     if (city) city.group.visible = false;
     if (movePin) { movePin.visible = false; movePinRing.visible = false; }
     if (areaGroupId !== area.id || areaOpen !== open) {
-      if (areaGroup) free(areaGroup);
+      if (areaGroup) { if (oldHouse) free(oldHouse); oldHouse = areaGroup; oldHouse.visible = false; }
       areaGroup = buildArea(area, AREA_ORIGIN.x, AREA_ORIGIN.z, { look: tokens.look, patch: (m) => thingCut.patch(m), kit: kitsOf(sites, shown?.traits).get(area.siteId), open });
       areaGroupId = area.id; areaOpen = open;
       scene.add(areaGroup);
@@ -1406,7 +1413,7 @@ export function createScene(canvas) {
     const halfX = pictureCells / 2, halfY = halfX / aspect;
     const margin = clampMargin(halfX, halfY, PITCH, drawnAzimuth);
     if (!indoors) { indoors = true; follow.restart(); }
-    const selfKey = `aself:${area.id}`, walked = stridePos(selfKey, ...inArea(self.areaCol, self.areaRow));
+    const selfKey = figureKey(view, self.id), walked = stridePos(selfKey, ...inArea(self.areaCol, self.areaRow));
     const eye = lookAt(walked.x - AREA_ORIGIN.x, walked.z - AREA_ORIGIN.z, wayOf(selfKey), frameDt);
     himAt = { x: walked.x - AREA_ORIGIN.x, z: walked.z - AREA_ORIGIN.z };
     const c = withMark(clampCameraRect(lookingAt(eye), area.width, area.height, margin, margin));
@@ -1442,6 +1449,7 @@ export function createScene(canvas) {
     }
     // Guests are drawn as the street's people are. Who runs has a ring that points where he runs, who is stunned the arcs.
     crowd.begin(camera);                                // and nobody out there
+    crowd.inRings(true);
     const guestKey = (id) => `aguest:${area.id}:${id}`;
     for (const g of area.guests ?? []) {
       const p = drawPerson(guestKey(g.id), "civilian", ...inArea(g.x, g.y), { look: lookOf(g.id + 5 * area.id), seed: g.id + 1, cells: true, posture: g.runs && !g.stunned ? "hurry" : null, heading: octantToRadians(g.facing * 2) });
@@ -1449,6 +1457,8 @@ export function createScene(canvas) {
       else if (g.runs) { const size = s.rings.npc * 1.55, mark = takeRing(tokens.marks.guestRuns, size, "beak"); mark.position.set(p.mid.x, 0.04, p.mid.z); mark.rotation.z = Math.PI + (p.heading ?? 0); mark.geometry = beakGeo(pointFoot((p.heading ?? 0) - drawnAzimuth - Math.PI, RING_RADIUS * size) / size - 1.17 * RING_RADIUS); }
     }
     crowd.send();
+    const away = (g) => Math.abs(g.x - self.areaCol) + Math.abs(g.y - self.areaRow);
+    runners = (area.guests ?? []).filter((g) => g.runs && !g.stunned).sort((a, b) => away(a) - away(b) || a.id - b.id).map((g) => guestKey(g.id));
     const aims = aimMarks(view).map((a) => { const [x, z] = inArea(a.cellX, a.cellY); return { ...a, at: guestKey(a.id), spot: { x, y: 0, z } }; });
     const stateMark = detectionMark(self.detection);
     const sp = drawPerson(selfKey, "agent", walked.x, walked.z,
@@ -1472,13 +1482,12 @@ export function createScene(canvas) {
     }
 
     // The objective: the same pulsing beacon the street uses, so "go here"
-    // reads identically indoors. Gone once he has the goods — the objective
-    // is the DOOR then, and the door rings are already on. By his hands and not by the room: it
-    // is filled again as soon as another job for it is on a board (D82).
+    // reads identically indoors. Gone when the objective is the DOOR (goalInside), and the
+    // door rings are already on.
     if (keyMark && !chosen) drawSquare(AREA_ORIGIN.x + keyMark.x + 0.5, 0.05, AREA_ORIGIN.z + keyMark.y + 0.5);
 
     ensureBeacon();
-    if (self.carryKind !== 7) {
+    if (goalInside(view)?.at === "ring") {
       const pulse = 0.5 + 0.35 * Math.sin(s.tick / 4);
       beacon.visible = true; halo.visible = true;
       beacon.scale.set(s.markerZoom, 1, s.markerZoom);
@@ -1609,7 +1618,16 @@ export function createScene(canvas) {
         from: { ...spotOf(0, 0), x: e.fromX / CELL, z: e.fromY / CELL }, spot: spotOf(e.cellX, e.cellY) }, performance.now());
     },
     // The player's own shot, the moment he taps: `target` is a mark from overlay().
-    fired(agentId, target) { hand.fired({ by: `agent:${agentId}`, target: target.at, spot: target.spot }, performance.now()); },
+    fired(by, target) { hand.fired({ by, target: target.at, spot: target.spot }, performance.now()); },
+    // A `guestStunned` event: the one shot there is in a compound (D104). By whoever is drawn in the one he is in, and nobody else.
+    stunned(e, view) {
+      const inside = areaView(view), guest = inside?.area.guests?.find((g) => g.id === e.guestId);
+      const own = inside?.self.id === e.agentId, rival = inside?.area.occupants.find((o) => o.id === e.agentId);
+      if (!guest || !(own || rival)) return;
+      const spot = (x, y) => { const [X, z] = inArea(x, y); return { x: X, y: 0, z }; };
+      hand.shot({ hit: 1 }, { by: own ? figureKey(view, e.agentId) : `aocc:${inside.area.id}:${rival.id}`, target: `aguest:${inside.area.id}:${guest.id}`,
+        from: own ? spot(inside.self.areaCol, inside.self.areaRow) : spot(rival.x, rival.y), spot: spot(guest.x, guest.y) }, performance.now());
+    },
     // A word over whoever it concerns: `agentId`, `rivalId`, or the cell that was shot at.
     word(text, e) {
       const who = text.agentId !== undefined ? `agent:${text.agentId}` : text.rivalId !== undefined ? `rival:${text.rivalId}` : null;
@@ -1620,6 +1638,8 @@ export function createScene(canvas) {
     overlay(buttons = []) {
       if (rooms.kind()) return { aims: [], words: [] };        // they stand over people in the street
       return {
+        // The nearest guest who runs and is not in the picture. Who can be aimed at has his mark at its edge already.
+        runner: runners.filter((key) => !aimed.some((a) => a.at === key)).map((key) => onScreen(placeOf(key), 0.1)).find(({ sx, sy }) => sx < 0 || sy < 0 || sx > width || sy > height) ?? null,
         aims: apart(aimed.map((a) => ({ ...a, ...insidePicture(onScreen(placeOf(a.at) ?? a.spot, 0.1), width, height, buttons) }))),
         words: hand.words(performance.now(), placeOf).map((w) => ({ ...w, ...insidePicture(onScreen(w.place, 0.26 + 0.08 * w.age), width, height) })),
       };
@@ -1628,6 +1648,6 @@ export function createScene(canvas) {
     walker: (key) => gaits.get(key) ?? null,
     // Read by debugging/dbg_feel.mjs, which measures THIS renderer's picture
     // instead of rebuilding a scene of its own that could drift from it.
-    inspect: () => ({ rooms, show, scene, camera, renderer, shownCells, city, weather, looksAt }),
+    inspect: () => ({ rooms, show, scene, camera, renderer, shownCells, city, weather, looksAt, areaAt: AREA_ORIGIN }),
   };
 }

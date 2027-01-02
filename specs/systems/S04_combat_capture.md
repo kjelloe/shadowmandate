@@ -220,7 +220,8 @@ drawn weapon (WH-2); push, stun, cover (WH-3). Aiming by name: era 14, below.
 and the whole `tools` block. Rescue and capture take their time since era 14 (below). Both need
 one cell (`not_adjacent`, `beside` in `engine/combat.js`, since `sm-era-9`): up, down, left or right, in the
 street, and inside a compound in the compound's own cells, never through its wall (**Q116**). An arrest by the
-Authority is instant and has its own rule, a patrol within one cell.
+Authority is instant and has its own rule, a patrol within one cell; whoever is in a house or in a compound is off the street and is not arrested there
+(era `sm-era-25`). Every capture ends his stay in a compound (`captureAgent`).
 
 ## AS BUILT — who may be attacked in the street (WH-1b, 2026-12-25, era `sm-era-7`; D75/Q63, D76/Q86)
 

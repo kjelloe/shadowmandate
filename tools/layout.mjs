@@ -46,7 +46,7 @@ export const overTargets = (page, range = 2) => page.evaluate((range) => {
 // The arrow to the objective in every direction there is: what of it lies over what. With a job
 // running and the objective off the picture. `shown`: in how many of them it had a place.
 export const roundTheArrow = (page, steps = 48) => page.evaluate((steps) => {
-  const others = [...document.querySelectorAll("#hud button, .pill, #mission-banner, #minimap, .toast, #evac, #offline, #standoff, #down, #step:not(.nowhere), .overlay")].filter((el) => el.checkVisibility()).map((el) => [el.id || el.textContent, el.getBoundingClientRect()]);
+  const others = [...document.querySelectorAll("#hud button, .pill, #mission-banner, #minimap, .toast, #evac, #offline, #standoff, #down, #guest-tip, #guest-label, #step:not(.nowhere), .overlay")].filter((el) => el.checkVisibility()).map((el) => [el.id || el.textContent, el.getBoundingClientRect()]);
   const him = window.__smFigure(), out = new Set();
   if (him) others.push(["the operative", him]);
   let shown = 0;
@@ -97,7 +97,7 @@ export const standsStill = (page, { forMs = 380, limitMs = 2500 } = {}) => page.
   // The room behind a menu is no element. It hears of a change a quarter of a second and a view later, and then glides.
   const room = () => window.__smRoom?.(), least = room() ? Math.max(forMs, 700) : forMs;
   const now = () => [...document.querySelectorAll("#app *:not(#over-view *, #standoff-timer *, .busy, .prog *)")].filter((el) => el.checkVisibility()).map((el) => round(el.getBoundingClientRect())).join(";")
-    + round(window.__smFigure?.() ?? { left: 0, top: 0, right: 0, bottom: 0 }) + [room()?.x, room()?.y].map(Math.round) + room()?.scale.toFixed(1);
+    + round(window.__smFigure?.() ?? { left: 0, top: 0, right: 0, bottom: 0 }) + [room()?.x, room()?.y].map(Math.round) + room()?.scale?.toFixed(1);
   const fading = () => document.getAnimations().some((a) => a.playState === "running" && Number.isFinite(a.effect?.getComputedTiming().endTime));
   const from = performance.now();
   let was = now(), since = from;
@@ -143,7 +143,7 @@ export const readLayout = (page, { show = [], tap = 44 } = {}) => page.evaluate(
   if (forced.length) { window.__smPlaceToasts?.(); window.__smPointAt?.(); }      // the messages and the arrow give way to what has come
   const CONTROL = "button, input, [role=button], [role=tab], #zone-districts li, #zone-map";
   const PANE = ".overlay, #standoff, #evac, #offline, #down, #step";
-  const SIGN = "#objective-tip, #objective-distance, .pill, #mission-banner, #minimap, .toast, #recovery, #sound-note, #refused, #new-era, #splash-terminal, #debrief-terminal, #zone-hint, #zone-near, #claim-error, .screen > h1, .screen > h2, .screen > p";
+  const SIGN = "#objective-tip, #objective-distance, #guest-tip, #guest-label, .pill, #mission-banner, #minimap, .toast, #recovery, #sound-note, #refused, #new-era, #splash-terminal, #debrief-terminal, #zone-hint, #zone-near, #claim-error, .screen > h1, .screen > h2, .screen > p";
   const css = getComputedStyle(document.documentElement);
   const inset = (side) => parseFloat(css.getPropertyValue(`--safe-${side}`)) || 0;
   const safe = { left: inset("l"), top: inset("t"), right: innerWidth - inset("r"), bottom: innerHeight - inset("b") };
@@ -447,6 +447,7 @@ export async function walkThrough(page, proc, url, look, { tap = false, wire = n
   if (wire) {
     wire.drop();
     await seen("#offline");
+    await quiet();
     await settled();
     await visit("room-offline");
     wire.mend();
@@ -481,7 +482,18 @@ export async function walkThrough(page, proc, url, look, { tap = false, wire = n
   await quiet();
   await settled();
   await visit("guests");
+  await quiet();
   await advised("guests");
+  // The ring and a guest who runs are both out of the picture, and the place is at its loudest (PI-1). On the smallest screen the two
+  // lie the same way and under the buttons there is room for one: that is the guest.
+  await askFor(proc, "guestRuns", firm);
+  for (const arrow of ["#guest-tip", "#alarm"]) await seen(arrow);
+  await settled();
+  await visit("guest-runs");
+  await askFor(proc, "closesNow", firm);
+  await page.waitForFunction(() => /CLOSED|STENGT/.test(document.getElementById("objective").textContent), null, { timeout: LONG });
+  await settled();
+  await visit("closed");
   await askFor(proc, "guestsLeft", firm);
   await gone("#exit-area-btn");
   await quiet();

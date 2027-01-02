@@ -207,8 +207,10 @@ function job(place, kind, dice) {
 }
 test("an AI Firm does both kinds of job that lie inside, in every drawn plan, and is refused nothing", () => {
   for (const place of Object.keys(OWN)) for (const [kind, done] of [[KIND_SURVEILLANCE, "contractCompleted"], [KIND_EXTRACTION, "assetExtracted"]]) {
+    // About half of the watches in a club succeed (20 of 40), so five tries said more about the dice than about the plan.
+    const tries = kind === KIND_SURVEILLANCE ? 12 : 5;
     let tried = 0, managed = 0;
-    for (let dice = 1; tried < 5; dice++) {
+    for (let dice = 1; tried < tries; dice++) {
       assert.ok(dice < 200, `${place} lies nowhere`);
       let s = job(place, kind, dice), over = !s;
       if (!s) continue;

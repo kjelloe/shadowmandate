@@ -91,6 +91,21 @@ export function insidePicture(point, width, height, buttons = []) {
   return { sx, sy };
 }
 
+// What is written at a mark is never cut off at the edge of the picture and lies under no button (`buttons`, as above): it gives way sideways, and
+// where that would take it off its mark, down.
+const GAP = 4;
+export function labelPlace({ sx, sy }, { width, height }, across, buttons = []) {
+  const wide = width / 2, high = height / 2, whole = (x) => Math.max(wide + GAP, Math.min(across - wide - GAP, x));
+  let x = whole(sx), y = sy;
+  for (let i = 0; i < 4; i++) {
+    const b = buttons.find((r) => x + wide > r.left - GAP + 1 && x - wide < r.right + GAP - 1 && y + high > r.top - GAP + 1 && y - high < r.bottom + GAP - 1);
+    if (!b) break;
+    const beside = [b.right + GAP + wide, b.left - GAP - wide].filter((to) => whole(to) === to && Math.abs(to - sx) < wide + CLEAR).sort((p, q) => Math.abs(p - sx) - Math.abs(q - sx));
+    if (beside.length) [x] = beside; else y = b.bottom + GAP + high;
+  }
+  return { sx: x, sy: y };
+}
+
 // Two who stand together have a mark each, side by side, so that a finger can say which.
 const APART = { x: 56, y: 30 };
 export function apart(points) {

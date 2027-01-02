@@ -37,7 +37,7 @@ import { cellToWorld, worldToCellFloor } from "../shared/fixedmath.js";
 import { protectionTicksLeft } from "./protection.js";
 import { mix32, sfc32Next, stirred } from "../shared/prng.js";
 import { ticksSinceNightfall, ticksUntilNight } from "./season.js";
-import { areaGridFor, areaEntryDoors, AT_WALL, AT_COVER } from "./areas.js";
+import { areaGridFor, areaMapOf, areaEntryDoors, AT_WALL, AT_COVER } from "./areas.js";
 import { isAmongGuests } from "./guests.js";
 import { carriesFor } from "./goods.js";
 
@@ -754,7 +754,7 @@ export function aiDecide(state, firmId, rules) {
       const end = routeDone ? null : agent.route.at(-1);
       const crosses = end?.x === goal.x && end?.y === goal.y;
       // Among guests a guard is as slow to be sure of him as of anybody (D104). Shut or open he goes in all the same: he waits for no hour.
-      const ringClear = !watched || crosses || isAmongGuests(state, area, agent, cfgA) || throws(state, FOR_THE_RING + agent.id, rules.ai_firms.ring.oneIn);
+      const ringClear = !watched || crosses || isAmongGuests(state, area, agent, cfgA, areaMapOf(state, area, cfgA)) || throws(state, FOR_THE_RING + agent.id, rules.ai_firms.ring.oneIn);
       if (!ringClear) {
         const atStaging = agent.areaRow === stagingY
           && Math.abs(agent.areaCol - sx) <= 1;

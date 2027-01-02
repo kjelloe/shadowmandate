@@ -493,7 +493,7 @@ shot. A patrol that has been put out, and a rival who is down, lie on the ground
 
 ## Sound (CF-5, 2026-12-27; D75/Q74, D84)
 
-- **Made in code** (D46). Eighty recipes in the `sound` section of the style tokens: waves, noise, filters, envelopes.
+- **Made in code** (D46). Some hundred and thirty recipes in the `sound` section of the style tokens: waves, noise, filters, envelopes.
   No file, nothing recorded, nothing after an existing game. Modules, all `client/js/`: `sound.js` (put together, the only
   one `main.js` knows), `soundcues.js` (what happened), `soundbed.js` (what is always there), `soundspace.js` (side and
   distance), `soundengine.js` (context, buses, limiter, voices), `soundsynth.js` (a recipe as a graph), `soundsettings.js`, `soundpanel.js`.
@@ -511,7 +511,7 @@ shot. A patrol that has been put out, and a rival who is down, lie on the ground
 - **Voices.** 16 for what happens, 14 for what lasts. A full house gives up the lowest priority, then the quietest; the same sound
   twice in one step counts once. Four gains (all, city, people and weapons, menus and signals), a limiter, and a curve that cannot give more than 0.96.
 - **The ear is the middle of the picture**: the left of the screen is the left ear in all four views; zooming out takes it up and away.
-- **Steps** follow the phase of the drawn legs, on road, stone, open ground or a compound's floor, with water on them when the street is wet. Loudness by
+- **Steps** follow the phase of the drawn legs, on road, stone, open ground or a compound's floor (by what the picture shows there: `steps.floors`), with water on them when the street is wet. Loudness by
   stance stands in the order of `noiseRadius`: he hears how loud he is to a guard.
 - **The bed**: one for each of the six districts, by day and by night; wind; rain when it rains and is shown; murmur by the number of
   passers-by in the view; the three nearest cars; the train from 8 cells; the two nearest signs; steam while a vent breathes.
@@ -519,8 +519,24 @@ shot. A patrol that has been put out, and a rival who is down, lie on the ground
 - **Settings**: on, four levels, quiet city (30% of the city, everything else as it was), slow music (off). Kept in `sm_sound` in the browser.
   `prefers-reduced-motion` does not touch sound.
 - **Measured without ears**: `debugging/dbg_sound.mjs` draws every sound to a WAV file and fails on silence, clipping, DC, a hard start or
-  harshness; `debugging/dbg_sound_live.mjs` runs the real page. Neither says whether it sounds good.
+  harshness; `debugging/dbg_sound_live.mjs` runs the real page. Neither says whether it sounds good. `debugging/dbg_listen.mjs` makes files of the compounds for somebody who can say it.
 - **Sounds that have no picture of their own yet**: goods that fall (`carryDropped`), and a finished pass of a surveillance (only a line in the log).
+
+### Compounds (IN-7, 2027-01-02; specs/13)
+
+- **One long loop for each of the seventeen places** (`room.<place>`): the noise in it is 11 s long and runs into its own beginning, every noise of one hum at a speed of its own, so they never begin again together. Nothing in it swings
+  faster than once in three seconds, or it would be a beat. **The one exception is the open club**, whose loop is music.
+- **Drips, relays, a fridge that shudders are not in the loop** but small noises (`in.*`, `bed.rooms.places`): each kind has a stretch of the world's clock to itself and falls somewhere in it, by the seed of the world and the site.
+  So they are uneven, everybody in the house hears the same ones, and there is never more than one of a kind in a stretch.
+- **Each comes from a thing that stands there** (`at`: names of furniture, out of the same `interiorPlan` that the scene draws), from its side and its distance; where the plan has none of them it is not heard. A noise far off keeps a third (`least`): a house echoes.
+- **Nothing in it is of people.** Guards and guests are in the view and the bed does not ask about them: not how many, not where, not whether one runs. So there are no voices and no cutlery in an open restaurant, only machines.
+  `sound_fog.test.js` compares every call with eight guests and with none, with guards out of earshot and without, with a person's man and an AI's.
+- **Open and shut** differ in the six places with hours, by `open` of the site, as in the picture; on the hour the one fades into the other. No other place looks at it. The metro never shuts (S17), so its shut hum is made and not heard.
+- **The city stays on behind the walls**: everything of it goes through one filter and one gain in the mixer (`walls`: 260 Hz, a quarter). In the street they are open. What is left indoors is the hum of the district, rain, a train and the far noises, heard from
+  the door of the site; cars, signs, steam, wind and the murmur of passers-by are too small for a wall. Going in and out moves the filter and fades the loops, so nothing starts or stops with a jump.
+- **Warnings do not pass the filter.** The compound's alarm is as loud as before. A siren of another site and the beacon of his own ship, where the view has them, go on at half of what they would be at the door; for a house whose own alarm sounds there is one siren, not two.
+- **Loudness**, as the ear weighs it: the hums lie within 4 dB of each other, some 15 dB under a commercial street by night, at least 3 dB under his softest step at MOVE and 9 dB under the quietest warning. `dbg_sound.mjs` fails when one leaves that.
+- **Steps** indoors rang like a steel plate on every floor. They follow the floor now: carpet, boards (a step of its own), stone, and plates where there are plates. How loud a step is still says his stance alone.
 
 ## Signage (2026-12-27; D84/Q135, specs/10 5.3, 5.4)
 

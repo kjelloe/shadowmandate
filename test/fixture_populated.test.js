@@ -91,8 +91,8 @@ function populatedWorld() {
   s.firms[9].nameId = 11;
   const areaErr = enterArea(s, insider, RULES.areas);
   if (areaErr) throw new Error(`fixture enterArea failed: ${areaErr}`);
-  // IN-8: guests, whatever kind of place it is. Ten different values, so that no two fields can change places unseen.
-  Object.assign(s.areas[0], { guestsDue: 21, nextGuestId: 22, guests: [{ id: 23, x: 4, y: 5, facing: 2, cool: 24, toX: 6, toY: 7, restUntil: 25, runs: 1, stunnedUntil: 26 }] });
+  // IN-8: guests, whatever kind of place it is. Different values, so that no two fields can change places unseen.
+  Object.assign(s.areas[0], { guestsDue: 21, guestsUntil: 22, nextGuestAt: 27, guests: [{ id: 23, x: 4, y: 5, facing: 2, cool: 24, toX: 6, toY: 7, restUntil: 25, runs: 1, stunnedUntil: 26 }] });
   return s;
 }
 

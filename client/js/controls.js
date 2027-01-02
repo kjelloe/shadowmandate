@@ -4,7 +4,7 @@
 // THE VIEW DECIDES. A control is offered from what the engine sent; where the engine
 // refuses all the same, the refusal is shown as a sentence (hand.js, rejectionKey).
 
-import { TRAIT_KEYS, HEAT_KEYS, clock, ownAgent } from "./models.js";
+import { TRAIT_KEYS, HEAT_KEYS, areaView, clock, ownAgent } from "./models.js";
 import { armedAgent, hostilePress, hostileStep } from "./hand.js";
 
 const CMD_CANCEL_EVAC = 12, CMD_RESCUE = 31, CMD_CAPTURE = 32, CMD_ABANDON = 41, CMD_SURRENDER = 49;
@@ -138,6 +138,16 @@ export function createAlarmWatch() {
       told.set(id, { stage, tick: view.tick });
     }
     return out;
+  };
+}
+
+// The place he is in opens or shuts (D104), by the hours that are on everybody's wall. What he found when he came in is no news.
+export function createHoursWatch() {
+  let was = null;
+  return (view) => {
+    const site = areaView(view)?.area.siteId, open = (view.sites ?? []).find((s) => s.id === site)?.open ?? -1, before = was;
+    was = open < 0 ? null : { city: view.worldSeed, site, open };
+    return was && before?.city === was.city && before.site === site && before.open !== open ? { key: open ? "toast.opensHere" : "toast.shutsHere" } : null;
   };
 }
 

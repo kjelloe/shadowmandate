@@ -85,12 +85,12 @@ function createBatch(parent, geometry, material, role, part) {
   };
 }
 
-export function createCrowd(parent, { tokens, manifest }) {
+export function createCrowd(parent, { tokens, manifest, standsOut = (m) => m }) {
   const { least, most } = tokens.body.heights, tallOf = ({ size }) => least + (most - least) * size;       // as a share of everybody else's
   const scaleOf = (entry) => entry.scale ?? tokens.scale[entry.class];
   const figure = (role) => { const { key, entry } = resolveVisual(manifest, role); return { group: buildProcedural(key), scale: scaleOf(entry) }; };
   const paint = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: tokens.materials.paintedMatte.roughness, metalness: tokens.materials.paintedMatte.metalness });
-  const plain = paint(), dyed = paint();
+  const plain = standsOut(paint()), dyed = standsOut(paint());
   // His own colour goes on what he wears and not on his face.
   dyed.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nattribute float worn;")
@@ -150,6 +150,9 @@ export function createCrowd(parent, { tokens, manifest }) {
     umbrella(x, y, z, open, heading, hex) {
       umbrellas.add(at.compose(where.set(x, y, z), turn.setFromAxisAngle(UP, heading), size.setScalar(umbrella.scale * open)), colourOf(hex));
     },
+    // In a compound the few guests stand in their rings as everybody else does: what is drawn of them keeps a ring off (scene.js, STOOD_ON).
+    // In the street there are so many that they would hide a patrol's.
+    inRings(on) { for (const m of [plain, dyed]) m.stencilWrite = on; },
     send() { for (const b of batches) b.send(); },
   };
 }

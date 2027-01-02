@@ -33,7 +33,7 @@ const runs = [...SCREENS.map((s) => ({ ...s, locale: "en-GB" })), ...SCREENS.fil
 const longest = Object.values(JSON.parse(readFileSync("client/i18n/no.json", "utf8"))).filter((x) => /beskyttet i \{0\}/.test(x)).sort((a, b) => b.length - a.length)[0].replace("{0}", "58");
 const NOTCHED = ["hud", "city-0", "news", "standoff", "evac-city", "evac-city-said", "room-ship", "room-ship-said", "room-ship-city", "room-stopped", "room-stopped-said", "room-city", "room-offline"];     // looked at again with a notch and a home bar
 // How often a walk looks. One less, and something is no longer asked: say here why.
-const LOOKS = { "en-GB": 87, "nb-NO": 85 };
+const LOOKS = { "en-GB": 89, "nb-NO": 87 };
 
 let chromium;
 try { ({ chromium } = await import("playwright")); }
@@ -136,6 +136,15 @@ async function oneScreen(vp, tools) {
       check("he lies there: the pill says DOWN, the panel counts, and nothing is offered that does nothing", said.pill === "DOWN" && /police in [12]:\d\d/i.test(said.panel) && /operative|man of yours/i.test(said.panel) && !said.idle.length, JSON.stringify(said));
       await arrowGone();
     },
+    async guests() {
+      const cut = await page.evaluate(() => [...document.querySelectorAll("#over-view .aim")].filter((el) => el.checkVisibility()).map((el) => [el.textContent, el.getBoundingClientRect()])
+        .filter(([, r]) => r.left < 0 || r.right > innerWidth || [...document.querySelectorAll("#hud button")].some((b) => { const q = b.getBoundingClientRect(); return b.checkVisibility() && Math.min(q.right, r.right) - Math.max(q.left, r.left) > 1 && Math.min(q.bottom, r.bottom) - Math.max(q.top, r.top) > 1; })).map(([text]) => text));
+      check("what is written at a mark is whole and under no button", !cut.length, cut.join(", "));
+    },
+    async "guest-runs"() {
+      await arrow("in a compound with a guest who runs", 0.6);
+      check("and his own figure is known in there, or nothing could keep clear of him", await page.evaluate(() => !!window.__smFigure() && !!window.__smRing()));
+    },
     async standoff() { await arrow("in a standoff", 0.5); },
     async news() { await arrow("with every notice up"); },
     async offline() {
@@ -202,6 +211,8 @@ async function oneScreen(vp, tools) {
       // A man who is owed is at no site; whoever goes home with the goods is told the district of his HQ.
       for (const name of names) look(wide(kinds.filter((k) => k !== fetched)), wide(stages), name);
       for (const kind of kinds) for (const stage of stages) for (const place of kind === fetched ? home : [wide(names), wide(home)]) look(kind, stage, place);
+      // Inside: which place it is and whether it is open, in the words of a small window.
+      for (const kind of [t["banner.noJob"], t["contract.surveillance"], t["contract.extraction"]]) for (const hint of ["fetch", "hold", "getOut"]) for (const site of all("site.")) look(kind, `${t[`banner.${hint}`]} 99%`, fill(t["board.isShut"], site));
       for (const [id, text, hidden] of was) { q(id).textContent = text; q(id).hidden = hidden; }
       return { asked: names.length, out };
     }, !inEnglish);

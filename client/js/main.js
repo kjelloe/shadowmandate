@@ -12,24 +12,24 @@ import { CITY_PEN } from "./signs.js";
 import {
   STANCES, statePill, HEAT_KEYS, HEAT_CLASS,
   ownAgent, heatDisplay, districtUnder, boardRows, activeRows, jobAtHand, objectiveFor,
-  objectiveBearing, evacDisplay, toastsFor, debriefRows, reputationBar,
+  objectiveBearing, goalInside, figureKey, newsFor, evacDisplay, toastsFor, debriefRows, reputationBar,
   payloadForBuilding, overlayRows, disguiseFor, districtChoices, standingRows, missionBanner,
   journalLine, gameClock, evacAvailable,
   CITY_TABS, firmPanel, sortiePanel, cityPanel, firmsPanel,
   kitPanel, placesPanel, districtsPanel, historyPanel,
-  legendRows, LEGEND_STANCES, LEGEND_COVER,
+  legendRows, LEGEND_STANCES, LEGEND_COVER, LEGEND_GUESTS,
   cuttableJunction, liftableGuard, dropshipFlight, MAX_PINS,
   beginMission, areaView, areaActions, buildingRole, handsLine, captureSituation, pixelLookOn,
   HEAT_CLASS as HEAT_CLASSES,
 } from "./models.js";
 
 import {
-  handSlots, targetUnder, aimLabelKey, flashesNow, suppressorUse, hostileStep, secondsOf, shotWord, rejectionKey,
+  handSlots, targetUnder, aimLabelKey, labelPlace, flashesNow, suppressorUse, hostileStep, secondsOf, shotWord, rejectionKey,
   handPress, firePress, suppressPress, standoffPress,
 } from "./hand.js";
 import {
   rescueCommand, captureCommand, capturePress, cancelEvacCommand, abandonCommand, raidLine, pactRows,
-  downPanel, downLine, surrenderPress, pactLine, alarmLine, createAlarmWatch, createDoorWatch, standoffAnswer, hotDistricts, contestedLine, firmLabel, newSeasonLines, sortieLostLines, newEraLine, firmNewsLines,
+  downPanel, downLine, surrenderPress, pactLine, alarmLine, createAlarmWatch, createDoorWatch, createHoursWatch, standoffAnswer, hotDistricts, contestedLine, firmLabel, newSeasonLines, sortieLostLines, newEraLine, firmNewsLines,
 } from "./controls.js";
 import { createAttract } from "./attract.js";
 import { createSound } from "./sound.js";
@@ -37,10 +37,10 @@ import { createWheel } from "./zoom.js";
 import { createToasts, placeFor, freePlace, PLACES } from "./toasts.js";
 import { SHORTCUTS, PRINTED, shortcutFor, isTaken, tabAfter, rowAfter } from "./keys.js";
 import { createKeyMark, openIn, targetAfter } from "./keymark.js";
-import { whereIs, placeText, wayText, offerPlaces, siteName, jobPlace, secondsFor, timeText } from "./places.js";
+import { whereIs, placeText, wayText, offerPlaces, siteName, jobPlace, secondsFor, secondsInside, timeText } from "./places.js";
 import { STEPS, STEP_ORDER, createSteps } from "./steps.js";
 import { createKeyHints } from "./keyhints.js";
-import { isAside, paneShade, pictureShift, arrowPlace, createWayInWords } from "./panes.js";
+import { isAside, paneShade, pictureShift, arrowPlace, edgePlaces, createWayInWords } from "./panes.js";
 import { isLate } from "./smooth.js";
 
 const $ = (sel) => document.querySelector(sel), root = document.documentElement;
@@ -152,7 +152,7 @@ function arrange() {
   dark.hidden = !shade;
   if (shade) { for (const k of ["left", "top", "width", "height"]) dark.style[k] = `${shade[k]}px`; dark.style.setProperty("--reach", `${shade.reach}px`); }
   sound.behind(!!pane);
-  $("#objective-arrow").style.translate = `${at.x}px ${at.y}px`;
+  for (const arrow of ["#objective-arrow", "#guest-arrow"]) $(arrow).style.translate = `${at.x}px ${at.y}px`;
   arrowMiddle = { x: innerWidth / 2 + at.x, y: innerHeight / 2 + at.y };
   hudReadAt = pageReadAt = 0;
 }
@@ -344,6 +344,7 @@ session.onChange((s, events) => {
   sayNewEra();
   answered();
   if (!s.view) return;
+  events = newsFor(s.view, events ?? []);
   if ((events ?? []).some((e) => e.type === "dropZonesReady")) { zonesAsked = false; if (!$("#dropzone").hidden) showZonePicker(); }
   if ((events ?? []).some((e) => e.type === "debriefReady")) { showDebrief(s); return; }
   for (const e of events ?? []) {
@@ -408,6 +409,7 @@ session.onChange((s, events) => {
   sound.heard(s.view, events ?? [], s.firmId);
   for (const e of late ? [] : events ?? []) {
     if (e.type === "shotFired") renderer.shot(e, s.view);
+    if (e.type === "guestStunned") renderer.stunned(e, s.view);
     const word = shotWord(e, s.view);
     if (word) renderer.word(word, e);
   }
@@ -471,7 +473,7 @@ session.onChange((s, events) => {
   // CF-8: where he is drawn, and where a place near him is, so that a gate can say
   // whether something lies over either.
   window.__smFigure = () => {
-    const own = ownAgent(lastView), at = own && !lastView.inside && renderer?.figureOnScreen(`agent:${own.id}`);
+    const own = ownAgent(lastView), at = own && !lastView.inside && renderer?.figureOnScreen(figureKey(lastView, own.id));
     if (!at) return null;
     const half = (at.feet.sy - at.head.sy) * 0.4;
     return { left: at.feet.sx - half, right: at.feet.sx + half, top: at.head.sy, bottom: at.feet.sy };
@@ -479,7 +481,7 @@ session.onChange((s, events) => {
   // The room behind the menu: where it stands, what must not be covered in it, and the outline it was fitted by.
   window.__smRoom = () => renderer?.inspect().rooms.place() ?? null;
   // And his ring, all of it.
-  window.__smRing = () => { const own = ownAgent(lastView); return (own && !lastView.inside && renderer?.ringOnScreen(`agent:${own.id}`)) || null; };
+  window.__smRing = () => { const own = ownAgent(lastView); return (own && !lastView.inside && renderer?.ringOnScreen(figureKey(lastView, own.id))) || null; };
   // CF-9: the mark of the arrow keys, or the target that Tab has chosen.
   window.__smMark = () => {
     if (chosen) { const a = overlayNow().aims.find((x) => x.at === chosen); return a ? { target: chosen, sx: a.sx, sy: a.sy } : null; }
@@ -620,8 +622,10 @@ function paint(s, events) {
   if (!canMark()) clearMark();
   else if (chosen && !renderer.targets().some((x) => x.at === chosen)) choose(null);
   for (const toast of [...toastsFor(events, s.firmId, new Set(view.agents.map((a) => a.id))), ...alarmNews(view).map((n) => ({ ...n, args: [siteName(view, session.districtMap, n.site, t)] }))]) addToast(t(toast.key, ...(toast.args ?? [])), toast.alarm);
+  const hours = hoursNews(view);
+  if (hours) { addToast(t(hours.key)); journal.push({ tick: view.tick, key: hours.key, args: [] }); }
 }
-const alarmNews = createAlarmWatch();
+const alarmNews = createAlarmWatch(), hoursNews = createHoursWatch();
 
 // What is going on around him, one line each and only while it is.
 function say(id, line) {
@@ -818,7 +822,7 @@ function perform({ command, warn, armed }) {
 const pressHand = (slot) => perform(handPress(session.view, session.content?.items, slot, armedAct, Date.now()));
 function fireAt(target) {
   const step = firePress(session.view, target, armedAct, Date.now());
-  if (perform(step) && flashesNow(session.view, target)) { renderer.fired(step.command.agentId, target); sound.fired(step.command.slot); }
+  if (perform(step) && flashesNow(session.view, target)) { renderer.fired(figureKey(session.view, step.command.agentId), target); sound.fired(step.command.slot); }
 }
 $("#suppress-btn").addEventListener("click", () =>
   perform(suppressPress(session.view, session.content?.items, armedAct, Date.now())));
@@ -845,13 +849,14 @@ function overlayNow() {
   return renderer.overlay(hudButtons);
 }
 function writeOverView() {
-  const { aims, words } = overlayNow();
+  const { aims, words, runner } = overlayNow();
   if (toastEls.size && Date.now() - placedAt > 300) placeToasts();
   if (stepShown && Date.now() - stepPlacedAt > 300) placeStep();
   if (wasLost && lastView) renderRoom(lastView);            // no tick comes, and the line that says so has taken a place
+  placeRunner(runner, aims);
   placeArrow(aims);
   const rows = [
-    ...aims.map((a) => ({ text: t(aimLabelKey(a)), cls: `aim${a.blocked ? " blocked" : ""}${a.at === chosen ? " chosen" : ""}`, sx: a.sx, sy: a.sy + 26 })),
+    ...aims.map((a) => ({ text: t(aimLabelKey(a)), cls: `aim${a.blocked ? " blocked" : ""}${a.at === chosen ? " chosen" : ""}`, sx: a.sx, sy: a.sy + 26, whole: true })),
     ...words.map((w) => ({ text: t(w.key, ...(w.args ?? [])), cls: `word${w.good ? " good" : w.bad ? " bad" : ""}`, sx: w.sx, sy: w.sy })),
   ];
   while (overView.length < rows.length) {
@@ -863,8 +868,17 @@ function writeOverView() {
     if (!row) return;
     if (el.textContent !== row.text) el.textContent = row.text;
     if (el.className !== row.cls) el.className = row.cls;
+    if (row.whole) Object.assign(row, labelPlace(row, sizeOf(el, row), innerWidth, hudButtons));
     el.style.transform = `translate(${row.sx.toFixed(1)}px, ${row.sy.toFixed(1)}px) translate(-50%, -50%)`;
   });
+}
+
+// How large a label is, asked once for each text.
+const labelSizes = new Map();
+function sizeOf(el, { text }) {
+  const key = `${text}:${innerWidth}x${innerHeight}`;
+  if (!labelSizes.has(key)) labelSizes.set(key, { width: el.offsetWidth, height: el.offsetHeight });
+  return labelSizes.get(key);
 }
 
 // THE 10Hz REBUILD BUG (playtest 5): this used to wipe and rebuild the list on
@@ -994,7 +1008,7 @@ function buildLegend() {
     h.textContent = t(group.groupKey);
     const list = document.createElement("ul");
     list.className = "city-rows legend";
-    for (const e of group.entries) {
+    for (const e of [...group.entries, ...LEGEND_GUESTS.filter((g) => g.group === group.groupKey).map((g) => ({ ...g, colour: g.colour(art().tokens) }))]) {
       const li = document.createElement("li");
       const left = document.createElement("div");
       const dot = document.createElement("span");
@@ -1358,13 +1372,26 @@ function renderActive(view) {
   }
 
   // Point at the current objective, so an accepted contract is not a mystery.
-  const el = $("#objective");
-  const first = jobAtHand(view);
+  const first = jobAtHand(view), inside = areaView(view);
   const target = objectiveFor(view, first);
   // While he has his hands on somebody, and once he lies there, the way to a job is not what counts.
-  const place = !first || !target || handsLine(view) || !onHisFeet(view) ? "" : arrowTo && wayInWords ? wayText(placeOf(view, target.cellX, target.cellY), t) : jobPlace(view, session.districtMap, first, art().tokens.walk, t, narrow.matches);
-  el.hidden = !place;
-  if (el.textContent !== place) el.textContent = place;
+  const quiet = handsLine(view) || !onHisFeet(view) || !inside && (!first || !target);
+  const inWords = !quiet && !inside && arrowTo && wayInWords, place = (brief) => jobPlace(view, session.districtMap, first, art().tokens.walk, t, brief);
+  writePlace(quiet ? "" : inWords ? wayText(placeOf(view, target.cellX, target.cellY), t) : narrow.matches ? place(true) : place(false), quiet || inWords || narrow.matches ? "" : place(true));
+}
+// Where it is, at the end of the line at the top. In full if the line has room for that, and never cut off: else the shorter text, if there is one.
+let placeAsked = "", placeWritten = "";
+function writePlace(full, brief) {
+  const el = $("#objective"), stage = $("#mission-stage"), asked = [full, brief, $("#mission-kind").textContent, stage.textContent.replace(/\d/g, "0"), innerWidth, $("#mission-banner").offsetWidth > 0].join("|");
+  if (asked !== placeAsked) {
+    placeAsked = asked;
+    placeWritten = full;
+    el.hidden = !full;
+    el.textContent = full;
+    const cramped = () => el.scrollWidth > el.clientWidth + 1 || stage.getClientRects().length && stage.offsetHeight > 2 * parseFloat(getComputedStyle(stage).fontSize);
+    if (brief && brief !== full && cramped()) { placeWritten = brief; el.textContent = brief; }
+  }
+  el.hidden = !placeWritten;
 }
 
 // The edge pointer. The beacon handles "where is it" when the objective is on
@@ -1419,38 +1446,66 @@ let arrowTo = null, wayInWords = false;
 const sayTheWay = createWayInWords();
 function renderObjectiveArrow(view) {
   const agent = ownAgent(view), here = agent && { x: Math.floor(agent.x / 256), y: Math.floor(agent.y / 256) };
-  const bearing = here && objectiveBearing(view, here.x, here.y);
-  arrowTo = bearing && bearing.distance > 6 && onHisFeet(view) && !renderer.inspect().rooms.kind() ? bearing : null;   // in a room there is no way to point along
+  const inside = areaView(view), goal = inside && goalInside(view);
+  const bearing = !here ? null : !inside ? objectiveBearing(view, here.x, here.y)
+    : goal && { inside: goal.at, cellX: goal.x, cellY: goal.y, distance: Math.abs(goal.x - agent.areaCol) + Math.abs(goal.y - agent.areaRow) };
+  arrowTo = bearing && (bearing.inside || bearing.distance > 6) && onHisFeet(view) && !renderer.inspect().rooms.kind() ? bearing : null;   // in a room there is no way to point along
 }
+// A compound is small and its picture is the street's, so there the arrow goes by what can be seen: its own ring is in the picture or it is not.
+const IN_SIGHT = 24;
+const isInSight = ({ sx, sy }) => sx > IN_SIGHT && sy > IN_SIGHT && sx < innerWidth - IN_SIGHT && sy < innerHeight - IN_SIGHT
+  && !overPicture().some((b) => sx - arrowMiddle.x > b.left && sx - arrowMiddle.x < b.right && sy - arrowMiddle.y > b.top && sy - arrowMiddle.y < b.bottom);
 // What of the page stands over the picture, from the arrow's middle. It changes rarely, and
 // asking costs a layout.
-let pageBoxes = [], pageReadAt = 0;
+let pageBoxes = [], pageReadAt = 0, pageFrame = null;
 const fromArrow = (r) => ({ left: r.left - arrowMiddle.x, right: r.right - arrowMiddle.x, top: r.top - arrowMiddle.y, bottom: r.bottom - arrowMiddle.y });
 function overPicture() {
   if (Date.now() - pageReadAt < 250) return pageBoxes;
   pageReadAt = Date.now();
   pageBoxes = [...document.querySelectorAll("#hud button, #hud .pill, #mission-banner, #down, #step:not(.nowhere), #evac, #offline, .toast, #standoff, .overlay, #minimap")].filter((el) => el.checkVisibility()).map((el) => fromArrow(el.getBoundingClientRect()));
+  const top = $("#hud-top").getBoundingClientRect(), { left, right } = top;
+  pageFrame = fromArrow({ left, right, top: top.top, bottom: innerHeight - Math.max(top.top, innerWidth - right) });
   return pageBoxes;
 }
+// A tip and the words on its inner side, as `arrowPlace` has put them.
+function drawArrow(arrow, tip, label, at) {
+  arrow.hidden = !at;
+  if (!at) return;
+  tip.style.transform = `translate(${at.tip.x}px, ${at.tip.y}px) rotate(${Math.atan2(at.tip.y, at.tip.x)}rad)`;
+  label.style.left = `${at.text.x}px`;
+  label.style.top = `${at.text.y}px`;
+}
+// The nearest guest who runs and is not in the picture (D104): at its edge, and one of them only. The arrow to the objective makes way for it.
+let runnerBoxes = [], runnerSize = null;
+function placeRunner(runner, aims) {
+  const el = $("#guest-arrow"), label = $("#guest-label");
+  runnerBoxes = [];
+  if (!runner || !onHisFeet(lastView)) { el.hidden = true; return; }
+  el.hidden = false;
+  if (runnerSize?.at !== innerWidth) runnerSize = { at: innerWidth, width: label.offsetWidth, height: label.offsetHeight };
+  const angle = angleTo({ sx: arrowMiddle.x, sy: arrowMiddle.y }, runner), him = window.__smFigure(), behind = him ? [...overPicture(), fromArrow(him)] : overPicture();
+  const at = arrowPlace({ angle, radii: edgePlaces(angle, pageFrame), behind, label: runnerSize, clear: aims.map(fromMiddle) });
+  drawArrow(el, $("#guest-tip"), label, at);
+  const round = ({ x, y }, wide, high) => ({ left: x - wide, right: x + wide, top: y - high, bottom: y + high });
+  if (at) runnerBoxes = [round(at.tip, 14, 14), round(at.text, runnerSize.width / 2, runnerSize.height / 2)];
+}
+const fromMiddle = ({ sx, sy }) => ({ x: sx - arrowMiddle.x, y: sy - arrowMiddle.y });
 function placeArrow(aims, angle = null) {
-  const el = $("#objective-arrow"), own = arrowTo && ownAgent(lastView), label = $("#objective-distance"), him = own && window.__smFigure();
+  const place = (x, y) => (arrowTo.inside ? renderer.inAreaOnScreen(x, y) : renderer.groundOnScreen(x, y)), goal = arrowTo && place(arrowTo.cellX + 0.5, arrowTo.cellY + 0.5);
+  const el = $("#objective-arrow"), own = arrowTo && !(arrowTo.inside && angle === null && isInSight(goal)) && ownAgent(lastView), label = $("#objective-distance"), him = own && window.__smFigure();
   if (own) {
-    const text = timeText(secondsFor(lastView, arrowTo.distance, art().tokens.walk), t);
+    const { inside, distance } = arrowTo, walk = art().tokens.walk, time = timeText(inside ? secondsInside(lastView, distance, walk) : secondsFor(lastView, distance, walk), t), text = inside ? t(`arrow.${inside}`, time) : time;
     if (label.textContent !== text) { label.textContent = text; labelSize = null; }
     el.hidden = false;
     labelSize ??= { width: label.offsetWidth, height: label.offsetHeight };
   }
   const at = own && arrowPlace({
-    angle: angle ?? angleTo(renderer.groundOnScreen(own.x / 256, own.y / 256), renderer.groundOnScreen(arrowTo.cellX + 0.5, arrowTo.cellY + 0.5)),
-    width: innerWidth, height: innerHeight, behind: him ? [...overPicture(), fromArrow(him)] : overPicture(), label: labelSize ?? undefined,
-    clear: aims.map((a) => ({ x: a.sx - arrowMiddle.x, y: a.sy - arrowMiddle.y })),
+    angle: angle ?? angleTo(arrowTo.inside ? place(own.areaCol + 0.5, own.areaRow + 0.5) : place(own.x / 256, own.y / 256), goal),
+    width: innerWidth, height: innerHeight, behind: [...overPicture(), ...runnerBoxes, ...(him ? [fromArrow(him)] : [])], label: labelSize ?? undefined,
+    clear: aims.map(fromMiddle),
   });
-  el.hidden = !at;
   wayInWords = !!own && sayTheWay(!!at, Date.now());
-  if (!at) return;
-  $("#objective-tip").style.transform = `translate(${at.tip.x}px, ${at.tip.y}px) rotate(${Math.atan2(at.tip.y, at.tip.x)}rad)`;
-  label.style.left = `${at.text.x}px`;
-  label.style.top = `${at.text.y}px`;
+  drawArrow(el, $("#objective-tip"), label, at || null);
 }
 let labelSize = null;
 // For the gate: as if the objective lay that way, or placed anew where it does lie. True when there is a place for the arrow.
@@ -1819,7 +1874,7 @@ function placeToasts(targets = null) {
   const dock = $("#dock"), him = lastView && ownAgent(lastView) ? window.__smFigure?.() : null;
   if (!him || !toastEls.size) { dock.dataset.toasts = PLACES[0]; return; }
   const people = targets ?? renderer.overlay().aims.map((a) => boxAround(a, him.bottom - him.top));
-  const fixed = [...document.querySelectorAll("#hud button, #evac, #standoff, #mission-banner, #down, #step:not(.nowhere), .overlay, #hud .pill, #minimap")].filter((el) => el.checkVisibility()).map((el) => el.getBoundingClientRect());
+  const fixed = [...document.querySelectorAll("#hud button, #evac, #standoff, #mission-banner, #down, .overlay, #hud .pill, #minimap")].filter((el) => el.checkVisibility()).map((el) => el.getBoundingClientRect());      // not the advice: it makes way for a message (placeStep)
   // The line about the connection stands on top of them, and goes where they push it.
   const boxes = PLACES.map((at) => { dock.dataset.toasts = at; return ["#toasts", "#offline"].map((id) => $(id).getBoundingClientRect()); });
   dock.dataset.toasts = placeFor(boxes, [him, ...people, ...fixed]);

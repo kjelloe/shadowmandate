@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { apply, copyState } from "../engine/reducer.js";
-import { CMD_ADVANCE_TICK, CMD_DRAW, CMD_ENTER_AREA, CMD_EXIT_AREA, CMD_HOLSTER, CMD_USE_ITEM, validate } from "../engine/commands.js";
+import { CMD_ADVANCE_TICK, CMD_DRAW, CMD_ENTER_AREA, CMD_EXIT_AREA, CMD_HOLSTER, CMD_TAKEDOWN, CMD_USE_ITEM, validate } from "../engine/commands.js";
 import { AT_COVER, AT_WALL, areaFor, areaGridFor, areaTemplateFor, settleAreas } from "../engine/areas.js";
 import { guestFloor, isAmongGuests, openSites } from "../engine/guests.js";
 import { hasLineOfSight } from "../engine/detection.js";
@@ -50,7 +50,7 @@ function inside(place, now = OPEN_AT[place], options = {}) {
   assert.ok(s.agents[0].insideAreaId >= 0, place);
   return s;
 }
-const areaOf = (s) => s.areas[s.agents[0].insideAreaId];
+const areaOf = (s) => s.areas.find((a) => a.id === s.agents[0].insideAreaId);
 const gridOf = (s) => areaGridFor(s, areaOf(s).siteId, CFG);
 // One guest at a spot of the floor, resting; guards out of the way; the operative at another.
 function scene(place, { guests = 1, away = 3, ...options } = {}) {
@@ -58,7 +58,7 @@ function scene(place, { guests = 1, away = 3, ...options } = {}) {
   const sees = (a, b) => hasLineOfSight(plan, a.x, a.y, b.x, b.y);
   const at = spots.find((p) => p.y < H - 4 && cheb(p, doors[0]) >= 5 && spots.some((q) => cheb(p, q) === away && sees(p, q))), him = spots.find((q) => cheb(at, q) === away && sees(at, q));
   area.guests = Array.from({ length: guests }, (_, id) => ({ id, ...at, facing: 1, cool: 0, toX: at.x, toY: at.y, restUntil: s.tick + 5000, runs: 0, stunnedUntil: 0 }));
-  area.nextGuestId = guests; area.guards = [];
+  area.guards = [];
   Object.assign(s.agents[0], { areaCol: him.x, areaRow: him.y });
   return { s, area, at, him, plan, sees, spots, doors };
 }
@@ -140,6 +140,13 @@ test("a guest stops only on open floor he can walk to, never at the way in, and 
   }
 });
 
+test("in a bank they keep before the counter, on their way too", () => {
+  for (let dice = 0; dice < 10; dice++) {
+    let s = atTheWayIn("bank", { dice });
+    for (let i = 0; i < 1500; i++) { s = tick(s); assert.ok(areaOf(s).guests.every((g) => g.y >= G.fromRow.bank), `dice ${dice}, tick ${i}`); }
+  }
+});
+
 test("calm guests go about the place, stay out of walls and back rooms, and none stands on one spot for good", () => {
   for (const place of PLACES) {
     let s = inside(place, place === "restaurant" ? LATE - 1500 : OPEN_AT[place]);
@@ -194,6 +201,29 @@ test("a guard put down alarms him, a guard on his feet does not", () => {
   guard.downedUntil = s.tick + 100;
   const run = tickCollecting(s, apply, 1);
   assert.equal(run.events.find((e) => e.type === "guestAlarmed")?.reason, "down");
+});
+
+test("an operative put down is noticed like a guard, by whoever is near and has a clear line to where he was, and his Firm is not told", () => {
+  const fall = (place, change = () => {}) => {
+    const { s, area, at, him } = scene(place, { away: 2 });
+    Object.assign(placeAgent(s, { agentId: 1, firmId: 1, cellX: 0, cellY: 0 }), { x: s.agents[0].x, y: s.agents[0].y, insideAreaId: area.id, areaCol: him.x, areaRow: him.y });
+    change(s, area, at, him);
+    const t = apply(s, { type: CMD_TAKEDOWN, agentId: 0, targetAgentId: 1 });
+    assert.deepEqual([t.agents[1].insideAreaId, t.agents[1].state], [-1, 2], place);
+    return t;
+  };
+  for (const place of PLACES) {
+    const t = fall(place), [e] = t.events.filter((x) => x.type === "guestAlarmed");
+    assert.deepEqual([e?.reason, e?.firmIds, t.areas[0].guests[0].runs], ["down", [0], 1], place);
+  }
+  const calm = (change) => assert.ok(!fall("bank", change).events.some((e) => e.type === "guestAlarmed"));
+  const moved = (ok) => (s, area, at, him) => {
+    const { spots } = guestFloor(gridOf(s), "bank", CFG), plan = { width: W, height: H, cells: gridOf(s).tiles }, to = spots.find((p) => ok(cheb(p, him), hasLineOfSight(plan, p.x, p.y, him.x, him.y)));
+    assert.ok(to); Object.assign(area.guests[0], to);
+  };
+  calm(moved((far, sees) => far === G.noticeCells + 1 && sees));
+  calm(moved((far, sees) => far <= G.noticeCells && !sees));
+  calm((s, area) => { area.guests[0].stunnedUntil = s.tick + 100; });
 });
 
 test("hands at work on the objective alarm him, a man who only stands there does not", () => {
@@ -366,6 +396,28 @@ test("within two cells, and the page is told by the rule the guards go by", () =
   }
 });
 
+test("company behind a wall counts as it does today; with companyNeedsLine it does not, for the guards, the AI Firms and the page alike", () => {
+  const behind = (companyNeedsLine, ai) => {
+    const rules = { ...RULES, areas: { ...CFG, guests: { ...G, companyNeedsLine } } }, { s, area } = scene("clinic", { guests: 2, rules }), grid = gridOf(s), plan = { width: W, height: H, cells: grid.tiles }, { spots } = guestFloor(grid, "clinic", CFG);
+    const floor = Array.from(grid.tiles, (t, i) => ({ t, x: i % W, y: Math.trunc(i / W) })).filter((c) => c.t !== AT_WALL && cheb(c, grid.objective) <= 1);
+    const walled = (c) => spots.filter((p) => cheb(p, c) <= 2 && !hasLineOfSight(plan, p.x, p.y, c.x, c.y)), him = floor.find((c) => walled(c).length >= 2), by = floor.find((c) => cheb(c, him) === 1);
+    walled(him).slice(0, 2).forEach((p, i) => Object.assign(area.guests[i], { ...p, toX: p.x, toY: p.y }));
+    Object.assign(s.agents[0], { areaCol: him.x, areaRow: him.y, stance: 1 }); s.firms[0].isAi = ai;
+    area.guards = [{ id: 0, ...by, wp: 1, facing: 0, cool: -9999, alertTicks: 0, downedUntil: 0, targetX: -1, targetY: -1 }];
+    const told = buildView(s, 0, RULES.detection).areas[0].amongGuests;
+    let t = s, n = 0;
+    while (!t.events.some((e) => e.type === "agentBurned")) { t = tick(t); n++; }
+    return [told, n];
+  };
+  const alone = ticksToBurn({ near: 0 });
+  for (const ai of [0, 1]) {
+    const [off, on] = [behind(0, ai), behind(1, ai)];
+    assert.equal(off[0], 1); assert.ok(off[1] >= 2 * alone - 2);
+    assert.deepEqual(on, [0, alone]);
+  }
+  assert.equal(G.companyNeedsLine, 0, "the owner has not ruled yet: as it was");
+});
+
 test("an AI Firm is hidden by the same guests, tick for tick", () => {
   const ai = (s) => { s.firms[0].isAi = 1; };
   assert.equal(ticksToBurn({ change: ai }), ticksToBurn());
@@ -377,7 +429,8 @@ function aiAt(place, now) {
   let s = atDoor(place, now, { rules: DECIDES_NOW });
   const site = s.sites.find((x) => x.id === cityWith(place).siteId), base = { tier: 1, districtId: site.districtId, siteId: site.id, siteIdB: -1, reward: 300, expiresTick: 0, reservedBy: -1, acceptedBy: 0, stage: 2, stageTicks: 0, graceTicks: 0, burnsTaken: 0, legsDone: 0, breachTicks: 0, timesTaken: 0, contested: 0, runs: [], contestedBy: [], recoverAgentId: -1 };
   s.firms[0].isAi = 1;
-  createHq(s, 0, site.cellX, site.cellY, RULES.hq);
+  const tent = s.sites.find((x) => Math.abs(x.cellX - site.cellX) + Math.abs(x.cellY - site.cellY) > 12), hq = createHq(s.nextHqId++, 0, tent.cellX, tent.cellY);
+  s.hqs.push(hq); s.firms[0].hqId = hq.id;
   s.contractPool = [{ ...base, id: 900, kind: KIND_SURVEILLANCE }];
   s.nextContractId = 901;
   s.agents[0].contractIds = [900];
@@ -403,18 +456,24 @@ test("an AI Firm waits for no hour: it goes into a place that is shut as into on
 
 test("at the edge of the guards' round an AI Firm goes by the same rule: among guests it goes on, alone it waits", () => {
   const PATIENT = { ...DECIDES_NOW, ai_firms: { ...DECIDES_NOW.ai_firms, ring: { oneIn: 1e9 } } };
-  const sets = (company) => {
-    let s = apply({ ...aiAt("shop", NOON), rules: PATIENT }, { type: CMD_ENTER_AREA, agentId: 0 });
-    const area = areaOf(s), { objective } = gridOf(s), x = Math.min(objective.x, W - 2), him = { x, y: H - 2 }, by = [{ x: x - 1, y: H - 2 }, { x: x - 1, y: H - 3 }];
+  const sets = (company, { companyNeedsLine = 0, unseen = false } = {}) => {
+    const rules = { ...PATIENT, areas: { ...CFG, guests: { ...G, companyNeedsLine } } };
+    let s = apply({ ...aiAt("shop", NOON), rules }, { type: CMD_ENTER_AREA, agentId: 0 });
+    const area = areaOf(s), { objective } = gridOf(s), x = Math.min(objective.x, W - 2), him = { x, y: H - 2 }, plan = { width: W, height: H, cells: gridOf(s).tiles };
+    const near = [-2, -1, 0, 1, 2].flatMap((dx) => [-2, -1, 0, 1].map((dy) => ({ x: x + dx, y: him.y + dy })));
+    const by = unseen ? near.filter((p) => !hasLineOfSight(plan, p.x, p.y, him.x, him.y)).slice(0, 2) : [{ x: x - 1, y: H - 2 }, { x: x - 1, y: H - 3 }];
+    assert.equal(by.length, 2);
     assert.ok(objective.y < H - 6);
     Object.assign(s.agents[0], { areaCol: him.x, areaRow: him.y, route: [], routeIdx: 0, stance: 0 });
     area.guards = [{ id: 0, x, y: H - 5, wp: 1, facing: 1, cool: -9999, alertTicks: 0, downedUntil: 0, targetX: -1, targetY: -1 }];
     area.guests = company ? by.map((p, id) => ({ id, ...p, facing: 1, cool: 0, toX: p.x, toY: p.y, restUntil: s.tick + 5000, runs: 0, stunnedUntil: 0 })) : [];
-    for (let i = 0; i < 20; i++) s = tick(stepAiFirms(s, PATIENT, apply).state);
+    for (let i = 0; i < 20; i++) s = tick(stepAiFirms(s, rules, apply).state);
     return s.agents[0].areaRow < him.y;
   };
   assert.equal(sets(true), true);
   assert.equal(sets(false), false);
+  // Company he has no clear line to: as today, and as it would be with the flag.
+  assert.deepEqual([sets(true, { unseen: true }), sets(true, { unseen: true, companyNeedsLine: 1 }), sets(true, { companyNeedsLine: 1 })], [true, false, true]);
 });
 
 // ── What a seat is told ──
@@ -437,17 +496,165 @@ test("a person and an AI Firm at the same deed make the same guests run, and the
 });
 
 // ── State ──
-test("an empty and quiet compound has no guests, whoever goes in again finds others, and a city that slept has none", () => {
-  const s = inside("shop"), { doors } = guestFloor(gridOf(s), "shop", CFG);
+const leave = (s, agentId = 0) => apply(s, { type: CMD_EXIT_AREA, agentId }), enter = (s, agentId = 0) => apply(s, { type: CMD_ENTER_AREA, agentId });
+// Somebody at the way in, where nobody is on guard.
+function atTheWayIn(place, options) {
+  const s = inside(place, OPEN_AT[place], options);
   areaOf(s).guards = [];
-  Object.assign(s.agents[0], { areaCol: doors[0].x, areaRow: doors[0].y });
-  let t = tick(apply(s, { type: CMD_EXIT_AREA, agentId: 0 }));
-  assert.equal(t.areas[0].guests.length, 0);
-  const before = areaOf(s).guests.map((g) => g.id);
-  t = apply(t, { type: CMD_ENTER_AREA, agentId: 0 });
-  assert.ok(areaOf(t).guests.length >= 4 && areaOf(t).guests.every((g) => !before.includes(g.id)), "a number is never used twice");
-  settleAreas(t, CFG, 100);
-  assert.equal(t.areas[0].guests.length, 0);
+  return s;
+}
+
+test("leaving and coming back throws no dice: for a minute they are who and where they were, before the first tick too", () => {
+  for (const place of PLACES) {
+    const s = atTheWayIn(place), met0 = structuredClone(areaOf(s).guests);
+    let t = s;
+    for (let i = 0; i < 5; i++) t = enter(leave(t));
+    assert.deepEqual([areaOf(t).guests, t.rng], [met0, s.rng], `${place}: in the same tick`);
+    for (const after of [1, 60, G.stayTicks - 1]) {
+      const ticked = tick(s), there = structuredClone(ticked.areas[0].guests), gone = tickCollecting(leave(ticked), apply, after).state;
+      assert.deepEqual(gone.areas[0].guests, there, `${place}: nobody moves meanwhile, ${after}`);
+      assert.deepEqual(areaOf(enter(gone)).guests, there, `${place}: ${after} ticks later`);
+    }
+    const late = tickCollecting(leave(tick(s)), apply, G.stayTicks + 1).state;
+    assert.equal(late.areas[0].guests.length, 0, place);
+    const others = areaOf(enter(late)).guests;
+    assert.ok(others.length >= 4 && others.every((g) => !met0.some((m) => m.id === g.id)), `${place}: after that there are others`);
+  }
+});
+
+test("a place whose guests have run is not full again for whoever steps out and in; a rival who comes within the minute meets the same", () => {
+  const s = tick(atTheWayIn("metro"));
+  areaOf(s).guests.length = 1;
+  const one = structuredClone(areaOf(s).guests), out = tick(leave(s));
+  assert.deepEqual(areaOf(enter(out)).guests, one);
+  const { cellX, cellY } = out.sites.find((x) => x.id === out.areas[0].siteId);
+  placeAgent(out, { agentId: 1, firmId: 1, cellX, cellY });
+  const his = enter(out, 1);
+  assert.deepEqual([his.agents[1].insideAreaId, his.areas[0].guests], [his.areas[0].id, one]);
+});
+
+test("a runner goes on when the last man has left, and if it shuts within the minute they walk out on whoever comes back", () => {
+  const s = tick(atTheWayIn("shop"));
+  areaOf(s).guests[0].runs = 1;
+  const { state, events } = tickCollecting(leave(s), apply, 200);
+  assert.ok(events.some((e) => e.type === "areaAlarm" && e.by === "guest") && !state.areas[0].guests.some((g) => g.runs));
+  const late = tick(Object.assign(atTheWayIn("shop"), { tick: dayTicks - 100 })), shut = enter(tickCollecting(leave(late), apply, 300).state);
+  assert.ok(areaOf(shut).guests.length >= 4);
+  const end = tickCollecting(shut, apply, 600);
+  assert.equal(areaOf(end.state).guests.length, 0);
+  assert.ok(!end.events.some((e) => e.type === "areaAlarm"));
+  // A shut place keeps no minute: whoever was the last in there before it opens does not keep the guests away.
+  let club = inside("club", dayTicks - 20);
+  areaOf(club).guards = [];
+  club = leave(tickCollecting(club, apply, 10).state);
+  club = enter(tickCollecting(club, apply, 30).state);
+  assert.ok(areaOf(club).guests.length >= G.count[0], "the club has opened and nobody is there");
+});
+
+test("a city that slept has no guests and waits for none", () => {
+  const s = inside("shop");
+  Object.assign(areaOf(s), { guestsDue: 3, nextGuestAt: 99 });
+  settleAreas(s, CFG, 100);
+  const { guests, guestsDue, guestsUntil, nextGuestAt } = s.areas[0];
+  assert.deepEqual([guests, guestsDue, guestsUntil, nextGuestAt], [[], 0, 0, 0]);
+});
+
+// ── New ones ──
+test("where too few are left somebody new comes in now and then, by the door, until there are as many as the fewest", () => {
+  for (const place of PLACES) {
+    // From just after it opens, so that it does not shut before the last one is there.
+    let s = inside(place, { club: dayTicks, restaurant: dayTicks / 2 }[place] + 10 || NOON), came = [];
+    areaOf(s).guards = []; areaOf(s).guests = [];
+    for (let i = 0, after = 0; after < 1000 && i < 7000; i++) {
+      const had = new Set(areaOf(s).guests.map((g) => g.id));
+      s = tick(s);
+      const fresh = areaOf(s).guests.filter((g) => !had.has(g.id));
+      assert.ok(fresh.length <= 1 && fresh.every((g) => g.y >= H - 2), place);
+      if (fresh.length) came.push(s.tick);
+      if (came.length >= G.count[0]) after++;
+    }
+    assert.equal(came.length, G.count[0], place);
+    assert.equal(areaOf(s).guests.length, G.count[0], place);
+    const gaps = came.slice(1).map((t, i) => t - came[i]);
+    assert.ok(gaps.every((n) => n >= G.refillTicks[0] && n <= G.refillTicks[1] + 2), `${place}: ${gaps}`);
+  }
+});
+
+test("nobody new comes while an alarm is up, while somebody runs or stands stunned, where it is shut or has no hours, or beyond the fewest", () => {
+  const comes = (change, place = "shop", now = OPEN_AT[place]) => {
+    let s = inside(place, now);
+    areaOf(s).guards = []; areaOf(s).guests = [];
+    for (let i = 0; i < 2 * G.refillTicks[1]; i++) { change(s, areaOf(s)); const had = areaOf(s).guests.length; s = tick(s); if (areaOf(s).guests.length > had) return i; }
+    return -1;
+  };
+  const guest = (area, more) => { area.guests = [{ id: 1, x: 12, y: H - 2, facing: 1, cool: 0, toX: 12, toY: H - 2, restUntil: 1e9, runs: 0, stunnedUntil: 0, ...more }]; };
+  assert.ok(comes(() => {}) >= G.refillTicks[0]);
+  assert.equal(comes((s, area) => { area.alarmStage = 1; area.alarmTicks = 0; }), -1);
+  assert.equal(comes((s, area) => guest(area, { runs: 1 })), -1);
+  assert.equal(comes((s, area) => guest(area, { stunnedUntil: s.tick + 9 })), -1);
+  assert.equal(comes(() => {}, "shop", EVENING), -1);
+  assert.equal(comes(() => {}, "office", NOON), -1);
+  // And the wait begins again after an alarm: nobody stands at the door until it is over.
+  assert.ok(comes((s, area) => { if (s.tick < OPEN_AT.shop + 1500) area.alarmStage = 1; }) >= 1500 + G.refillTicks[0] - 2);
+  const full = atTheWayIn("shop"), ids = new Set(areaOf(full).guests.map((g) => g.id));
+  assert.ok(areaOf(tickCollecting(full, apply, 2 * G.refillTicks[1]).state).guests.every((g) => ids.has(g.id)));
+});
+
+// ── Numbers that say nothing ──
+test("the numbers of the guests and of the compound are the same kind whoever was there before, and who came last has any place among them", () => {
+  const numbers = (visits, dice) => {
+    let s = atTheWayIn("shop", { dice });
+    for (let i = 0; i < visits; i++) s = enter(tickCollecting(leave(s), apply, G.stayTicks + 1).state);
+    return buildView(s, 0, RULES.detection).areas[0].guests.map((g) => g.id);
+  };
+  const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
+  for (const visits of [0, 1, 4]) {
+    const all = Array.from({ length: visits ? 12 : 40 }, (_, dice) => numbers(visits, dice));
+    for (const ids of all) assert.deepEqual(ids, [...new Set(ids)].sort((a, b) => a - b), "in the order of the numbers");
+    assert.ok(Math.abs(mean(all.flat()) / 2 ** 24 - 0.5) < 0.12, `${visits} visits: ${mean(all.flat()) / 2 ** 24}`);
+  }
+  const ranks = new Set();
+  for (let dice = 0; dice < 40; dice++) {
+    let s = atTheWayIn("metro", { dice });
+    areaOf(s).guests.length = 3; areaOf(s).nextGuestAt = s.tick + 1;
+    const had = areaOf(s).guests.map((g) => g.id);
+    s = tick(s);
+    ranks.add(buildView(s, 0, RULES.detection).areas[0].guests.findIndex((g) => !had.includes(g.id)));
+  }
+  assert.deepEqual(ranks, new Set([0, 1, 2, 3]));
+});
+
+test("with men in two compounds their order does not say which of the two was opened first", () => {
+  const seen = (first) => {
+    const s = atDoor("shop", NOON), [a, b] = s.sites;
+    for (const [agentId, site] of [[0, a], [1, b]]) placeAgent(s, { agentId, firmId: 0, cellX: site.cellX, cellY: site.cellY });
+    const both = enter(enter(s, first), 1 - first);
+    return buildView(both, 0, RULES.detection).areas.map((x) => x.siteId);
+  };
+  assert.equal(seen(0).length, 2);
+  assert.deepEqual(seen(0), seen(1));
+});
+
+test("no two guests in one place have the same number, not even when the dice say so", () => {
+  let s = atTheWayIn("metro");
+  areaOf(s).guests.length = 2; areaOf(s).nextGuestAt = s.tick + 1;
+  const had = areaOf(s).guests.map((g) => g.id), { id: next } = areaOf(tick(s)).guests.find((g) => !had.includes(g.id));
+  areaOf(s).guests[0].id = next;
+  const ids = areaOf(tick(s)).guests.map((g) => g.id);
+  assert.deepEqual([ids.length, new Set(ids).size, ids.includes(next)], [3, 3, true]);
+});
+
+test("a compound has the number of its site, however many were opened before it", () => {
+  const opened = (before) => {
+    let s = atDoor("shop", NOON);
+    const { siteId } = cityWith("shop");
+    for (const { cellX, cellY, id } of s.sites.filter((x) => x.id !== siteId).slice(0, before)) { placeAgent(s, { agentId: 1, firmId: 1, cellX, cellY }); s = leave(enter(s, 1), 1); assert.ok(s.areas.length > 0, `${id}`); }
+    s = enter(s);
+    const view = buildView(s, 0, RULES.detection);
+    return [view.areas[0].id, view.agents[0].insideAreaId, s.events.find((e) => e.type === "areaEntered").areaId];
+  };
+  const { siteId } = cityWith("shop");
+  assert.deepEqual([opened(0), opened(3)], [[siteId, siteId, siteId], [siteId, siteId, siteId]]);
 });
 
 test("a state and its copy, its mirror image too, share no guest", () => {

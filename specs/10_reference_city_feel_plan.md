@@ -1,8 +1,8 @@
 # 10 — Plan: a street worth walking down
 
-*Change plan, 2026-12-25, **ruled and partly built**. The rulings are D75–D107; where one of them and this
+*Change plan, 2026-12-25, **ruled and partly built**. The rulings are D75–D108; where one of them and this
 text differ, the ruling holds. **Built:** CF-0 to CF-16, CE-1, SL-1, AI-2, AI-3, AI-4, RL-2, IN-1 to IN-6c, IN-8, CV-1 to CV-4, WH-0, WH-1, the street guard WH-1b to WH-1f and WH-3a, and the look of `11` and `12`.
-**Not built:** CE-2, CE-3, CV-5, IN-7, WH-2, WH-3, WH-4. **The current plan is section 14.**  Sections 1 to 7 are the plan as written, with the
+**Not built:** CE-2, CE-3, CV-5, WH-2, WH-3, WH-4. **The current plan is section 14.**  Sections 1 to 7 are the plan as written, with the
 numbers of the day before the first slice; **section 8.4 says what was built instead, and section 12 has the
 rest: what was built since, the order of what is left, and the list before a public deploy.** Follows
 `09_reference_squad_city_lessons.md`, which compared the whole game; this one covers the feel of the
@@ -1240,7 +1240,7 @@ people.** Beside that the insides become places (`13`), which waits for nobody. 
 
 ### 14.0 The queue (2027-01-02)
 
-**In `dev_night`:** era 24: guests with opening hours, seven floor plans of their own, sites that keep their place, the light of LT-1. Suite 1980, seven checks green. Before that era 20, the seventeen insides, the fronts, the shop windows, `ws` 8.23.4, the rooms behind the menus (IN-5 whole), and **CV-1 and CV-4**
+**In `dev_night`:** era 25: sound in the seventeen insides, the page's repairs inside, the engine's after the sixth audit; guests with opening hours, seven floor plans of their own, sites that keep their place, the light of LT-1. Suite 2037, seven checks green. Before that era 20, the seventeen insides, the fronts, the shop windows, `ws` 8.23.4, the rooms behind the menus (IN-5 whole), and **CV-1 and CV-4**
 (colours, heights, lamps, name and glyph by city; water that looks like water), **CV-2** (house types by city), the menu at the
 right on phones held sideways and the ship's panel always in reach; all approved by the owner and pinned. **CV-3** (fronts) and **CV-3b** (roofs) since 2027-01-01.
 
@@ -1253,10 +1253,13 @@ right on phones held sideways and the ship's panel always in reach; all approved
 | 3b | **IN-6b** rounds inside the shared office plan; plans for shop, bank, metro and server hall (era `sm-era-22`) | **Done** 2027-01-01 (D105, D106) | |
 | 4 | **IN-8** guests who react (era `sm-era-23`) | **Done** 2027-01-01 (D104, D107) | |
 | 4a | **IN-6c** a site keeps its place when others come up beside it (era `sm-era-24`) | **Done** 2027-01-02 (D107) | |
-| 4b | **IN-7** sound inside the seventeen places | In work | He listens before it is pushed |
-| 4c | **GI-1** what the sixth audit found in the engine: nobody is arrested through a wall, guests' numbers tell nothing, they notice a man put down, stay when one steps out and in again, and come again (era `sm-era-25`) | In work | The reading; his word on guests behind a wall |
-| 4d | **PI-1** what it found on the page: an arrow inside, opening and closing said, the shot drawn, words that contradict each other | In work | He sees the pictures |
-| 5 | **The deploy**, after 4c and 4d | Rehearsed on era 24 (2027-01-02) | The owner |
+| 4b | **IN-7** sound: a bed for each of the seventeen places (S15; no era) | **Done** 2027-01-02 | |
+| 4c | **GI-1** what the sixth audit found in the engine: nobody is arrested through a wall, guests' numbers tell nothing, they notice a man put down, stay when one steps out and in again, and come again (era `sm-era-25`) | **Done** 2027-01-02 | His word on guests behind a wall |
+| 4d | **PI-1** what it found on the page: an arrow inside, opening and closing said, the shot drawn, words that contradict each other | **Done** 2027-01-02 | |
+| 4e | **GI-2** a compound is off the street in every rule, company needs a clear line (era `sm-era-26`, D108) | In work | The reading |
+| 4f | **IN-9** a closed club and a closed clinic look closed (D108) | In work | He sees the pictures |
+| 4g | A way back in the deploy script (game-ops) | In work | |
+| 5 | **The deploy**, after 4e | Rehearsed on era 24 (2027-01-02) | The owner |
 | 6 | Steps 3 to 8 below | Not begun | The playtest |
 
 **Beside the queue, with the owner:** the playtest (14.3), which nothing holds up; the deploy (step 5), whose script and unit
@@ -1359,10 +1362,9 @@ figure (150 triangles, about 700 now) only if a phone asks for it.
 | Frame times of the new figures were never taken on a quiet machine; nothing was ever timed on a card | A probe by the ally's method: read one pixel back after each frame; 32 frames, the first 7 dropped, the lower quarter; the part off and on seven times, the whole twice, on a quiet machine |
 | Walkers who do not walk through one another: each claims his next cell in the order of ids, else the free cell at his right, else he waits; the player's cell and the one ahead first. Untried by anybody | CE-2 |
 | Sound beds: one long loop for a hum; drips and clicks as events at uneven times, not in the loop | IN-7 |
-| Club and clinic look almost the same open and shut | Shown to him with PI-1 |
 | A guest who comes in later sees a guard who was put down before, and runs: two in three within 3 s | After the playtest: logical, but hard on whoever comes second |
-| The first picture of no compound shows the objective (222 looked at) | PI-1, the arrow |
-| The deploy script has no way back to the version before | His word: `ssh-deploy.sh` in game-ops |
+| In a house, offline, on a small phone with a notch a message left over lies on CITY INFO, 4 s at most: on 360x640 none of its three places is free (measured). Nothing new is said while offline | Left alone: wait for the playtest |
+| Nobody sees a watched vault in an open bank any more, since its guests stay before the counter | Playtest, question 11 |
 | Graffiti (NV-4) never built | Dropped unless he misses it |
 | The assault on a Firm's HQ (D63, "the long goal") stands in no milestone | M9, after WH-3 |
 | No large signs in residential streets: every wall that could carry one has balconies | Asked in passing, not wished for so far |

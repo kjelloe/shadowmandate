@@ -596,6 +596,7 @@ button.refused { border-color: var(--burn); box-shadow: 0 0 0 1px var(--burn); a
 .city-rows .swatch.diamond { border-radius: 0; transform: rotate(45deg) scale(.75); }
 .city-rows .swatch.triangle { border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .city-rows .swatch.line { height: 3px; border-radius: 0; }
+.city-rows .swatch.sparks { border-radius: 0; clip-path: polygon(0 62%, 30% 20%, 42% 52%, 72% 8%, 100% 46%, 74% 34%, 46% 84%, 32% 54%, 6% 88%); }
 .city-rows .swatch.dashes { height: 0; background: none; border-top: 3px dashed; border-radius: 0; }
 /* Cover in a compound, from above: the painted edge, and two pieces of furniture with the way between them free. */
 .city-rows .swatch.cover { width: 26px; height: 20px; border-radius: 0; border: 2px solid var(--edge);
@@ -616,15 +617,16 @@ button.refused { border-color: var(--burn); box-shadow: 0 0 0 1px var(--burn); a
 
 /* Off-screen objective pointer: sits at the screen edge in the direction of
    the job, so the player is never left hunting for where to go. */
-#objective-arrow { position: absolute; left: 50%; top: 50%; width: 0; height: 0;
+#guest-arrow, #objective-arrow { position: absolute; left: 50%; top: 50%; width: 0; height: 0;
   pointer-events: none; }
 /* Half of its height up, so that its middle is where it is put and turned about. */
 #objective-arrow { --way: #7FD0CB; }       /* the teal of the page, paler: 4.5:1 and more on its plate, whatever lies under that */
-#objective-arrow span { position: absolute; top: -7px; display: block; width: 0; height: 0;
+#guest-arrow { --way: var(--amber); }       /* a guest who runs, out of the picture: the colour of his ring */
+#guest-arrow span, #objective-arrow span { position: absolute; top: -7px; display: block; width: 0; height: 0;
   border-left: 11px solid var(--way); border-top: 7px solid transparent;
   border-bottom: 7px solid transparent; transform-origin: 0 50%;
   filter: drop-shadow(1px 0 0 #0F1114) drop-shadow(-1px 0 0 #0F1114) drop-shadow(0 1px 0 #0F1114) drop-shadow(0 -1px 0 #0F1114); }
-#objective-distance { position: absolute; color: var(--way); font-size: .72rem; white-space: nowrap; text-transform: none; letter-spacing: 0;
+#guest-label, #objective-distance { position: absolute; color: var(--way); font-size: .72rem; white-space: nowrap; text-transform: none; letter-spacing: 0;
   transform: translate(-50%, -50%); background: rgba(15,17,20,.86); padding: .05rem .3rem; border-radius: 3px; }
 
 /* The building overlay. The portrait is the D38 joke made visible — you should

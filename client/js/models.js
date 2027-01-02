@@ -117,9 +117,47 @@ export function siteRoles(view) {
 
 // The job at hand: the first he can go on with. With his hands full it is the one whose
 // goods he has (Q133). Banner, beacon and arrow all speak of this one.
+// In a compound it is the one that is done there.
 export function jobAtHand(view) {
   const jobs = view?.active ?? [];
-  return jobs.find((c) => !c.handsFull) ?? jobs[0] ?? null;
+  return jobInside(view) ?? jobs.find((c) => !c.handsFull) ?? jobs[0] ?? null;
+}
+
+// ── In a compound: where he is wanted ──────────────────────────────────────
+// The line at the top, the ring and the arrow all ask `goalInside`, so none of them can send him elsewhere than the others.
+const WATCH = 1, FETCH = 2, STAGE_RETURN = 3, GOODS_FROM_HERE = 7;
+const isInside = (view) => ownAgent(view)?.insideAreaId >= 0;
+// The job of his that is done in the compound he is in and is not done yet. To watch the place comes first: it is done with whatever he has in his hands.
+function jobInside(view) {
+  if (!isInside(view)) return null;
+  const site = areaView(view)?.area.siteId;
+  const here = (view.active ?? []).filter((c) => (c.kind === WATCH || c.kind === FETCH) && c.stage < STAGE_RETURN && !c.recovery && !c.handsFull && (site === undefined || c.siteId === site));
+  return here.find((c) => c.kind === WATCH) ?? here[0] ?? null;
+}
+export const isWatching = (view) => jobInside(view)?.kind === WATCH;
+const wantsRing = (view, job) => !!job && (job.kind === WATCH || ownAgent(view).carryKind !== GOODS_FROM_HERE);
+// { at: "ring" or "door", x, y, there: he is at the ring }, in cells of the compound; null outside.
+export function goalInside(view) {
+  const inside = areaView(view);
+  if (!inside) return null;
+  const { area, self } = inside, far = ({ x, y }) => Math.abs(x - self.areaCol) + Math.abs(y - self.areaRow);
+  if (wantsRing(view, jobInside(view))) {
+    const { x, y } = area.objective;
+    return { at: "ring", x, y, there: Math.max(Math.abs(x - self.areaCol), Math.abs(y - self.areaRow)) <= 1 };
+  }
+  const [door] = [...(area.doors ?? [])].sort((a, b) => far(a) - far(b) || a.x - b.x);
+  return door ? { at: "door", x: door.x, y: door.y, there: false } : null;
+}
+function hintInside(view) {
+  const job = jobInside(view);
+  if (!wantsRing(view, job)) return "banner.getOut";
+  return job.kind === WATCH && (goalInside(view)?.there ?? true) ? "banner.hold" : "banner.fetch";
+}
+
+// By which key one of his is drawn: in a compound everybody has one of his own (scene.js). Whoever asks where he is in the picture asks here.
+export function figureKey(view, agentId) {
+  const inside = areaView(view);
+  return inside?.self.id === agentId ? `aself:${inside.area.id}` : `agent:${agentId}`;
 }
 
 // The single cell the player should be heading for, if any.
@@ -448,6 +486,9 @@ const STANDOFF_ENDS = ["withdrawn", "left", "shot"];
 const tookPrisoner = (e, firmId) => e.type === "agentCaptured" && firmId !== undefined
   && e.byFirmId === firmId && e.firmId !== firmId;
 
+// As long as his job is to watch this place, goods that come into his hands there are no news: "now get to a door" would cost him the pass.
+export const newsFor = (view, events) => (isWatching(view) ? events.filter((e) => e.type !== "areaAssetTaken" || e.agentId !== ownAgent(view).id) : events);
+
 // `own`: the numbers of his operatives.
 export function toastsFor(events, firmId, own = null) {
   return events.map((e) => {
@@ -597,7 +638,8 @@ export function hqInBuilding(view, hq) {
 // "finished" is an EVENT and this function only sees state).
 export function missionBanner(view) {
   const rows = activeRows(view);
-  if (!rows.length) return null;
+  // His work there is done and he is still inside: nobody else says what now.
+  if (!rows.length) return isInside(view) && ownAgent(view).state === 1 ? { kindKey: "banner.noJob", stageKey: "stage.done", hintKey: "banner.getOut", hintArgs: [], progress: null, atRisk: false, others: 0 } : null;
   const c = jobAtHand(view), r = rows.find((row) => row.id === c.id);
   // OB-1: the indoor game must be DISCOVERABLE. For an area contract at its
   // work stage, the banner says the next verb outright — "get to the site
@@ -608,13 +650,9 @@ export function missionBanner(view) {
   if (c.deadlock) { hintKey = "stage.deadlock"; hintArgs = [clock(c.deadlock.left)]; }      // Q164
   const { state } = ownAgent(view) ?? {};
   if (state === 2 || state === 3) stageKey = state === 2 ? "stage.down" : "stage.held";
-  else if (c && (c.kind === 1 || c.kind === 2) && c.stage === 2 && !c.recovery
-    && view.agents?.length) {
-    const a = ownAgent(view);
-    if (a.insideAreaId < 0) hintKey = beginMission(view) ? "banner.pressBegin" : "banner.goBegin";
-    // The message that he has it is gone in four seconds, and he may stand there for minutes.
-    else hintKey = c.kind === 1 ? "banner.hold" : a.carryKind > 0 ? "banner.getOut" : "banner.fetch";
-  }
+  // The message that he has it is gone in four seconds, and he may stand there for minutes.
+  else if (isInside(view) && !c.deadlock) hintKey = hintInside(view);
+  else if ((c.kind === 1 || c.kind === 2) && c.stage === 2 && !c.recovery && view.agents?.length) hintKey = beginMission(view) ? "banner.pressBegin" : "banner.goBegin";
   return {
     kindKey: r.kindKey,
     stageKey,
@@ -1178,6 +1216,12 @@ export const LEGEND_EXCLUDED = {
 // cover (interior.js). `colours`: of the common ones of all places, edge, furniture and floor of its picture.
 export const LEGEND_COVER = { group: "legend.group.threat", shape: "cover", labelKey: "legend.cover", colours: ["trim", "chairLeg", "floor_room"] };
 
+// A guest has no mark as long as he stands or walks: he is drawn as the street's people are, and a stunned one has the sparks that a stunned patrol has (D104).
+export const LEGEND_GUESTS = [
+  { group: "legend.group.threat", shape: "dot", labelKey: "legend.guest", colour: (tokens) => tokens.marks.civilian },
+  { group: "legend.group.threat", shape: "sparks", labelKey: "legend.guestStunned", colour: (tokens) => tokens.effects.arcs.color },
+];
+
 // How a mark is drawn, for its swatch: several share a colour and differ by shape only.
 // Anything not named here is a filled dot.
 const LEGEND_SHAPES = {
@@ -1218,8 +1262,11 @@ export const LEGEND_STANCES = STANCES.map((s) => ({
 // a game that does not exist.
 const CARRY_KEYS = {
   0: "kit.carry.nothing",
-  7: "kit.carry.areaAsset",
+  [GOODS_FROM_HERE]: "kit.carry.areaAsset",
 };
+
+// What lay at the place he watches is not what he came for.
+const carryKey = (view, kind) => (kind === GOODS_FROM_HERE && isWatching(view) ? "kit.carry.byTheWay" : CARRY_KEYS[kind] ?? "kit.carry.something");
 
 export function kitPanel(view, content) {
   const agent = ownAgent(view);
@@ -1228,7 +1275,7 @@ export function kitPanel(view, content) {
   return [
     ["kit.credential", tier > 0 ? "kit.credentialTier" : "kit.credentialNone", tier],
     ["kit.disguise", disguise ? disguise.key : "kit.disguiseNone"],
-    ["kit.carrying", CARRY_KEYS[agent?.carryKind ?? 0] ?? "kit.carry.something"],
+    ["kit.carrying", carryKey(view, agent?.carryKind ?? 0)],
     ["kit.stance", STANCES[agent?.stance ?? 1]?.key ?? "hud.stance.move"],
     ["kit.condition", agent?.condition ?? 0],
     ...(content?.payloads?.shops ?? []).flatMap((s) => s.catalog)

@@ -39,6 +39,7 @@ const PUT_TOGETHER = [
   ["`${item.key}.what`", RULES.payloads.shops.flatMap((s) => s.catalog).filter((i) => i.effect.type === "upgrade").map((i) => `${i.key}.what`)],
   ["`alarm.site${", [1, 2, 3].map((n) => `alarm.site${n}`)],
   ["`alarm.compound${", [1, 2].map((n) => `alarm.compound${n}`)],
+  ["`arrow.${", ["ring", "door"].map((n) => `arrow.${n}`)],
   ["`wind.${", ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"].map((w) => `wind.${w}`)],
   ["`reject.${", Object.keys(EN).filter((k) => k.startsWith("reject."))],
   ["`failed.${", Object.keys(EN).filter((k) => k.startsWith("failed."))],

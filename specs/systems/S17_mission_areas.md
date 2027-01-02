@@ -161,6 +161,8 @@ era-1 battery baselines for no measured reason.
 
 ## Hands and goods (2026-12-28, era `sm-era-13`; D83/Q133)
 
+**Whoever is there to watch the place leaves its goods where they are** (`onlyWatches` in `engine/goods.js`, era `sm-era-25`): a surveillance job here and no extraction of his own here. Whoever has no job here at all still takes them, which spoils somebody else's extraction.
+
 The goods of a compound go only into free hands: whoever carries the load of another job leaves them where they are,
 with no event. A load nobody asked him for he puts down first. They are in their place again when he loses them on the way
 home, and for his own next job at that site once the first is delivered. Everything else in S06.
@@ -206,13 +208,19 @@ Seven places have a plan of their own, wherever they lie (office, club and resta
 | restaurant | from the middle of the day's light to the middle of the night | 4 to 8 |
 | metro | always | 4 to 8, by night 4 |
 
+- **It can be heard** whether one of the six is open (IN-7, S15), and nothing of who is in it.
 - **No other place has hours.** The board says OPEN or CLOSED of a job that is done inside one of the six, and of no other job.
-- **They are there while the compound is awake.** Whoever goes into an empty and quiet one finds others. When it opens with somebody inside they come in by the door one after another; when it shuts they walk out, and no alarm goes up.
+- **They are there while the compound is awake, and for a minute after** (`stayTicks` 600, era 25): the last man out leaves them who and where they are, standing still, and whoever comes back within it finds the same ones.
+  A guest who was running when the last man left gets out all the same, and the alarm goes up. After the minute the next one to come in finds others.
+- **While it is open and quiet, others come** (era 25): up to the lower end of the band one guest at a time, 600 to 1800 ticks after the last (`refillTicks`), by the door. None comes while the alarm is up or anybody runs.
+- When it opens with somebody inside they come in by the door one after another; when it shuts they walk out, and no alarm goes up.
 - **Where they go**: the floor that one comes to from the street without going through a door; they stop at no spot from which the work at the objective is in their sight, nor at the way in. On the way from one spot to the next they may
-  come past it. They block nobody. In a bank they stay before the counter.
-- **What a guest notices**: a drawn weapon, a man put down (a guard, an operative), hands at work on the objective: the goods being taken, or the place being watched for a job. Within 4 cells (the longer axis) and with a clear line, and nothing else.
+  come past it. They block nobody. In a bank they stay before the counter, also where its openings are (era 25).
+- **What a guest notices**: a drawn weapon, a man put down (a guard who lies there, or an operative at the moment he is taken down, seen from where he stood: he is thrown out at once), hands at work on the objective: the goods being taken, or the place being watched for a job. Within 4 cells (the longer axis) and with a clear line, and nothing else.
 - **Then he runs** to the door, 4 ticks a cell: faster than MOVE, slower than HURRY. If he gets out, the alarm goes up one stage, unless the terminal keeps it silent. He runs on when whoever frightened him has left.
 - **He never fights and nobody can hurt him** (D6). The stunner stops him for 300 ticks; then he runs on. It may be drawn and used in a compound, on guests alone, while there are any (S04).
-- **Among guests** (`isAmongGuests`, S03): two or more within 2 cells who neither run nor stand stunned, no weapon drawn, not in a HURRY.
+- **Among guests** (`isAmongGuests`, S03): two or more within 2 cells who neither run nor stand stunned, no weapon drawn, not in a HURRY. A wall between him and them does not matter; `companyNeedsLine` 1 in `data/areas.json` would ask for a clear line (built and tested both ways, off).
 - **AI Firms** have the same cover, and where they wait for the guards to turn away they go by the same function. They wait for no opening and keep to no hour: a place that is shut is as good to them as one that is open. They draw nothing in a compound, as before.
-- **What a seat is told**: everybody in the compound sees the guests, whether one runs and whether one stands stunned, never where he is going or for how long (D45). `guestAlarmed` and `guestStunned` go to the Firms inside.
+- **What a seat is told**: everybody in the compound sees the guests, whether one runs and whether one stands stunned, never where he is going or for how long (D45). A guest's number, and a compound's, says nothing about who was there before (era 25). `guestAlarmed` and `guestStunned` go to the Firms inside.
+- **On the page** (S12, *Inside a compound*): the ring stands as long as the objective is where he is wanted, and for who watches that is until the pass is done. The house is furnished as open until the last guest has gone; a guest hides a ring on the floor as every figure does
+  (`inRings` in `crowd.js`). When it is furnished anew the old house is let go of after the new one has been drawn: the card keeps its programs, and the picture does not stand still.

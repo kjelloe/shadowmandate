@@ -807,7 +807,7 @@ async function jobsAndTabs(tools) {
 }
 
 async function handsAndFights(tools) {
-  const { check, server, evalT, hitTest, until, hand, pressHand, lying, howFar, talk, land, endProtection } = await playerOn(tools);
+  const { check, server, page, evalT, hitTest, until, hand, pressHand, lying, howFar, talk, land, endProtection } = await playerOn(tools);
   const { firm } = await land();
   await endProtection();
   // --- somebody lying in the street (PL-0b) --------------------------------
@@ -907,6 +907,15 @@ async function handsAndFights(tools) {
   check("four guests or more are in it, and the disruptor is the one weapon at hand", inn.guests?.length >= 4 && inn.guests.length <= 8 && inn.slots === "1", JSON.stringify(inn));
   await askFor(server.proc, "guestNear", firm);
   await until(house, (x) => x.guests?.length === 1);
+  const narrowed = [], was = page.viewportSize();
+  for (const [width, height] of [[1024, 768], [900, 700], [700, 700]]) {
+    await page.setViewportSize({ width, height });
+    await until(() => evalT(() => innerWidth), (x) => x === width);
+    await sleep(600);
+    narrowed.push(await evalT(() => { const el = document.getElementById("objective"); return { across: innerWidth, said: el.textContent, whole: !!el.textContent && el.scrollWidth <= el.clientWidth + 1 }; }));
+  }
+  await page.setViewportSize(was);
+  check("the line at the top is whole on a narrow window too", narrowed.every((l) => l.whole), JSON.stringify(narrowed));
   await pressHand(DISRUPTOR);
   const frightened = await until(house, (x) => x.toasts.some((s) => /guest saw a weapon/i.test(s)), 60);
   check("a guest who sees it runs, and the page says what he saw", frightened.drawn === DISRUPTOR + 1 && frightened.toasts.some((s) => /guest saw a weapon/i.test(s)), JSON.stringify(frightened));

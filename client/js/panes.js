@@ -46,15 +46,22 @@ export function createWayInWords() {
 // written on the inner side of it. All from the middle, in pixels.
 const ARROW = [0.34, 0.27, 0.38, 0.22, 0.18], APART = 40, INNER = 26, TIP = 13, HALF = 9, GAP = 3;
 const within = (q, wide, high, b) => q.x + wide > b.left - GAP && q.x - wide < b.right + GAP && q.y + high > b.top - GAP && q.y - high < b.bottom + GAP;
-export function arrowPlace({ angle, width, height, clear = [], behind = [], label = { width: 0, height: 0 } }) {
+// `radii`: how far out it may stand, the farthest first.
+export function arrowPlace({ angle, width, height, clear = [], behind = [], label = { width: 0, height: 0 }, radii = ARROW.map((share) => Math.min(width, height) * share) }) {
   const at = (r) => ({ x: Math.cos(angle) * r, y: Math.sin(angle) * r }), wide = label.width / 2, high = label.height / 2;
   // As far in as the writing needs in this direction, not to lie under the arrow (which goes 11
   // pixels on from its place, and is HALF of 18 to every side of its middle).
   const inner = Math.max(INNER, Math.min((wide + HALF) / (Math.abs(Math.cos(angle)) || 1e-9), (high + HALF) / (Math.abs(Math.sin(angle)) || 1e-9)) - 4);
-  for (const share of ARROW) {
-    const r = Math.min(width, height) * share, tip = at(r), text = at(r - inner);
+  for (const r of radii) {
+    const tip = at(r), text = at(r - inner);
     if (behind.some((b) => within(tip, TIP, TIP, b) || within(text, wide, high, b))) continue;
     if (clear.every((p) => [tip, text].every((q) => Math.hypot(p.x - q.x, p.y - q.y) >= APART))) return { tip, text };
   }
   return null;
+}
+// For what is out of the picture and is told at its edge: from the edge of `frame` inward. On an upright phone the buttons reach far down, so the last is near to him.
+const INWARD = [1, 0.92, 0.84, 0.76, 0.68, 0.6, 0.52, 0.44, 0.36, 0.3];
+export function edgePlaces(angle, { left, right, top, bottom }) {
+  const c = Math.cos(angle), s = Math.sin(angle), to = Math.min((c > 0 ? right : -left) / (Math.abs(c) || 1e-9), (s > 0 ? bottom : -top) / (Math.abs(s) || 1e-9));
+  return INWARD.map((share) => (to - TIP) * share);
 }

@@ -21,12 +21,14 @@ export function interiorStage() {
   placeAgent(state, { cellX: 20, cellY: 20 });
   return { state, setup: { ...setup, tiles: new Array(size * size).fill(0), size, districts: { owner: new Array(size * size).fill(0), traits: TRAITS } } };
 }
-export function areaShot(state, { kit = null, template = PLAN_OF[kit] ?? 0, site = 3, at, cast = null, stance = 0, detection = 0, tick = 4000, id, objective = null, carryKind = 0, open = -1, him = {} }) {
+export function areaShot(state, { kit = null, template = PLAN_OF[kit] ?? 0, site = 3, at, cast = null, stance = 0, detection = 0, tick = 4000, id, objective = null, carryKind = 0, open = -1, him = {}, job = true }) {
   const here = kit ? siteOf(kit, site) : { id: site }, cfg = state.rules.areas, { width, height } = cfg, grid = buildAreaGrid(4711, site, cfg, template), view = { ...buildView(state, 0, state.rules.detection), night: 1, tick };
   Object.assign(view.agents[0], { insideAreaId: id, areaCol: at[0], areaRow: at[1], stance, detection, carryKind, ...him });
   if (kit) view.sites = [{ ...here, open }];
   view.areas = [{ id, siteId: here.id, width, height, tiles: Array.from(grid.tiles), template, objective: objective ?? grid.objective, doors: areaEntryDoors(grid.tiles, width, height), alarmStage: 0, suppressed: 0, assetTaken: 0,
     guards: (cast?.guards ?? []).map(([x, y, facing = 1, alerted = 0, down = 0], i) => ({ id: i, x, y, facing, alerted, down })), terminals: [], occupants: (cast?.rivals ?? []).map(([x, y], i) => ({ id: 90 + i, x, y, state: 1 })),
     guests: (cast?.guests ?? []).map(([x, y, facing = 1, runs = 0, stunned = 0], i) => ({ id: i, x, y, facing, runs, stunned })) }];
+  // To watch it: a job that wants him at the ring whatever he carries, or none.
+  view.active = job ? [{ id: 1, kind: 1, stage: 2, siteId: here.id, siteIdB: -1, recovery: 0, handsFull: 0, goalX: 5, goalY: 5 }] : [];
   return view;
 }

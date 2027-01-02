@@ -274,7 +274,7 @@ test("he goes in at the door of his own job, and the page shows that one", () =>
     const { send, world, view, man } = twoSites(kind);
     assert.equal(view(5).compoundHere, 1);
     assert.equal(send(5, { type: CMD_ENTER_AREA, agentId: 0 }), "ok");
-    assert.equal(world.state.areas[man(0).insideAreaId].siteId, 1);
+    assert.equal(world.state.areas.find((a) => a.id === man(0).insideAreaId).siteId, 1);
   }
 });
 
@@ -283,7 +283,7 @@ test("without a job inside it is the nearest door, then the lowest id", () => {
     const { send, world, view, man } = twoSites(kind, { nearer });
     assert.equal(view(5).compoundHere, expected);
     send(5, { type: CMD_ENTER_AREA, agentId: 0 });
-    assert.equal(world.state.areas[man(0).insideAreaId].siteId, expected);
+    assert.equal(world.state.areas.find((a) => a.id === man(0).insideAreaId).siteId, expected);
   }
   const { world, view, man } = twoSites(null);
   Object.assign(world.state.agents[0], { x: cellToWorld(X), y: cellToWorld(Y + 3) });
@@ -406,7 +406,7 @@ test("every way of going down is one way: what he carried falls, what he had dra
     assert.deepEqual([state, drawn, man(0).carryKind, carryRef, retreatUntil, downTicks], [AGENT_DOWNED, 0, 0, -1, 0, 0], name);
     assert.equal(of(world.state.events, "agentDowned").length, 1, name);
     assert.equal(of(world.state.events, "carryDropped").length, 1, name);
-    assert.equal(world.state.areas[area.id].assetTaken, carryKind === 1 ? 1 : 0, `${name}: a compound's goods are in their place again`);
+    assert.equal(world.state.areas.find((a) => a.id === area.id).assetTaken, carryKind === 1 ? 1 : 0, `${name}: a compound's goods are in their place again`);
   }
 });
 

@@ -2,7 +2,7 @@
 // nothing to anybody, and neither does a number of cells: a place has a district and the time
 // it takes him to walk there as he walks now (CF-10). The rules give a cell no size in metres.
 
-import { ownAgent, districtUnder, TRAIT_KEYS } from "./models.js";
+import { areaView, ownAgent, districtUnder, TRAIT_KEYS } from "./models.js";
 import { kitsOf } from "./interior.js";
 
 const WINDS = ["east", "southeast", "south", "southwest", "west", "northwest", "north", "northeast"];
@@ -34,6 +34,8 @@ export function secondsFor(view, cells, walk) {
   const slowed = afoot(him) && him.carryKind > 0 && !view.firm?.upgrades?.includes("carry");   // Q109: the harness
   return cells / (speed * (slowed ? walk.laden : 1));
 }
+// In a compound he walks at other speeds, and as fast with his hands full.
+export const secondsInside = (view, cells, walk) => cells / (walk.inside[ownAgent(view).stance] ?? walk.inside[MOVE]);
 // In steps of five seconds, and of half a minute from a minute and a half on.
 export function timeText(seconds, t) {
   if (seconds < 87.5) return t("time.seconds", Math.max(5, Math.round(seconds / 5) * 5));
@@ -90,14 +92,15 @@ export function placeText(where, t, toward = false) {
   return toward ? t("place.toward", name, timeText(seconds, t), t(windKey)) : t("place.at", name, timeText(seconds, t));
 }
 
-// Where the job at hand wants him, for the line at the top: the place and the walk to it. Inside a compound the place alone, and in a
-// small window (`brief`) too: the arrow says how far it is.
+// Where the job at hand wants him, for the line at the top: the place and the walk to it, which a small window (`brief`) leaves to the arrow.
+// Inside a compound it is the place he is in, whichever job that is, whether it is open (D104), and the company he has; in brief, whichever of them counts most.
 export function jobPlace(view, map, job, walk, t, brief = false) {
-  const site = (view.sites ?? []).find((s) => s.id === job.siteId);
-  const him = ownAgent(view);
-  if (him?.insideAreaId >= 0) {
-    const name = site ? siteName(view, map, site, t) : "", among = view.areas?.find((a) => a.id === him.insideAreaId)?.amongGuests;
-    return !among ? name : brief || !name ? t("place.amongGuestsShort") : t("place.amongGuests", name);
+  if (ownAgent(view)?.insideAreaId >= 0) {
+    const area = areaView(view)?.area, site = (view.sites ?? []).find((s) => s.id === (area?.siteId ?? job.siteId)), open = area ? site?.open ?? -1 : -1;
+    const name = site ? siteName(view, map, site, t) : "", kind = brief && open >= 0 && siteKinds(view, map).get(site.id);
+    if (area?.amongGuests && (brief || !name)) return t("place.amongGuestsShort");
+    const text = name && withHours(kind ? t(`site.${kind}`) : name, open, t);
+    return area?.amongGuests ? t("place.amongGuests", text) : text;
   }
   const where = whereIs(view, map, job.goalX, job.goalY, walk);
   return placeText(brief && where.kind ? { ...where, seconds: null } : where, t);
