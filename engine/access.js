@@ -20,6 +20,8 @@
 //
 // A LEAF: imports nothing from the engine.
 
+import { indoorsRefusal } from "./street.js";
+
 export const CRED_NONE = 0;
 
 // Credentials are per-AGENT, not per-Firm. A Firm cannot buy one card and have
@@ -71,6 +73,8 @@ export function clearCredentials(state, agentId) {
 // stamps `stunnedUntil` and this reads that. Inventing a second notion of
 // "disabled" here would have let the two systems drift apart.
 export function liftCredentialFromGuard(state, agent, patrol, cfg) {
+  const indoors = indoorsRefusal(agent);
+  if (indoors) return { ok: false, reason: indoors };
   if (!patrol) return { ok: false, reason: "no_guard" };
   if (!isDisrupted(patrol, state.tick)) return { ok: false, reason: "guard_not_disabled" };
   const acx = Math.floor(agent.x / 256), acy = Math.floor(agent.y / 256);

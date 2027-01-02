@@ -16,6 +16,7 @@ import { agentCell, districtAt } from "./detection.js";
 import { clearCredentials } from "./access.js";
 import { captureAgent, leaveCell } from "./combat.js";
 import { endProtection, noteFight } from "./protection.js";
+import { indoorsRefusal, isOffTheStreet } from "./street.js";
 import { leaveStandoff } from "./standoff.js";
 import { dropRecovery, giveUpAll, recoveryContractFor } from "./contracts.js";
 import { cellToWorld, worldToCellFloor } from "../shared/fixedmath.js";
@@ -316,6 +317,8 @@ export function activateEvac(state, firmId, cfg) {
   }
   if (!lead) return "no_agent";
   if (lead.state !== AGENT_ACTIVE) return "agent_not_active";
+  const indoors = indoorsRefusal(lead);
+  if (indoors) return indoors;
   const cell = agentCell(lead);
   if (!withinPerimeter(hq, cell.x, cell.y, cfg)) return "not_at_hq";
 
@@ -380,7 +383,7 @@ function stepPerimeter(state, hq, cfg) {
   let ownerPresent = false;
   for (const agent of state.agents) {
     if (agent.state !== AGENT_ACTIVE && agent.state !== AGENT_DOWNED) continue;
-    if (agent.insideBuildingId >= 0) continue;
+    if (isOffTheStreet(agent)) continue;
     const cell = agentCell(agent);
     if (!withinPerimeter(hq, cell.x, cell.y, cfg)) continue;
     if (agent.firmId === hq.firmId) ownerPresent = true;
@@ -440,7 +443,7 @@ function stepPerimeter(state, hq, cfg) {
 
 // He holds the ground at his HQ, outside (D28, Q166). Why he does not, or "".
 export function whyNotHolding(hq, lead, cfg) {
-  if (lead.insideBuildingId >= 0 || lead.insideAreaId >= 0) return "indoors";
+  if (isOffTheStreet(lead)) return "indoors";
   const cell = agentCell(lead);
   return withinPerimeter(hq, cell.x, cell.y, cfg) ? "" : "away";
 }

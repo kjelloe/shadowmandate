@@ -13,6 +13,7 @@ import { cameraCoversCell } from "./cameras.js";
 import { sightPctAt } from "./season.js";
 import { cameraReachPct, stepNoise } from "./upgrades.js";
 import { isDisrupted } from "./access.js";
+import { isOffTheStreet } from "./street.js";
 import { isBehind } from "./walk.js";
 
 export const HEAT_MAX = 5;
@@ -150,7 +151,7 @@ export function stepDetection(state, cfg, agentsCfg) {
     if (agent.state !== AGENT_ACTIVE && agent.state !== AGENT_DOWNED) continue;
     // S17: inside a mission area the GUARDS are the watchers (stepAreas);
     // the street must neither see them nor decay their indoor detection.
-    if (agent.insideAreaId >= 0) continue;
+    if (isOffTheStreet(agent)) continue;
     const cell = agentCell(agent);
     const districtId = districtAt(state, cell.x, cell.y);
     const heat = state.districts[districtId]?.heat ?? 0;

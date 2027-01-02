@@ -16,6 +16,7 @@ import { grantCredential } from "./access.js";
 import { cellToWorld } from "../shared/fixedmath.js";
 import { BUILDING_COVERSHOP, BUILDING_CUBBY } from "./citygen.js";
 import { lightPhase } from "./season.js";
+import { indoorsRefusal } from "./street.js";
 
 // Disguise variants. Deliberately comic: the fantasy of a back-room cover shop
 // is that you walk out looking like someone your own mother would query, and
@@ -155,6 +156,8 @@ export function buildingAt(state, cellX, cellY) {
 export function enterBuilding(state, agent) {
   if (agent.state !== AGENT_ACTIVE) return "agent_not_active";
   if (agent.insideBuildingId >= 0) return "already_inside";
+  const indoors = indoorsRefusal(agent);
+  if (indoors) return indoors;
   const cell = agentCell(agent);
   const building = buildingAt(state, cell.x, cell.y);
   if (!building) return "no_building_here";

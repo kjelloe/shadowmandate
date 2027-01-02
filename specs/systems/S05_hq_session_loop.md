@@ -265,6 +265,7 @@ his man home, stays the one who is played when he is done, and the beacon asks f
 
 - **The beacon pauses while its man is indoors**, in a building or a compound, and goes on when he steps out inside the perimeter.
   `whyNotHolding` in `engine/hq.js` is the one place: `evacPaused.reason` and `view.hq.evacPausedWhy` say `away` or `indoors`.
+- **Nor does he start it from a compound** beside his tent (`agent_inside_area`, era `sm-era-26`, D108/Q245), and a rival's tent beside the compound he is in hears nothing of him: no perimeter alarm, no looting, and he keeps his protection.
 - Somebody taken home by the server (S10) is ordered out of the building as well, also when his beacon runs already.
 - **Every rival on his feet in the perimeter loses his protection there**, not only the first one, whom the alarm names.
 - **Whoever empties a tent is told what he got** (`cacheLooted` to both Firms). His victim is told how much and not by whom, and the alarm before it does not say either (D96, D98/Q191, S11). A partner's tent ends the pact (S04).

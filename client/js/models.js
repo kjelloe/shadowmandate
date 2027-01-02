@@ -127,6 +127,8 @@ export function jobAtHand(view) {
 // The line at the top, the ring and the arrow all ask `goalInside`, so none of them can send him elsewhere than the others.
 const WATCH = 1, FETCH = 2, STAGE_RETURN = 3, GOODS_FROM_HERE = 7;
 const isInside = (view) => ownAgent(view)?.insideAreaId >= 0;
+// In a house or a compound nothing of the street is in his reach (S17, engine/street.js).
+const isIndoors = (agent) => agent.state === 4 || agent.insideBuildingId >= 0 || agent.insideAreaId >= 0;
 // The job of his that is done in the compound he is in and is not done yet. To watch the place comes first: it is done with whatever he has in his hands.
 function jobInside(view) {
   if (!isInside(view)) return null;
@@ -594,7 +596,7 @@ export function standingRows(standing) {
 // worse than no button.
 export function liftableGuard(view) {
   const agent = ownAgent(view);
-  if (!agent) return null;
+  if (!agent || isIndoors(agent)) return null;
   const cx = Math.floor(agent.x / 256), cy = Math.floor(agent.y / 256);
   for (const p of view.patrols ?? []) {
     if (!p.disabled) continue;
@@ -611,7 +613,7 @@ export function liftableGuard(view) {
 // that offers what the server will refuse is worse than no button.
 export function cuttableJunction(view) {
   const agent = ownAgent(view);
-  if (!agent) return null;
+  if (!agent || isIndoors(agent)) return null;
   const cx = Math.floor(agent.x / 256), cy = Math.floor(agent.y / 256);
   for (const j of view.junctions ?? []) {
     if (j.cut) continue;
@@ -803,7 +805,7 @@ export function evacAvailable(view) {
   if (hq.evacActive) return false;                // the beacon's own panel calls it off
   const a = ownAgent(view);
   if (!a) return true;                            // D51: fold with nobody left
-  if (a.state === 2 || a.state === 4) return false;
+  if (a.state === 2 || isIndoors(a)) return false;
   const r = hq.perimeterRadius ?? 4;
   return Math.abs(Math.floor(a.x / 256) - hq.cellX)
     + Math.abs(Math.floor(a.y / 256) - hq.cellY) <= r;

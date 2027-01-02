@@ -8,6 +8,7 @@ import { areaGridFor } from "../engine/areas.js";
 import { abandonContract } from "../engine/contracts.js";
 import { districtAt, hasLineOfSight } from "../engine/detection.js";
 import { openSites } from "../engine/guests.js";
+import { activateEvac } from "../engine/hq.js";
 import { World } from "../server/world.js";
 import "./stage.mjs";
 
@@ -75,6 +76,13 @@ const SCENES = {
   doorClear(state) { state.patrols = []; },
   // He is in a house of each kind (IN-5): informant, market, cover shop, cubby. Nobody is outside, or a patrol, or one that has been called out.
   ...Object.fromEntries([0, 1, 2, 3].map((kind) => [`house${kind}`, (state, firmId) => goInto(state, firmId, kind)])),
+  // Called from the street, before he went in: nobody can from in here.
+  shipCalled(state, firmId) {
+    const me = leadOf(state, firmId), { insideBuildingId } = me;
+    me.insideBuildingId = -1;
+    activateEvac(state, firmId, state.rules.hq);
+    me.insideBuildingId = insideBuildingId;
+  },
   patrolOutside: (state, firmId) => patrolBy(state, firmId, 0),
   alertOutside: (state, firmId) => patrolBy(state, firmId, 1e6),
   // He is inside, and another man of his is stopped by a rival in a street far off.

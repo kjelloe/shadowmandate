@@ -285,7 +285,8 @@ he could stand there for good, 33 minutes in one city of 64. Now he walks away f
 - **Heat by the band** a person is shown, in the last two rules that read the number: burned at its post the cautious Firm breaks off when the district is tense, the other two in lockdown (`abortAtBand`), and a man
   is bought out only while the band at the HQ says calm.
 - **Nightfall**: whoever has waited at a door for the dark goes in at some moment of its first minute (`nightfall`), half a minute in the middle.
-- **A guard in sight of the way** in a compound: he goes all the same at one decision in `ring.oneIn` (4), as long as before on the whole, and once on his way he does not turn round.
+- **A guard in sight of the way** in a compound: he goes all the same at one decision in `ring.oneIn` (4), as long as before on the whole, and once on his way he does not turn round. Guests hide him from it only where he has a clear line to them (S03, era `sm-era-26`).
+- **Who is off the street** an AI Firm asks where the rules do (`engine/street.js`, S17): from inside a compound it sees no rival and no tent, and gives none of the orders that need the street.
 - **A board with nothing for him** sends him home, whatever the reason: a pass he cannot pay, jobs he leaves alone for a while, no jobs at all. Until era 19 only the passes did, and one Firm of 128 cities stood for
   26 minutes, on its feet, before five jobs it had all given up.
 - **A gap that does not come**: at a site with a charge to plant, where the round of the patrols leaves none, he waits a quarter of an hour (`patience.waitTicks` 9000) and then lets the job go, at one decision in

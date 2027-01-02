@@ -29,6 +29,7 @@ import { lightPhase, ticksUntilNight } from "./season.js";
 import { isAmongGuests, openSites } from "./guests.js";
 import { areaMapOf, guestRefusal, occupantsOf, takedownReach, compoundAt, areaGridFor, areaTemplateFor, areaEntryDoors } from "./areas.js";
 import { credentialTier } from "./access.js";
+import { isOffTheStreet } from "./street.js";
 
 const SIGHT = 10;          // what your own agent can make out, in cells
 
@@ -40,7 +41,7 @@ function within(ax, ay, bx, by, r) {
 // server before it tells a bystander about a shot.
 export function sightOf(state, firmId) {
   const eyes = state.agents
-    .filter((a) => a.firmId === firmId && a.state === AGENT_ACTIVE && a.insideAreaId < 0)
+    .filter((a) => a.firmId === firmId && a.state === AGENT_ACTIVE && !isOffTheStreet(a))
     .map(agentCell);
   const hq = state.hqs.find((h) => h.firmId === firmId);
   if (hq) eyes.push({ x: hq.cellX, y: hq.cellY });
@@ -56,7 +57,7 @@ function aimOf(state, agent, visible) {
   const slot = agent.drawn - 1;
   const at = slot === ITEM_SIDEARM
     ? state.agents.filter((a) => a.firmId >= 0 && a.firmId !== agent.firmId
-      && a.state === AGENT_ACTIVE && a.insideAreaId < 0).map((a) => ({ id: a.id, ...aimedAt(a) }))
+      && a.state === AGENT_ACTIVE && !isOffTheStreet(a)).map((a) => ({ id: a.id, ...aimedAt(a) }))
     : state.patrols.map((p) => ({ id: p.id, x: p.x, y: p.y, victim: null }));
   return at.filter((t) => visible(t.x, t.y)).map((t) => ({
     kind: slot === ITEM_SIDEARM ? "agent" : "patrol", id: t.id, cellX: t.x, cellY: t.y,
@@ -225,7 +226,7 @@ export function buildView(state, firmId, detCfg) {
     rivals: state.agents
       .filter((a) => a.firmId >= 0 && a.firmId !== firmId
         && (a.state === AGENT_ACTIVE || a.state === AGENT_DOWNED)
-        && a.insideBuildingId < 0 && a.insideAreaId < 0
+        && !isOffTheStreet(a)
         && visible(worldToCellFloor(a.x), worldToCellFloor(a.y)))
       .map((a) => ({
         id: a.id, firmId: a.firmId, x: a.x, y: a.y, facing: a.facing,
@@ -410,7 +411,7 @@ export function buildView(state, firmId, detCfg) {
     // The door the operative is standing on, if any — the client cannot offer
     // "go inside" without knowing there is an inside to go into.
     atDoor: (() => {
-      if (lead?.state !== AGENT_ACTIVE) return null;
+      if (lead?.state !== AGENT_ACTIVE || isOffTheStreet(lead)) return null;
       const cell = agentCell(lead);
       const b = state.buildings.find((x) =>
         (x.entranceX === cell.x && x.entranceY === cell.y)
@@ -419,7 +420,7 @@ export function buildView(state, firmId, detCfg) {
     })(),
 
     // The site whose compound he would go into from where he stands, or -1: two may lie side by side.
-    compoundHere: lead?.state === AGENT_ACTIVE && lead.insideAreaId < 0 ? compoundAt(state, lead)?.id ?? -1 : -1,
+    compoundHere: lead?.state === AGENT_ACTIVE && !isOffTheStreet(lead) ? compoundAt(state, lead)?.id ?? -1 : -1,
 
     // Which building the operative is INSIDE, so the overlay knows to open.
     inside: (() => {

@@ -134,7 +134,7 @@ cells away, behind a building, from 100 to 55 to 10 to 0. `itemRefusal` in
 | Refusal (in this order) | When |
 |---|---|
 | `unknown_item` | No such slot |
-| `agent_inside_area` | The user is in a compound: indoors is off the street, and takedown is the verb there (S17) |
+| `agent_inside_area` | The user is in a compound: indoors is off the street, and takedown is the verb there (S17). The same word, since era 26, for a pass, a junction box, a house, a bike and the evacuation |
 | `item_not_ready` | The agent is still busy with the last item |
 | `out_of_range` | Manhattan distance above the item's `range` |
 | `no_line_of_fire` | The line is blocked, or the target cell is itself a building or water |
@@ -151,7 +151,7 @@ cells away, behind a building, from 100 to 55 to 10 to 0. `itemRefusal` in
   A miss and a failed subdue count as use. A refused command costs nothing: no
   time, no burn, no heat.
 - An agent inside a compound cannot be hit from the street, though his stored
-  street position is the site's cell.
+  street position is the site's cell. Who is off the street, `engine/street.js` says, for every rule (S17).
 - `itemReadyTick` is hashed (both twins), copied and mirrored with the agent,
   and cleared on drop-in and redrop. The view sends the OWNER `itemReadyIn`, the
   ticks left; a rival's is never sent.

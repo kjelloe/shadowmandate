@@ -171,10 +171,10 @@ export const firmsIn = (occupants) => [...new Set(occupants.map((a) => a.firmId)
 
 // ── Among guests ───────────────────────────────────────────────────────────
 // The one rule for everybody: the guards ask it, the AI Firms do, and the page is told. Guests who run or stand
-// stunned are no company, and neither has any who has a weapon out or is in a hurry. `companyNeedsLine`: nor is a guest
-// behind a wall (`plan` is the compound's floor).
-export function isAmongGuests(state, area, agent, { guests: { companyCells, companyOf, companyNeedsLine } }, plan) {
+// stunned are no company, and neither has any who has a weapon out or is in a hurry. Nor is a guest behind
+// a wall (D108/Q244; `plan` is the compound's floor).
+export function isAmongGuests(state, area, agent, { guests: { companyCells, companyOf } }, plan) {
   const isNear = (g) => apart(g.x, g.y, agent.areaCol, agent.areaRow) <= companyCells
-    && (!companyNeedsLine || hasLineOfSight(plan, g.x, g.y, agent.areaCol, agent.areaRow));
+    && hasLineOfSight(plan, g.x, g.y, agent.areaCol, agent.areaRow);
   return agent.drawn === 0 && agent.stance !== STANCE_HURRY && area.guests.filter((g) => !g.runs && !isStunned(state, g) && isNear(g)).length >= companyOf;
 }

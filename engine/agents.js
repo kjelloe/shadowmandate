@@ -9,6 +9,7 @@ import {
 } from "./state.js";
 import { speedMultiplier, isPassable, T_STREET } from "./terrain.js";
 import { isDisrupted } from "./access.js";
+import { indoorsRefusal, isOffTheStreet } from "./street.js";
 import { walk, headingTo } from "./walk.js";
 import { tileAt } from "./state.js";
 import { findPath } from "./pathfind.js";
@@ -110,8 +111,7 @@ export function followRoute(agent, path) {
 // One movement tick for one agent: walk toward the next route cell.
 export function stepAgent(state, cfg, agent) {
   if (agent.state !== AGENT_ACTIVE && agent.state !== AGENT_DOWNED) return;
-  if (agent.insideBuildingId >= 0) return;
-  if (agent.insideAreaId >= 0) return;   // S17: area movement is stepAreas' job
+  if (isOffTheStreet(agent)) return;   // in a compound stepAreas moves him (S17)
   // Stop to fire: the route is kept and goes on afterwards.
   if (agent.state === AGENT_ACTIVE && state.tick <= agent.standUntil) {
     agent.moveProgress = 0;
@@ -220,6 +220,8 @@ export function vehicleAt(state, cellX, cellY) {
 }
 
 export function boardVehicle(state, agent, vehiclesCfg) {
+  const indoors = indoorsRefusal(agent);
+  if (indoors) return indoors;
   if (agent.vehicleId >= 0) return "already_driving";
   const cell = { x: worldToCellFloor(agent.x), y: worldToCellFloor(agent.y) };
   const vehicle = vehicleAt(state, cell.x, cell.y);

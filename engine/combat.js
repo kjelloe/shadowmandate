@@ -16,6 +16,7 @@ import { protectionTicksLeft, streetAttackRefusal } from "./protection.js";
 import { putDown } from "./goods.js";
 import { actOf, freeHands, layHandsOn, letGo } from "./hands.js";
 import { worldToCellFloor, cellToWorld } from "../shared/fixedmath.js";
+import { isOffTheStreet } from "./street.js";
 
 export const ITEM_SUPPRESSOR = 0;
 export const ITEM_DISRUPTOR = 1;
@@ -208,8 +209,7 @@ export function targetOf(state, actor, slot, order, sees = () => true) {
 }
 export const aimedAt = (agent) => ({ ...agentCell(agent), victim: agent });
 
-// An agent in a compound keeps the site's street cell as its x/y, and is not standing there (S17).
-const inTheStreet = (a) => a.insideAreaId < 0 && (a.state === AGENT_ACTIVE || a.state === AGENT_DOWNED);
+const inTheStreet = (a) => !isOffTheStreet(a) && (a.state === AGENT_ACTIVE || a.state === AGENT_DOWNED);
 
 // Why this agent may not use this item there right now, or null. `at` is from targetOf. One
 // function because the AI must ask the same question the reducer answers.
@@ -446,7 +446,7 @@ export function stepArrests(state, detCfg, combatCfg, agentsCfg) {
   if (!detCfg.arrest) return;
   for (const agent of state.agents) {
     if (agent.state !== AGENT_ACTIVE && agent.state !== AGENT_DOWNED) continue;
-    if (agent.insideBuildingId >= 0 || agent.insideAreaId >= 0) continue;       // off the street, both (S17)
+    if (isOffTheStreet(agent)) continue;
     if (agent.state === AGENT_DOWNED && !heldBySomebody(state, agent)) agent.downTicks += 1;
     const cell = agentCell(agent);
     const districtId = districtAt(state, cell.x, cell.y);

@@ -14,6 +14,7 @@ import { agentCell } from "./detection.js";
 import { aimedAt, drawItem, drawRefusal, reachRefusal, ITEM_SIDEARM } from "./combat.js";
 import { nearestStandableCell, followRoute } from "./agents.js";
 import { isPassable } from "./terrain.js";
+import { isOffTheStreet } from "./street.js";
 
 export const CHOICE_NONE = -1;
 export const CHOICE_ENGAGE = 0;
@@ -56,7 +57,7 @@ function mutuallyAware(state, a, b, cfg) {
 // Off the street there is no standoff: a building hides you (S09), and in a
 // compound the verb is takedown (S17, Q84).
 function onStreet(agent) {
-  return agent.state === AGENT_ACTIVE && agent.insideBuildingId < 0 && agent.insideAreaId < 0;
+  return agent.state === AGENT_ACTIVE && !isOffTheStreet(agent);
 }
 
 // D75/Q72: the conversation is only offered to somebody with empty hands who is

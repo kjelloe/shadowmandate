@@ -16,6 +16,7 @@ import { worldToCellFloor } from "../shared/fixedmath.js";
 import { areaGridFor, CARRY_AREA_ASSET } from "./areas.js";
 import { carriesFor, handsFull, putDown, restore } from "./goods.js";
 import { isOn, jobOf, newRun, stayAway } from "./jobs.js";
+import { isOffTheStreet } from "./street.js";
 
 export const KIND_COURIER = 0;
 export const KIND_SURVEILLANCE = 1;
@@ -690,10 +691,10 @@ export function stepContracts(state, cfg, detCfg) {
 }
 
 const siteOf = (state, siteId) => state.sites.find((s) => s.id === siteId);
-const isAtPost = (agent, site, spec) => Math.abs(worldToCellFloor(agent.x) - site.cellX)
+const isAtPost = (agent, site, spec) => !isOffTheStreet(agent) && Math.abs(worldToCellFloor(agent.x) - site.cellX)
   + Math.abs(worldToCellFloor(agent.y) - site.cellY) <= spec.breachRadius;
 const rivalsAt = (state, site, firmId, spec) => state.agents.filter((a) => a.state === AGENT_ACTIVE
-  && a.firmId !== firmId && a.insideBuildingId < 0 && isAtPost(a, site, spec));
+  && a.firmId !== firmId && isAtPost(a, site, spec));
 
 // Q164: neither side has left for three minutes, so the post is over for whoever holds it. After
 // all of them have been stepped: two who hold posts against each other are out together, or the
@@ -936,7 +937,7 @@ function stepJob(state, contract, job, firmId, cfg, detCfg) {
       } else if (job.stage === STAGE_RETURN) {
         const hq = hqOf(state, agent.firmId);
         const here = agentCell(agent);
-        if (hq && Math.abs(hq.cellX - here.x) + Math.abs(hq.cellY - here.y) <= 2) {
+        if (hq && !isOffTheStreet(agent) && Math.abs(hq.cellX - here.x) + Math.abs(hq.cellY - here.y) <= 2) {
           deliver(state, agent, contract);
           completeContract(state, contract, agent, cfg);
         }
@@ -1006,7 +1007,7 @@ function stepJob(state, contract, job, firmId, cfg, detCfg) {
           : (() => {
             const hq = hqOf(state, agent.firmId);
             const here = agentCell(agent);
-            return hq && Math.abs(hq.cellX - here.x) + Math.abs(hq.cellY - here.y) <= 2;
+            return hq && !isOffTheStreet(agent) && Math.abs(hq.cellX - here.x) + Math.abs(hq.cellY - here.y) <= 2;
           })();
         if (done) {
           deliver(state, agent, contract);

@@ -458,6 +458,9 @@ The alarm, by contrast, climbs for *any* work at a secured site — the facility
 notices anyone doing anything at it, which gives a surveillance hold at a
 watched building real texture without gating it.
 
+**Since era 26** (`sm-era-26`, D108/Q245; S17) this is the one way in which a man inside the site's compound raises its alarm in the street: he works in the facility.
+Burned in there he raises the compound's own alarm and not this one, a beam over the door does not see him, and work in the compound next door is no work here.
+
 ### Two things measured rather than assumed
 
 **The secured share.** Camera and beam placement roll independently, so their
@@ -602,6 +605,7 @@ to you". The texture inverts, and that inversion is the whole reason to add it:
   any rival wandering past costs the whole hold, making the contract a coin-flip
   rather than a job. Who ends up standing there is the standoff machine's
   business (S08), which is exactly the division of labour S16 asked for.
+  Whoever is in the compound of the place, or in a house there, is not at the post (era 26).
   **Since era 15 a rival who stays for three unbroken minutes ends it, without pay** (D92/Q164; S06): two
   who held posts beside each other used to stop each other for the rest of the season.
 

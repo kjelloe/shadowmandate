@@ -34,6 +34,7 @@ import { findDropZones, autoSelectDropZone, BUILDING_MARKET } from "./citygen.js
 import { findPath } from "./pathfind.js";
 import { inStandoff, pactBetween, aiStandoffChoice, CHOICE_NONE } from "./standoff.js";
 import { cellToWorld, worldToCellFloor } from "../shared/fixedmath.js";
+import { isOffTheStreet } from "./street.js";
 import { protectionTicksLeft } from "./protection.js";
 import { mix32, sfc32Next, stirred } from "../shared/prng.js";
 import { ticksSinceNightfall, ticksUntilNight } from "./season.js";
@@ -80,7 +81,7 @@ export function aiLawfulView(state, firmId) {
   // Rival HQs are visible only when this Firm's agent could see them; V1 uses
   // a simple proximity rule standing in for the fog projection.
   const visibleRivalHqs = [];
-  if (agent && agent.state === AGENT_ACTIVE) {
+  if (agent && agent.state === AGENT_ACTIVE && !isOffTheStreet(agent)) {
     const cell = agentCell(agent);
     for (const other of state.hqs) {
       if (other.firmId === firmId) continue;
@@ -92,11 +93,11 @@ export function aiLawfulView(state, firmId) {
   // WH-1: rivals on the street with a weapon out, close enough to be made out.
   // A drawn weapon is public by rule; nothing else about them is read.
   const armedRivals = [];
-  if (agent && agent.state === AGENT_ACTIVE && agent.insideAreaId < 0) {
+  if (agent && agent.state === AGENT_ACTIVE && !isOffTheStreet(agent)) {
     const cell = agentCell(agent);
     for (const other of state.agents) {
       if (other.firmId < 0 || other.firmId === firmId || other.drawn === 0) continue;
-      if (other.state !== AGENT_ACTIVE || other.insideAreaId >= 0) continue;
+      if (other.state !== AGENT_ACTIVE || isOffTheStreet(other)) continue;
       if (pactBetween(state, firmId, other.firmId)) continue;
       const at = agentCell(other);
       if (Math.abs(at.x - cell.x) + Math.abs(at.y - cell.y) <= 10) armedRivals.push(other);
@@ -550,10 +551,10 @@ export function aiDecide(state, firmId, rules) {
   // held out his hand to its own (S08); whoever withdrew it lets go. Everybody else keeps
   // walking. With no use for it the weapon goes away BEFORE anything else is
   // ordered, because a building does not admit a drawn one.
-  if (agent.insideAreaId < 0) {
+  if (!isOffTheStreet(agent)) {
     const threat = personality.standoffPolicy === "engage"
       && agent.condition > rules.agents.conditionBands.hurt
-      ? [view.caught, ...view.armedRivals].find((r) => r?.state === AGENT_ACTIVE && r.insideAreaId < 0
+      ? [view.caught, ...view.armedRivals].find((r) => r?.state === AGENT_ACTIVE && !isOffTheStreet(r)
         && reachRefusal(state, agent, ITEM_SIDEARM, aimedAt(r), rules.combat) === null) : null;
     if (threat) {
       debug("answering_weapon", { targetAgentId: threat.id });
@@ -577,7 +578,7 @@ export function aiDecide(state, firmId, rules) {
   // His own man he helps up, if it is not far. A rival is taken prisoner by a temperament that
   // fights, when he lies as good as at its feet; the others walk on.
   const { rescueCells, captureCells } = rules.ai_firms.hands;
-  for (const man of agent.insideAreaId < 0 ? view.fallen : []) {
+  for (const man of isOffTheStreet(agent) ? [] : view.fallen) {
     const own = man.firmId === firmId, act = own ? "rescue" : "capture";
     if (cellsApart(agent, man) > (own ? rescueCells : captureCells) || (!own && personality.standoffPolicy !== "engage")) continue;
     if (!own && protectionTicksLeft(state, man.firmId) > 0) continue;
@@ -594,7 +595,7 @@ export function aiDecide(state, firmId, rules) {
   }
 
   // ── Evacuating: hold and get out ──
-  if (firm.state === FIRM_EVACUATING && agent.insideAreaId < 0) {
+  if (firm.state === FIRM_EVACUATING && !isOffTheStreet(agent)) {
     const hq = view.hq;
     if (!hq) return { command: null, telemetry };
     const cell = agentCell(agent);

@@ -14,6 +14,7 @@
 // adding them shifted no other system's rolls), 256ths of a cell, pure.
 
 import { speedMultiplier } from "./terrain.js";
+import { isOffTheStreet } from "./street.js";
 import { walk, EAST, NORTH, WEST, SOUTH } from "./walk.js";
 import { mix32, seedSfc32, sfc32Next } from "../shared/prng.js";
 
@@ -71,8 +72,7 @@ export function spawnCivilians(state, cfg) {
 export function troubleSpots(state, alarmedSiteCells) {
   const spots = [...alarmedSiteCells];
   for (const a of state.agents) {
-    if (a.state === 1 && a.detection === 2
-      && a.insideBuildingId < 0 && a.insideAreaId < 0) {
+    if (a.state === 1 && a.detection === 2 && !isOffTheStreet(a)) {
       spots.push({ x: Math.trunc(a.x / 256), y: Math.trunc(a.y / 256) });
     }
   }

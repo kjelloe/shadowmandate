@@ -28,6 +28,7 @@
 // attribution in the reducer (specs/02).
 
 import { jobOf } from "./jobs.js";
+import { indoorsRefusal, isOffTheStreet } from "./street.js";
 import { agentCell, districtAt, raiseHeat } from "./detection.js";
 import { beamLiveAt, beamCoversCell } from "./sensors.js";
 import { STAGE_WORK } from "./contracts.js";
@@ -60,17 +61,21 @@ export function alarmStageOf(state, siteId) {
 //   - burned only. A noticed agent has not given the site a reason to shut.
 //   - active only. A downed agent is already handled by arrest (S04), and
 //     leaving them as a trigger would pin a site at lockdown forever.
-//   - not inside a building: off the street is out of sight (S03 does the same).
+//   - in the street: whoever is in a house or a compound is out of its sight. Burned in a compound he raises the alarm
+//     of the compound (areas.js); at WORK in the one of this site he is in the facility, and it notices that (8f).
 export function triggersAt(state, site, cfg) {
   const radius = cfg.radius | 0;
   const out = [];
   for (const agent of state.agents) {
     if (agent.state !== AGENT_ACTIVE) continue;
-    if (agent.insideBuildingId >= 0) continue;
-    const cell = agentCell(agent);
-    if (!withinCells(cell.x, cell.y, site.cellX, site.cellY, radius)) continue;
-    // Burned near any site: somebody has seen you and the facility reacts.
-    if (agent.detection === DET_BURNED) { out.push(agent); continue; }
+    if (isOffTheStreet(agent)) {
+      if (!isInCompoundOf(state, agent, site.id)) continue;
+    } else {
+      const cell = agentCell(agent);
+      if (!withinCells(cell.x, cell.y, site.cellX, site.cellY, radius)) continue;
+      // Burned near any site: somebody has seen you and the facility reacts.
+      if (agent.detection === DET_BURNED) { out.push(agent); continue; }
+    }
     // S16 8f — THE SLICE D42 WAS WAITING FOR. Working inside a SECURED
     // facility climbs the alarm on its own, unseen or not. This is what makes
     // acquisition's crack timer elapse "inside a facility with an alarm
@@ -82,6 +87,8 @@ export function triggersAt(state, site, cfg) {
   }
   return out;
 }
+
+const isInCompoundOf = (state, agent, siteId) => (state.areas ?? []).some((a) => a.id === agent.insideAreaId && a.siteId === siteId);
 
 // Is this agent currently doing the WORK stage of a contract at this site?
 // Read from state rather than by importing the contract machine's internals:
@@ -213,7 +220,7 @@ export function stepAlarms(state, cfg) {
     const now = [];
     if (live) {
       for (const agent of state.agents) {
-        if (agent.state !== AGENT_ACTIVE || agent.insideBuildingId >= 0) continue;
+        if (agent.state !== AGENT_ACTIVE || isOffTheStreet(agent)) continue;
         const cell = agentCell(agent);
         if (!beamCoversCell(beam, cell.x, cell.y)) continue;
         now.push(agent.id);
@@ -303,6 +310,8 @@ export function cutJunction(state, agent, junctionId, cfg, detCfg) {
   const junction = junctionAt(state, junctionId);
   if (!junction) return { ok: false, reason: "no_junction" };
   if (!agent || agent.state !== AGENT_ACTIVE) return { ok: false, reason: "not_active" };
+  const indoors = indoorsRefusal(agent);
+  if (indoors) return { ok: false, reason: indoors };
   const cell = agentCell(agent);
   // You must be AT it. Cutting power from across the street would remove the
   // "reach it unseen" half of the puzzle, which is the half that is interesting.

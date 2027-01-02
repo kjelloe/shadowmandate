@@ -412,7 +412,7 @@ export async function walkThrough(page, proc, url, look, { tap = false, wire = n
   await gone("#outside");
   // The ship is on its way and its clock stands as long as he is in there; a message comes; he reads City Info; another man of
   // his is stopped in the street; he calls the ship off; the line is cut.
-  await page.evaluate(() => window.__smSend({ type: 11, firmId: window.__smDebug.firmId }));
+  await askFor(proc, "shipCalled", firm);
   await seen("#evac-cancel");
   await askFor(proc, "alertOutside", firm);
   await seen("#outside");

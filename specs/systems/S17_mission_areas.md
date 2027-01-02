@@ -50,7 +50,7 @@ several squads inside one area on offence and defence at once.
   work timer for extraction/surveillance), `exitArea` at the area's door
   cells. An agent in an area is `insideAreaId >= 0` — off the street exactly
   like `insideBuildingId`, invisible to street-level rivals, but VISIBLE to
-  other occupants of the same area.
+  other occupants of the same area. **`isOffTheStreet` in `engine/street.js` says so for every rule** (era `sm-era-26`, D108/Q245; list below).
 - **Shared by construction.** The view gains an `area` block (the area the
   firm's agent occupies: local grid, visible guards/occupants/terminals,
   fog'd by area sight). Another player who walks to the same site and enters
@@ -219,8 +219,23 @@ Seven places have a plan of their own, wherever they lie (office, club and resta
 - **What a guest notices**: a drawn weapon, a man put down (a guard who lies there, or an operative at the moment he is taken down, seen from where he stood: he is thrown out at once), hands at work on the objective: the goods being taken, or the place being watched for a job. Within 4 cells (the longer axis) and with a clear line, and nothing else.
 - **Then he runs** to the door, 4 ticks a cell: faster than MOVE, slower than HURRY. If he gets out, the alarm goes up one stage, unless the terminal keeps it silent. He runs on when whoever frightened him has left.
 - **He never fights and nobody can hurt him** (D6). The stunner stops him for 300 ticks; then he runs on. It may be drawn and used in a compound, on guests alone, while there are any (S04).
-- **Among guests** (`isAmongGuests`, S03): two or more within 2 cells who neither run nor stand stunned, no weapon drawn, not in a HURRY. A wall between him and them does not matter; `companyNeedsLine` 1 in `data/areas.json` would ask for a clear line (built and tested both ways, off).
+- **Among guests** (`isAmongGuests`, S03): two or more within 2 cells who neither run nor stand stunned, no weapon drawn, not in a HURRY. Only those he has a clear line to count (era `sm-era-26`, D108/Q244).
 - **AI Firms** have the same cover, and where they wait for the guards to turn away they go by the same function. They wait for no opening and keep to no hour: a place that is shut is as good to them as one that is open. They draw nothing in a compound, as before.
 - **What a seat is told**: everybody in the compound sees the guests, whether one runs and whether one stands stunned, never where he is going or for how long (D45). A guest's number, and a compound's, says nothing about who was there before (era 25). `guestAlarmed` and `guestStunned` go to the Firms inside.
 - **On the page** (S12, *Inside a compound*): the ring stands as long as the objective is where he is wanted, and for who watches that is until the pass is done. The house is furnished as open until the last guest has gone; a guest hides a ring on the floor as every figure does
   (`inRings` in `crowd.js`). When it is furnished anew the old house is let go of after the new one has been drawn: the card keeps its programs, and the picture does not stand still.
+
+## Off the street, in every rule (GI-2, 2027-01-02, era `sm-era-26`; D108/Q245)
+
+In a house or in a compound he keeps the street cell he went in from, and is not there. `engine/street.js` has the two functions: `isOffTheStreet`, asked by whatever reads a cell of the street, and `indoorsRefusal`, for an order that needs the street. `test/off_the_street.test.js` tries every rule from the street, from a compound and from a house, and finds any line in `engine/` that asks for one of the two without the other; such a line is listed there with its reason.
+
+| In a compound, as in a house | Before era 26 |
+|---|---|
+| His burn does not raise the site's alarm in the street | It did, at every site near the door |
+| He trips no beam over the door; stepping out into a live one he does | Anew in every cycle |
+| A rival's tent near the door hears nothing, and he keeps his protection | Perimeter alarm, protection gone |
+| He is no attacker at a Defend post there | The post was contested |
+| He takes no pass from a patrol, cuts no junction box, enters no house, boards no bike, starts no evacuation: `agent_inside_area`, before anything that would tell of what is out there | All five worked |
+| Goods for the tent are handed over outside | A tent within two cells took them through the wall |
+
+**What stays, because it is meant:** work in the compound of a secured site raises that site's alarm, seen or not (S16, 8f); a burn in there heats the district and draws patrols to the door (above, "Detection continuity"); and being inside the compound of a site counts as being at that site for the job he has there.

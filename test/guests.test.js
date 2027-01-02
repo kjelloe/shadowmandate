@@ -387,18 +387,18 @@ test("among two guests a guard needs twice as long, walking or sneaking; with on
 
 test("within two cells, and the page is told by the rule the guards go by", () => {
   for (const [away, yes] of [[1, 1], [2, 1], [3, 0]]) {
-    const { s, area } = scene("metro", { guests: 2, away });
-    assert.equal(isAmongGuests(s, area, s.agents[0], CFG), !!yes, `${away}`);
+    const { s, area, plan } = scene("metro", { guests: 2, away });
+    assert.equal(isAmongGuests(s, area, s.agents[0], CFG, plan), !!yes, `${away}`);
     assert.equal(buildView(s, 0, RULES.detection).areas[0].amongGuests, yes);
     // Before they have seen it, too.
     s.agents[0].drawn = 2;
-    assert.equal(isAmongGuests(s, area, s.agents[0], CFG), false);
+    assert.equal(isAmongGuests(s, area, s.agents[0], CFG, plan), false);
   }
 });
 
-test("company behind a wall counts as it does today; with companyNeedsLine it does not, for the guards, the AI Firms and the page alike", () => {
-  const behind = (companyNeedsLine, ai) => {
-    const rules = { ...RULES, areas: { ...CFG, guests: { ...G, companyNeedsLine } } }, { s, area } = scene("clinic", { guests: 2, rules }), grid = gridOf(s), plan = { width: W, height: H, cells: grid.tiles }, { spots } = guestFloor(grid, "clinic", CFG);
+test("guests behind a wall are no company (Q244), for the guards, the AI Firms and the page alike", () => {
+  const behind = (ai) => {
+    const { s, area } = scene("clinic", { guests: 2 }), grid = gridOf(s), plan = { width: W, height: H, cells: grid.tiles }, { spots } = guestFloor(grid, "clinic", CFG);
     const floor = Array.from(grid.tiles, (t, i) => ({ t, x: i % W, y: Math.trunc(i / W) })).filter((c) => c.t !== AT_WALL && cheb(c, grid.objective) <= 1);
     const walled = (c) => spots.filter((p) => cheb(p, c) <= 2 && !hasLineOfSight(plan, p.x, p.y, c.x, c.y)), him = floor.find((c) => walled(c).length >= 2), by = floor.find((c) => cheb(c, him) === 1);
     walled(him).slice(0, 2).forEach((p, i) => Object.assign(area.guests[i], { ...p, toX: p.x, toY: p.y }));
@@ -410,12 +410,7 @@ test("company behind a wall counts as it does today; with companyNeedsLine it do
     return [told, n];
   };
   const alone = ticksToBurn({ near: 0 });
-  for (const ai of [0, 1]) {
-    const [off, on] = [behind(0, ai), behind(1, ai)];
-    assert.equal(off[0], 1); assert.ok(off[1] >= 2 * alone - 2);
-    assert.deepEqual(on, [0, alone]);
-  }
-  assert.equal(G.companyNeedsLine, 0, "the owner has not ruled yet: as it was");
+  for (const ai of [0, 1]) assert.deepEqual(behind(ai), [0, alone]);
 });
 
 test("an AI Firm is hidden by the same guests, tick for tick", () => {
@@ -456,9 +451,8 @@ test("an AI Firm waits for no hour: it goes into a place that is shut as into on
 
 test("at the edge of the guards' round an AI Firm goes by the same rule: among guests it goes on, alone it waits", () => {
   const PATIENT = { ...DECIDES_NOW, ai_firms: { ...DECIDES_NOW.ai_firms, ring: { oneIn: 1e9 } } };
-  const sets = (company, { companyNeedsLine = 0, unseen = false } = {}) => {
-    const rules = { ...PATIENT, areas: { ...CFG, guests: { ...G, companyNeedsLine } } };
-    let s = apply({ ...aiAt("shop", NOON), rules }, { type: CMD_ENTER_AREA, agentId: 0 });
+  const sets = (company, { unseen = false } = {}) => {
+    let s = apply({ ...aiAt("shop", NOON), rules: PATIENT }, { type: CMD_ENTER_AREA, agentId: 0 });
     const area = areaOf(s), { objective } = gridOf(s), x = Math.min(objective.x, W - 2), him = { x, y: H - 2 }, plan = { width: W, height: H, cells: gridOf(s).tiles };
     const near = [-2, -1, 0, 1, 2].flatMap((dx) => [-2, -1, 0, 1].map((dy) => ({ x: x + dx, y: him.y + dy })));
     const by = unseen ? near.filter((p) => !hasLineOfSight(plan, p.x, p.y, him.x, him.y)).slice(0, 2) : [{ x: x - 1, y: H - 2 }, { x: x - 1, y: H - 3 }];
@@ -467,13 +461,13 @@ test("at the edge of the guards' round an AI Firm goes by the same rule: among g
     Object.assign(s.agents[0], { areaCol: him.x, areaRow: him.y, route: [], routeIdx: 0, stance: 0 });
     area.guards = [{ id: 0, x, y: H - 5, wp: 1, facing: 1, cool: -9999, alertTicks: 0, downedUntil: 0, targetX: -1, targetY: -1 }];
     area.guests = company ? by.map((p, id) => ({ id, ...p, facing: 1, cool: 0, toX: p.x, toY: p.y, restUntil: s.tick + 5000, runs: 0, stunnedUntil: 0 })) : [];
-    for (let i = 0; i < 20; i++) s = tick(stepAiFirms(s, rules, apply).state);
+    for (let i = 0; i < 20; i++) s = tick(stepAiFirms(s, PATIENT, apply).state);
     return s.agents[0].areaRow < him.y;
   };
   assert.equal(sets(true), true);
   assert.equal(sets(false), false);
-  // Company he has no clear line to: as today, and as it would be with the flag.
-  assert.deepEqual([sets(true, { unseen: true }), sets(true, { unseen: true, companyNeedsLine: 1 }), sets(true, { companyNeedsLine: 1 })], [true, false, true]);
+  // Company he has no clear line to is none.
+  assert.equal(sets(true, { unseen: true }), false);
 });
 
 // ── What a seat is told ──
