@@ -1240,7 +1240,7 @@ people.** Beside that the insides become places (`13`), which waits for nobody. 
 
 ### 14.0 The queue (2027-01-02)
 
-**In `dev_night`:** era 26: a compound is off the street in every rule; sound in the seventeen insides, the page's repairs inside, the engine's after the sixth audit; guests with opening hours, seven floor plans of their own, sites that keep their place, the light of LT-1. Suite 2053, seven checks green. Before that era 20, the seventeen insides, the fronts, the shop windows, `ws` 8.23.4, the rooms behind the menus (IN-5 whole), and **CV-1 and CV-4**
+**In `dev_night`:** era 26: a compound is off the street in every rule; sound in the seventeen insides, the page's repairs inside, the engine's after the sixth audit; guests with opening hours, seven floor plans of their own, sites that keep their place, the light of LT-1. Suite 2061, seven checks green. Before that era 20, the seventeen insides, the fronts, the shop windows, `ws` 8.23.4, the rooms behind the menus (IN-5 whole), and **CV-1 and CV-4**
 (colours, heights, lamps, name and glyph by city; water that looks like water), **CV-2** (house types by city), the menu at the
 right on phones held sideways and the ship's panel always in reach; all approved by the owner and pinned. **CV-3** (fronts) and **CV-3b** (roofs) since 2027-01-01.
 
@@ -1257,8 +1257,9 @@ right on phones held sideways and the ship's panel always in reach; all approved
 | 4c | **GI-1** what the sixth audit found in the engine: nobody is arrested through a wall, guests' numbers tell nothing, they notice a man put down, stay when one steps out and in again, and come again (era `sm-era-25`) | **Done** 2027-01-02 | His word on guests behind a wall |
 | 4d | **PI-1** what it found on the page: an arrow inside, opening and closing said, the shot drawn, words that contradict each other | **Done** 2027-01-02 | |
 | 4e | **GI-2** a compound is off the street in every rule, company needs a clear line (era `sm-era-26`, D108) | **Done** 2027-01-02 | |
-| 4f | **IN-9** a closed club and a closed clinic look closed (D108) | In work | He sees the pictures |
-| 4g | A way back in the deploy script (game-ops) | In work | |
+| 4f | **IN-9** a closed club and a closed clinic look closed (D108; S15; no era) | **Done** 2027-01-02 | |
+| 4f2 | **IN-9b** a closed bank looks closed (D108) | In work | He sees the pictures |
+| 4g | A way back in the deploy script (game-ops) | **Done** 2027-01-02, tried offline | |
 | 5 | **The deploy**, after 4e | Rehearsed on era 24 (2027-01-02) | The owner |
 | 6 | Steps 3 to 8 below | Not begun | The playtest |
 

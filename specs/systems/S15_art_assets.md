@@ -840,13 +840,24 @@ over it is no brighter than a dry pavement.
 - **Cover is seen as cover**: the same painted edge on the floor round every island, in every place.
 - **What tells the place** (`large`) is in the hall on two sides that look different ways. Whatever the objective is has its reason on the wall beside it: a till, a safe, a sample fridge.
 - **Something of the place is in every view** at six cells, from every cell and all four sides: where fewer than two things stand near, one lies on the floor.
-- **Closed.** Nobody is painted in. Chairs are on the tables, shutters down, lamps left on for the cleaners. Glyphs are the game's own. No gambling, no drugs (D23).
-- **Nothing sweeps, blinks or watches** (D83). A dance floor wanders slowly through two colours and stands still under reduced motion.
+- **Closed.** Nobody is painted in. Chairs are on the tables, shutters down, lamps left on for the cleaners; a club and a clinic have most of theirs out (below). Glyphs are the game's own. No gambling, no drugs (D23).
+- **Nothing sweeps, blinks or watches** (D83). The dance floor of an open club wanders slowly through two colours and stands still under reduced motion.
 - **Marks win** (D97): every floor is at least 15 brighter than a coat by day and by night; no lamp and no lit thing has the colour of a mark, so a club has magenta and blue, not violet and cyan, and its floor is dark slate, not black. `debugging/dbg_interior_marks.mjs` measures it in the picture.
 - **Budget**: three meshes, one for signs, three for glow, as before: no draw call more. At most 116,000 triangles without people. Boxes are written straight into the arrays the card gets (`createPile` in
   `area3d.js`), without the underside and without sides that nobody can see: with twice the triangles, going in takes no longer than before.
 - **A flat round thing in a wall is a plate**, not a cylinder: only its face is made (`disc`, `area3d.js`). The test asks of every face that it looks the way it is lit.
 - `debugging/dbg_interiors.mjs` photographs any place on any plan.
+
+### Lights out (IN-9, 2027-01-02, no era; D108/Q246)
+
+What is out in a place that is shut stands in the tokens, `areaPalette.shut.<place>`: `share` is what is left of a light by its name (`*`: of every other), `second` the same for every second lamp of that name, `paint` the glass of a tile without its light, `ceiling` what hangs there instead.
+`area3d.js` asks it in one place (`share`), for plates, tubes, glows, pools and the tiles of a dance floor.
+
+- **The club**: the dance floor stands still and shows its glass without the light (`paint`: two greys; at a third of its own colours it was so dark that a coat was lost on it), neon, bar and booths at 5%; a pale lamp in the ceiling in place of the violet one, the cold strips at the foot of the walls, the lamp at the till and the one at the door stay.
+- **The clinic**: the light boxes at 6% (a light of their own, `film`), and every second lamp: in the ceiling, over the beds, in the bands on the walls.
+- **A lamp that is out is still there**, as dark glass: the same meshes, the same cover, no draw call and no program of the card more or less. It goes out when the last guest has gone.
+- **The other four are as they were.** A new place with hours needs an entry only if it should be darker when it is shut; without one all its lamps burn.
+- Guards: `shut_houses.test.js`; `dbg_interior_marks.mjs` for every place, open and shut, by night and by day.
 
 ## The house beside a site shows the place (IN-4, 2026-12-31; specs/13, D59, D97)
 

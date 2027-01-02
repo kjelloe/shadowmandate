@@ -233,13 +233,13 @@ test("a man in cover is not hidden by what covers him: from every side most of h
   for (const [kit, share] of Object.entries(worst)) assert.ok(share <= 0.5, `${kit} hides ${(100 * share).toFixed(0)}% of him`);
 });
 
-test("nothing in a compound sweeps, blinks or watches; a dance floor alone changes, and under reduced motion nothing does", () => {
-  for (const { name, kit, group } of HOUSES) {
+test("nothing in a compound sweeps, blinks or watches; the dance floor of an open club alone changes, and under reduced motion nothing does", () => {
+  for (const { name, kit, group, open } of HOUSES) {
     const modes = new Set();
     for (const o of meshesOf(group)) if (o.geometry.attributes.pulse) for (let i = 0, { pulse } = o.geometry.attributes; i < pulse.count; i++) modes.add(pulse.getX(i));
     // 0 is steady and 6 is paint; 5 runs.
-    assert.ok([...modes].every((m) => m === 0 || m === 6 || (m === 5 && kit === "club")), `${name}: ${[...modes]}`);
-    if (kit === "club") assert.ok(modes.has(5));
+    assert.ok([...modes].every((m) => m === 0 || m === 6 || (m === 5 && kit === "club" && open)), `${name}: ${[...modes]}`);
+    if (kit === "club") assert.equal(modes.has(5), open);
   }
   for (const kit of ["club", "metro"]) {
     const { group } = HOUSES.find((h) => h.kit === kit), seen = new Set();

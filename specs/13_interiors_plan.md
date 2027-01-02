@@ -182,7 +182,7 @@ tellers' grille along the whole counter (`row`), trains on the track between the
 ## 11. Guests, and the open house (IN-8, 2027-01-01, era `sm-era-23`; D104)
 
 The rules are in S17, the reading in S14. **What an open house looks like** (`open` in `buildArea`, `p.open` in `furniture.js`): chairs down round a candle, shutters up and daylight under them, every till and every window of the bank
-manned by its lamp, the ticket gates without their crosses, the doors of the trains open, a third more light from the ceiling, and a lit sign under the lamp at the way in. **Closed it is as it was**, to the last corner of its meshes.
+manned by its lamp, the ticket gates without their crosses, the doors of the trains open, a third more light from the ceiling, and a lit sign under the lamp at the way in. **Closed it is as it was before there were guests**, and the club and the clinic have their lights out as well (IN-9, D108; S15).
 It is open until the last guest has gone (PI-1), and no mop and bucket stand in it.
 Guests are the passers-by of the street (`crowd.js`), a few calls for all of them. The budget of 116,000 triangles holds for open houses too (`test/interiors.test.js` builds the six both ways).
 

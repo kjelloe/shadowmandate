@@ -803,6 +803,11 @@
   "fixture": "#3C434E",
   "pipe": "#3A3230",
   "backdrop": "#0B0E14",
+  "shut": {
+   "note": "What is out where the doors are shut and the last guest has gone (IN-9, D108). share: what is left of a light, by its name, and of every other one (*). second: the same for every second lamp of that name. paint: the glass of a dance floor without its light, never so dark that a coat is lost on it. ceiling: in place of the lamps the place is open by.",
+   "club": { "share": { "*": 0.05, "danceA": 1, "danceB": 1, "warm": 1, "cool": 1, "screen": 1 }, "paint": { "danceA": "#A296B8", "danceB": "#8E8EBA" }, "ceiling": { "tone": "cool", "strength": 0.6 } },
+   "clinic": { "share": { "film": 0.06 }, "second": { "soft": 0.06 } }
+  },
   "interiors": {
    "note": "The places a compound can be (specs/13, S15). common: what they share; then each kit's own colours, over the common ones. lights: what a lamp throws, core and edge of its pool, and its glow. No accent has the hue of a mark (test/interiors.test.js). grade: in place of look.grade's compound.",
    "common": {"steel": "#4A5262", "dark": "#1C202A", "trim": "#66718A", "paper": "#A8A698", "wood": "#4A3C36", "pot": "#3A3F4C", "leaf": "#3A5A48", "lampShade": "#5A5148", "crate": "#6E604A", "crateEdge": "#3A3428",
@@ -810,7 +815,7 @@
     "glassB": "#8A7048", "glassC": "#5A648C", "frost": "#7C8CAC", "leather": "#4A322E", "sill": "#4E5262", "frame": "#5A6480", "lampA": "#F060A8", "lampB": "#7878F0", "floor_room": "#40444E",
     "floor_goal": "#4A4650", "chairLeg": "#8A7462", "chair": "#5A4038", "linen": "#9A8E80", "goodsA": "#7C4458", "goodsB": "#4E5C94", "goodsC": "#8C8450", "goodsD": "#58705C", "goodsE": "#80604C",
     "white": "#8C929C", "glassP": "#94A4B0", "machine": "#46625A",
-    "lights": {"warm": {"core": "#FFC67E", "edge": "#EE7A2C", "glow": "#FFBE62"}, "cool": {"core": "#D4E4FF", "edge": "#7C9CD0", "glow": "#A8C8F8"}, "work": {"core": "#FFE8C0", "edge": "#BCA084", "glow": "#FFE0A8"}, "accentA": {"core": "#FF5AB0", "edge": "#C02080", "glow": "#FF3FA4"}, "accentB": {"core": "#7C7CFF", "edge": "#3A3AC8", "glow": "#6060FF"}, "bar": {"core": "#FFC890", "edge": "#DC6A60", "glow": "#FFB070"}, "moon": {"core": "#A8C0F0", "edge": "#5070B0", "glow": "#7C9CD0"}, "strip": {"core": "#D8E4FF", "edge": "#7C98D0", "glow": "#A8BCF4"}, "liquidGlow": {"core": "#D4DCB4", "edge": "#7C8860", "glow": "#B0B880"}, "carGlow": {"core": "#FFF0D0", "edge": "#B8A888", "glow": "#F0DCB0"}, "white": {"core": "#F0ECE0", "edge": "#A8A49C", "glow": "#E0DCD0"}, "soft": {"core": "#EAF4E4", "edge": "#8CA08C", "glow": "#D0E0CC"}, "rack": {"core": "#A8B0FF", "edge": "#3C50C8", "glow": "#6078F0"}, "spot": {"core": "#FFF6E4", "edge": "#C8B8A0", "glow": "#F4E8D0"}, "panelGlow": {"core": "#A0F0E0", "edge": "#849484", "glow": "#70E8C8"}, "panelBlue": {"core": "#A8B8E8", "edge": "#4C5C98", "glow": "#7C8CD0"}},
+    "lights": {"warm": {"core": "#FFC67E", "edge": "#EE7A2C", "glow": "#FFBE62"}, "cool": {"core": "#D4E4FF", "edge": "#7C9CD0", "glow": "#A8C8F8"}, "work": {"core": "#FFE8C0", "edge": "#BCA084", "glow": "#FFE0A8"}, "accentA": {"core": "#FF5AB0", "edge": "#C02080", "glow": "#FF3FA4"}, "accentB": {"core": "#7C7CFF", "edge": "#3A3AC8", "glow": "#6060FF"}, "bar": {"core": "#FFC890", "edge": "#DC6A60", "glow": "#FFB070"}, "moon": {"core": "#A8C0F0", "edge": "#5070B0", "glow": "#7C9CD0"}, "strip": {"core": "#D8E4FF", "edge": "#7C98D0", "glow": "#A8BCF4"}, "liquidGlow": {"core": "#D4DCB4", "edge": "#7C8860", "glow": "#B0B880"}, "carGlow": {"core": "#FFF0D0", "edge": "#B8A888", "glow": "#F0DCB0"}, "white": {"core": "#F0ECE0", "edge": "#A8A49C", "glow": "#E0DCD0"}, "soft": {"core": "#EAF4E4", "edge": "#8CA08C", "glow": "#D0E0CC"}, "film": {"core": "#EAF4E4", "edge": "#8CA08C", "glow": "#D0E0CC"}, "rack": {"core": "#A8B0FF", "edge": "#3C50C8", "glow": "#6078F0"}, "spot": {"core": "#FFF6E4", "edge": "#C8B8A0", "glow": "#F4E8D0"}, "panelGlow": {"core": "#A0F0E0", "edge": "#849484", "glow": "#70E8C8"}, "panelBlue": {"core": "#A8B8E8", "edge": "#4C5C98", "glow": "#7C8CD0"}},
     "beam": "#8C8A64"},
    "office": {"wall": "#54524E", "pier": "#6E6C70", "band": "#6A5644", "cap": "#A09C9C", "floor_hall": "#665C50", "floor_goal": "#5A4A40", "floor_room": "#62584E", "island": "#64564A", "trim": "#8E8880",
     "cloth": "#8A6A4C", "wood": "#6A4E38", "top": "#A09484", "partition": "#64707E", "rug": "#665A50", "rugEdge": "#A09078", "sky": "#141A34", "tower": "#0E1226", "windowWarm": "#F5C36A",
@@ -857,7 +862,7 @@
     "cloth": "#8C6C74", "steel": "#60666E", "carton": "#8C7858", "grade": {"shadow": [0.95, 0.97, 1.08], "light": [1.01, 1.0, 0.98]}},
    "clinic": {"wall": "#7A8A80", "pier": "#A0B0A4", "band": "#94A698", "cap": "#B4C4B8", "floor_hall": "#5C8E70", "floor_goal": "#5C8468", "floor_room": "#5C8E70", "island": "#62866E", "inlay": "#74A084",
     "border": "#4A705A", "trim": "#A0B0A4", "white": "#B0B8B4", "curtainA": "#A0788C", "curtainB": "#7890A8", "seatA": "#5C7894", "seatB": "#8CA8A0", "lineRose": "#8C5078", "lineBlue": "#405C98",
-    "lineSand": "#A89C74", "soft": "#D8ECE0", "tileFloor": "#849C90", "bookB": "#94845C", "glassP": "#A8BCB8", "chair": "#4C5C5C", "steel": "#687478", "cloth": "#5C7894",
+    "lineSand": "#A89C74", "soft": "#D8ECE0", "film": "#D8ECE0", "tileFloor": "#849C90", "bookB": "#94845C", "glassP": "#A8BCB8", "chair": "#4C5C5C", "steel": "#687478", "cloth": "#5C7894",
     "grade": {"shadow": [0.92, 1.0, 1.04], "light": [1.0, 1.0, 0.99]}},
    "studio": {"wall": "#4A484C", "pier": "#5E5C60", "band": "#3A383C", "cap": "#8A7E92", "floor_hall": "#4E4C48", "floor_goal": "#54504C", "floor_room": "#4E4C48", "island": "#5A5650", "border": "#3E3C3A",
     "trim": "#7C7870", "tape": "#B8B060", "body": "#2C2E34", "hood": "#565058", "sheetWhite": "#B8B4AC", "canvasC": "#6C4A44", "chroma": "#4454A8", "skyset": "#5A68B8", "flatA": "#5C4C6C",
@@ -956,7 +961,7 @@
      "bank": {"hours": true, "small": [{"sound": "in.tumbler", "at": ["vault", "deposit"], "every": 210, "gain": 1, "when": "shut"}, {"sound": "in.notes", "at": ["teller", "writing"], "every": 170, "gain": 0.8, "when": "open"}]},
      "office": {"small": [{"sound": "in.copier", "at": ["copier"], "every": 420, "gain": 0.7}, {"sound": "in.gulp", "at": ["pantry"], "every": 350, "gain": 1}, {"sound": "in.radiator", "at": ["windows"], "every": 190, "gain": 0.7}]},
      "serverhall": {"small": [{"sound": "in.disks", "at": ["racks"], "every": 90, "gain": 0.8}, {"sound": "in.relay", "at": ["patchwall", "battery"], "every": 160, "gain": 0.7}]},
-     "clinic": {"hours": true, "small": [{"sound": "in.tube", "at": ["xray"], "every": 280, "gain": 0.6}, {"sound": "in.scanner", "at": ["scanner"], "every": 150, "gain": 0.9, "when": "open"}, {"sound": "in.drip", "at": ["reception", "beds"], "every": 340, "gain": 0.35, "when": "shut"}]},
+     "clinic": {"hours": true, "small": [{"sound": "in.tube", "at": ["xray"], "every": 280, "gain": 0.6, "when": "open"}, {"sound": "in.scanner", "at": ["scanner"], "every": 150, "gain": 0.9, "when": "open"}, {"sound": "in.drip", "at": ["reception", "beds"], "every": 340, "gain": 0.35, "when": "shut"}]},
      "studio": {"small": [{"sound": "in.lamp", "at": ["floods"], "every": 130, "gain": 0.7}, {"sound": "in.tape", "at": ["mixing", "mixwall"], "every": 270, "gain": 0.8}]},
      "power": {"small": [{"sound": "in.valve", "at": ["pipewall", "valve", "boilers"], "every": 200, "gain": 0.8}, {"sound": "in.breaker", "at": ["switchwall", "cabinets"], "every": 170, "gain": 0.9}, {"sound": "in.drip", "at": ["drip"], "every": 130, "gain": 0.5}]},
      "control": {"small": [{"sound": "in.squelch", "at": ["radiowall"], "every": 180, "gain": 0.8}, {"sound": "in.relay", "at": ["switchboard", "consoles"], "every": 70, "gain": 0.5}]},

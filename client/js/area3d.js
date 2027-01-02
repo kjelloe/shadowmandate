@@ -111,8 +111,13 @@ export function buildArea(area, ox, oz, { look = null, patch = null, kit: kitNam
   const wallTone = calm?.walls ?? 1, cold = calm && !calm.strip.not.includes(kitName), kit = KITS[kitName], own = { ...P.interiors.common, ...P.interiors[kitName] }, { width: w, height: h } = area, S = P.shape;
   const plan = interiorPlan(area, kit), { at, zones, site } = plan, group = new THREE.Group();
   const floor = createPile(8000), walls = createPile(10000), things = createPile(120000), signs = look ? createSignPile(look.signs) : null, emitters = [], lamps = [], strips = [], solids = [];
+  // What is out in a place that is shut (`shut` in the tokens), as a share of its light: by the name of the light, or for every second lamp of that name; `paint`: the glass of a tile without its light. `nth`: which lamp is being drawn.
+  // A lamp that is out is still there, as dark glass: the same meshes, and the same programs of the card.
+  const dim = open ? null : P.shut[kitName];
+  let nth = 0;
+  const share = (name) => (!dim ? 1 : dim.share[name] ?? ((nth % 2 && dim.second?.[name]) || (dim.share["*"] ?? 1)));
   const clock = { glowTick: { value: 0 }, glowNight: { value: 1 }, glowStill: { value: 0 } };
-  const paint = (name) => { const hex = own[name] ?? P[name]; if (!hex) throw new Error(`${kitName}: no colour "${name}"`); return hex; };
+  const paint = (name) => { const hex = dim?.paint?.[name] ?? own[name] ?? P[name]; if (!hex) throw new Error(`${kitName}: no colour "${name}"`); return hex; };
   const rgbs = new Map(), rgbOf = (name) => { let c = rgbs.get(name); if (!c) rgbs.set(name, c = hexRgb(paint(name))); return c; };
   // What belongs to the walls but lies in the pile of things is as dark as they are.
   let from = "wall", ofWall = true;
@@ -124,7 +129,7 @@ export function buildArea(area, ox, oz, { look = null, patch = null, kit: kitNam
   const thing = (x, y, z, sx, sy, sz, name, k = 1, faces = ROUND) => things.box(ox + x - sx / 2, y, oz + z - sz / 2, sx, sy, sz, rgbIn(name), k, 0, faces);
   // On the floor one sees the top of a thing and nothing else.
   const flat = (x, z, sx, sz, name, k = 1, y = 0.002, kind = WIDE) => floor.box(ox + x - sx / 2, y - 0.001, oz + z - sz / 2, sx, 0.002, sz, rgbOf(name), k, kind, TOP);
-  const pool = (x, z, tone, reach, strength) => { const t = own.lights[tone]; lamps.push({ x: ox + x, z: oz + z, reach, strength, core: t.core, edge: t.edge }); };
+  const pool = (x, z, tone, reach, full) => { const t = own.lights[tone], strength = full * share(tone); lamps.push({ x: ox + x, z: oz + z, reach, strength, core: t.core, edge: t.edge }); };
 
   // The pen of furniture.js: a frame of its own at (x, z), turned by quarters. `faces`: which sides of its boxes are seen.
   const pen = (x, z, turn, faces = ROUND) => {
@@ -152,14 +157,14 @@ export function buildArea(area, ox, oz, { look = null, patch = null, kit: kitNam
         round(faces === ROUND ? whole : thick > 0.004 ? tub : plate, u, y, v, [r, thick, r], [ex, wx, 0, 0, 0, -1, ez, wz, 0], name, k);
       },
       arc(u, y, v, r0, r1, high, name, k = 1) { round(bowOf(r0, r1), u, y, v, [1, high, 1], yawed((turn * Math.PI) / 2), name, k); const px = inX(u, v), pz = inZ(u, v); solid(px - r1, y, pz - r1, px + r1, y + high, pz + r1); },
-      arcLight(u, y, v, r, name) { round(STANDING, u, y, v, [r, 0.006, r], UPRIGHT, name, 1); },
+      arcLight(u, y, v, r, name) { round(STANDING, u, y, v, [r, 0.006, r], UPRIGHT, name, share(name)); },
       panel(u, y, v, su, sy, name, k = 1) { thing(inX(u, v), y - sy / 2, inZ(u, v), flip ? 0.002 : su, sy, flip ? su : 0.002, name, k, SEEN[turn] & ~TOP); },
       flat(u, v, su, sv, name, k = 1, y = 0.002) { flat(inX(u, v), inZ(u, v), flip ? sv : su, flip ? su : sv, name, k, y); },
-      lit(u, y, v, way, wide, high, name, k = 1) { const [nx, nz] = facing(way); signs?.solid(ox + inX(u, v), y, oz + inZ(u, v), nx, nz, wide, high, paint(name), { k }); },
+      lit(u, y, v, way, wide, high, name, k = 1) { const [nx, nz] = facing(way); signs?.solid(ox + inX(u, v), y, oz + inZ(u, v), nx, nz, wide, high, paint(name), { k: k * share(name) }); },
       glyph(u, y, v, size, r, name, k = 1) { signs?.glyph(ox + inX(u, v), y, oz + inZ(u, v), wx, wz, size, glyphTile(r), paint(name), { k, mode: "paint" }); },
       letter(u, y, v, size, key, name, k = 1) { signs?.letter(ox + inX(u, v), y, oz + inZ(u, v), wx, wz, size, key, paint(name), { k, mode: "paint" }); },
       pool(u, v, tone, reach, strength) { pool(inX(u, v), inZ(u, v), tone, reach, strength); },
-      halo(u, y, v, tone, radius, width = 0, strength = 0.5) { emitters.push({ x: ox + inX(u, v), y, z: oz + inZ(u, v), color: own.lights[tone].glow, radius, strength, floor: 0.012, wall: [wx, wz], width }); },
+      halo(u, y, v, tone, radius, width = 0, strength = 0.5) { emitters.push({ x: ox + inX(u, v), y, z: oz + inZ(u, v), color: own.lights[tone].glow, radius, strength: strength * share(tone), floor: 0.012, wall: [wx, wz], width }); },
     };
     return p;
   };
@@ -179,7 +184,7 @@ export function buildArea(area, ox, oz, { look = null, patch = null, kit: kitNam
     if (inlay === "slabs") { flat(x + 0.5, y, 1, 0.026, "inlay", 1, 0.001, kind); flat(x, y + 0.5, 0.026, 1, "inlay", 1, 0.001, kind); }
     if (kit.inlay.border) for (const [dx, dy] of SIDES) if (at(x + dx, y + dy) === WALL) { flat(x + 0.5 + dx * 0.35, y + 0.5 + dy * 0.35, dx ? 0.3 : 1, dy ? 0.3 : 1, "border", 1, 0.002); flat(x + 0.5 + dx * 0.19, y + 0.5 + dy * 0.19, dx ? 0.02 : 1, dy ? 0.02 : 1, kit.lines, 0.9, 0.003); }
   }
-  const lying = { flat: (x, z, sx, sz, name, k, y, kind) => flat(x, z, sx, sz, name, k, y, kind ? PAVING_KINDS[kind] : WIDE), plate: (x, z, sx, sz, name, k, more) => signs?.plate(ox + x, 0.006, oz + z, 1, 0, sx, sz, paint(name), { k, ...more }),
+  const lying = { flat: (x, z, sx, sz, name, k, y, kind) => flat(x, z, sx, sz, name, k, y, kind ? PAVING_KINDS[kind] : WIDE), plate: (x, z, sx, sz, name, k, more) => signs?.plate(ox + x, 0.006, oz + z, 1, 0, sx, sz, paint(name), { k: k * share(name), ...more, ...(dim?.paint?.[name] && { mode: "steady" }) }),
     letter: (x, z, size, key, name, k = 0.75) => signs?.letterLaid(ox + x, 0.006, oz + z, size, key, paint(name), { k, mode: "paint" }), pool, hash: (x, y) => hash2(0xf601 + site, x, y) };
   for (const o of plan.opens) LIES[o.kind](o, lying);
   if (area.objective && kit.goalRug) { const { x, y } = area.objective; LIES[kit.goalRug]({ x0: x - 1, x1: x + 2, y0: y - 0.5, y1: y + 1.5 }, lying); }
@@ -201,12 +206,14 @@ export function buildArea(area, ox, oz, { look = null, patch = null, kit: kitNam
   }
   drawHouse();
   const coldStrip = (p, u, v, y, halo = true) => { const { tone, wide, reach, strength } = calm.strip; p.lit(u, y, v, "w", wide, 0.022, tone); if (halo) p.halo(u, y, v + 0.007, tone, 0.07, wide / 2, 0.3); p.pool(u, v + 0.1, tone, reach, strength * (halo ? 1 : calm.strip.share)); };
-  for (const n of plan.niches) {
+  for (const [i, n] of plan.niches.entries()) {
     const mid = n.long / 2, [x, z] = n.side % 2 ? [n.x + (EW[n.side][0] > 0 ? 1 : 0), n.y + mid] : [n.x + mid, n.y + (EW[n.side][1] > 0 ? 1 : 0)], p = pen(x, z, n.side, SEEN[n.side]);
     ofWall = true; for (const s of [-1, 1]) { p.box(s * (mid - 0.03), 0, -n.deep / 2, 0.06, WALL_H, n.deep, "wall", 1.12); p.box(s * (mid - 0.03), 0, 0.012, 0.07, WALL_H, 0.03, "pier"); p.box(s * (mid - 0.03), WALL_H, -n.deep / 2, 0.06, 0.012, n.deep, "cap"); }
     ofWall = false;
     if (cold) { const [nx, nz] = EW[n.side]; front = { out: 0, of: (px, pz) => (px - x) * nx + (pz - z) * nz }; }
+    nth = i;
     NICHES[n.kind](p, n);
+    nth = 0;
     // A cold strip along its foot, where nothing stands before it.
     if (cold && front.out < calm.strip.outMost) {
       const out = Math.max(front.out, 0.028); p.box(0, 0, out + 0.01, n.long - 0.14, 0.055, 0.02, "dark", 1.3);
@@ -220,6 +227,7 @@ export function buildArea(area, ox, oz, { look = null, patch = null, kit: kitNam
   for (const f of plan.plain) {
     const [dx, dy] = EW[f.side], p = pen(f.x + 0.5 + dx * 0.5, f.y + 0.5 + dy * 0.5, f.side, SEEN[f.side]), has = (k) => f.hangs.includes(k);
     ofWall = true; p.panel(0, 0.16, 0.004, 1, 0.24, c.band, 1); p.box(0, 0.28, 0.006, 1, 0.012, 0.012, "trim"); ofWall = false;
+    nth = f.i >> 1;
     if (has("strip")) { p.lit(0, 0.315, 0.013, "w", 0.5, 0.016, c.strip); p.halo(0, 0.315, 0.02, c.strip, 0.07, 0.3, 0.22); p.pool(0, 0.12, c.strip, 0.5, 0.9); }
     if (cold && f.i % calm.strip.every === 0) coldStrip(p, 0, 0.013, calm.strip.y);
     if (has("sconce")) { p.box(0, 0.36, 0.02, 0.05, 0.05, 0.035, "lampShade", 1.2); p.lit(0, 0.356, 0.0385, "w", 0.042, 0.012, c.sconce); p.halo(0, 0.38, 0.03, c.sconce, 0.13); p.pool(0, 0.18, c.sconce, 0.55, 2.4); }
@@ -230,6 +238,7 @@ export function buildArea(area, ox, oz, { look = null, patch = null, kit: kitNam
     if (has("offer")) { p.box(0, 0.4, 0.01, 0.42, 0.26, 0.012, "white", 0.8); p.lit(0, 0.53, 0.0175, "w", 0.4, 0.24, "offer", 0.5); p.glyph(-0.1, 0.53, 0.019, 0.17, f.v, "white", 0.9); p.glyph(0.09, 0.53, 0.019, 0.17, (f.v * 7) % 1, "white", 0.9); }
     if (has("roundel")) { p.disc(0, 0.56, 0.012, 0.15, "lineA"); p.disc(0, 0.56, 0.016, 0.1, "pale", 0.8); p.box(0, 0.525, 0.02, 0.4, 0.07, 0.008, "lineB"); for (const s of [-1, 0, 1]) p.glyph(s * 0.11, 0.56, 0.026, 0.07, (f.v * 9 + s * 0.3 + 1) % 1, "pale", 0.9); }
   }
+  nth = 0;
   for (const s of plan.stands) ISLANDS[s.kind](pen(s.x, s.z, s.turn), s);
 
   // ── Doors ──
@@ -255,9 +264,10 @@ export function buildArea(area, ox, oz, { look = null, patch = null, kit: kitNam
   from = "island"; for (const b of plan.blocks) { ISLANDS[b.kind](pen(b.x, b.z, b.turn), b); if (kit.over) pool(b.x, b.z, kit.over.tone, kit.over.reach, kit.over.strength * (0.6 + 0.5 * b.v)); }
   from = "low"; for (const o of plan.low) LOW[o.kind](pen(o.x, o.z, o.turn), o);
   // Light from the ceiling, which is off with the roof.
-  const up = kit.ceiling, lively = open ? 1.35 : 1;
+  const up = { ...kit.ceiling, ...dim?.ceiling }, lively = open ? 1.35 : 1;
   for (let y = 1; y < h; y++) for (let x = 1; x < w; x++) if (zones[y * w + x] && x % up.every === 1 && y % up.every === (zones[y * w + x] === "hall" ? 1 : 0)) {
-    if (up.panel) strips.push({ x0: ox + x + 0.5 - up.panel[0], x1: ox + x + 0.5 + up.panel[0], z0: oz + y + 0.5 - up.panel[1], z1: oz + y + 0.5 + up.panel[1], reach: up.reach, strength: up.strength * lively, core: own.lights[up.tone].core });
+    nth = Math.floor(x / up.every) + Math.floor(y / up.every);
+    if (up.panel) strips.push({ x0: ox + x + 0.5 - up.panel[0], x1: ox + x + 0.5 + up.panel[0], z0: oz + y + 0.5 - up.panel[1], z1: oz + y + 0.5 + up.panel[1], reach: up.reach, strength: up.strength * lively * share(up.tone), core: own.lights[up.tone].core });
     else pool(x + 0.5, y + 0.5, up.tone, up.reach, up.strength * lively);
   }
 
