@@ -1238,11 +1238,11 @@ band for the time to tier 3: after CE-1, when the pace is final.
 Goal: **the owner walks in the city and says what it lacks, a few friends play on a real server, and the street fills with
 people.** Beside that the insides become places (`13`), which waits for nobody. What is built, with its commits: 12.1.
 
-### 14.0 The queue (2026-12-31, evening)
+### 14.0 The queue (2027-01-02)
 
-**In `dev_night`:** era 20, the seventeen insides, the fronts, the shop windows, `ws` 8.23.4, the rooms behind the menus (IN-5 whole), and **CV-1 and CV-4**
+**In `dev_night`:** era 24: guests with opening hours, seven floor plans of their own, sites that keep their place, the light of LT-1. Suite 1980, seven checks green. Before that era 20, the seventeen insides, the fronts, the shop windows, `ws` 8.23.4, the rooms behind the menus (IN-5 whole), and **CV-1 and CV-4**
 (colours, heights, lamps, name and glyph by city; water that looks like water), **CV-2** (house types by city), the menu at the
-right on phones held sideways and the ship's panel always in reach; all approved by the owner and pinned. **CV-3** (fronts) and **CV-3b** (roofs) since 2027-01-01. Suite 1937, four gates green.
+right on phones held sideways and the ship's panel always in reach; all approved by the owner and pinned. **CV-3** (fronts) and **CV-3b** (roofs) since 2027-01-01.
 
 | # | What | State | Waits for |
 |---|---|---|---|
@@ -1253,12 +1253,15 @@ right on phones held sideways and the ship's panel always in reach; all approved
 | 3b | **IN-6b** rounds inside the shared office plan; plans for shop, bank, metro and server hall (era `sm-era-22`) | **Done** 2027-01-01 (D105, D106) | |
 | 4 | **IN-8** guests who react (era `sm-era-23`) | **Done** 2027-01-01 (D104, D107) | |
 | 4a | **IN-6c** a site keeps its place when others come up beside it (era `sm-era-24`) | **Done** 2027-01-02 (D107) | |
-| 4b | **IN-7** sound | Next | Nobody |
-| 5 | Steps 3 to 8 below | Not begun | The playtest, except step 5 |
+| 4b | **IN-7** sound inside the seventeen places | In work | He listens before it is pushed |
+| 4c | **GI-1** what the sixth audit found in the engine: nobody is arrested through a wall, guests' numbers tell nothing, they notice a man put down, stay when one steps out and in again, and come again (era `sm-era-25`) | In work | The reading; his word on guests behind a wall |
+| 4d | **PI-1** what it found on the page: an arrow inside, opening and closing said, the shot drawn, words that contradict each other | In work | He sees the pictures |
+| 5 | **The deploy**, after 4c and 4d | Rehearsed on era 24 (2027-01-02) | The owner |
+| 6 | Steps 3 to 8 below | Not begun | The playtest |
 
 **Beside the queue, with the owner:** the playtest (14.3), which nothing holds up; the deploy (step 5), whose script and unit
-are ready and tested without the server. **To be settled:** the deploy can be done now, but in this order it comes after the
-playtest and CE-3a, because from then on each era ends the sorties of real people.
+are ready and tested without the server. **He deploys before the playtest** (2027-01-01), to play on the real server; until strangers come, an era
+more costs nobody but him.
 
 **Cities differ now in colour and in their houses** (distance of the mix of types 0.73, was 0.22). What is still the same everywhere
 is the street grid, and with it two in five office blocks that are too small for a tower: that is CE-3a.
@@ -1311,6 +1314,8 @@ Half an hour, better with a second person, on the newest version; with sound; be
 8. The sound after ten minutes: does anything tire? Is the city too quiet behind an open pane?
 9. A phone, upright (it starts nearer now) and sideways. Safari or Firefox once.
 10. Go into three compounds without reading the board: what place is each?
+11. Guests: did you notice that a place was open before you went in? Is stopping one worth it, or does the alarm go up anyway? Does it feel like hiding to stand among them?
+12. The sound inside after ten minutes: does any place tire?
 
 | Answer | What follows |
 |---|---|
@@ -1320,7 +1325,8 @@ Half an hour, better with a second person, on the newest version; with sound; be
 | 3: dull | The same change, or the distance at which a patrol keeps a charge from being planted |
 | 4 | Values in `style_tokens.json`, no era; then the look is pinned again |
 | 5, 6 | The next slice of the page |
-| 7, 8 | Prices in `data/`, levels in the tokens |
+| 7, 8, 12 | Prices in `data/`, levels in the tokens |
+| 11 | The `guests` block of `data/areas.json`, with the next era |
 
 ### 14.4 The eras of steps 1b (built) and 3
 
@@ -1353,6 +1359,10 @@ figure (150 triangles, about 700 now) only if a phone asks for it.
 | Frame times of the new figures were never taken on a quiet machine; nothing was ever timed on a card | A probe by the ally's method: read one pixel back after each frame; 32 frames, the first 7 dropped, the lower quarter; the part off and on seven times, the whole twice, on a quiet machine |
 | Walkers who do not walk through one another: each claims his next cell in the order of ids, else the free cell at his right, else he waits; the player's cell and the one ahead first. Untried by anybody | CE-2 |
 | Sound beds: one long loop for a hum; drips and clicks as events at uneven times, not in the loop | IN-7 |
+| Club and clinic look almost the same open and shut | Shown to him with PI-1 |
+| A guest who comes in later sees a guard who was put down before, and runs: two in three within 3 s | After the playtest: logical, but hard on whoever comes second |
+| The first picture of no compound shows the objective (222 looked at) | PI-1, the arrow |
+| The deploy script has no way back to the version before | His word: `ssh-deploy.sh` in game-ops |
 | Graffiti (NV-4) never built | Dropped unless he misses it |
 | The assault on a Firm's HQ (D63, "the long goal") stands in no milestone | M9, after WH-3 |
 | No large signs in residential streets: every wall that could carry one has balconies | Asked in passing, not wished for so far |

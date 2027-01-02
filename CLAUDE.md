@@ -462,7 +462,8 @@ is undeclared. A missed mirror field silently invalidates every future battery.
 - **A client that sends an event nobody reads is silent, and so is a server that sends one to nobody.** Three
   such lines were found on 2026-12-27, two of them with a text in both catalogues. The i18n guard asks
   whether code NAMES a line, not whether the event arrives: count what reaches a seat in a real run.
-- **A test that waits a fixed time is red on a busy machine.** Wait for the condition. Look at the load before looking for the fault.
+- **A test that waits a fixed time is red on a busy machine.** Wait for the condition. Look at the load before looking for the fault. What is drawn on the canvas is no element: ask the scene whether it still moves (`standsStill`).
+- **"Like X" in a document is a list of places in the code.** S17 said that a man in a compound is off the street like one in a building; the arrests asked for the building alone, and nobody saw it for twenty eras. Search for every reader of X.
 - **An id is a counter in the state, never the length of a list something leaves** (S05).
 
 What the newer test files guard: `client_interface` (zoom, toasts, keys, panes, the radar's frame) · `sound`, `sound_fog` · `city_character`, `water`, `panes`, `site_fronts`, `site_words` (cities, water, shop windows, fronts and names of sites) ·
